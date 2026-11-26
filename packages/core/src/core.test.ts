@@ -1,0 +1,123 @@
+import { describe, expect, it } from "vitest";
+import { base64ToBytes, bytesToBase64, utf8 } from "./base64.ts";
+import { cleanError } from "./chain.ts";
+import { raceCommitment, randomSalt } from "./commit.ts";
+import { secondsUntil, stockAt, needsRefresh } from "./extrapolate.ts";
+import { qevalString, qevalValues, unquoteGo } from "./gnovalue.ts";
+import { TxQueue } from "./queue.ts";
+import { loadOrCreateGuestKey } from "./signer.ts";
+import { MemoryStorage } from "./storage.ts";
+import type { MatchView, SeatView } from "./types.ts";
+
+describe("raceCommitment", () => {
+  // Values computed by RaceCommitment in the realm, on a local chain.
+  it("matches the realm", () => {
+    expect(raceCommitment(0, "salt-one", "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5")).toBe(
+      "88696685a67596557019db86be178dee42f3d55e7317febfbf30a5800bb6aa2c",
+    );
+    expect(raceCommitment(1, "salt-two", "g1s8rxncrppufxygwpvl7f9utmxfrqw5csqhay8g")).toBe(
+      "684ec2f7933bcd2255e67aec7f73f8ea7c312ec9e7f335cd8d262c2b83517fe2",
+    );
+  });
+  it("makes fresh salts", () => {
+    expect(randomSalt()).toMatch(/^[0-9a-f]{32}$/);
+    expect(randomSalt()).not.toBe(randomSalt());
+  });
+});
+
+describe("qeval values", () => {
+  it("reads a string", () => {
+    expect(qevalString('("{\\"a\\":1,\\"b\\":\\"x\\"}" string)')).toBe('{"a":1,"b":"x"}');
+  });
+  it("reads several values", () => {
+    expect(qevalValues("(1 uint64)\n(true bool)")).toEqual([
+      ["1", "uint64"],
+      ["true", "bool"],
+    ]);
+  });
+  it("reads the address type of the VM", () => {
+    expect(qevalValues('("g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5" .uverse.address)')).toEqual([
+      ['"g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5"', ".uverse.address"],
+    ]);
+  });
+  it("decodes Go escapes, including UTF-8 bytes", () => {
+    expect(unquoteGo('"a\\nb\\t\\\\ \\"q\\" \\u00e9 \\xc3\\xa9"')).toBe('a\nb\t\\ "q" é é');
+    expect(unquoteGo('"1v1 · 5 min — x"')).toBe("1v1 · 5 min — x");
+  });
+});
+
+describe("base64", () => {
+  it("round-trips", () => {
+    for (const text of ["", "a", "ab", "abc", "gno.land/r/x.Render(\"\")", "é·—"]) {
+      expect(utf8.decode(base64ToBytes(bytesToBase64(utf8.encode(text))))).toBe(text);
+    }
+    expect(bytesToBase64(utf8.encode("hello"))).toBe("aGVsbG8=");
+  });
+});
+
+describe("cleanError", () => {
+  it("keeps the realm message", () => {
+    expect(cleanError('Data: errors.FmtError{format:"clickerwars: the match is not running", args:...')).toBe(
+      "clickerwars: the match is not running",
+    );
+    expect(cleanError("network down")).toBe("network down");
+  });
+});
+
+describe("extrapolation", () => {
+  const seat = { stock: 100_000, rate: 2_250, nextChangeAt: 1_070 } as SeatView;
+  const view = { now: 1_000, players: [seat] } as MatchView;
+  it("extrapolates until the next change", () => {
+    expect(stockAt(view, seat, 1_000)).toBe(100_000);
+    expect(stockAt(view, seat, 1_010.5)).toBe(123_625);
+    expect(stockAt(view, seat, 2_000)).toBe(100_000 + 70 * 2_250);
+    expect(stockAt(view, seat, 900)).toBe(100_000);
+  });
+  it("tells when to read again", () => {
+    expect(needsRefresh(view, 1_069)).toBe(false);
+    expect(needsRefresh(view, 1_070)).toBe(true);
+    expect(secondsUntil(1_070, 1_065.2)).toBe(5);
+    expect(secondsUntil(1_070, 1_080)).toBe(0);
+  });
+});
+
+describe("TxQueue", () => {
+  it("sends one transaction at a time, in order", async () => {
+    const q = new TxQueue();
+    const order: string[] = [];
+    let running = 0;
+    const job = (name: string, ms: number) => () =>
+      new Promise<string>((resolve) => {
+        running++;
+        expect(running).toBe(1);
+        order.push(`start ${name}`);
+        setTimeout(() => {
+          order.push(`end ${name}`);
+          running--;
+          resolve(name);
+        }, ms);
+      });
+    const seen: number[] = [];
+    q.subscribe((p) => seen.push(p.length));
+    const results = await Promise.all([q.enqueue("a", job("a", 20)), q.enqueue("b", job("b", 1))]);
+    expect(results).toEqual(["a", "b"]);
+    expect(order).toEqual(["start a", "end a", "start b", "end b"]);
+    expect(seen.at(-1)).toBe(0);
+  });
+  it("keeps going after a failure", async () => {
+    const q = new TxQueue();
+    const failed = q.enqueue("bad", () => Promise.reject(new Error("boom")));
+    const ok = q.enqueue("good", () => Promise.resolve(1));
+    await expect(failed).rejects.toThrow("boom");
+    await expect(ok).resolves.toBe(1);
+  });
+});
+
+describe("guest key", () => {
+  it("is created once and kept", () => {
+    const storage = new MemoryStorage();
+    const key = loadOrCreateGuestKey(storage);
+    expect(key).toMatch(/^[0-9a-f]{64}$/);
+    expect(loadOrCreateGuestKey(storage)).toBe(key);
+  });
+});

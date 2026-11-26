@@ -1,0 +1,22 @@
+# dependencies and builds
+node_modules/
+dist/
+build/
+.vite/
+coverage/
+*.tsbuildinfo
+
+# local toolchains (Gno sources cloned for building gno, gnokey, gnodev)
+.tools/
+
+# secrets
+.env
+.env.*
+!.env.example
+
+# misc
+*.log
+.DS_Store
+
+# server state: bot keys and race secrets
+apps/server/.data/

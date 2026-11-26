@@ -1,0 +1,397 @@
+package players
+
+import (
+	"chain"
+	"chain/banker"
+	"strings"
+	"testing"
+
+	"gno.land/p/nt/avl/v0"
+	"gno.land/p/nt/testutils/v0"
+	"gno.land/p/nt/uassert/v0"
+)
+
+const testGameRealm = "gno.land/r/nym-clickerwars042/clickerwars/v1"
+
+var (
+	adminAddr  = testutils.TestAddress("admin")
+	serverAddr = testutils.TestAddress("server")
+	alice      = testutils.TestAddress("alice") // a wallet
+	bob        = testutils.TestAddress("bob")   // a wallet
+	guest      = testutils.TestAddress("guest")
+	bot        = testutils.TestAddress("bot")
+	aliceKey   = testutils.TestAddress("alicekey")
+	stranger   = testutils.TestAddress("stranger")
+)
+
+// reset puts the realm in a known state: admin, server and game realm set,
+// no player.
+func reset() {
+	admin = adminAddr
+	pendingAdmin = ""
+	server = serverAddr
+	gameRealm = testGameRealm
+	nextID = 0
+	playersByID = avl.Tree{}
+	playerOfAddr = avl.Tree{}
+	marks = avl.Tree{}
+	pendingKeys = avl.Tree{}
+	names = avl.Tree{}
+}
+
+// testing.SetRealm applies to the frame that calls it, so each test calls
+// it directly rather than through a helper.
+
+func TestAdminHandover(cur realm, t *testing.T) {
+	reset()
+
+	testing.SetRealm(testing.NewUserRealm(stranger))
+	uassert.AbortsWithMessage(t, cur, "players: only the admin can do this", func() {
+		ProposeAdmin(cross(cur), stranger)
+	})
+
+	testing.SetRealm(testing.NewUserRealm(adminAddr))
+	ProposeAdmin(cross(cur), bob)
+	uassert.Equal(t, adminAddr, Admin(), "admin unchanged until accepted")
+
+	testing.SetRealm(testing.NewUserRealm(stranger))
+	uassert.AbortsWithMessage(t, cur, "players: no admin handover pending for this address", func() {
+		AcceptAdmin(cross(cur))
+	})
+
+	testing.SetRealm(testing.NewUserRealm(bob))
+	AcceptAdmin(cross(cur))
+	uassert.Equal(t, bob, Admin())
+	uassert.Equal(t, address(""), PendingAdmin())
+}
+
+func TestServerAndGameRealmAreAdminOnly(cur realm, t *testing.T) {
+	reset()
+
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
+	uassert.AbortsWithMessage(t, cur, "players: only the admin can do this", func() {
+		SetServer(cross(cur), serverAddr)
+	})
+	uassert.AbortsWithMessage(t, cur, "players: only the admin can do this", func() {
+		SetGameRealm(cross(cur), "gno.land/r/evil/game")
+	})
+
+	testing.SetRealm(testing.NewUserRealm(adminAddr))
+	SetServer(cross(cur), "")
+	uassert.Equal(t, address(""), Server())
+
+	// With the server key revoked, nobody can mark addresses.
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
+	uassert.AbortsWithMessage(t, cur, "players: only the server can do this", func() {
+		MarkGuest(cross(cur), guest)
+	})
+}
+
+func TestMarks(cur realm, t *testing.T) {
+	reset()
+
+	testing.SetRealm(testing.NewUserRealm(stranger))
+	uassert.AbortsWithMessage(t, cur, "players: only the server can do this", func() {
+		MarkGuest(cross(cur), guest)
+	})
+
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
+	MarkGuest(cross(cur), guest)
+	MarkBot(cross(cur), bot)
+	uassert.Equal(t, int(Guest), int(MarkOf(guest)))
+	uassert.Equal(t, int(Bot), int(MarkOf(bot)))
+	uassert.Equal(t, int(Unmarked), int(MarkOf(alice)))
+
+	// An address that already has a player cannot be marked, so a leaked
+	// server key cannot unrank an existing wallet.
+	testing.SetRealm(testing.NewCodeRealm(testGameRealm))
+	PlayerOf(cross(cur), alice)
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
+	uassert.AbortsWithMessage(t, cur, "players: only a fresh address can be marked", func() {
+		MarkGuest(cross(cur), alice)
+	})
+
+	// The admin can repair a mark.
+	testing.SetRealm(testing.NewUserRealm(adminAddr))
+	ClearMark(cross(cur), guest)
+	uassert.Equal(t, int(Unmarked), int(MarkOf(guest)))
+}
+
+func TestPlayerOfCreatesOnce(cur realm, t *testing.T) {
+	reset()
+
+	testing.SetRealm(testing.NewUserRealm(alice))
+	uassert.AbortsWithMessage(t, cur, "players: only the authorized game realm can do this", func() {
+		PlayerOf(cross(cur), alice)
+	})
+
+	testing.SetRealm(testing.NewCodeRealm(testGameRealm))
+	id := PlayerOf(cross(cur), alice)
+	uassert.Equal(t, uint64(1), id)
+	uassert.Equal(t, id, PlayerOf(cross(cur), alice), "same player on the next action")
+	uassert.Equal(t, uint64(2), PlayerOf(cross(cur), bob))
+	uassert.Equal(t, 2, PlayerCount())
+
+	got, ok := PlayerIDOf(alice)
+	uassert.True(t, ok)
+	uassert.Equal(t, id, got)
+
+	// A different game realm is refused.
+	testing.SetRealm(testing.NewCodeRealm("gno.land/r/evil/game"))
+	uassert.AbortsWithMessage(t, cur, "players: only the authorized game realm can do this", func() {
+		PlayerOf(cross(cur), stranger)
+	})
+}
+
+func TestRanking(cur realm, t *testing.T) {
+	reset()
+
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
+	MarkGuest(cross(cur), guest)
+	MarkBot(cross(cur), bot)
+
+	testing.SetRealm(testing.NewCodeRealm(testGameRealm))
+	walletID := PlayerOf(cross(cur), alice)
+	guestID := PlayerOf(cross(cur), guest)
+	botID := PlayerOf(cross(cur), bot)
+
+	uassert.True(t, IsRanked(walletID), "a wallet is ranked")
+	uassert.False(t, IsRanked(guestID), "a guest is not ranked")
+	uassert.False(t, IsRanked(botID), "a bot is not ranked")
+	uassert.False(t, IsRanked(999), "an unknown player is not ranked")
+
+	// An email sign-in verifies the guest's player, which becomes ranked.
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
+	BindAddress(cross(cur), guestID, testutils.TestAddress("guestphone"))
+	uassert.True(t, IsRanked(guestID), "a verified player is ranked")
+}
+
+func TestElo(cur realm, t *testing.T) {
+	reset()
+
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
+	MarkGuest(cross(cur), guest)
+
+	testing.SetRealm(testing.NewCodeRealm(testGameRealm))
+	a := PlayerOf(cross(cur), alice)
+	b := PlayerOf(cross(cur), bob)
+	g := PlayerOf(cross(cur), guest)
+
+	uassert.Equal(t, DefaultElo, Elo(a, 0))
+	ApplyElo(cross(cur), 0, []uint64{a, b}, []int64{16, -16})
+	uassert.Equal(t, int64(1016), Elo(a, 0))
+	uassert.Equal(t, int64(984), Elo(b, 0))
+	uassert.Equal(t, DefaultElo, Elo(a, 1), "other formats are untouched")
+
+	ApplyElo(cross(cur), 1, []uint64{a}, []int64{-5})
+	uassert.Equal(t, int64(995), Elo(a, 1))
+
+	uassert.AbortsWithMessage(t, cur, "players: only ranked players have a rating", func() {
+		ApplyElo(cross(cur), 0, []uint64{g}, []int64{10})
+	})
+	uassert.AbortsWithMessage(t, cur, "players: one delta per player", func() {
+		ApplyElo(cross(cur), 0, []uint64{a, b}, []int64{1})
+	})
+	uassert.AbortsWithMessage(t, cur, "players: unknown format", func() {
+		ApplyElo(cross(cur), MaxFormats, []uint64{a}, []int64{1})
+	})
+
+	testing.SetRealm(testing.NewUserRealm(alice))
+	uassert.AbortsWithMessage(t, cur, "players: only the authorized game realm can do this", func() {
+		ApplyElo(cross(cur), 0, []uint64{a}, []int64{500})
+	})
+}
+
+func TestNames(cur realm, t *testing.T) {
+	reset()
+
+	uassert.Equal(t, "", ValidateName("alice_42"))
+	uassert.NotEqual(t, "", ValidateName("al"), "too short")
+	uassert.NotEqual(t, "", ValidateName("a_name_far_too_long"), "too long")
+	uassert.NotEqual(t, "", ValidateName("Alice"), "uppercase")
+	uassert.NotEqual(t, "", ValidateName("ali ce"), "space")
+	uassert.NotEqual(t, "", ValidateName("al[i](x)"), "markdown")
+
+	testing.SetRealm(testing.NewUserRealm(alice))
+	SetName(cross(cur), "alice")
+	id, ok := NameOwner("alice")
+	uassert.True(t, ok)
+	info, _ := Player(id)
+	uassert.Equal(t, "alice", info.Name)
+
+	uassert.AbortsWithMessage(t, cur, "players: a name only uses a-z, 0-9 and _", func() {
+		SetName(cross(cur), "Alice!")
+	})
+
+	testing.SetRealm(testing.NewUserRealm(bob))
+	uassert.AbortsWithMessage(t, cur, "players: this name is taken", func() {
+		SetName(cross(cur), "alice")
+	})
+
+	// Renaming releases the old name.
+	testing.SetRealm(testing.NewUserRealm(alice))
+	SetName(cross(cur), "queen")
+	_, taken := NameOwner("alice")
+	uassert.False(t, taken)
+	testing.SetRealm(testing.NewUserRealm(bob))
+	SetName(cross(cur), "alice")
+
+	// The admin can reset an offensive name.
+	testing.SetRealm(testing.NewUserRealm(adminAddr))
+	ResetName(cross(cur), id)
+	info, _ = Player(id)
+	uassert.Equal(t, "", info.Name)
+	_, taken = NameOwner("queen")
+	uassert.False(t, taken)
+}
+
+func TestDelegatedKey(cur realm, t *testing.T) {
+	reset()
+
+	pkgAddr := chain.PackageAddress("gno.land/r/nym-clickerwars042/players")
+	gas := chain.Coins{{Denom: "ugnot", Amount: 2_000_000}}
+	testing.IssueCoins(pkgAddr, gas)
+
+	testing.SetRealm(testing.NewUserRealm(alice))
+	testing.SetOriginSend(gas)
+	AuthorizeKey(cross(cur), aliceKey)
+	testing.SetOriginSend(nil)
+
+	aliceID, ok := PlayerIDOf(alice)
+	uassert.True(t, ok, "the wallet got a player")
+	uassert.True(t, IsPendingKey(aliceKey, aliceID))
+	_, owned := PlayerIDOf(aliceKey)
+	uassert.False(t, owned, "the key joins only after AcceptKey")
+
+	bk := banker.NewReadonlyBanker()
+	uassert.Equal(t, int64(2_000_000), bk.GetCoins(aliceKey).AmountOf("ugnot"), "gas forwarded to the key")
+
+	// Another wallet authorizing the same key cannot capture it: the key
+	// names the player it accepts.
+	testing.SetRealm(testing.NewUserRealm(bob))
+	AuthorizeKey(cross(cur), aliceKey)
+	testing.SetRealm(testing.NewUserRealm(aliceKey))
+	AcceptKey(cross(cur), aliceID)
+	got, _ := PlayerIDOf(aliceKey)
+	uassert.Equal(t, aliceID, got)
+	uassert.False(t, IsPendingKey(aliceKey, aliceID))
+
+	uassert.AbortsWithMessage(t, cur, "players: no pending authorization for this key", func() {
+		AcceptKey(cross(cur), aliceID)
+	})
+
+	// The key plays for alice's player, which stays ranked.
+	uassert.True(t, IsRanked(aliceID))
+
+	// A key cannot revoke itself; the wallet can revoke it.
+	uassert.AbortsWithMessage(t, cur, "players: an address cannot revoke itself", func() {
+		RevokeKey(cross(cur), aliceKey)
+	})
+	testing.SetRealm(testing.NewUserRealm(alice))
+	RevokeKey(cross(cur), aliceKey)
+	_, owned = PlayerIDOf(aliceKey)
+	uassert.False(t, owned)
+
+	// A guest cannot authorize keys.
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
+	MarkGuest(cross(cur), guest)
+	testing.SetRealm(testing.NewUserRealm(guest))
+	uassert.AbortsWithMessage(t, cur, "players: only a wallet can authorize a game key", func() {
+		AuthorizeKey(cross(cur), stranger)
+	})
+
+	// A key already owned by a player cannot be authorized.
+	testing.SetRealm(testing.NewUserRealm(alice))
+	uassert.AbortsWithMessage(t, cur, "players: this key already belongs to a player", func() {
+		AuthorizeKey(cross(cur), alice)
+	})
+
+	// Only a direct wallet call is accepted, so a script cannot fake the
+	// coins it forwards.
+	testing.SetRealm(testing.NewCodeRealm("gno.land/r/evil/wrapper"))
+	uassert.AbortsWithMessage(t, cur, "players: AuthorizeKey must be called directly by a wallet", func() {
+		AuthorizeKey(cross(cur), stranger)
+	})
+}
+
+func TestEmailBinding(cur realm, t *testing.T) {
+	reset()
+
+	laptop := testutils.TestAddress("laptop")
+	phone := testutils.TestAddress("phone")
+
+	testing.SetRealm(testing.NewUserRealm(stranger))
+	uassert.AbortsWithMessage(t, cur, "players: only the server can do this", func() {
+		BindAddress(cross(cur), 0, laptop)
+	})
+
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
+	MarkGuest(cross(cur), laptop)
+	MarkGuest(cross(cur), phone)
+	id := BindAddress(cross(cur), 0, laptop)
+	uassert.Equal(t, uint64(1), id, "a new verified player")
+	uassert.Equal(t, id, BindAddress(cross(cur), id, phone), "a second device")
+
+	info, _ := Player(id)
+	uassert.True(t, info.Verified)
+	uassert.Equal(t, 2, len(info.Addresses))
+
+	uassert.AbortsWithMessage(t, cur, "players: address already belongs to a player", func() {
+		BindAddress(cross(cur), 0, phone)
+	})
+
+	UnbindAddress(cross(cur), id, laptop)
+	_, owned := PlayerIDOf(laptop)
+	uassert.False(t, owned)
+	uassert.AbortsWithMessage(t, cur, "players: address does not belong to this player", func() {
+		UnbindAddress(cross(cur), id, laptop)
+	})
+}
+
+func TestMaxAddresses(cur realm, t *testing.T) {
+	reset()
+
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
+	id := BindAddress(cross(cur), 0, testutils.TestAddress("device0"))
+	for i := 1; i < MaxAddresses; i++ {
+		BindAddress(cross(cur), id, testutils.TestAddress("device"+string(rune('a'+i))))
+	}
+	uassert.AbortsWithMessage(t, cur, "players: too many addresses for one player", func() {
+		BindAddress(cross(cur), id, testutils.TestAddress("onemore"))
+	})
+}
+
+func TestReturnedInfoIsACopy(cur realm, t *testing.T) {
+	reset()
+
+	testing.SetRealm(testing.NewCodeRealm(testGameRealm))
+	id := PlayerOf(cross(cur), alice)
+	info, _ := Player(id)
+	info.Addresses[0] = bob
+	again, _ := Player(id)
+	uassert.Equal(t, alice, again.Addresses[0], "callers cannot change the registry")
+}
+
+func TestRender(cur realm, t *testing.T) {
+	reset()
+
+	uassert.True(t, strings.Contains(Render(""), "No player yet."))
+
+	testing.SetRealm(testing.NewUserRealm(alice))
+	SetName(cross(cur), "alice")
+	testing.SetRealm(testing.NewCodeRealm(testGameRealm))
+	PlayerOf(cross(cur), bob)
+	ApplyElo(cross(cur), 0, []uint64{1}, []int64{8})
+
+	home := Render("")
+	uassert.True(t, strings.Contains(home, "- Players: 2"))
+	uassert.True(t, strings.Contains(home, "[alice](:player/1)"))
+	uassert.True(t, strings.Contains(home, "[Player #2](:player/2)"))
+
+	page := Render("player/1")
+	uassert.True(t, strings.Contains(page, "# alice"))
+	uassert.True(t, strings.Contains(page, "Rating in format 0: 1008"))
+
+	uassert.True(t, strings.Contains(Render("player/42"), "Player not found"))
+	uassert.True(t, strings.Contains(Render("player/[x](y)"), "Player not found"))
+}

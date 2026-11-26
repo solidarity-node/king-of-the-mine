@@ -1,0 +1,14 @@
+{
+  "name": "clicker-wars",
+  "private": true,
+  "description": "Clicker Wars, a competitive on-chain economy game on Gno.land",
+  "packageManager": "pnpm@10.29.3",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test:gno": "cd gno && gno test ./...",
+    "lint:gno": "cd gno && gno lint ./... && gno fmt -diff ./...",
+    "fmt:gno": "cd gno && gno fmt -w ./..."
+  }
+}
