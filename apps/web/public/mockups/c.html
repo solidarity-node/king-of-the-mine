@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicker Wars · Option C</title>
+<link rel="stylesheet" href="./mockups.css">
+<style>
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: stretch; }
+  .lane-title { font-weight: 900; margin: 14px 0 8px; display: flex; align-items: center; gap: 8px; }
+  .bcard { width: 132px; padding: 10px; display: grid; justify-items: center; gap: 4px; text-align: center; border: var(--line); border-radius: 14px; box-shadow: var(--pop); background: var(--paper); }
+  .bcard img { width: 64px; height: 64px; }
+  .bcard .n { font-weight: 900; font-size: 1.1rem; }
+  .bcard .o { font-size: 0.82rem; color: var(--muted); font-weight: 700; }
+  .bcard.empty { opacity: 0.45; box-shadow: none; border-style: dashed; }
+  .them .bcard { background: var(--theirs); }
+  .me .bcard { background: var(--mine); }
+  .stash { width: 170px; }
+  .stash .big { font-size: 1.8rem; font-weight: 900; }
+  .lane { min-height: 96px; border: 3px dashed var(--ink); border-radius: 16px; padding: 10px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; background: #f6efe3; }
+  .lane .empty-lane { color: var(--muted); font-weight: 700; }
+  .acard { width: 210px; display: grid; grid-template-columns: 44px 1fr; gap: 2px 8px; align-items: center; padding: 8px 10px; border: var(--line); border-radius: 12px; box-shadow: var(--pop); }
+  .acard.atme { background: var(--berry); color: var(--paper); }
+  .acard.atthem { background: #c9f0dc; }
+  .acard img { grid-row: span 2; width: 44px; height: 44px; }
+  .bar { grid-column: 1 / -1; height: 8px; border: 2px solid var(--ink); border-radius: 999px; background: var(--paper); overflow: hidden; }
+  .bar > span { display: block; height: 100%; background: var(--ink); }
+  .hand { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .hand .tile { grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 12px 10px; }
+  .hand .tile img { grid-row: auto; width: 56px; height: 56px; }
+  .gemcard { cursor: pointer; position: relative; }
+  .gemcard:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+</style>
+</head>
+<body>
+<div class="page">
+  <div id="top"></div>
+  <div class="lane-title them"><img src="/art/goblin-raider.svg" width="32" height="32" alt=""> The Bot's table</div>
+  <div class="row them" id="theirs"></div>
+  <div class="lane-title"><img src="/art/raid.svg" width="28" height="28" alt=""> Battle lane · attacks on their way</div>
+  <div class="lane" id="lane"></div>
+  <div class="lane-title me"><img src="/art/gnome-tinkerer.svg" width="32" height="32" alt=""> Your table · click your gem card to mine</div>
+  <div class="row me" id="mine"></div>
+  <div class="lane-title">Your hand · play a card</div>
+  <div class="hand" id="hand"></div>
+  <div class="card" style="margin-top:14px"><b>What happened</b><div id="journal"></div></div>
+</div>
+<script type="module">
+import { createGame, topbar, tiles, tilesHTML, wireActions, journalHTML, floatText, art, fmt, sec, BUILDINGS } from "./mock.js";
+const g = createGame();
+topbar(document.getElementById("top"), g, "c");
+const $ = (id) => document.getElementById(id);
+
+function table(s) {
+  const t = g.now();
+  const mine = s === g.me;
+  const chips = [
+    s.b.strongbox ? `${Math.round(g.protection(s) * 100)} % safe` : "",
+    t < s.hideUntil ? `hidden ${sec(s.hideUntil - t)}` : "",
+    s.ferrets ? `${s.ferrets} ferret` : "",
+    s.effects.some((e) => e.kind === "rats") ? "rats eating!" : "",
+  ].filter(Boolean).map((c) => `<span class="chip">${c}</span>`).join(" ");
+  let out = `<div class="bcard stash ${mine ? "gemcard" : ""}" ${mine ? 'id="gemcard" aria-label="Mine one click" role="button"' : ""}>
+      <img src="${art("gem")}" alt="">
+      <span class="big">${fmt(s.gems)}</span>
+      <span class="o">${g.rate(s).toFixed(1)} gems/s${mine ? ` · ${g.clickGain(s).toFixed(1)} per click` : ""}</span>
+      <span>${chips}</span>
+    </div>`;
+  for (const k of ["prospector", "shaft", "forge", "strongbox"]) {
+    const n = s.b[k];
+    out += `<div class="bcard ${n ? "" : "empty"}"><img src="${art(BUILDINGS[k].art)}" alt=""><span class="n">${BUILDINGS[k].name} ×${n}</span><span class="o">${k === "strongbox" ? "protects gems" : `+${(BUILDINGS[k].gain * s.buildMult * s.totalMult).toFixed(2)}/s each`}</span></div>`;
+  }
+  return out;
+}
+
+function lane() {
+  const t = g.now();
+  if (!g.attacks.length) return `<span class="empty-lane">No attack on the way. Play a Rats or Raid card to start one.</span>`;
+  return g.attacks.map((a) => {
+    const p = Math.min(1, Math.max(0, (t - a.launched) / (a.arrive - a.launched)));
+    const atMe = a.to === "me";
+    return `<div class="acard ${atMe ? "atme" : "atthem"}"><img src="${art(a.kind)}" alt=""><b>${a.kind === "rats" ? "Rats" : "Raid"} → ${atMe ? "you" : "the Bot"}</b><span>lands in ${sec(a.arrive - t)}</span><div class="bar"><span style="width:${Math.round(p * 100)}%"></span></div></div>`;
+  }).join("");
+}
+
+let slow = 0;
+g.subscribe(() => {
+  $("lane").innerHTML = lane();
+  if (slow++ % 3) return;
+  $("theirs").innerHTML = table(g.them);
+  $("mine").innerHTML = table(g.me);
+  $("hand").innerHTML = tilesHTML(tiles(g));
+  $("journal").innerHTML = journalHTML(g);
+});
+wireActions($("hand"), g);
+$("mine").addEventListener("pointerdown", (e) => {
+  const card = e.target.closest("#gemcard");
+  if (!card) return;
+  const why = g.click();
+  const r = card.getBoundingClientRect();
+  if (why) { card.classList.remove("shake"); void card.offsetWidth; card.classList.add("shake"); return; }
+  floatText(card, e.clientX - r.left, e.clientY - r.top, `+${g.clickGain(g.me).toFixed(1)}`);
+});
+g.on("float", (key, text, cls) => {
+  const host = $(key === "me" ? "mine" : "theirs");
+  host.style.position = "relative";
+  floatText(host, 90, 40, text, cls);
+});
+</script>
+</body>
+</html>

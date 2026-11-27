@@ -35,19 +35,25 @@ func Travel(k AttackKind, race Race, l Length) int64 {
 }
 
 // RatsDiversion is the production, in MG per second, that a wave of Rats
-// diverts from a target producing targetRate when it arrives: 20 %, frozen
-// for the whole duration of the Rats.
-func RatsDiversion(targetRate int64) int64 {
+// diverts from a target producing targetRate when it arrives: 20 %, or what
+// the attacker's Rat Tamer sets (30 to 38 %), frozen for the whole duration
+// of the Rats.
+func RatsDiversion(targetRate int64, attacker Heroes) int64 {
 	if targetRate < 0 {
 		panic("rules: negative production rate")
 	}
-	return targetRate * ratsShareBP / BP
+	share := ratsShareBP
+	if s := HeroPassive(RatTamer, attacker[RatTamer]); s > 0 {
+		share = s
+	}
+	return targetRate * share / BP
 }
 
 // RaidLoot is what a Raid steals, in MG, from a target holding stock with
 // protectionBP of it protected: 25 % of the unprotected part, 50 % more for
-// Goblin Raiders, and never more than 3 times the raid's cost.
-func RaidLoot(stock, protectionBP int64, attacker Race, cost int64) int64 {
+// Goblin Raiders, 50 to 90 % more with the attacker's Pilferer, and never
+// more than 3 times the raid's cost.
+func RaidLoot(stock, protectionBP int64, attacker Race, heroes Heroes, cost int64) int64 {
 	if stock <= 0 || protectionBP >= BP {
 		return 0
 	}
@@ -57,6 +63,9 @@ func RaidLoot(stock, protectionBP int64, attacker Race, cost int64) int64 {
 	loot := applyBP(applyBP(stock, BP-protectionBP), raidShareBP)
 	if attacker == Goblin {
 		loot = applyBP(loot, goblinRaidLootBP)
+	}
+	if p := HeroPassive(Pilferer, heroes[Pilferer]); p > 0 {
+		loot = applyBP(loot, BP+p)
 	}
 	if limit := raidCapMultiple * cost; loot > limit {
 		loot = limit

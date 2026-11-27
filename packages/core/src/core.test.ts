@@ -61,6 +61,7 @@ describe("cleanError", () => {
       "clickerwars: the match is not running",
     );
     expect(cleanError("network down")).toBe("network down");
+    expect(cleanError("unknown error: /abci.StringError")).toMatch(/storage deposit/);
   });
 });
 
@@ -119,5 +120,52 @@ describe("guest key", () => {
     const key = loadOrCreateGuestKey(storage);
     expect(key).toMatch(/^[0-9a-f]{64}$/);
     expect(loadOrCreateGuestKey(storage)).toBe(key);
+  });
+});
+
+describe("art", async () => {
+  const { artSvg, artDataUrl, raceArt, buildingArt } = await import("./art.ts");
+  it("has every race and building", () => {
+    for (const name of [...Object.values(raceArt), ...Object.values(buildingArt)]) {
+      expect(artSvg[name]).toMatch(/^<svg /);
+    }
+  });
+  it("makes data URLs", () => {
+    expect(artDataUrl("gem")).toMatch(/^data:image\/svg\+xml;charset=utf-8,%3Csvg/);
+  });
+});
+
+describe("ClickBatcher", async () => {
+  const { ClickBatcher } = await import("./clicks.ts");
+  it("holds the rate limit of 3 clicks per second", () => {
+    let t = 0;
+    const b = new ClickBatcher(async (n) => n, 3, () => t);
+    expect([b.click(), b.click(), b.click(), b.click()]).toEqual([true, true, true, false]);
+    t = 999;
+    expect(b.click()).toBe(false);
+    t = 1_000;
+    expect(b.click()).toBe(true);
+    expect(b.counts.pending).toBe(4);
+  });
+  it("sends a batch and keeps it unseen until a later read", async () => {
+    let t = 0;
+    const sent: number[] = [];
+    const b = new ClickBatcher(async (n) => {
+      sent.push(n);
+      return n - 1; // the chain credits one less
+    }, 3, () => t);
+    b.click();
+    b.click();
+    t = 10;
+    const p = b.flush();
+    expect(b.counts).toEqual({ pending: 0, inFlight: 2, credited: 0 });
+    expect(await p).toBe(1);
+    expect(sent).toEqual([2]);
+    expect(b.unseen).toBe(1);
+    b.viewRead(5); // a read that started before the confirmation
+    expect(b.unseen).toBe(1);
+    b.viewRead(11); // a read that started after it
+    expect(b.unseen).toBe(0);
+    expect(await b.flush()).toBe(0); // nothing pending
   });
 });

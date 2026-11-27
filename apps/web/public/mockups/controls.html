@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicker Wars · Click zone and actions</title>
+<link rel="stylesheet" href="./mockups.css">
+<style>
+  .intro { max-width: 860px; }
+  .phones { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 22px; margin-top: 16px; align-items: start; }
+  .option h2 { font-size: 1.1rem; margin: 0 0 4px; }
+  .option p { margin: 0 0 10px; font-size: 0.9rem; }
+  .phone { position: relative; width: 360px; height: 720px; margin: 0 auto; border: 4px solid var(--ink); border-radius: 34px; background: var(--cream); overflow: hidden; box-shadow: 0 6px 0 var(--ink); display: flex; flex-direction: column; user-select: none; -webkit-user-select: none; }
+  .screen { flex: 1; overflow-y: auto; overflow-x: hidden; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+  .screen > * { flex-shrink: 0; }
+  .gemcount { font-weight: 900; font-variant-numeric: tabular-nums; }
+  .float { position: absolute; pointer-events: none; font-weight: 900; font-size: 1.3rem; color: var(--gem-dark); text-shadow: 0 2px 0 var(--paper); animation: floatup 0.8s ease-out forwards; z-index: 5; }
+  @keyframes floatup { to { transform: translateY(-60px); opacity: 0; } }
+  .ready { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border: 2px solid var(--ink); border-radius: 999px; background: var(--mint); color: var(--paper); font-size: 0.72rem; font-weight: 900; }
+  .threatbar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: var(--line); border-radius: 14px; background: var(--berry); color: var(--paper); font-weight: 800; font-size: 0.9rem; animation: pulse 0.9s ease-in-out infinite alternate; }
+  .threatbar img { width: 30px; height: 30px; }
+  .threatbar .go { margin-left: auto; padding: 5px 10px; border: 2px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); font: inherit; font-weight: 900; cursor: pointer; }
+
+  /* Compact rows, shared by options 1, 2 and 4 */
+  .row { display: grid; grid-template-columns: 38px 1fr auto; gap: 8px; align-items: center; padding: 7px 8px; border: 2px solid var(--ink); border-radius: 12px; background: var(--paper); }
+  .row img { width: 38px; height: 38px; }
+  .row b { display: block; font-size: 0.92rem; }
+  .row small { display: block; color: var(--muted); font-weight: 700; font-size: 0.76rem; }
+  .row .buy { padding: 6px 9px; border: 2px solid var(--ink); border-radius: 10px; background: var(--mint); color: var(--paper); font: inherit; font-weight: 900; font-size: 0.82rem; box-shadow: 0 2px 0 var(--ink); cursor: pointer; white-space: nowrap; }
+  .row .buy.off { background: #e6dfd3; color: var(--muted); cursor: not-allowed; }
+  .row .buy:active:not(.off) { transform: translateY(2px); box-shadow: none; }
+  .row.best { background: #fff6d8; }
+  .row .tag { display: inline-block; margin-left: 4px; padding: 0 6px; border: 2px solid var(--ink); border-radius: 999px; background: var(--sun); font-size: 0.66rem; vertical-align: 1px; }
+  .rows { display: grid; gap: 6px; }
+  .section-title { margin: 6px 2px 0; font-size: 0.74rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 900; display: flex; align-items: center; gap: 6px; }
+
+  /* ---------- Option 1: giant crystal + dock ---------- */
+  .duel { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px; }
+  .duel .side { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border: 2px solid var(--ink); border-radius: 14px; }
+  .duel .side img { width: 34px; height: 34px; }
+  .duel .me { background: var(--mine); }
+  .duel .them { background: var(--theirs); flex-direction: row-reverse; text-align: right; }
+  .duel .vs { font-weight: 900; }
+  .duel small { display: block; color: var(--muted); font-weight: 800; font-size: 0.72rem; }
+  .crystal-zone { position: relative; flex: 1; display: grid; place-items: center; min-height: 330px; }
+  .crystal { position: relative; width: 230px; height: 230px; border-radius: 50%; border: none; background: radial-gradient(circle at 50% 55%, #e9dcff 0 45%, transparent 46%); cursor: pointer; touch-action: manipulation; }
+  .crystal::before { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 6px solid var(--sun); opacity: 0; animation: halo 1.4s ease-out infinite; }
+  .crystal img { position: absolute; inset: 15px; width: 200px; height: 200px; filter: drop-shadow(0 6px 0 var(--ink)); transition: transform 0.06s; }
+  .crystal:active img, .crystal.hit img { transform: scale(0.92) translateY(4px); }
+  .crystal-zone .stock { position: absolute; top: 4px; font-size: 2rem; font-weight: 900; }
+  .crystal-zone .hint { position: absolute; bottom: 8px; color: var(--muted); font-weight: 800; }
+  @keyframes halo { from { transform: scale(0.9); opacity: 0.9; } to { transform: scale(1.25); opacity: 0; } }
+  .heroes-row { display: flex; justify-content: center; gap: 10px; }
+  .hero-btn { position: relative; width: 54px; height: 54px; border-radius: 50%; border: 3px solid var(--ink); background: var(--paper); padding: 0; cursor: pointer; }
+  .hero-btn img { width: 42px; height: 42px; margin: 3px auto 0; }
+  .hero-btn.readyring { box-shadow: 0 0 0 4px var(--mint); }
+  .hero-btn.wait { box-shadow: 0 0 0 4px #c9c2cf; opacity: 0.8; }
+  .hero-btn .lv { position: absolute; right: -4px; bottom: -4px; width: 20px; height: 20px; border-radius: 50%; background: var(--gem-dark); color: #fff; font-size: 0.7rem; font-weight: 900; display: grid; place-items: center; border: 2px solid var(--ink); }
+  .dock { position: relative; z-index: 5; display: grid; grid-template-columns: repeat(4, 1fr); border-top: var(--line); background: var(--paper); }
+  .dock button { position: relative; display: grid; justify-items: center; gap: 2px; padding: 8px 2px 10px; border: 0; background: none; font: inherit; font-weight: 800; font-size: 0.78rem; cursor: pointer; }
+  .dock button img { width: 30px; height: 30px; }
+  .dock button.on { background: var(--sun); }
+  .dock .ready { position: absolute; top: 4px; right: 12px; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 62px; max-height: 62%; overflow-y: auto; padding: 12px 10px 14px; background: var(--paper); border-top: var(--line); border-radius: 22px 22px 0 0; box-shadow: 0 -6px 0 rgba(35, 26, 46, 0.12); transform: translateY(calc(100% + 80px)); transition: transform 0.2s; z-index: 4; }
+  .sheet.open { transform: none; }
+  .sheet .grab { width: 44px; height: 5px; border-radius: 3px; background: var(--stone); margin: 0 auto 8px; }
+
+  /* ---------- Option 2: rock wall + one list ---------- */
+  .wall { position: relative; height: 210px; border: var(--line); border-radius: 16px; overflow: hidden; background: #6e5b4a; cursor: pointer; touch-action: manipulation; }
+  .wall svg { display: block; width: 100%; height: 100%; }
+  .wall .label { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; color: var(--paper); font-weight: 900; font-size: 1.05rem; text-shadow: 0 2px 0 var(--ink); }
+  .wall .stockpill { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); padding: 3px 12px; border: 2px solid var(--ink); border-radius: 999px; background: var(--paper); font-weight: 900; }
+  .wall.hit svg { animation: wallshake 0.12s; }
+  @keyframes wallshake { 50% { transform: translate(2px, 1px); } }
+  .vein { animation: glow 1.2s ease-in-out infinite alternate; }
+  @keyframes glow { to { opacity: 0.55; } }
+  .crack { stroke: var(--ink); stroke-width: 3; fill: none; opacity: 0; }
+  .wall.hit .crack { opacity: 1; }
+  .mini-duel { display: flex; justify-content: space-between; font-weight: 800; font-size: 0.85rem; }
+
+  /* ---------- Option 3: thumb button + carousel ---------- */
+  .mini-field { height: 150px; border: var(--line); border-radius: 16px; background: linear-gradient(#bfe3f2 0 40%, #7fcf9c 40% 52%, #e3d2b6 52%); position: relative; overflow: hidden; }
+  .mini-field .m { position: absolute; top: 18px; display: grid; justify-items: center; font-weight: 900; font-size: 0.85rem; }
+  .mini-field .m img { width: 48px; height: 48px; }
+  .mini-field .tunnel { position: absolute; left: 30%; right: 30%; top: 96px; height: 26px; border: 3px solid var(--ink); border-radius: 10px; background: #3a2f45; }
+  .mini-field .atk { position: absolute; top: 88px; left: 55%; width: 40px; height: 40px; }
+  .mini-field .cd { position: absolute; top: 128px; left: 50%; transform: translateX(-50%); background: var(--berry); color: #fff; border: 2px solid var(--ink); border-radius: 999px; padding: 0 8px; font-weight: 900; font-size: 0.8rem; }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+  .chips button { flex: none; padding: 5px 12px; border: 2px solid var(--ink); border-radius: 999px; background: var(--paper); font: inherit; font-weight: 800; font-size: 0.85rem; cursor: pointer; }
+  .chips button.on { background: var(--sun); }
+  .carousel { display: grid; grid-auto-flow: column; grid-auto-columns: 46%; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px 2px 8px; }
+  .ccard { scroll-snap-align: start; display: grid; justify-items: center; gap: 4px; padding: 10px 8px; border: var(--line); border-radius: 16px; background: var(--paper); box-shadow: var(--pop); text-align: center; font: inherit; cursor: pointer; }
+  .ccard img { width: 56px; height: 56px; }
+  .ccard b { font-size: 0.92rem; }
+  .ccard small { color: var(--muted); font-weight: 700; font-size: 0.76rem; line-height: 1.2; }
+  .ccard .p { margin-top: 2px; padding: 3px 10px; border: 2px solid var(--ink); border-radius: 999px; background: var(--mint); color: #fff; font-weight: 900; font-size: 0.8rem; }
+  .ccard.off { opacity: 0.6; cursor: not-allowed; }
+  .ccard.off .p { background: #e6dfd3; color: var(--muted); }
+  .thumbbar { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; padding: 10px; border-top: var(--line); background: var(--paper); }
+  .minebtn { position: relative; height: 70px; border: var(--line); border-radius: 22px; background: var(--gem); color: var(--paper); font: inherit; font-weight: 900; font-size: 1.35rem; box-shadow: 0 6px 0 var(--ink); cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; touch-action: manipulation; }
+  .minebtn img { width: 40px; height: 40px; }
+  .minebtn:active, .minebtn.hit { transform: translateY(5px); box-shadow: 0 1px 0 var(--ink); }
+  .minebtn small { display: block; font-size: 0.75rem; opacity: 0.9; }
+  .quick { display: flex; gap: 6px; }
+  .quick .hero-btn { width: 46px; height: 46px; }
+  .quick .hero-btn img { width: 36px; height: 36px; }
+
+  /* ---------- Option 4: minecart + accordion ---------- */
+  .cart-zone { position: relative; display: grid; justify-items: center; padding: 8px 0 0; }
+  .cart { position: relative; width: 250px; height: 190px; cursor: pointer; touch-action: manipulation; border: 0; background: none; padding: 0; }
+  .cart svg { width: 100%; height: 100%; overflow: visible; }
+  .cart.hit svg { animation: cartbump 0.14s; }
+  @keyframes cartbump { 50% { transform: translateY(5px); } }
+  .cart-zone .stock { font-size: 1.7rem; font-weight: 900; }
+  .cart-zone .hint { color: var(--muted); font-weight: 800; font-size: 0.85rem; }
+  .acc { border: var(--line); border-radius: 14px; background: var(--paper); overflow: hidden; }
+  .acc > summary { list-style: none; display: flex; align-items: center; gap: 8px; padding: 9px 10px; font-weight: 900; cursor: pointer; }
+  .acc > summary::-webkit-details-marker { display: none; }
+  .acc > summary img { width: 28px; height: 28px; }
+  .acc > summary .chev { margin-left: auto; transition: transform 0.15s; }
+  .acc[open] > summary .chev { transform: rotate(90deg); }
+  .acc .rows { padding: 0 8px 8px; }
+  .acc + .acc { margin-top: 0; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="intro">
+    <h1>Clicker Wars · the click zone and the actions, 4 proposals</h1>
+    <p class="muted">Each phone is a small working mockup: tap the click zone, switch between the actions. The numbers are fake, the gems go up on their own. Each option pairs a click zone with a way to sort the actions; the pieces can be mixed.</p>
+  </div>
+
+  <div class="phones">
+    <!-- 1 -->
+    <section class="option">
+      <h2>1 · The giant crystal</h2>
+      <p class="muted">The crystal takes the middle of the screen, like a clicker game. The terrain becomes a short duel bar. Actions open from a dock at the bottom, like a mobile game.</p>
+      <div class="phone" id="o1">
+        <div class="screen" style="overflow:hidden">
+          <div class="duel">
+            <div class="side me"><img src="/art/gnome-tinkerer.svg" alt=""><span><span class="gemcount" data-stock>240</span> 💎<small>4.5 / s</small></span></div>
+            <span class="vs">VS</span>
+            <div class="side them"><img src="/art/goblin-raider.svg" alt=""><span>410 💎<small>7.3 / s</small></span></div>
+          </div>
+          <div class="threatbar"><img src="/art/raid.svg" alt="">Raid in 18 s · ≈ 60 at risk<button class="go">Hide</button></div>
+          <div class="crystal-zone">
+            <span class="stock"><span data-stock>240</span> 💎</span>
+            <button class="crystal" data-tap aria-label="Mine"><img src="/art/gem.svg" alt=""></button>
+            <span class="hint">Tap the crystal · +1 per tap</span>
+          </div>
+          <div class="heroes-row">
+            <button class="hero-btn readyring" title="Overtime ready"><img src="/art/hero-foreman.svg" alt=""><span class="lv">1</span></button>
+            <button class="hero-btn wait" title="Return to Sender in 0:42"><img src="/art/hero-sentinel.svg" alt=""><span class="lv">1</span></button>
+          </div>
+        </div>
+        <div class="sheet" id="o1sheet"><div class="grab"></div><div id="o1list"></div></div>
+        <nav class="dock" id="o1dock"></nav>
+      </div>
+    </section>
+
+    <!-- 2 -->
+    <section class="option">
+      <h2>2 · The rock wall and one list</h2>
+      <p class="muted">You tap the rock face of your mine: it cracks and gems fly out. No tabs: one short list, with what to do now on top, then each family. Every row has its price button on the right.</p>
+      <div class="phone" id="o2">
+        <div class="screen">
+          <div class="mini-duel"><span>You · <span data-stock>240</span> 💎 · 4.5 / s</span><span>Bot · 410 💎 · 7.3 / s</span></div>
+          <div class="wall" data-tap>
+            <svg viewBox="0 0 340 210" preserveAspectRatio="none">
+              <rect width="340" height="210" fill="#7d6754"/>
+              <path d="M0 40 L60 30 L120 55 L200 35 L270 60 L340 45" stroke="#5e4a3a" stroke-width="4" fill="none"/>
+              <path d="M0 120 L80 105 L150 135 L230 110 L340 130" stroke="#5e4a3a" stroke-width="4" fill="none"/>
+              <path class="vein" d="M40 170 C 90 120, 130 140, 170 95 S 250 60, 300 80" stroke="#c3a3f2" stroke-width="16" fill="none" stroke-linecap="round"/>
+              <path class="vein" d="M40 170 C 90 120, 130 140, 170 95 S 250 60, 300 80" stroke="#8f5bd6" stroke-width="7" fill="none" stroke-linecap="round"/>
+              <g><polygon points="160,80 178,95 166,118 148,104" fill="#8f5bd6" stroke="#231a2e" stroke-width="3"/><polygon points="230,62 246,74 236,92 220,80" fill="#c3a3f2" stroke="#231a2e" stroke-width="3"/><polygon points="96,128 110,140 100,156 86,144" fill="#8f5bd6" stroke="#231a2e" stroke-width="3"/></g>
+              <path class="crack" d="M170 95 l-12 -18 l6 -10 M170 95 l16 -6 l8 10 M170 95 l-4 18 l-12 6"/>
+            </svg>
+            <span class="stockpill"><span data-stock>240</span> 💎</span>
+            <span class="label">⛏ Tap the rock to mine</span>
+          </div>
+          <div id="o2list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3 -->
+    <section class="option">
+      <h2>3 · The thumb button</h2>
+      <p class="muted">A big MINE button stays at the bottom, under the thumb, next to your heroes' actives. Above, the terrain stays small, and the cards scroll sideways, filtered by family.</p>
+      <div class="phone" id="o3">
+        <div class="screen">
+          <div class="mini-field">
+            <div class="m" style="left:14px"><img src="/art/gnome-tinkerer.svg" alt=""><span><span data-stock>240</span> 💎</span></div>
+            <div class="m" style="right:14px"><img src="/art/goblin-raider.svg" alt=""><span>410 💎</span></div>
+            <div class="tunnel"></div>
+            <img class="atk" src="/art/raid.svg" alt="" style="transform:scaleX(-1)">
+            <span class="cd">Raid 18 s</span>
+          </div>
+          <div class="threatbar"><img src="/art/hide.svg" alt="">Raid in 18 s<button class="go">Hide</button></div>
+          <div class="chips" id="o3chips"></div>
+          <div class="carousel" id="o3cards"></div>
+        </div>
+        <div class="thumbbar">
+          <button class="minebtn" data-tap><img src="/art/gem.svg" alt=""><span>MINE<small>+1 per tap</small></span></button>
+          <div class="quick">
+            <button class="hero-btn readyring" title="Overtime ready"><img src="/art/hero-foreman.svg" alt=""><span class="lv">1</span></button>
+            <button class="hero-btn wait" title="Return to Sender in 0:42"><img src="/art/hero-sentinel.svg" alt=""><span class="lv">1</span></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 -->
+    <section class="option">
+      <h2>4 · The minecart and drawers</h2>
+      <p class="muted">You fill a minecart: each tap drops a gem in it, and the cart looks fuller as your stock grows. The actions sit in drawers you open and close, several at once if you like.</p>
+      <div class="phone" id="o4">
+        <div class="screen">
+          <div class="mini-duel"><span>You · 4.5 / s</span><span>Bot · 410 💎 · 7.3 / s</span></div>
+          <div class="threatbar"><img src="/art/raid.svg" alt="">Raid in 18 s · ≈ 60 at risk<button class="go">Hide</button></div>
+          <div class="cart-zone">
+            <span class="stock"><span data-stock>240</span> 💎</span>
+            <button class="cart" data-tap aria-label="Mine">
+              <svg viewBox="0 0 250 190">
+                <path d="M30 70 L220 70 L200 150 L50 150 Z" fill="#8a7d6d" stroke="#231a2e" stroke-width="5" stroke-linejoin="round"/>
+                <g id="o4gems"></g>
+                <path d="M30 70 L220 70" stroke="#5c4129" stroke-width="10" stroke-linecap="round"/>
+                <rect x="60" y="95" width="130" height="10" rx="5" fill="#6f655c"/>
+                <circle cx="80" cy="160" r="20" fill="#6f655c" stroke="#231a2e" stroke-width="5"/><circle cx="80" cy="160" r="6" fill="#231a2e"/>
+                <circle cx="170" cy="160" r="20" fill="#6f655c" stroke="#231a2e" stroke-width="5"/><circle cx="170" cy="160" r="6" fill="#231a2e"/>
+                <path d="M0 184 H250" stroke="#5c4129" stroke-width="6"/>
+              </svg>
+            </button>
+            <span class="hint">Tap the cart · +1 per tap</span>
+          </div>
+          <div id="o4list"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+// Fake data, the same for every option.
+const items = {
+  build: [
+    { art: "prospector", name: "Prospector", what: "+1.25 / s · back in 48 s", note: "10 more → ×2", price: 60, best: true },
+    { art: "mine-shaft", name: "Mine Shaft", what: "+6.25 / s · back in 64 s", price: 400 },
+    { art: "crystal-forge", name: "Crystal Forge", what: "+37.5 / s · back in 80 s", price: 3000 },
+    { art: "strongbox", name: "Strongbox", what: "Safe from raids 0 → 30 %", price: 100 },
+  ],
+  heroes: [
+    { art: "hero-foreman", name: "Foreman · Overtime", what: "Buildings ×2 for 15 s", price: 0, label: "Use" },
+    { art: "hero-sentinel", name: "Sentinel · Lv 1", what: "Return to Sender in 0:42", price: 600, label: "Level up" },
+    { art: "hero-engineer", name: "Engineer", what: "Buildings −10 % · Automaton", price: 2400, label: "Hire" },
+    { art: "hero-rat-tamer", name: "Rat Tamer", what: "Rats 30 % · Pack", price: 2400, label: "Hire" },
+  ],
+  attack: [
+    { art: "rats", name: "Send rats", what: "They lose 1.5 / s · you get ≈ 65", price: 69 },
+    { art: "raid", name: "Raid", what: "Steal ≈ 120 gems", price: 97 },
+  ],
+  click: [
+    { art: "gem", name: "Better pickaxe", what: "Per tap: 1 → 2 gems", price: 50 },
+    { art: "sprite-swarm", name: "Miner's instinct", what: "Per tap: 1 → 1.5 gems", price: 300 },
+  ],
+};
+const families = [
+  { key: "build", label: "Build", art: "prospector" },
+  { key: "heroes", label: "Heroes", art: "hero-foreman" },
+  { key: "attack", label: "Attack", art: "raid" },
+  { key: "click", label: "Click", art: "gem" },
+];
+
+let stock = 240;
+const fmt = (n) => Math.floor(n).toLocaleString("en");
+function refresh() {
+  document.querySelectorAll("[data-stock]").forEach((el) => (el.textContent = fmt(stock)));
+  document.querySelectorAll(".buy[data-price], .ccard[data-price]").forEach((el) => {
+    el.classList.toggle("off", Number(el.dataset.price) > stock);
+  });
+  fillCart();
+}
+setInterval(() => { stock += 0.45; refresh(); }, 100);
+
+function rowHTML(x) {
+  const label = x.label ?? "Buy";
+  const price = x.price ? `${label} · ${fmt(x.price)}` : label;
+  return `<div class="row ${x.best ? "best" : ""}"><img src="/art/${x.art}.svg" alt=""><span><b>${x.name}${x.best ? '<span class="tag">Best</span>' : ""}</b><small>${x.what}${x.note ? " · " + x.note : ""}</small></span><button class="buy" data-price="${x.price}">${price}</button></div>`;
+}
+const ready = (key) => items[key].filter((x) => x.price <= stock).length;
+
+// Taps: +1 and a floating number.
+document.querySelectorAll("[data-tap]").forEach((zone) => {
+  zone.addEventListener("pointerdown", (e) => {
+    stock += 1;
+    refresh();
+    const phone = zone.closest(".phone");
+    const r = phone.getBoundingClientRect();
+    const f = document.createElement("span");
+    f.className = "float";
+    f.textContent = "+1";
+    f.style.left = `${e.clientX - r.left - 10}px`;
+    f.style.top = `${e.clientY - r.top - 20}px`;
+    phone.appendChild(f);
+    setTimeout(() => f.remove(), 800);
+    zone.classList.remove("hit");
+    void zone.offsetWidth;
+    zone.classList.add("hit");
+    if (zone.closest("#o4")) dropGem();
+  });
+});
+
+// 1: dock and sheet
+const dock = document.getElementById("o1dock");
+const sheet = document.getElementById("o1sheet");
+let openKey = null;
+function drawDock() {
+  dock.innerHTML = families.map((f) => `<button data-key="${f.key}" class="${openKey === f.key ? "on" : ""}"><img src="/art/${f.art}.svg" alt="">${f.label}${ready(f.key) ? `<span class="ready">${ready(f.key)}</span>` : ""}</button>`).join("");
+}
+dock.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  openKey = openKey === b.dataset.key ? null : b.dataset.key;
+  document.getElementById("o1list").innerHTML = openKey ? `<div class="rows">${items[openKey].map(rowHTML).join("")}</div>` : "";
+  sheet.classList.toggle("open", !!openKey);
+  drawDock();
+  refresh();
+});
+drawDock();
+setInterval(drawDock, 1000);
+
+// 2: one list, what to do now on top
+document.getElementById("o2list").innerHTML =
+  `<div class="section-title">Do it now</div><div class="rows">${[items.build[0], items.heroes[0], items.attack[0]].map(rowHTML).join("")}</div>` +
+  families.map((f) => `<div class="section-title"><img src="/art/${f.art}.svg" alt="" width="18" height="18">${f.label}</div><div class="rows">${items[f.key].map(rowHTML).join("")}</div>`).join("");
+
+// 3: chips and carousel
+let chip = "all";
+function drawO3() {
+  document.getElementById("o3chips").innerHTML = [{ key: "all", label: "All" }, ...families].map((f) => `<button data-key="${f.key}" class="${chip === f.key ? "on" : ""}">${f.label}</button>`).join("");
+  const list = chip === "all" ? [items.build[0], items.heroes[0], items.attack[1], items.click[0], items.build[1], items.attack[0]] : items[chip];
+  document.getElementById("o3cards").innerHTML = list.map((x) => `<button class="ccard" data-price="${x.price}"><img src="/art/${x.art}.svg" alt=""><b>${x.name}</b><small>${x.what}</small><span class="p">${x.label ?? "Buy"}${x.price ? " · " + fmt(x.price) : ""}</span></button>`).join("");
+  refresh();
+}
+document.getElementById("o3chips").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (b) { chip = b.dataset.key; drawO3(); }
+});
+drawO3();
+
+// 4: drawers
+document.getElementById("o4list").innerHTML = families.map((f, i) =>
+  `<details class="acc" ${i === 0 ? "open" : ""}><summary><img src="/art/${f.art}.svg" alt="">${f.label}<span class="ready" data-ready="${f.key}"></span><span class="chev">›</span></summary><div class="rows">${items[f.key].map(rowHTML).join("")}</div></details>`).join('<div style="height:8px"></div>');
+setInterval(() => document.querySelectorAll("[data-ready]").forEach((el) => { const n = ready(el.dataset.ready); el.textContent = n; el.style.display = n ? "" : "none"; }), 500);
+
+// 4: the cart fills with the stock
+function fillCart() {
+  const cartGems = document.getElementById("o4gems");
+  const n = Math.min(16, Math.ceil(stock / 60));
+  if (cartGems.childElementCount === n) return;
+  let html = "";
+  for (let i = 0; i < n; i++) {
+    // A heap on the rim: 6 gems at the bottom, then 5, 3, 2.
+    const rows = [6, 5, 3, 2];
+    let row = 0, k = i;
+    while (row < rows.length - 1 && k >= rows[row]) { k -= rows[row]; row++; }
+    const x = 125 - rows[row] * 14 + k * 28;
+    const y = 50 - row * 17;
+    html += `<image href="/art/gem.svg" x="${x}" y="${y}" width="30" height="30"/>`;
+  }
+  cartGems.innerHTML = html;
+}
+function dropGem() {
+  const g = document.createElementNS("http://www.w3.org/2000/svg", "image");
+  g.setAttribute("href", "/art/gem.svg");
+  g.setAttribute("width", "26");
+  g.setAttribute("height", "26");
+  g.setAttribute("x", String(70 + Math.random() * 110));
+  g.setAttribute("y", "-30");
+  g.style.transition = "transform 0.35s ease-in, opacity 0.35s";
+  document.getElementById("o4gems").parentNode.appendChild(g);
+  requestAnimationFrame(() => { g.style.transform = "translateY(80px)"; });
+  setTimeout(() => g.remove(), 380);
+}
+refresh();
+</script>
+</body>
+</html>

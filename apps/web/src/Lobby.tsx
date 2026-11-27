@@ -36,6 +36,14 @@ export function Lobby({ session, onOpen }: { session: Session; onOpen: (id: numb
 
   return (
     <div className="lobby">
+      <section className="card intro">
+        <h2>Dig gems. Raid rivals. Hoard the most.</h2>
+        <ol>
+          <li>Click your gem to mine, and buy buildings that mine for you every second.</li>
+          <li>Send rats and raids at your opponent; hide or buy a ferret when they attack you.</li>
+          <li>When time runs out, the player holding the most gems wins.</li>
+        </ol>
+      </section>
       <section className="card">
         <h2>New match</h2>
         <div className="row">

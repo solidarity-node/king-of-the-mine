@@ -38,15 +38,7 @@ const (
 	gnomeAttackCostBP    int64 = 12500 // attacks cost 25 % more
 	goblinRateBP         int64 = 8500  // total production −15 %
 	dwarfStrongboxBP     int64 = 12000 // Strongboxes protect 20 % more
-	dwarfRushBP          int64 = 7000  // Rush gain −30 %
-	spriteRushBP         int64 = 12500 // Rush gain +25 %
 	spriteBuildingCostBP int64 = 12000 // buildings cost 20 % more
-)
-
-// Rush.
-const (
-	rushFlat    int64 = 15 * MG // flat gain
-	rushSeconds int64 = 3       // plus this many seconds of production
 )
 
 // Strongboxes: the first protects 30 % of the stock, each next one adds half of

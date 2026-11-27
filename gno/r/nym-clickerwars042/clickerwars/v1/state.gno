@@ -56,8 +56,7 @@ func (s Status) String() string {
 
 // Actions with a cooldown.
 const (
-	actionRush = iota
-	actionRats
+	actionRats = iota
 	actionRaid
 	actionHide
 	numActions
@@ -76,15 +75,16 @@ type event struct {
 	cost     int64
 	launched int64
 	arrive   int64
+	wallwalk bool // a raid that ignores Strongboxes (the Pilferer's active)
 }
 
 // logEntry records what happened, for the journal.
 type logEntry struct {
 	at     int64
-	what   string // rats, rats_blocked, raid, raid_blocked, surrender
+	what   string // rats, rats_blocked, raid, raid_blocked, returned, hunt, surrender
 	from   int
 	to     int
-	amount int64 // MG per second for rats, MG for a raid
+	amount int64 // MG per second for rats and a hunt, MG for a raid
 }
 
 type seat struct {
@@ -94,7 +94,7 @@ type seat struct {
 	raceHash  string // hex sha256 of "race|salt|joinAddr"
 	race      rules.Race
 	revealed  bool
-	defaulted bool // did not reveal in time: plays Gnome without power
+	defaulted bool // did not reveal in time: plays Gnome
 
 	stock      int64 // MG, at lastUpdate
 	lastUpdate int64 // 0 until the first update after the start
@@ -102,13 +102,22 @@ type seat struct {
 	buildings  [rules.NumBuildings]int
 	effects    []rules.Effect
 	cooldowns  [numActions]int64 // time each action is available again
-	powerUsed  bool
 
 	ferrets         int   // consumable defenses against Rats
 	hideUntil       int64 // stock fully protected from raids, and no spending, until then
 	raidShieldUntil int64 // immune to raids until then, after suffering one
 	inFlight        int   // attacks launched and not arrived yet
 	surrendered     bool
+
+	upgrades    [rules.NumUpgrades]int // click upgrade levels
+	clickTokens int64                  // clicks banked at clickAt
+	clickAt     int64                  // last time the click bank was updated
+
+	heroes      rules.Heroes           // level of each hero, 0 if not hired
+	heroRank    [rules.NumHeroes]int   // hiring order, 1 to 3: it prices the levels
+	heroReadyAt [rules.NumHeroes]int64 // time each hero's active is ready again
+	heroUntil   [rules.NumHeroes]int64 // end of a running active: Overtime, Automaton, Return to Sender
+	wallwalk    bool                   // the Pilferer's active is armed for the next raid
 }
 
 type summaryPlayer struct {

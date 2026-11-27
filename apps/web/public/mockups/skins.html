@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicker Wars · Three looks for the match screen</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #231a2e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #e9e2d6; font-family: "Fredoka", ui-rounded, system-ui, sans-serif; color: var(--ink); }
+  .page { max-width: 1240px; margin: 0 auto; padding: 18px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  .muted { color: #6b6273; }
+  .phones { display: grid; grid-template-columns: repeat(auto-fill, minmax(370px, 1fr)); gap: 24px; margin-top: 16px; align-items: start; }
+  .option h2 { margin: 0 0 4px; font-size: 1.15rem; }
+  .option p { margin: 0 0 10px; font-size: 0.92rem; }
+
+  .phone { position: relative; width: 370px; height: 760px; margin: 0 auto; border: 5px solid var(--ink); border-radius: 38px; overflow: hidden; box-shadow: 0 8px 0 var(--ink); user-select: none; -webkit-user-select: none; }
+  .scene { position: absolute; inset: 0; }
+  .ui { position: absolute; inset: 0; display: flex; flex-direction: column; padding: 12px 12px 0; gap: 10px; }
+  .num { font-family: "Lilita One", "Fredoka", sans-serif; letter-spacing: 0.02em; }
+
+  /* Shared pieces, coloured by each look */
+  .duel { display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; align-items: center; }
+  .side { display: flex; align-items: center; gap: 7px; padding: 6px 9px; border-radius: 16px; }
+  .side img { width: 38px; height: 38px; }
+  .side.them { flex-direction: row-reverse; text-align: right; }
+  .side b { display: block; font-size: 1.05rem; line-height: 1; }
+  .side small { font-weight: 600; font-size: 0.75rem; }
+  .vs { font-family: "Lilita One", sans-serif; font-size: 1.2rem; }
+  .alert { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 16px; font-weight: 700; font-size: 0.9rem; animation: throb 0.9s ease-in-out infinite alternate; }
+  .alert img { width: 30px; height: 30px; }
+  .alert small { display: block; font-weight: 600; opacity: 0.85; font-size: 0.76rem; }
+  .alert button { margin-left: auto; font: inherit; font-weight: 700; border-radius: 12px; padding: 6px 12px; cursor: pointer; }
+  @keyframes throb { to { transform: scale(1.02); } }
+  .stage { position: relative; flex: 1; display: grid; place-items: center; }
+  .stock { position: absolute; top: 2px; left: 0; right: 0; text-align: center; font-size: 2.5rem; }
+  .crystal { position: relative; width: 250px; height: 250px; border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .crystal svg { width: 100%; height: 100%; overflow: visible; transition: transform 0.07s; }
+  .crystal.hit svg { transform: scale(0.93) translateY(6px); }
+  .tap { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font-weight: 700; font-size: 0.95rem; }
+  .heroes { display: flex; justify-content: center; gap: 16px; padding-bottom: 6px; }
+  .hero { display: grid; justify-items: center; gap: 1px; border: 0; background: none; padding: 0; font: inherit; cursor: pointer; }
+  .hero .ring { position: relative; width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; }
+  .hero .ring img { width: 50px; height: 50px; border-radius: 50%; }
+  .hero .lv { position: absolute; right: -2px; bottom: -2px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-family: "Lilita One", sans-serif; font-size: 0.8rem; }
+  .hero b { font-size: 0.82rem; }
+  .hero small { font-size: 0.72rem; font-weight: 600; }
+  .dock { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 -12px; padding: 8px 8px calc(10px + env(safe-area-inset-bottom)); gap: 6px; }
+  .dock button { position: relative; display: grid; justify-items: center; gap: 2px; padding: 7px 2px 6px; border-radius: 16px; font: inherit; font-weight: 700; font-size: 0.8rem; cursor: pointer; }
+  .dock img { width: 30px; height: 30px; }
+  .dock .n { position: absolute; top: -6px; right: 6px; min-width: 22px; height: 22px; border-radius: 999px; display: grid; place-items: center; font-family: "Lilita One", sans-serif; font-size: 0.8rem; }
+  .float { position: absolute; pointer-events: none; font-family: "Lilita One", sans-serif; font-size: 1.7rem; animation: rise 0.8s ease-out forwards; z-index: 6; }
+  @keyframes rise { to { transform: translateY(-70px); opacity: 0; } }
+  .spark { position: absolute; width: 14px; height: 14px; pointer-events: none; z-index: 5; animation: burst 0.6s ease-out forwards; }
+  @keyframes burst { to { transform: translate(var(--dx), var(--dy)) rotate(200deg) scale(0.4); opacity: 0; } }
+
+  /* ---------- Look 1: the glowing cave ---------- */
+  .cave .scene { background: radial-gradient(ellipse at 50% 48%, #4b3170 0%, #2a1c40 45%, #160f24 100%); }
+  .cave .ui { color: #f4ecff; }
+  .cave .side { background: rgba(20, 12, 34, 0.72); border: 2px solid #f2c14e; box-shadow: 0 3px 0 #000; }
+  .cave .side small { color: #c9b7e6; }
+  .cave .side.them { border-color: #e0786d; }
+  .cave .vs { color: #f2c14e; text-shadow: 0 2px 0 #000; }
+  .cave .alert { background: linear-gradient(#e2584c, #b63a30); border: 2px solid #ffb4a8; box-shadow: 0 3px 0 #000; color: #fff; }
+  .cave .alert button { background: #fff3c4; border: 2px solid #231a2e; color: #231a2e; box-shadow: 0 2px 0 #000; }
+  .cave .stock { color: #ffe08a; text-shadow: 0 3px 0 #000, 0 0 18px rgba(255, 210, 110, 0.55); }
+  .cave .tap { color: #c9b7e6; }
+  .cave .crystal::before { content: ""; position: absolute; inset: 10%; border-radius: 50%; background: radial-gradient(circle, rgba(190, 140, 255, 0.55), transparent 70%); animation: breathe 1.8s ease-in-out infinite alternate; }
+  @keyframes breathe { from { transform: scale(0.9); opacity: 0.7; } to { transform: scale(1.15); opacity: 1; } }
+  .cave .hero .ring { background: conic-gradient(#5be0a0 var(--s, 100%), rgba(255, 255, 255, 0.15) 0); }
+  .cave .hero .ring img { background: #2a1c40; border: 3px solid #f2c14e; }
+  .cave .hero .lv { background: #f2c14e; color: #231a2e; border: 2px solid #000; }
+  .cave .hero b { color: #fff; }
+  .cave .hero small { color: #9fe8c2; }
+  .cave .dock { background: linear-gradient(#3a2a52, #22172f); border-top: 2px solid #f2c14e; }
+  .cave .dock button { background: rgba(255, 255, 255, 0.07); border: 2px solid rgba(242, 193, 78, 0.6); color: #f4ecff; }
+  .cave .dock .n { background: #5be0a0; color: #0e2a1d; border: 2px solid #000; }
+  .cave .float { color: #ffe08a; text-shadow: 0 3px 0 #000; }
+
+  /* ---------- Look 2: bright cartoon ---------- */
+  .bright .scene { background: linear-gradient(#7fd3ff 0%, #b8ecff 42%, #8fdc7a 42.2%, #69c45a 60%, #c9a06d 60.2%, #b78b58 100%); }
+  .bright .ui { color: #231a2e; }
+  .bright .side { background: #fff; border: 3px solid #231a2e; box-shadow: 0 4px 0 #231a2e; }
+  .bright .side.me { background: #efe4ff; }
+  .bright .side.them { background: #ffe2dc; }
+  .bright .vs { color: #fff; -webkit-text-stroke: 2px #231a2e; font-size: 1.5rem; }
+  .bright .alert { background: #ff6b5e; border: 3px solid #231a2e; box-shadow: 0 4px 0 #231a2e; color: #fff; }
+  .bright .alert button { background: #ffd447; border: 3px solid #231a2e; box-shadow: 0 3px 0 #231a2e; }
+  .bright .stock { color: #fff; -webkit-text-stroke: 3px #231a2e; paint-order: stroke fill; text-shadow: 0 5px 0 #231a2e; }
+  .bright .tap { color: #fff; -webkit-text-stroke: 1px #231a2e; paint-order: stroke fill; }
+  .bright .hero .ring { background: conic-gradient(#3bd17a var(--s, 100%), #fff 0); border: 3px solid #231a2e; }
+  .bright .hero .ring img { background: #fff; }
+  .bright .hero .lv { background: #8f5bd6; color: #fff; border: 2px solid #231a2e; }
+  .bright .hero b { color: #fff; -webkit-text-stroke: 1px #231a2e; paint-order: stroke fill; font-size: 0.9rem; }
+  .bright .hero small { color: #fff; font-weight: 700; }
+  .bright .dock { background: #5b2fa0; border-top: 4px solid #231a2e; }
+  .bright .dock button { background: #fff; border: 3px solid #231a2e; box-shadow: 0 4px 0 #231a2e; }
+  .bright .dock button:active { transform: translateY(3px); box-shadow: 0 1px 0 #231a2e; }
+  .bright .dock .n { background: #3bd17a; color: #fff; border: 2px solid #231a2e; }
+  .bright .float { color: #fff; -webkit-text-stroke: 2px #231a2e; paint-order: stroke fill; }
+
+  /* ---------- Look 3: the gnome workshop ---------- */
+  .workshop .scene { background:
+      repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.07) 0 2px, transparent 2px 62px),
+      linear-gradient(#8a5a35, #6d4426); }
+  .workshop .ui { color: #2b1a0f; }
+  .workshop .side { background: #f3e3c3; border: 3px solid #4a2e17; box-shadow: inset 0 0 0 3px #d4a64a, 0 3px 0 #2b1a0f; }
+  .workshop .side small { color: #6d4a2a; }
+  .workshop .vs { color: #f3d27a; text-shadow: 0 2px 0 #2b1a0f; }
+  .workshop .alert { background: #b8432f; border: 3px solid #4a2e17; box-shadow: inset 0 0 0 2px #e69a7d, 0 3px 0 #2b1a0f; color: #fff4e0; }
+  .workshop .alert button { background: #f3d27a; border: 3px solid #4a2e17; color: #2b1a0f; box-shadow: 0 2px 0 #2b1a0f; }
+  .workshop .stock { color: #f3d27a; text-shadow: 0 3px 0 #2b1a0f; }
+  .workshop .tap { color: #f3e3c3; }
+  .workshop .hero .ring { background: conic-gradient(#e8c25a var(--s, 100%), #4a2e17 0); border: 3px solid #2b1a0f; }
+  .workshop .hero .ring img { background: #f3e3c3; }
+  .workshop .hero .lv { background: #4a2e17; color: #f3d27a; border: 2px solid #d4a64a; }
+  .workshop .hero b { color: #f3e3c3; }
+  .workshop .hero small { color: #f3d27a; }
+  .workshop .dock { background: linear-gradient(#5a3a20, #3e2814); border-top: 4px solid #d4a64a; }
+  .workshop .dock button { background: #f3e3c3; border: 3px solid #4a2e17; box-shadow: inset 0 0 0 2px #d4a64a, 0 3px 0 #2b1a0f; color: #2b1a0f; }
+  .workshop .dock .n { background: #3e8f5a; color: #fff; border: 2px solid #2b1a0f; }
+  .workshop .float { color: #f3d27a; text-shadow: 0 3px 0 #2b1a0f; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Clicker Wars · three looks for the match screen</h1>
+  <p class="muted">The same layout as option 1 (duel bar, alert, crystal, heroes, dock), dressed three ways. Tap the crystal: gems burst out. Only the look changes; the pieces of each can be mixed.</p>
+
+  <div class="phones">
+    <section class="option">
+      <h2>1 · The glowing cave</h2>
+      <p class="muted">Night in the mine: a dark cave, a crystal that glows and breathes, gold trims. The most "game" of the three, and the crystal really stands out.</p>
+      <div class="phone cave" data-look="cave"></div>
+    </section>
+    <section class="option">
+      <h2>2 · Bright cartoon</h2>
+      <p class="muted">Daylight above the mine: sky, grass, earth. Chunky white panels with thick outlines, big outlined numbers, buttons that press in. Cheerful and very readable.</p>
+      <div class="phone bright" data-look="bright"></div>
+    </section>
+    <section class="option">
+      <h2>3 · The gnome workshop</h2>
+      <p class="muted">A tinkerer's bench: wooden planks, brass rivets, parchment labels, the crystal held in a brass clamp. The most tied to the gnomes, and the most original.</p>
+      <div class="phone workshop" data-look="workshop"></div>
+    </section>
+  </div>
+</div>
+
+<template id="screen">
+  <div class="scene"></div>
+  <div class="ui">
+    <div class="duel">
+      <div class="side me"><img src="/art/gnome-tinkerer.svg" alt=""><span><b class="num"><span data-stock>240</span> 💎</b><small>4.5 / s</small></span></div>
+      <span class="vs">VS</span>
+      <div class="side them"><img src="/art/goblin-raider.svg" alt=""><span><b class="num">410 💎</b><small>7.3 / s</small></span></div>
+    </div>
+    <div class="alert"><img src="/art/raid.svg" alt=""><span>Raid from Bot in 18 s<small>≈ 60 gems at risk</small></span><button>Hide</button></div>
+    <div class="stage">
+      <div class="stock num"><span data-stock>240</span> 💎</div>
+      <button class="crystal" aria-label="Mine"></button>
+      <div class="tap">Tap the crystal · +1 per tap</div>
+    </div>
+    <div class="heroes">
+      <button class="hero"><span class="ring"><img src="/art/hero-foreman.svg" alt=""><span class="lv">1</span></span><b>Overtime</b><small>Ready</small></button>
+      <button class="hero" style="--s: 40%"><span class="ring"><img src="/art/hero-sentinel.svg" alt=""><span class="lv">1</span></span><b>Return</b><small>0:42</small></button>
+    </div>
+    <nav class="dock">
+      <button><img src="/art/prospector.svg" alt="">Build<span class="n">2</span></button>
+      <button><img src="/art/hero-foreman.svg" alt="">Heroes</button>
+      <button><img src="/art/raid.svg" alt="">Attack<span class="n">1</span></button>
+      <button><img src="/art/gem.svg" alt="">Click<span class="n">1</span></button>
+    </nav>
+  </div>
+</template>
+
+<script>
+// Each look draws its own scene behind the screen, and its own crystal.
+const scenes = {
+  cave: `<svg viewBox="0 0 370 760" preserveAspectRatio="none" style="width:100%;height:100%">
+      <path d="M0 0 H370 V40 L340 95 L318 40 L290 120 L262 46 L236 84 L210 30 L180 108 L152 38 L126 92 L98 34 L70 110 L44 44 L20 80 L0 40 Z" fill="#120b1e"/>
+      <path d="M0 520 Q90 470 185 500 T370 480 V760 H0 Z" fill="#1b1229"/>
+      <path d="M0 560 Q120 525 220 548 T370 540 V760 H0 Z" fill="#140d20"/>
+      <g fill="#8f5bd6" opacity="0.55"><path d="M40 505 l10 -26 l10 26 z"/><path d="M318 492 l8 -20 l8 20 z"/><path d="M290 515 l6 -14 l6 14 z"/></g>
+      <g><circle cx="30" cy="300" r="40" fill="rgba(255,170,70,0.18)"/><rect x="26" y="300" width="8" height="40" fill="#5c4129"/><path d="M30 280 q-10 14 0 22 q10 -8 0 -22z" fill="#ffb347"/></g>
+      <g><circle cx="340" cy="300" r="40" fill="rgba(255,170,70,0.18)"/><rect x="336" y="300" width="8" height="40" fill="#5c4129"/><path d="M340 280 q-10 14 0 22 q10 -8 0 -22z" fill="#ffb347"/></g>
+    </svg>`,
+  bright: `<svg viewBox="0 0 370 760" preserveAspectRatio="none" style="width:100%;height:100%">
+      <g fill="#fff" opacity="0.9"><ellipse cx="70" cy="70" rx="38" ry="14"/><ellipse cx="95" cy="62" rx="24" ry="14"/><ellipse cx="290" cy="110" rx="34" ry="12"/></g>
+      <path d="M0 330 C80 260 140 270 190 318 C240 270 320 262 370 320 V460 H0 Z" fill="#6fcf62" stroke="#231a2e" stroke-width="3"/>
+      <path d="M140 456 Q185 360 230 456 Z" fill="#3a2f45" stroke="#231a2e" stroke-width="4"/>
+      <path d="M132 458 L140 380 L230 380 L238 458" fill="none" stroke="#8b5a2b" stroke-width="10" stroke-linejoin="round"/>
+      <path d="M128 378 H242" stroke="#8b5a2b" stroke-width="12" stroke-linecap="round"/>
+    </svg>`,
+  workshop: `<svg viewBox="0 0 370 760" preserveAspectRatio="none" style="width:100%;height:100%">
+      <path d="M0 230 H370" stroke="#4a2e17" stroke-width="6"/>
+      <path d="M20 0 V760 M350 0 V760" stroke="#b8892f" stroke-width="10" opacity="0.8"/>
+      <g fill="#d4a64a" stroke="#4a2e17" stroke-width="2"><circle cx="20" cy="150" r="7"/><circle cx="350" cy="150" r="7"/><circle cx="20" cy="420" r="7"/><circle cx="350" cy="420" r="7"/></g>
+      <rect x="40" y="520" width="290" height="26" rx="6" fill="#4a2e17"/>
+      <rect x="40" y="520" width="290" height="8" rx="4" fill="#7b5230"/>
+      <g transform="translate(300 255)"><circle r="26" fill="#f3e3c3" stroke="#4a2e17" stroke-width="4"/><path d="M0 0 L12 -14" stroke="#b8432f" stroke-width="4" stroke-linecap="round"/><circle r="4" fill="#4a2e17"/></g>
+    </svg>`,
+};
+
+function crystalSVG(look) {
+  const c = {
+    cave: { a: "#b48cff", b: "#8f5bd6", c: "#5b2fa0", glow: '<circle cx="100" cy="100" r="92" fill="url(#g)"/>', base: "#2a1c40" },
+    bright: { a: "#c9a9ff", b: "#9b63ea", c: "#6a3ab8", glow: "", base: "#9c9086" },
+    workshop: { a: "#c3a3f2", b: "#8f5bd6", c: "#5b2fa0", glow: "", base: "#b8892f" },
+  }[look];
+  const clamp = look === "workshop"
+    ? '<path d="M44 150 Q100 182 156 150 L150 176 Q100 200 50 176 Z" fill="#d4a64a" stroke="#231a2e" stroke-width="5"/><circle cx="58" cy="166" r="5" fill="#4a2e17"/><circle cx="142" cy="166" r="5" fill="#4a2e17"/>'
+    : `<path d="M38 172 Q100 150 162 172 L150 192 L50 192 Z" fill="${c.base}" stroke="#231a2e" stroke-width="5" stroke-linejoin="round"/>`;
+  const prism = (x, y, w, h, s) => {
+    const t = `${x},${y}`, l = `${x - w},${y + h * 0.28}`, r = `${x + w},${y + h * 0.28}`;
+    const bl = `${x - w * 0.8},${y + h}`, br = `${x + w * 0.8},${y + h}`, bm = `${x},${y + h}`;
+    return `<g transform="scale(${s})" transform-origin="${x} ${y + h}">
+      <polygon points="${t} ${r} ${br} ${bm}" fill="${c.c}" stroke="#231a2e" stroke-width="5" stroke-linejoin="round"/>
+      <polygon points="${t} ${l} ${bl} ${bm}" fill="${c.b}" stroke="#231a2e" stroke-width="5" stroke-linejoin="round"/>
+      <polygon points="${t} ${x - w * 0.35},${y + h * 0.3} ${x - w * 0.3},${y + h * 0.85}" fill="${c.a}" opacity="0.9"/>
+    </g>`;
+  };
+  return `<svg viewBox="0 0 200 200">
+    <defs><radialGradient id="g"><stop offset="0" stop-color="#d7b8ff" stop-opacity="0.7"/><stop offset="1" stop-color="#8f5bd6" stop-opacity="0"/></radialGradient></defs>
+    ${c.glow}
+    ${prism(58, 92, 22, 82, 1)}
+    ${prism(146, 98, 20, 76, 1)}
+    ${prism(100, 18, 34, 156, 1)}
+    ${clamp}
+    <g fill="#fff"><path d="M150 40 l4 10 l10 4 l-10 4 l-4 10 l-4 -10 l-10 -4 l10 -4 z"/><path d="M40 70 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 l7 -3 z" opacity="0.8"/></g>
+  </svg>`;
+}
+
+let stock = 240;
+const fmt = (n) => Math.floor(n).toLocaleString("en");
+const tpl = document.getElementById("screen");
+document.querySelectorAll("[data-look]").forEach((phone) => {
+  const look = phone.dataset.look;
+  phone.appendChild(tpl.content.cloneNode(true));
+  phone.querySelector(".scene").innerHTML = scenes[look];
+  const crystal = phone.querySelector(".crystal");
+  crystal.innerHTML = crystalSVG(look);
+  crystal.addEventListener("pointerdown", (e) => {
+    stock += 1;
+    const r = phone.getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    const f = document.createElement("span");
+    f.className = "float";
+    f.textContent = "+1";
+    f.style.left = `${x - 12}px`;
+    f.style.top = `${y - 34}px`;
+    phone.appendChild(f);
+    setTimeout(() => f.remove(), 800);
+    for (let i = 0; i < 7; i++) {
+      const s = document.createElement("img");
+      s.src = "/art/gem.svg";
+      s.className = "spark";
+      const a = Math.random() * Math.PI * 2, d = 50 + Math.random() * 50;
+      s.style.left = `${x - 7}px`;
+      s.style.top = `${y - 7}px`;
+      s.style.setProperty("--dx", `${Math.cos(a) * d}px`);
+      s.style.setProperty("--dy", `${Math.sin(a) * d - 20}px`);
+      phone.appendChild(s);
+      setTimeout(() => s.remove(), 600);
+    }
+    crystal.classList.remove("hit");
+    void crystal.offsetWidth;
+    crystal.classList.add("hit");
+    setTimeout(() => crystal.classList.remove("hit"), 90);
+  });
+});
+setInterval(() => {
+  stock += 0.45;
+  document.querySelectorAll("[data-stock]").forEach((el) => (el.textContent = fmt(stock)));
+}, 100);
+</script>
+</body>
+</html>

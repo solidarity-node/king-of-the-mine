@@ -44,9 +44,14 @@ func build(cur realm, who address, id uint64, b rules.Building) {
 	Build(cross(cur), id, int(b))
 }
 
-func rush(cur realm, who address, id uint64) {
+func click(cur realm, who address, id uint64, count int) int {
 	testing.SetRealm(testing.NewUserRealm(who))
-	Rush(cross(cur), id)
+	return Click(cross(cur), id, count)
+}
+
+func upgrade(cur realm, who address, id uint64, u rules.Upgrade) {
+	testing.SetRealm(testing.NewUserRealm(who))
+	Upgrade(cross(cur), id, int(u))
 }
 
 func settle(cur realm, who address, id uint64) {
@@ -93,20 +98,21 @@ func TestFullMatch(cur realm, t *testing.T) {
 
 	wait(60)
 	js = GetMatchJSON(id)
-	has(t, js, `"stock":160000`) // alice: 100 + 60 s × 1 c/s
-	has(t, js, `"stock":151000`) // bob: 100 + 60 s × 0.85 c/s (Goblin −15 %)
+	has(t, js, `"stock":160000`) // alice: 100 + 60 s × 1 g/s
+	has(t, js, `"stock":151000`) // bob: 100 + 60 s × 0.85 g/s (Goblin −15 %)
 
 	build(cur, alice, id, rules.Prospector) // 60 gems
 	has(t, GetMatchJSON(id), `"stock":100000`)
 
 	wait(10)
-	has(t, GetMatchJSON(id), `"stock":122500`) // 10 s × (1 + 1 × 1.25) c/s
+	has(t, GetMatchJSON(id), `"stock":122500`) // 10 s × (1 + 1 × 1.25) g/s
 
-	rush(cur, alice, id) // 15 + 3 s × 2.25 c/s = 21.75
-	has(t, GetMatchJSON(id), `"stock":144250`)
-	uassert.AbortsWithMessage(t, cur, "clickerwars: rush is cooling down", func() {
-		rush(cur, alice, id)
-	})
+	// 70 s in, the click bank is full: 30 clicks of 1 gem.
+	uassert.Equal(t, 5, click(cur, alice, id, 5))
+	has(t, GetMatchJSON(id), `"stock":127500`)
+	uassert.Equal(t, 25, click(cur, alice, id, 100), "only what the bank holds")
+	uassert.Equal(t, 0, click(cur, alice, id, 1), "the bank is empty")
+	has(t, GetMatchJSON(id), `"stock":152500`)
 
 	stranger := testutils.TestAddress("flow_stranger")
 	uassert.AbortsWithMessage(t, cur, "clickerwars: the match has not ended", func() {
@@ -123,8 +129,8 @@ func TestFullMatch(cur realm, t *testing.T) {
 	js = GetMatchJSON(id)
 	has(t, js, `"status":"settled"`)
 	has(t, js, `"winner":0`)
-	has(t, js, `"score":661750`) // 144.25 + 230 s × 2.25 c/s
-	has(t, js, `"score":355000`) // 100 + 300 s × 0.85 c/s
+	has(t, js, `"score":670000`) // 152.5 + 230 s × 2.25 g/s
+	has(t, js, `"score":355000`) // 100 + 300 s × 0.85 g/s
 	has(t, js, `"eloDelta":16`)
 	has(t, js, `"eloDelta":-16`)
 
@@ -183,7 +189,6 @@ func TestUnrevealedRaceDefaultsToGnome(cur realm, t *testing.T) {
 	build(cur, bob, id, rules.Prospector) // the first action fixes the default race
 	m := getMatch(id)
 	uassert.True(t, m.seats[1].defaulted)
-	uassert.True(t, m.seats[1].powerUsed, "a defaulted player has no power")
 }
 
 func TestLobbyExpiresAndLeave(cur realm, t *testing.T) {
@@ -366,4 +371,49 @@ func TestPendingSettlements(cur realm, t *testing.T) {
 	uassert.Equal(t, "[1]", PendingSettlementsJSON())
 	settle(cur, alice, id)
 	uassert.Equal(t, "[]", PendingSettlementsJSON())
+}
+
+func TestClicksAndUpgrades(cur realm, t *testing.T) {
+	setup(cur)
+	alice := testutils.TestAddress("clk_alice")
+	bob := testutils.TestAddress("clk_bob")
+	id := duel(cur, alice, bob, rules.Sprite, rules.Dwarf)
+
+	uassert.AbortsWithMessage(t, cur, "clickerwars: click at least once", func() {
+		click(cur, alice, id, 0)
+	})
+	uassert.Equal(t, 0, click(cur, alice, id, 3), "the bank starts empty")
+
+	wait(10)                                      // 30 clicks banked
+	uassert.Equal(t, 3, click(cur, alice, id, 3)) // Sprite: 1.5 gems per click
+	uassert.Equal(t, 10, click(cur, bob, id, 10)) // Dwarf: 0.7 gem per click
+	js := GetMatchJSON(id)
+	has(t, js, `"stock":114500`) // alice: 100 + 10 s × 1 + 3 × 1.5
+	has(t, js, `"stock":117000`) // bob: 100 + 10 s × 1 + 10 × 0.7
+	has(t, js, `"clickGain":1500`)
+	has(t, js, `"clickTokens":27`)
+	has(t, js, `"maxClicksPerSecond":3,"clickBank":30`)
+
+	upgrade(cur, alice, id, rules.Pickaxe) // 50 gems
+	js = GetMatchJSON(id)
+	has(t, js, `"stock":64500`)
+	has(t, js, `"upgrades":[1,0]`)
+	has(t, js, `"upgradeCost":[80000,300000]`)
+	has(t, js, `"clickGain":3000`)             // (1 + 1) × 1.5
+	has(t, js, `"clickGainAfter":[4500,3150]`) // one more Pickaxe, or a first Instinct
+	uassert.Equal(t, 2, click(cur, alice, id, 2))
+	has(t, GetMatchJSON(id), `"stock":70500`)
+
+	testing.SetRealm(testing.NewUserRealm(alice))
+	Hide(cross(cur), id)
+	uassert.AbortsWithMessage(t, cur, "clickerwars: a hidden player cannot spend", func() {
+		upgrade(cur, alice, id, rules.Pickaxe)
+	})
+	uassert.Equal(t, 1, click(cur, alice, id, 1), "a hidden player can click")
+	uassert.AbortsWithMessage(t, cur, "clickerwars: unknown upgrade", func() {
+		upgrade(cur, alice, id, rules.NumUpgrades)
+	})
+
+	wait(60) // the bank refills, but never beyond 30 clicks
+	uassert.Equal(t, 30, click(cur, alice, id, 50))
 }

@@ -50,6 +50,7 @@ func TestRatsDivertProduction(cur realm, t *testing.T) {
 	alice := testutils.TestAddress("rats_alice")
 	bob := testutils.TestAddress("rats_bob")
 	id := duel(cur, alice, bob, rules.Sprite, rules.Dwarf) // both produce 1 c/s
+	has(t, GetMatchJSON(id), `"ratsLoss":[0,200]`)         // alice's rats would take 20 % of 1 c/s
 
 	attack(cur, alice, id, 1, rules.Rats) // 40 + 15 s × 1 c/s = 55 gems
 	js := GetMatchJSON(id)
@@ -96,6 +97,9 @@ func TestRaidStealsUnprotectedStock(cur realm, t *testing.T) {
 	bob := testutils.TestAddress("raid_bob")
 	id := duel(cur, alice, bob, rules.Sprite, rules.Dwarf)
 
+	// The estimate: 25 % of bob's 125 gems at arrival (100 now + 25 s × 1/s).
+	has(t, GetMatchJSON(id), `"raidLoot":[0,31250]`)
+
 	attack(cur, alice, id, 1, rules.Raid) // 60 + 25 s × 1 c/s = 85 gems
 	wait(25)
 
@@ -125,6 +129,7 @@ func TestStrongboxProtectsStock(cur realm, t *testing.T) {
 	bob := testutils.TestAddress("strongbox_bob")
 	id := duel(cur, alice, bob, rules.Sprite, rules.Dwarf)
 
+	has(t, GetMatchJSON(id), `"protection":0,"protectionNext":3600`)
 	build(cur, bob, id, rules.Strongbox) // 100 gems: bob has 0 left
 	attack(cur, alice, id, 1, rules.Raid)
 	wait(25)
@@ -147,7 +152,7 @@ func TestHideBlocksRaidsAndSpending(cur realm, t *testing.T) {
 	uassert.AbortsWithMessage(t, cur, "clickerwars: hide is cooling down", func() {
 		hide(cur, bob, id)
 	})
-	rush(cur, bob, id) // rushing is not spending
+	click(cur, bob, id, 1) // clicking is not spending
 
 	wait(15)
 	js := GetMatchJSON(id)

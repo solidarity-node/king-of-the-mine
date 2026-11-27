@@ -74,5 +74,10 @@ interface QueryBase {
 /** Extracts the realm's panic message from a node error, if any. */
 export function cleanError(message: string): string {
   const m = message.match(/(clickerwars|players): [^"\\\n]+/);
-  return m ? m[0] : message;
+  if (m) return m[0];
+  // The JS client reports a refused storage deposit only by its error type.
+  if (/insufficient coins|abci\.StringError/.test(message)) {
+    return "The chain refused the move: your GNOT probably can't cover the storage deposit it needs.";
+  }
+  return message;
 }

@@ -2,8 +2,9 @@ package rules
 
 // BuildingCost is the price in MG of the next copy of building b for a player
 // of the given race who already owns `owned` copies. Each copy costs 15 % more
-// than the previous one (50 % for Strongboxes), and Sprites pay 20 % more.
-func BuildingCost(b Building, owned int, race Race) int64 {
+// than the previous one (50 % for Strongboxes), Sprites pay 20 % more and the
+// Engineer's passive takes 10 to 20 % off.
+func BuildingCost(b Building, owned int, race Race, heroes Heroes) int64 {
 	if b == Burrow {
 		panic("rules: the Burrow cannot be built")
 	}
@@ -24,6 +25,9 @@ func BuildingCost(b Building, owned int, race Race) int64 {
 	if race == Sprite {
 		cost = cost * spriteBuildingCostBP / BP
 	}
+	if d := HeroPassive(Engineer, heroes[Engineer]); d > 0 {
+		cost = cost * (BP - d) / BP
+	}
 	return capCost(cost)
 }
 
@@ -41,12 +45,17 @@ func AttackCost(k AttackKind, race Race, rate int64) int64 {
 }
 
 // DefenseCost is the price in MG of a consumable defense, given the buyer's
-// current production rate in MG per second.
-func DefenseCost(k DefenseKind, rate int64) int64 {
+// current production rate in MG per second. The Ferret Breeder's passive
+// takes 50 to 70 % off Ferrets.
+func DefenseCost(k DefenseKind, rate int64, heroes Heroes) int64 {
 	if k >= NumDefenseKinds {
 		panic("rules: unknown defense kind")
 	}
-	return capCost(priced(defenseCosts[k], rate))
+	cost := priced(defenseCosts[k], rate)
+	if d := HeroPassive(FerretBreeder, heroes[FerretBreeder]); k == Ferret && d > 0 {
+		cost = applyBP(cost, BP-d)
+	}
+	return capCost(cost)
 }
 
 func priced(c costSpec, rate int64) int64 {

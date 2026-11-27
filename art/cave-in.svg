@@ -1,0 +1,9 @@
+<!-- Cave-in: rocks falling in a tunnel, with a cloud of dust. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" stroke="#231a2e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M30 18 L48 12 L56 28 L44 40 L28 34 Z" fill="#9a8f84"/>
+  <path d="M70 34 L94 28 L104 48 L90 62 L70 56 Z" fill="#6f655c"/>
+  <path d="M46 60 L64 56 L72 72 L58 84 L42 78 Z" fill="#9a8f84"/>
+  <path d="M38 6 v6 M86 14 v8 M58 42 v8" stroke-width="3"/>
+  <path d="M14 110 Q16 92 34 96 Q40 82 58 90 Q70 78 84 90 Q100 84 104 98 Q118 98 114 112 Z" fill="#d8cfc2"/>
+  <path d="M4 114 H124" stroke-width="5"/>
+</svg>

@@ -1,0 +1,16 @@
+<!-- Goblin Raiders: dark hood, long ears, yellow eyes, sharp grin. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" stroke="#231a2e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M33 70 L5 50 L36 88 Z" fill="#7cc47a"/>
+  <path d="M95 70 L123 50 L92 88 Z" fill="#7cc47a"/>
+  <path d="M64 8 C98 8 110 44 106 78 L22 78 C18 44 30 8 64 8 Z" fill="#4a3a5c"/>
+  <ellipse cx="64" cy="82" rx="30" ry="28" fill="#7cc47a"/>
+  <path d="M34 72 Q64 44 94 72 Q64 58 34 72 Z" fill="#4a3a5c" stroke-width="4"/>
+  <path d="M42 70 L60 76 M86 70 L68 76" stroke-width="4"/>
+  <ellipse cx="52" cy="80" rx="7" ry="5" fill="#f2c14e" stroke-width="3"/>
+  <ellipse cx="76" cy="80" rx="7" ry="5" fill="#f2c14e" stroke-width="3"/>
+  <circle cx="52" cy="80" r="2.5" fill="#231a2e" stroke="none"/>
+  <circle cx="76" cy="80" r="2.5" fill="#231a2e" stroke="none"/>
+  <ellipse cx="64" cy="90" rx="4" ry="3" fill="#4e8f4c" stroke-width="3"/>
+  <path d="M46 96 Q64 112 82 96 Z" fill="#231a2e" stroke-width="4"/>
+  <path d="M52 98 L55 104 L58 99 Z M70 99 L73 104 L76 98 Z" fill="#ffffff" stroke="none"/>
+</svg>

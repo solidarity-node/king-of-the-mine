@@ -15,6 +15,8 @@ export interface LiveMatch {
   view: MatchView | null;
   /** Block time minus local time when the view was read. */
   offset: number;
+  /** Local time (ms) when the read of the current view started. */
+  readAt: number;
   error: string | null;
   refresh: () => void;
 }
@@ -23,17 +25,20 @@ export interface LiveMatch {
 export function useMatch(reader: ChainReader, id: number, everyMs = 2000): LiveMatch {
   const [view, setView] = useState<MatchView | null>(null);
   const [offset, setOffset] = useState(0);
+  const [readAt, setReadAt] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const tick = useRef(0);
 
   const refresh = () => {
     const mine = ++tick.current;
+    const started = Date.now();
     reader
       .match(id)
       .then((v) => {
         if (mine !== tick.current) return; // a newer read is on its way
         setView(v);
         setOffset(v.now - Date.now() / 1000);
+        setReadAt(started);
         setError(null);
       })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
@@ -46,7 +51,7 @@ export function useMatch(reader: ChainReader, id: number, everyMs = 2000): LiveM
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reader, id, everyMs]);
 
-  return { view, offset, error, refresh };
+  return { view, offset, readAt, error, refresh };
 }
 
 export function usePending(queue: TxQueue): PendingTx[] {

@@ -1,0 +1,15 @@
+<!-- Raid: two crossed goblin daggers. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" stroke="#231a2e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+  <g transform="rotate(40 64 64)">
+    <path d="M58 16 L64 6 L70 16 V74 H58 Z" fill="#9fb3c8"/>
+    <rect x="46" y="74" width="36" height="9" rx="4" fill="#f2c14e" stroke-width="4"/>
+    <rect x="59" y="83" width="10" height="24" rx="3" fill="#7a4a28" stroke-width="4"/>
+    <circle cx="64" cy="112" r="6" fill="#f2c14e" stroke-width="4"/>
+  </g>
+  <g transform="rotate(-40 64 64)">
+    <path d="M58 16 L64 6 L70 16 V74 H58 Z" fill="#9fb3c8"/>
+    <rect x="46" y="74" width="36" height="9" rx="4" fill="#f2c14e" stroke-width="4"/>
+    <rect x="59" y="83" width="10" height="24" rx="3" fill="#7a4a28" stroke-width="4"/>
+    <circle cx="64" cy="112" r="6" fill="#f2c14e" stroke-width="4"/>
+  </g>
+</svg>

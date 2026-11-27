@@ -62,7 +62,7 @@ const (
 	Gnome  Race = iota // Gnome Tinkerers: economy
 	Goblin             // Goblin Raiders: attack
 	Dwarf              // Dwarf Wardens: defense
-	Sprite             // Sprite Swarm: rush
+	Sprite             // Sprite Swarm: clicks
 	NumRaces
 )
 

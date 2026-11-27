@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicker Wars · Option B</title>
+<link rel="stylesheet" href="./mockups.css">
+<style>
+  .board-wrap { position: relative; padding: 8px; }
+  .board { display: block; width: 100%; height: auto; }
+  .empty { cursor: pointer; }
+  .below { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 14px; margin-top: 14px; align-items: start; }
+  @media (max-width: 860px) { .below { grid-template-columns: 1fr; } }
+  .mine-box { position: relative; display: grid; justify-items: center; gap: 8px; text-align: center; }
+  .stat { font-size: 2.2rem; font-weight: 900; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div id="top"></div>
+  <div class="card board-wrap" id="wrap">
+    <svg class="board" id="board" viewBox="0 0 1000 430" role="img" aria-label="Your village on the left, the Bot's on the right, seen from above, with a road between them">
+      <rect x="10" y="40" width="380" height="380" rx="26" fill="#e6dcff" stroke="#231a2e" stroke-width="3"/>
+      <rect x="610" y="40" width="380" height="380" rx="26" fill="#ffd9d0" stroke="#231a2e" stroke-width="3"/>
+      <path d="M390 236 C 450 200, 550 270, 610 236" stroke="#a8916f" stroke-width="44" fill="none" stroke-linecap="round"/>
+      <path d="M390 236 C 450 200, 550 270, 610 236" stroke="#231a2e" stroke-width="3" stroke-dasharray="2 14" fill="none"/>
+      <text x="200" y="28" text-anchor="middle" font-weight="900" font-size="20" fill="#5b2fa0">Your village</text>
+      <text x="800" y="28" text-anchor="middle" font-weight="900" font-size="20" fill="#b03a2e">The Bot's village</text>
+      <g id="tiles-me"></g>
+      <g id="tiles-them"></g>
+      <g id="units"></g>
+    </svg>
+  </div>
+  <div class="below">
+    <div class="card mine-box" id="minebox">
+      <b>Your gems</b>
+      <div class="stat" id="mygems"></div>
+      <div class="muted" id="myrates"></div>
+      <button class="gem-btn" id="gem" aria-label="Mine one click"><img src="/art/gem.svg" alt=""></button>
+      <span class="muted">Click to mine · 3 per second</span>
+      <div style="text-align:left;width:100%"><b>What happened</b><div id="journal"></div></div>
+    </div>
+    <div class="tiles" id="tiles"></div>
+  </div>
+</div>
+<script type="module">
+import { createGame, topbar, tiles, tilesHTML, wireActions, wireGem, journalHTML, floatText, art, fmt, sec, BUILDINGS } from "./mock.js";
+const g = createGame();
+topbar(document.getElementById("top"), g, "b");
+const $ = (id) => document.getElementById(id);
+const img = (name, x, y, s) => `<image href="${art(name)}" x="${x}" y="${y}" width="${s}" height="${s}"/>`;
+const TILE = 84, COLS = 4, ROWS = 3;
+
+function village(s, x0) {
+  const t = g.now();
+  const list = [["burrow", 1]];
+  for (const k of ["prospector", "shaft", "forge", "strongbox"]) for (let i = 0; i < s.b[k]; i++) list.push([BUILDINGS[k].art, 1]);
+  let out = "";
+  const slots = COLS * ROWS;
+  for (let i = 0; i < slots; i++) {
+    const cx = x0 + 22 + (i % COLS) * (TILE + 4), cy = 60 + Math.floor(i / COLS) * (TILE + 4);
+    const item = list[i];
+    if (i === slots - 1 && list.length > slots) {
+      out += `<rect x="${cx}" y="${cy}" width="${TILE}" height="${TILE}" rx="14" fill="#fffaf2" stroke="#231a2e" stroke-width="2"/><text x="${cx + TILE / 2}" y="${cy + 50}" text-anchor="middle" font-weight="900" font-size="18">+${list.length - slots + 1}</text>`;
+    } else if (item) {
+      out += `<rect x="${cx}" y="${cy}" width="${TILE}" height="${TILE}" rx="14" fill="#fffaf2" stroke="#231a2e" stroke-width="2"/>` + img(item[0], cx + 10, cy + 10, TILE - 20);
+    } else {
+      const mine = s === g.me;
+      out += `<rect ${mine ? 'class="empty" data-act="build:prospector"' : ""} x="${cx}" y="${cy}" width="${TILE}" height="${TILE}" rx="14" fill="none" stroke="#8a7d6d" stroke-width="2" stroke-dasharray="6 6"/>`;
+      if (mine && i === list.length) out += `<text x="${cx + TILE / 2}" y="${cy + 52}" text-anchor="middle" font-weight="900" font-size="26" fill="#8a7d6d" pointer-events="none">+</text>`;
+    }
+  }
+  // Village header: race, gems, defenses.
+  out += img(s.raceArt, x0 + 300, 44, 0);
+  const hx = s === g.me ? x0 + 16 : x0 + 16;
+  out += `<rect x="${hx}" y="382" width="348" height="30" rx="15" fill="#fffaf2" stroke="#231a2e" stroke-width="2"/>
+    <text x="${hx + 14}" y="403" font-weight="900" font-size="15">${fmt(s.gems)} 💎 · ${g.rate(s).toFixed(1)}/s${s.b.strongbox ? ` · ${Math.round(g.protection(s) * 100)} % safe` : ""}${t < s.hideUntil ? " · hidden" : ""}${s.ferrets ? ` · ${s.ferrets} ferret` : ""}</text>`;
+  if (s.effects.some((e) => e.kind === "rats")) out += img("rats", x0 + 320, 336, 44);
+  if (t < s.hideUntil) out += `<rect x="${x0}" y="40" width="380" height="380" rx="26" fill="#4aa3df" opacity="0.18"/>` + img("hide", x0 + 160, 180, 60);
+  return out;
+}
+
+function units() {
+  const t = g.now();
+  return g.attacks.map((a) => {
+    const p = Math.min(1, Math.max(0, (t - a.launched) / (a.arrive - a.launched)));
+    const fromMe = a.from === "me";
+    const u = fromMe ? p : 1 - p;
+    const x = 390 + 220 * u, y = 236 + Math.sin(u * Math.PI * 2) * -18;
+    const atMe = a.to === "me";
+    return img(a.kind, x - 24, y - 24, 48) + `<rect x="${x - 44}" y="${y - 58}" width="88" height="26" rx="13" fill="${atMe ? "#e05a4f" : "#3bb37f"}" stroke="#231a2e" stroke-width="2"/><text x="${x}" y="${y - 40}" text-anchor="middle" font-weight="900" font-size="13" fill="#fff">${a.kind === "rats" ? "Rats" : "Raid"} ${sec(a.arrive - t)}</text>`;
+  }).join("");
+}
+
+let slow = 0;
+g.subscribe(() => {
+  $("units").innerHTML = units();
+  $("mygems").textContent = fmt(g.me.gems);
+  if (slow++ % 3) return;
+  $("tiles-me").innerHTML = village(g.me, 10);
+  $("tiles-them").innerHTML = village(g.them, 610);
+  $("myrates").textContent = `${g.rate(g.me).toFixed(1)} gems/s · ${g.clickGain(g.me).toFixed(1)} per click`;
+  $("tiles").innerHTML = tilesHTML(tiles(g));
+  $("journal").innerHTML = journalHTML(g);
+});
+wireActions($("tiles"), g);
+wireActions($("board"), g);
+wireGem($("gem"), g);
+g.on("float", (key, text, cls) => {
+  const b = $("board").getBoundingClientRect(), w = $("wrap").getBoundingClientRect();
+  const x = b.left - w.left + ((key === "me" ? 200 : 800) / 1000) * b.width;
+  floatText($("wrap"), x, b.top - w.top + 0.4 * b.height, text, cls);
+});
+</script>
+</body>
+</html>

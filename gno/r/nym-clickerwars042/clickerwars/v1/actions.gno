@@ -43,20 +43,60 @@ func Build(cur realm, id uint64, building int) {
 	}
 	assertCanSpend(s, t)
 	b := rules.Building(building)
-	pay(s, rules.BuildingCost(b, s.buildings[b], s.race))
+	pay(s, rules.BuildingCost(b, s.buildings[b], s.race, s.heroes))
 	s.buildings[b]++
 }
 
-// Rush yields 15 gems plus 3 seconds of production, once per cooldown.
-func Rush(cur realm, id uint64) {
+// Click credits a batch of clicks, each worth ClickGain gems, and returns how
+// many were credited: at most what the caller's click bank holds. The bank
+// refills at 3 clicks per second up to 30, so the app can send the clicks of
+// the last few seconds in one transaction. Clicking is not spending: a hidden
+// player can click.
+func Click(cur realm, id uint64, count int) int {
 	m, s, t := beginAction(cur, id)
-	if t < s.cooldowns[actionRush] {
-		panic("clickerwars: rush is cooling down")
+	if count <= 0 {
+		panic("clickerwars: click at least once")
 	}
-	gain := rules.RushGain(s.race, m.rate(s, t))
+	tokens := m.clickTokens(s, t)
+	credited := int64(count)
+	if credited > tokens {
+		credited = tokens
+	}
+	s.clickTokens = tokens - credited
+	s.clickAt = t
+	gain := credited * m.clickGain(s, t)
 	s.stock += gain
 	s.produced += gain
-	s.cooldowns[actionRush] = t + rules.RushCooldown(s.race, m.length)
+	return int(credited)
+}
+
+// Upgrade buys the next level of a click upgrade: 0 for the Pickaxe (+1 gem
+// per click), 1 for Instinct (each click also yields 10 % of the production
+// per second).
+func Upgrade(cur realm, id uint64, upgrade int) {
+	_, s, t := beginAction(cur, id)
+	if upgrade < 0 || upgrade >= int(rules.NumUpgrades) {
+		panic("clickerwars: unknown upgrade")
+	}
+	assertCanSpend(s, t)
+	u := rules.Upgrade(upgrade)
+	pay(s, rules.UpgradeCost(u, s.upgrades[u]))
+	s.upgrades[u]++
+}
+
+// clickTokens is the caller's click bank at t. It is empty at the start.
+func (m *match) clickTokens(s *seat, t int64) int64 {
+	at, tokens := s.clickAt, s.clickTokens
+	if start := m.start(t); at < start {
+		at, tokens = start, 0
+	}
+	return rules.ClickTokens(tokens, at, t)
+}
+
+// clickGain is what one click of seat s yields at t, in MG.
+func (m *match) clickGain(s *seat, t int64) int64 {
+	race, _ := m.effectiveRace(s, t)
+	return rules.ClickGain(race, s.upgrades[rules.Pickaxe], s.upgrades[rules.Instinct], m.rate(s, t))
 }
 
 func attackAction(k rules.AttackKind) int {
@@ -77,16 +117,23 @@ func Attack(cur realm, id uint64, target int, kind int) {
 		panic("clickerwars: unknown attack kind")
 	}
 	k := rules.AttackKind(kind)
+	assertCanSpend(s, t)
+	a := attackAction(k)
+	if t < s.cooldowns[a] {
+		panic("clickerwars: this attack is cooling down")
+	}
+	m.launch(s, target, k, rules.AttackCost(k, s.race, m.rate(s, t)), t)
+	s.cooldowns[a] = t + m.timings().AttackCooldown
+}
+
+// launch sends an attack of kind k from seat s to the seat `target`, for
+// cost. A raid carries the Pilferer's Wallwalk when it is armed.
+func (m *match) launch(s *seat, target int, k rules.AttackKind, cost int64, t int64) {
 	if target < 0 || target >= len(m.seats) {
 		panic("clickerwars: unknown target")
 	}
 	if m.seats[target].team == s.team {
 		panic("clickerwars: attack an opponent")
-	}
-	assertCanSpend(s, t)
-	a := attackAction(k)
-	if t < s.cooldowns[a] {
-		panic("clickerwars: this attack is cooling down")
 	}
 	if s.inFlight >= rules.MaxInFlight {
 		panic("clickerwars: too many attacks in flight")
@@ -95,16 +142,19 @@ func Attack(cur realm, id uint64, target int, kind int) {
 	if arrive >= m.end(t) {
 		panic("clickerwars: the attack would arrive after the end")
 	}
-	cost := rules.AttackCost(k, s.race, m.rate(s, t))
 	pay(s, cost)
-	s.cooldowns[a] = t + m.timings().AttackCooldown
 	s.inFlight++
 	m.nextEventID++
 	from := m.indexOf(s)
-	m.insertEvent(&event{id: m.nextEventID, kind: k, from: from, to: target, cost: cost, launched: t, arrive: arrive})
+	e := &event{id: m.nextEventID, kind: k, from: from, to: target, cost: cost, launched: t, arrive: arrive}
+	if k == rules.Raid && s.wallwalk {
+		e.wallwalk = true
+		s.wallwalk = false
+	}
+	m.insertEvent(e)
 	chain.Emit("AttackLaunched",
 		"match", strconv.FormatUint(m.id, 10),
-		"kind", strconv.Itoa(kind),
+		"kind", strconv.Itoa(int(k)),
 		"from", strconv.Itoa(from),
 		"to", strconv.Itoa(target),
 		"arrive", strconv.FormatInt(arrive, 10),
@@ -122,20 +172,119 @@ func BuyDefense(cur realm, id uint64, kind int) {
 		panic("clickerwars: unknown defense")
 	}
 	assertCanSpend(s, t)
-	pay(s, rules.DefenseCost(rules.Ferret, m.rate(s, t)))
+	pay(s, rules.DefenseCost(rules.Ferret, m.rate(s, t), s.heroes))
 	s.ferrets++
 }
 
 // Hide protects the caller's whole stock from raids for a while, during
-// which they cannot spend.
+// which they cannot spend. The Sentinel shortens its cooldown.
 func Hide(cur realm, id uint64) {
 	m, s, t := beginAction(cur, id)
 	if t < s.cooldowns[actionHide] {
 		panic("clickerwars: hide is cooling down")
 	}
-	tm := m.timings()
-	s.hideUntil = t + tm.HideDuration
-	s.cooldowns[actionHide] = t + tm.HideCooldown
+	s.hideUntil = t + m.timings().HideDuration
+	s.cooldowns[actionHide] = t + rules.HideCooldown(m.length, s.heroes)
+}
+
+func checkHero(hero int) rules.Hero {
+	if hero < 0 || hero >= int(rules.NumHeroes) {
+		panic("clickerwars: unknown hero")
+	}
+	return rules.Hero(hero)
+}
+
+// HireHero hires a hero from the caller's tavern: 0 Foreman, 1 Engineer,
+// 2 Rat Tamer, 3 Pilferer, 4 Sentinel, 5 Ferret Breeder. A player hires 3
+// heroes at most, for 150, 600 then 2,400 gems, and keeps them until the
+// end. The hero's active is ready at once.
+func HireHero(cur realm, id uint64, hero int) {
+	_, s, t := beginAction(cur, id)
+	x := checkHero(hero)
+	assertCanSpend(s, t)
+	if s.heroes[x] > 0 {
+		panic("clickerwars: this hero is already hired")
+	}
+	hired := s.heroes.Count()
+	if hired >= rules.MaxHeroes {
+		panic("clickerwars: no room left in the tavern")
+	}
+	pay(s, rules.HireCost(hired))
+	s.heroes[x] = 1
+	s.heroRank[x] = hired + 1
+	s.heroReadyAt[x] = t
+}
+
+// LevelUpHero raises a hired hero to the next level, up to level 5: its
+// passive and its active get stronger.
+func LevelUpHero(cur realm, id uint64, hero int) {
+	_, s, t := beginAction(cur, id)
+	x := checkHero(hero)
+	assertCanSpend(s, t)
+	if s.heroes[x] == 0 {
+		panic("clickerwars: hire this hero first")
+	}
+	if s.heroes[x] >= rules.MaxHeroLevel {
+		panic("clickerwars: this hero is at the last level")
+	}
+	pay(s, rules.HeroLevelCost(s.heroRank[x], s.heroes[x]))
+	s.heroes[x]++
+}
+
+// UseHero fires the active of a hired hero. It is free, so a hidden player
+// can use it; then it recharges. target is the seat the Rat Tamer's Pack
+// goes to; the other actives ignore it (pass -1).
+//   - Foreman, Overtime: buildings produce twice as much for a while.
+//   - Engineer, Automaton: 3 more clicks per second for a while.
+//   - Rat Tamer, Pack: a free wave of Rats, whatever the Rats cooldown.
+//   - Pilferer, Wallwalk: the next raid ignores Strongboxes.
+//   - Sentinel, Return to Sender: the next attack that lands soon hits its sender.
+//   - Ferret Breeder, Hunt: drives out the Rats in the mine.
+func UseHero(cur realm, id uint64, hero int, target int) {
+	m, s, t := beginAction(cur, id)
+	x := checkHero(hero)
+	level := s.heroes[x]
+	if level == 0 {
+		panic("clickerwars: hire this hero first")
+	}
+	if t < s.heroReadyAt[x] {
+		panic("clickerwars: this hero is recharging")
+	}
+	d := rules.HeroDuration(x, level, m.length)
+	switch x {
+	case rules.Foreman:
+		race, _ := m.effectiveRace(s, t)
+		boost := rules.BuildingsRate(race, s.buildings, s.heroes)
+		if boost == 0 {
+			panic("clickerwars: build something for the Foreman to boost")
+		}
+		s.effects = append(s.effects, rules.Effect{Start: t, End: t + d, Delta: boost})
+		s.heroUntil[x] = t + d
+	case rules.Engineer:
+		s.effects = append(s.effects, rules.Effect{Start: t, End: t + d, Delta: rules.MaxClicksPerSecond * m.clickGain(s, t)})
+		s.heroUntil[x] = t + d
+	case rules.RatTamer:
+		m.launch(s, target, rules.Rats, 0, t)
+	case rules.Pilferer:
+		if s.wallwalk {
+			panic("clickerwars: Wallwalk is already armed")
+		}
+		s.wallwalk = true
+	case rules.Sentinel:
+		s.heroUntil[x] = t + d
+	case rules.FerretBreeder:
+		back := m.hunt(s, t)
+		if back == 0 {
+			panic("clickerwars: there are no rats to hunt")
+		}
+		m.record(t, "hunt", m.indexOf(s), m.indexOf(s), back)
+	}
+	s.heroReadyAt[x] = t + rules.HeroCooldown(x, level, m.length)
+	chain.Emit("HeroUsed",
+		"match", strconv.FormatUint(m.id, 10),
+		"seat", strconv.Itoa(m.indexOf(s)),
+		"hero", strconv.Itoa(hero),
+	)
 }
 
 // Surrender gives up the match once the lobby is full. A team gives up when

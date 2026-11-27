@@ -1,25 +1,30 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  AttackKind,
-  Building,
-  stockAt,
-  type IncomingAttack,
-  type LogEntry,
-  type MatchView,
-  type SeatView,
-} from "@clickerwars/core";
+import { raceArt, stockAt, type ClickBatcher, type LogEntry, type MatchView } from "@clickerwars/core";
+import { ActionDock, ActionPanel, Threats, type Act, type ActionProps } from "./ActionTiles.tsx";
+import { Art } from "./Art.tsx";
+import { Battlefield } from "./Battlefield.tsx";
+import { CaveScene } from "./CaveScene.tsx";
+import { Crystal } from "./Crystal.tsx";
+import { DuelBar } from "./DuelBar.tsx";
+import { HeroQuick } from "./HeroTiles.tsx";
 import { useMatch, useNow, usePending } from "./hooks.ts";
-import { attackNames, buildings, gems, formatName, lengthName, perSecond, raceName, seconds } from "./names.ts";
+import { formatName, gems, lengthName, perSecond, raceName, seconds } from "./names.ts";
 import { RacePicker } from "./RacePicker.tsx";
-import { fillWithBots, type Session } from "./session.ts";
+import { fillWithBots, browserStorage, type Session } from "./session.ts";
 
 export function MatchScreen({ session, id, onLeave }: { session: Session; id: number; onLeave: () => void }) {
   const { client, reader } = session;
   const live = useMatch(reader, id);
   const pending = usePending(client.queue);
   const clock = useNow(10);
+  const batcher = client.clicker(id);
+  const unseen = useUnseen(batcher);
   const [myId, setMyId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [targetSeat, setTargetSeat] = useState<number | null>(null);
+  // On a laptop the actions sit in a column on the right and both mines show
+  // by default; on a phone the actions open from the dock.
+  const [wide] = useState(() => typeof matchMedia !== "undefined" && matchMedia(wideQuery).matches);
   const revealed = useRef(false);
   const settled = useRef(false);
 
@@ -27,16 +32,32 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
     reader.playerIdOf(session.address).then(setMyId).catch(() => undefined);
   }, [reader, session.address, live.view?.status]);
 
+  // A read includes the clicks the chain credited before it started.
+  useEffect(() => batcher.viewRead(live.readAt), [batcher, live.readAt]);
+
   const view = live.view;
   const t = clock + live.offset; // estimated block time
   const me = view?.players?.find((p) => p.playerId === myId) ?? null;
+  const running = view?.status === "running";
 
-  const act = (fn: () => Promise<unknown>) => {
+  const act: Act = (fn) => {
     setError(null);
     fn()
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
       .finally(live.refresh);
   };
+
+  // Send the clicks every 8 seconds while the match runs: the click bank holds
+  // 10 seconds of clicks, and fewer batches cost fewer fees.
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(() => batcher.flush().catch(() => undefined).finally(live.refresh), 8000);
+    return () => {
+      clearInterval(timer);
+      batcher.flush().catch(() => undefined);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [running, batcher]);
 
   // Reveal the race as soon as the lobby is full, and settle at the end.
   useEffect(() => {
@@ -54,289 +75,248 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
 
   if (!view) return <p className="center">{live.error ?? "Loading the match…"}</p>;
 
+  const myStock = me ? stockAt(view, me, t) + unseen * me.clickGain : 0;
+  const enemies = (view.players ?? []).filter((p) => me && p.team !== me.team);
+  const mate = (view.players ?? []).find((p) => me && p.team === me.team && p.seat !== me.seat) ?? null;
+  const target = enemies.find((p) => p.seat === targetSeat) ?? enemies.find((p) => !p.surrendered) ?? enemies[0] ?? null;
+  const actions: ActionProps | null = me ? { view, me, target, t, stock: myStock, act, session } : null;
+
   return (
-    <div className="match">
-      <div className="match-head card">
-        <button className="btn" onClick={onLeave}>
+    <div className="match with-dock cave">
+      <CaveScene />
+      <header className="match-head card">
+        <button className="btn small" onClick={onLeave}>
           ← Lobby
         </button>
-        <h2>
-          Match #{view.id} · {formatName(view.format)} · {lengthName(view.length)}
+        <div className="match-title">
+          <b>
+            Match #{view.id} · {formatName(view.format)} · {lengthName(view.length)}
+          </b>
           {view.ranked && <span className="chip">ranked</span>}
-        </h2>
-        <StatusLine view={view} t={t} />
-        {pending.length > 0 && <span className="chip pending">Sending: {pending.map((p) => p.label).join(", ")}</span>}
-      </div>
+        </div>
+        <Timer view={view} t={t} />
+      </header>
+      {pending.length > 0 && <p className="sending">Sending: {pending.map((p) => p.label).join(", ")}…</p>}
       {error && <p className="error banner">{error}</p>}
 
-      {view.status === "settled" ? (
-        <Results view={view} myId={myId} />
-      ) : (
-        <>
-          {view.status === "lobby" && me && (
-            <div className="card">
-              <p className="center">
-                Waiting for players. Share the match number: <b>#{view.id}</b>
-              </p>
-              <h3>Your race</h3>
-              <RacePicker
-                value={client.chosenRace(id) ?? 0}
-                onChange={(race) => {
-                  if (race !== client.chosenRace(id)) act(() => client.changeRace(id, race));
-                }}
-              />
-              <p className="hint">Change it as often as you like until the lobby is full. It stays secret until then.</p>
-              <div className="row">
-                <button className="btn primary" disabled={pending.length > 0} onClick={() => act(() => fillWithBots(id))}>
-                  Fill with bots
-                </button>
-                <button className="btn" disabled={pending.length > 0} onClick={() => act(() => client.leaveMatch(id))}>
-                  Leave
-                </button>
-              </div>
-            </div>
-          )}
-          <Incoming view={view} t={t} myId={myId} />
-          <div className="boards">
-            {view.players?.map((seat) =>
-              seat.playerId === myId ? (
-                <MyBoard key={seat.seat} view={view} seat={seat} t={t} busy={pending.length > 0} act={act} session={session} />
-              ) : (
-                <OpponentBoard key={seat.seat} view={view} seat={seat} me={me} t={t} busy={pending.length > 0} act={act} session={session} />
-              ),
-            )}
-          </div>
-          <Journal view={view} />
-        </>
-      )}
-    </div>
-  );
-}
+      {view.status === "settled" && <Results view={view} myId={myId} />}
+      {view.status === "cancelled" && <p className="card center">This lobby closed before it filled.</p>}
 
-function StatusLine({ view, t }: { view: MatchView; t: number }) {
-  switch (view.status) {
-    case "lobby":
-      return <p className="status">Lobby · closes in {seconds(view.lobbyDeadline - t)}</p>;
-    case "reveal":
-      return <p className="status">Revealing races · {seconds(view.revealDeadline - t)} left</p>;
-    case "starting":
-      return <p className="status big-status">Starts in {seconds(view.startAt - t)}</p>;
-    case "running":
-      return <p className="status big-status">{seconds(view.endAt - t)} left</p>;
-    case "ended":
-      return <p className="status">Time is up · settling…</p>;
-    case "cancelled":
-      return <p className="status">Cancelled</p>;
-    default:
-      return null;
-  }
-}
-
-interface BoardProps {
-  view: MatchView;
-  seat: SeatView;
-  t: number;
-  busy: boolean;
-  act: (fn: () => Promise<unknown>) => void;
-  session: Session;
-}
-
-function MyBoard({ view, seat, t, busy, act, session }: BoardProps) {
-  const { client } = session;
-  const running = view.status === "running";
-  const stock = stockAt(view, seat, t);
-  const hidden = t < seat.hideUntil;
-  const canSpend = running && !busy && !hidden;
-  const rushIn = seat.rushReadyAt - t;
-  const shelterIn = seat.hideReadyAt - t;
-
-  return (
-    <section className="card board mine">
-      <header>
-        <h3>
-          You · {seat.race >= 0 ? raceName(seat.race) : `${raceName(client.chosenRace(view.id) ?? -1)} (secret)`}
-        </h3>
-        <span className="chip">Team {seat.team + 1}</span>
-      </header>
-      <div className="stock">
-        <span className="stock-value">{gems(stock)}</span>
-        <span className="stock-unit">gems</span>
-        <span className="rate">{perSecond(running ? seat.rate : 0)}</span>
-      </div>
-      <button className="btn rush" disabled={!running || busy || rushIn > 0} onClick={() => act(() => client.rush(view.id))}>
-        {rushIn > 0 ? `Rush in ${seconds(rushIn)}` : `Rush +${gems(seat.rushGain)}`}
-      </button>
-
-      <h4>Buildings</h4>
-      <div className="buildings">
-        {buildings.map((b) => {
-          const cost = seat.nextCost[b.building] ?? 0;
-          return (
-            <button
-              key={b.building}
-              className="building"
-              disabled={!canSpend || stock < cost}
-              onClick={() => act(() => client.build(view.id, b.building))}
-            >
-              <span className="b-name">
-                {b.name} <b>×{seat.buildings[b.building] ?? 0}</b>
-              </span>
-              <span className="b-prod">{b.produces}</span>
-              <span className="b-cost">{gems(cost)} 💎</span>
+      {view.status === "lobby" && me && (
+        <div className="card">
+          <h2>Waiting for players</h2>
+          <p>
+            Share the match number <b>#{view.id}</b>, or fill the empty seats with bots.
+          </p>
+          <h3>Your race</h3>
+          <RacePicker
+            value={client.chosenRace(id) ?? 0}
+            onChange={(race) => {
+              if (race !== client.chosenRace(id)) act(() => client.changeRace(id, race));
+            }}
+          />
+          <p className="hint">You can change it until the lobby is full. Nobody sees it before.</p>
+          <div className="row">
+            <button className="btn primary" disabled={pending.length > 0} onClick={() => act(() => fillWithBots(id))}>
+              Fill with bots
             </button>
-          );
-        })}
-      </div>
-
-      <h4>Defenses</h4>
-      <div className="row">
-        <button className="btn" disabled={!canSpend || stock < seat.ferretCost} onClick={() => act(() => client.buyFerret(view.id))}>
-          Ferret ({gems(seat.ferretCost)}) · {seat.ferrets} owned
-        </button>
-        <button className="btn" disabled={!running || busy || shelterIn > 0} onClick={() => act(() => client.hide(view.id))}>
-          {hidden ? `Hidden ${seconds(seat.hideUntil - t)}` : shelterIn > 0 ? `Hide in ${seconds(shelterIn)}` : "Hide"}
-        </button>
-      </div>
-      {t < seat.raidShieldUntil && <p className="hint">Raid shield for {seconds(seat.raidShieldUntil - t)}.</p>}
-      {hidden && <p className="hint">Hidden: raids steal nothing, and you cannot spend.</p>}
-      <Effects seat={seat} t={t} />
-
-      {["reveal", "starting", "running"].includes(view.status) && !seat.surrendered && (
-        <button
-          className="btn ghost"
-          disabled={busy}
-          onClick={() => {
-            if (confirm("Surrender? It counts as a loss.")) act(() => client.surrender(view.id));
-          }}
-        >
-          Surrender
-        </button>
-      )}
-      {seat.surrendered && <p className="hint">You surrendered; waiting for your teammate.</p>}
-      <Buildings0 seat={seat} />
-    </section>
-  );
-}
-
-function OpponentBoard({ view, seat, me, t, busy, act, session }: BoardProps & { me: SeatView | null }) {
-  const { client } = session;
-  const running = view.status === "running";
-  const enemy = me !== null && me.team !== seat.team;
-  const myStock = me ? stockAt(view, me, t) : 0;
-  const canSpend = running && !busy && me !== null && t >= me.hideUntil;
-  return (
-    <section className={`card board ${enemy ? "enemy" : "ally"}`}>
-      <header>
-        <h3>
-          {seat.name || `Player #${seat.playerId}`} · {raceName(seat.race)}
-        </h3>
-        <span className="chip">Team {seat.team + 1}</span>
-      </header>
-      <div className="stock small">
-        <span className="stock-value">{gems(stockAt(view, seat, t))}</span>
-        <span className="stock-unit">gems</span>
-        <span className="rate">{perSecond(running ? seat.rate : 0)}</span>
-      </div>
-      <p className="hint">
-        {buildings
-          .map((b) => `${b.name} ×${seat.buildings[b.building] ?? 0}`)
-          .join(" · ")}
-        {seat.ferrets > 0 && ` · ${seat.ferrets} Ferret`}
-        {t < seat.hideUntil && " · hidden"}
-        {seat.surrendered && " · surrendered"}
-      </p>
-      {enemy && me && (
-        <div className="row">
-          {[AttackKind.Rats, AttackKind.Raid].map((kind) => {
-            const cost = me.attackCost[kind] ?? 0;
-            const wait = (me.attackReadyAt[kind] ?? 0) - t;
-            return (
-              <button
-                key={kind}
-                className="btn attack"
-                disabled={!canSpend || myStock < cost || wait > 0 || me.inFlight >= 2}
-                onClick={() => act(() => client.attack(view.id, seat.seat, kind))}
-              >
-                {wait > 0 ? `${attackNames[kind]} in ${seconds(wait)}` : `${attackNames[kind]} (${gems(cost)})`}
-              </button>
-            );
-          })}
+            <button className="btn" disabled={pending.length > 0} onClick={() => act(() => client.leaveMatch(id))}>
+              Leave
+            </button>
+          </div>
         </div>
       )}
-    </section>
-  );
-}
 
-function Effects({ seat, t }: { seat: SeatView; t: number }) {
-  const active = seat.effects.filter((e) => e.start <= t && t < e.end);
-  if (active.length === 0) return null;
-  return (
-    <ul className="effects">
-      {active.map((e, i) => (
-        <li key={i} className={e.delta < 0 ? "bad" : "good"}>
-          {e.delta < 0 ? "Rats are eating" : "Your rats bring"} {perSecond(Math.abs(e.delta))} · {seconds(e.end - t)}
-        </li>
-      ))}
-    </ul>
-  );
-}
+      {(view.status === "reveal" || view.status === "starting") && (
+        <div className="card center get-ready">
+          <h2>{view.status === "reveal" ? "Revealing races…" : `Get ready: ${seconds(view.startAt - t)}`}</h2>
+          <p>The match starts as soon as every race is revealed.</p>
+        </div>
+      )}
 
-/** Keeps the Burrow visible in the counts: everyone owns one. */
-function Buildings0({ seat }: { seat: SeatView }) {
-  return <p className="hint">Burrow ×{seat.buildings[Building.Burrow] ?? 1} · +1 / s</p>;
-}
-
-function Incoming({ view, t, myId }: { view: MatchView; t: number; myId: number | null }) {
-  const list = view.incoming ?? [];
-  if (list.length === 0) return null;
-  const seatName = (i: number) => {
-    const s = view.players?.[i];
-    if (!s) return "?";
-    return s.playerId === myId ? "you" : s.name || `Player #${s.playerId}`;
-  };
-  return (
-    <div className="incoming">
-      {list.map((a: IncomingAttack) => {
-        const atMe = view.players?.[a.to]?.playerId === myId;
-        return (
-          <div key={a.id} className={`alert ${atMe ? "danger" : ""}`}>
-            <b>{attackNames[a.kind]}</b> from {seatName(a.from)} to {seatName(a.to)} · lands in {seconds(a.arriveAt - t)}
-            {atMe && (a.kind === AttackKind.Rats ? " — a Ferret stops it" : " — Hide or Strongboxes protect you")}
+      {(running || view.status === "ended" || view.status === "starting") && me && actions && (
+        <div className="play-layout">
+          <div className="play-col">
+            <HowToPlay />
+            {enemies.length > 1 && (
+              <div className="row target-picker">
+                <span className="hint">Looking at:</span>
+                <div className="segmented">
+                  {enemies.map((e) => (
+                    <button key={e.seat} className={target?.seat === e.seat ? "on" : ""} onClick={() => setTargetSeat(e.seat)}>
+                      {e.name || `Player #${e.playerId}`}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <DuelBar view={view} me={me} opponent={target} t={t} myStock={myStock} />
+            <Threats {...actions} />
+            <Crystal view={view} mySeat={me.seat} stock={myStock} gain={me.clickGain} onMine={running ? () => batcher.click() : undefined} />
+            <HeroQuick {...actions} />
+            {mate && (
+              <p className="hint center">
+                Teammate {mate.name || `Player #${mate.playerId}`}: {gems(stockAt(view, mate, t))} gems, {perSecond(running ? mate.rate : 0)}
+                {mate.surrendered && " (surrendered)"}
+              </p>
+            )}
+            <details className="card field-toggle" open={wide || undefined}>
+              <summary>See both mines</summary>
+              <Battlefield view={view} me={me} opponent={target} t={t} myStock={myStock} />
+            </details>
+            <Journal view={view} myId={myId} />
+            {!me.surrendered && running && (
+              <p className="center">
+                <button
+                  className="btn ghost small"
+                  onClick={() => {
+                    if (confirm("Give up? It counts as a loss.")) act(() => client.surrender(view.id));
+                  }}
+                >
+                  Surrender
+                </button>
+              </p>
+            )}
+            {me.surrendered && <p className="hint center">You surrendered; waiting for your teammate.</p>}
           </div>
-        );
-      })}
+          <ActionPanel {...actions} />
+          <ActionDock {...actions} />
+        </div>
+      )}
     </div>
   );
 }
 
-function Journal({ view }: { view: MatchView }) {
+/** The width from which the match screen uses the laptop layout. Keep in sync with styles.css. */
+const wideQuery = "(min-width: 1024px)";
+
+function useUnseen(batcher: ClickBatcher): number {
+  const [n, setN] = useState(batcher.unseen);
+  useEffect(() => batcher.subscribe(() => setN(batcher.unseen)), [batcher]);
+  return n;
+}
+
+function Timer({ view, t }: { view: MatchView; t: number }) {
+  let text = "";
+  switch (view.status) {
+    case "lobby":
+      text = `Lobby closes in ${seconds(view.lobbyDeadline - t)}`;
+      break;
+    case "reveal":
+      text = "Revealing races";
+      break;
+    case "starting":
+      text = `Starts in ${seconds(view.startAt - t)}`;
+      break;
+    case "running":
+      text = `⏱ ${seconds(view.endAt - t)}`;
+      break;
+    case "ended":
+      text = "Time is up";
+      break;
+    case "settled":
+      text = "Finished";
+      break;
+  }
+  return <div className={`timer ${view.status === "running" && view.endAt - t < 30 ? "hurry" : ""}`}>{text}</div>;
+}
+
+const howToKey = "clickerwars.howToPlay.closed";
+
+function HowToPlay() {
+  const [open, setOpen] = useState(() => browserStorage.get(howToKey) !== "1");
+  if (!open) {
+    return (
+      <p className="center">
+        <button className="btn ghost small" onClick={() => setOpen(true)}>
+          How to play?
+        </button>
+      </p>
+    );
+  }
+  return (
+    <section className="card how-to">
+      <h3>How to play</h3>
+      <ol>
+        <li>
+          <b>Tap the crystal</b> to mine gems by hand.
+        </li>
+        <li>
+          <b>Build</b> in the actions: buildings mine gems for you every second, and 10 of the same kind mine twice as
+          much.
+        </li>
+        <li>
+          <b>Hire up to 3 heroes</b> (Heroes): each one helps all the time. Tap its round button under the crystal to fire
+          its active.
+        </li>
+        <li>
+          <b>Attack</b> your opponent with rats and raids. When one comes at you, a red bar tells you how to{" "}
+          <b>defend</b>.
+        </li>
+        <li>
+          When time runs out, <b>the player with the most gems wins</b>. Spent gems do not count!
+        </li>
+      </ol>
+      <button
+        className="btn small"
+        onClick={() => {
+          browserStorage.set(howToKey, "1");
+          setOpen(false);
+        }}
+      >
+        Got it
+      </button>
+    </section>
+  );
+}
+
+function Journal({ view, myId }: { view: MatchView; myId: number | null }) {
   const log = view.log ?? [];
   if (log.length === 0) return null;
+  const isMe = (i: number) => view.players?.[i]?.playerId === myId;
   const name = (i: number) => {
     const s = view.players?.[i];
     return s ? s.name || `Player #${s.playerId}` : "?";
   };
-  const describe = (l: LogEntry) => {
+  // "You" / "you" / "Your" / "your", or the player's name.
+  const subject = (i: number) => (isMe(i) ? "You" : name(i));
+  const object = (i: number) => (isMe(i) ? "you" : name(i));
+  const owner = (i: number, start = false) => (isMe(i) ? (start ? "Your" : "your") : `${name(i)}'s`);
+  const describe = (l: LogEntry, bounced: boolean) => {
     switch (l.what) {
       case "rats":
-        return `Rats from ${name(l.from)} divert ${perSecond(l.amount)} from ${name(l.to)}.`;
+        if (bounced) return `The rats bounced back: they eat ${perSecond(l.amount)} of ${owner(l.to)} mining, for ${object(l.from)}.`;
+        return `${owner(l.from, true)} rats are eating ${owner(l.to)} mining: ${perSecond(l.amount)} for a while.`;
       case "rats_blocked":
-        return `A ferret of ${name(l.to)} stopped the rats of ${name(l.from)}.`;
+        return `${owner(l.to, true)} ferret caught ${owner(l.from)} rats.`;
       case "raid":
-        return `${name(l.from)} raided ${name(l.to)} for ${gems(l.amount)} gems.`;
+        if (bounced) return `The raid bounced back: ${subject(l.from)} stole ${gems(l.amount)} gems from ${object(l.to)}.`;
+        return `${subject(l.from)} raided ${object(l.to)} and stole ${gems(l.amount)} gems.`;
       case "raid_blocked":
-        return `${name(l.to)} was protected from the raid of ${name(l.from)}.`;
+        return `${subject(l.to)} ${isMe(l.to) ? "were" : "was"} safe from ${owner(l.from)} raid.`;
+      case "returned":
+        return `${owner(l.to, true)} Sentinel sent ${owner(l.from)} attack back.`;
+      case "hunt":
+        return `${owner(l.from, true)} ferrets drove out ${perSecond(l.amount)} of rats.`;
       case "surrender":
-        return `${name(l.from)} surrendered.`;
+        return `${subject(l.from)} surrendered.`;
     }
   };
   return (
-    <section className="card">
-      <h4>Journal</h4>
+    <section className="card journal-card">
+      <h4>What happened</h4>
       <ul className="journal">
-        {[...log].reverse().slice(0, 8).map((l, i) => (
-          <li key={i}>{describe(l)}</li>
-        ))}
+        {log
+          .map((l, i) => {
+            // An attack sent back by a Sentinel follows its "returned" entry.
+            const before = log[i - 1];
+            return describe(l, before?.what === "returned" && before.at === l.at);
+          })
+          .reverse()
+          .slice(0, 6)
+          .map((text, i) => (
+            <li key={i}>{text}</li>
+          ))}
       </ul>
     </section>
   );
@@ -347,7 +327,7 @@ function Results({ view, myId }: { view: MatchView; myId: number | null }) {
   const won = mine && view.winner === mine.team;
   return (
     <section className="card results">
-      <h2>{view.winner === -1 ? "Draw" : mine ? (won ? "Victory!" : "Defeat") : `Team ${(view.winner ?? 0) + 1} wins`}</h2>
+      <h2>{view.winner === -1 ? "Draw" : mine ? (won ? "Victory! 🎉" : "Defeat") : `Team ${(view.winner ?? 0) + 1} wins`}</h2>
       {view.forfeitTeam >= 0 && <p className="hint">Team {view.forfeitTeam + 1} surrendered.</p>}
       <table>
         <thead>
@@ -355,7 +335,7 @@ function Results({ view, myId }: { view: MatchView; myId: number | null }) {
             <th>Player</th>
             <th>Team</th>
             <th>Race</th>
-            <th>Score</th>
+            <th>Gems</th>
             <th>Rating</th>
           </tr>
         </thead>
@@ -364,7 +344,10 @@ function Results({ view, myId }: { view: MatchView; myId: number | null }) {
             <tr key={p.playerId} className={p.playerId === myId ? "me" : ""}>
               <td>{p.playerId === myId ? "You" : p.name || `Player #${p.playerId}`}</td>
               <td>{p.team + 1}</td>
-              <td>{raceName(p.race)}</td>
+              <td className="who">
+                <Art name={raceArt[p.race as keyof typeof raceArt]} size={28} />
+                {raceName(p.race)}
+              </td>
               <td>{gems(p.score)}</td>
               <td>{view.ranked ? (p.eloDelta > 0 ? `+${p.eloDelta}` : p.eloDelta) : "—"}</td>
             </tr>

@@ -26,34 +26,34 @@ func TestFormatAndLength(t *testing.T) {
 }
 
 func TestBuildingCost(t *testing.T) {
-	eq(t, "first prospector", 60_000, BuildingCost(Prospector, 0, Gnome))
-	eq(t, "second prospector", 69_000, BuildingCost(Prospector, 1, Gnome))
-	eq(t, "third prospector", 79_350, BuildingCost(Prospector, 2, Gnome))
-	eq(t, "first mine shaft", 400_000, BuildingCost(MineShaft, 0, Goblin))
-	eq(t, "first crystal forge", 3_000_000, BuildingCost(CrystalForge, 0, Dwarf))
-	eq(t, "first strongbox", 100_000, BuildingCost(Strongbox, 0, Gnome))
-	eq(t, "second strongbox", 150_000, BuildingCost(Strongbox, 1, Gnome))
-	eq(t, "sprite first prospector", 72_000, BuildingCost(Prospector, 0, Sprite))
-	eq(t, "sprite second prospector", 82_800, BuildingCost(Prospector, 1, Sprite))
-	eq(t, "huge count is capped", MaxCost, BuildingCost(CrystalForge, 10_000, Gnome))
-	mustPanic(t, "counter", func() { BuildingCost(Burrow, 0, Gnome) })
-	mustPanic(t, "negative count", func() { BuildingCost(Prospector, -1, Gnome) })
+	eq(t, "first prospector", 60_000, BuildingCost(Prospector, 0, Gnome, Heroes{}))
+	eq(t, "second prospector", 69_000, BuildingCost(Prospector, 1, Gnome, Heroes{}))
+	eq(t, "third prospector", 79_350, BuildingCost(Prospector, 2, Gnome, Heroes{}))
+	eq(t, "first mine shaft", 400_000, BuildingCost(MineShaft, 0, Goblin, Heroes{}))
+	eq(t, "first crystal forge", 3_000_000, BuildingCost(CrystalForge, 0, Dwarf, Heroes{}))
+	eq(t, "first strongbox", 100_000, BuildingCost(Strongbox, 0, Gnome, Heroes{}))
+	eq(t, "second strongbox", 150_000, BuildingCost(Strongbox, 1, Gnome, Heroes{}))
+	eq(t, "sprite first prospector", 72_000, BuildingCost(Prospector, 0, Sprite, Heroes{}))
+	eq(t, "sprite second prospector", 82_800, BuildingCost(Prospector, 1, Sprite, Heroes{}))
+	eq(t, "huge count is capped", MaxCost, BuildingCost(CrystalForge, 10_000, Gnome, Heroes{}))
+	mustPanic(t, "counter", func() { BuildingCost(Burrow, 0, Gnome, Heroes{}) })
+	mustPanic(t, "negative count", func() { BuildingCost(Prospector, -1, Gnome, Heroes{}) })
 }
 
 func TestBaseRate(t *testing.T) {
 	var none [NumBuildings]int
-	eq(t, "counter only", 1_000, BaseRate(Sprite, none))
+	eq(t, "counter only", 1_000, BaseRate(Sprite, none, Heroes{}))
 
 	var b [NumBuildings]int
 	b[Prospector] = 2
 	b[MineShaft] = 1
 	b[Strongbox] = 3 // produces nothing
-	eq(t, "sprite", 8_000, BaseRate(Sprite, b))
-	eq(t, "gnome +25% on buildings only", 9_750, BaseRate(Gnome, b))
-	eq(t, "rat -15% on total", 6_800, BaseRate(Goblin, b))
+	eq(t, "sprite", 8_000, BaseRate(Sprite, b, Heroes{}))
+	eq(t, "gnome +25% on buildings only", 9_750, BaseRate(Gnome, b, Heroes{}))
+	eq(t, "rat -15% on total", 6_800, BaseRate(Goblin, b, Heroes{}))
 
 	b[CrystalForge] = 1
-	eq(t, "dwarf with crystal forge", 38_000, BaseRate(Dwarf, b))
+	eq(t, "dwarf with crystal forge", 38_000, BaseRate(Dwarf, b, Heroes{}))
 }
 
 func TestRateAt(t *testing.T) {
@@ -97,14 +97,32 @@ func TestProduced(t *testing.T) {
 	eq(t, "overlapping effects", 13_200, Produced(1_000, overlap, 0, 10))
 }
 
-func TestRush(t *testing.T) {
-	eq(t, "gnome gain", 18_000, RushGain(Gnome, 1_000))
-	eq(t, "sprite gain +25%", 22_500, RushGain(Sprite, 1_000))
-	eq(t, "dwarf gain -30%", 12_600, RushGain(Dwarf, 1_000))
-	eq(t, "gnome cooldown 5m", 15, RushCooldown(Gnome, Length5m))
-	eq(t, "sprite cooldown 5m rounded down", 7, RushCooldown(Sprite, Length5m))
-	eq(t, "sprite cooldown 30m", 20, RushCooldown(Sprite, Length30m))
-	mustPanic(t, "negative rate", func() { RushGain(Gnome, -1) })
+func TestClicks(t *testing.T) {
+	eq(t, "gnome click", 1_000, ClickGain(Gnome, 0, 0, 1_000))
+	eq(t, "sprite click +50%", 1_500, ClickGain(Sprite, 0, 0, 1_000))
+	eq(t, "dwarf click -30%", 700, ClickGain(Dwarf, 0, 0, 1_000))
+	eq(t, "two pickaxe levels", 3_000, ClickGain(Gnome, 2, 0, 1_000))
+	eq(t, "instinct: 10% of 5 g/s", 1_500, ClickGain(Goblin, 0, 1, 5_000))
+	eq(t, "sprite with both", 3_150, ClickGain(Sprite, 1, 1, 1_000))
+	mustPanic(t, "negative rate", func() { ClickGain(Gnome, 0, 0, -1) })
+	mustPanic(t, "negative level", func() { ClickGain(Gnome, -1, 0, 0) })
+}
+
+func TestUpgradeCost(t *testing.T) {
+	eq(t, "first pickaxe", 50_000, UpgradeCost(Pickaxe, 0))
+	eq(t, "second pickaxe", 80_000, UpgradeCost(Pickaxe, 1))
+	eq(t, "third pickaxe", 128_000, UpgradeCost(Pickaxe, 2))
+	eq(t, "first instinct", 300_000, UpgradeCost(Instinct, 0))
+	eq(t, "second instinct", 600_000, UpgradeCost(Instinct, 1))
+	eq(t, "huge level is capped", MaxCost, UpgradeCost(Instinct, 1_000))
+	mustPanic(t, "unknown upgrade", func() { UpgradeCost(NumUpgrades, 0) })
+}
+
+func TestClickTokens(t *testing.T) {
+	eq(t, "refills at 3 per second", 15, ClickTokens(0, 100, 105))
+	eq(t, "capped at the bank", ClickBank, ClickTokens(0, 100, 200))
+	eq(t, "no time, no refill", 10, ClickTokens(10, 100, 100))
+	eq(t, "time going backwards changes nothing", 5, ClickTokens(5, 100, 99))
 }
 
 func TestAttackAndDefenseCost(t *testing.T) {
@@ -112,10 +130,10 @@ func TestAttackAndDefenseCost(t *testing.T) {
 	eq(t, "raid", 110_000, AttackCost(Raid, Dwarf, 2_000))
 	eq(t, "cave-in", 180_000, AttackCost(CaveIn, Sprite, 2_000))
 	eq(t, "gnome rats +25%", 87_500, AttackCost(Rats, Gnome, 2_000))
-	eq(t, "ferret", 50_000, DefenseCost(Ferret, 2_000))
-	eq(t, "traps", 70_000, DefenseCost(Traps, 2_000))
+	eq(t, "ferret", 50_000, DefenseCost(Ferret, 2_000, Heroes{}))
+	eq(t, "traps", 70_000, DefenseCost(Traps, 2_000, Heroes{}))
 	eq(t, "huge rate is capped", MaxCost, AttackCost(CaveIn, Goblin, MaxCost))
-	mustPanic(t, "negative rate", func() { DefenseCost(Ferret, -1) })
+	mustPanic(t, "negative rate", func() { DefenseCost(Ferret, -1, Heroes{}) })
 }
 
 func TestStrongboxProtection(t *testing.T) {
@@ -137,7 +155,7 @@ func TestTimings(t *testing.T) {
 	eq(t, "5m rats travel", 20, short.TravelRats)
 	eq(t, "5m intercept travel is C/2 rounded down", 12, short.TravelIntercept())
 	long := TimingsFor(Length30m)
-	eq(t, "30m power duration", 120, long.PowerDuration)
+	eq(t, "30m hide cooldown", 180, long.HideCooldown)
 	eq(t, "30m intercept travel", 45, long.TravelIntercept())
 	mustPanic(t, "unknown length", func() { TimingsFor(NumLengths) })
 }
@@ -152,19 +170,19 @@ func TestTravel(t *testing.T) {
 }
 
 func TestRatsDiversion(t *testing.T) {
-	eq(t, "20% of 1 c/s", 200, RatsDiversion(1_000))
-	eq(t, "20% of 2.25 c/s", 450, RatsDiversion(2_250))
-	eq(t, "nothing to divert", 0, RatsDiversion(0))
+	eq(t, "20% of 1 c/s", 200, RatsDiversion(1_000, Heroes{}))
+	eq(t, "20% of 2.25 c/s", 450, RatsDiversion(2_250, Heroes{}))
+	eq(t, "nothing to divert", 0, RatsDiversion(0, Heroes{}))
 }
 
 func TestRaidLoot(t *testing.T) {
-	eq(t, "25% of the stock", 31_250, RaidLoot(125_000, 0, Sprite, 85_000))
-	eq(t, "one strongbox protects 30%", 4_375, RaidLoot(25_000, 3_000, Sprite, 85_000))
-	eq(t, "rat raiders steal 50% more", 46_875, RaidLoot(125_000, 0, Goblin, 85_000))
-	eq(t, "capped at 3x the cost", 30_000, RaidLoot(10_000_000, 0, Gnome, 10_000))
-	eq(t, "fully protected", 0, RaidLoot(125_000, BP, Gnome, 85_000))
-	eq(t, "empty stock", 0, RaidLoot(0, 0, Gnome, 85_000))
+	eq(t, "25% of the stock", 31_250, RaidLoot(125_000, 0, Sprite, Heroes{}, 85_000))
+	eq(t, "one strongbox protects 30%", 4_375, RaidLoot(25_000, 3_000, Sprite, Heroes{}, 85_000))
+	eq(t, "rat raiders steal 50% more", 46_875, RaidLoot(125_000, 0, Goblin, Heroes{}, 85_000))
+	eq(t, "capped at 3x the cost", 30_000, RaidLoot(10_000_000, 0, Gnome, Heroes{}, 10_000))
+	eq(t, "fully protected", 0, RaidLoot(125_000, BP, Gnome, Heroes{}, 85_000))
+	eq(t, "empty stock", 0, RaidLoot(0, 0, Gnome, Heroes{}, 85_000))
 	// Huge stocks do not overflow: 25 % of 10^18, then 50 % more.
-	eq(t, "huge stock", 250_000_000_000_000_000, RaidLoot(1_000_000_000_000_000_000, 0, Gnome, 1_000_000_000_000_000_000))
-	eq(t, "huge stock rat", 375_000_000_000_000_000, RaidLoot(1_000_000_000_000_000_000, 0, Goblin, 1_000_000_000_000_000_000))
+	eq(t, "huge stock", 250_000_000_000_000_000, RaidLoot(1_000_000_000_000_000_000, 0, Gnome, Heroes{}, 1_000_000_000_000_000_000))
+	eq(t, "huge stock rat", 375_000_000_000_000_000, RaidLoot(1_000_000_000_000_000_000, 0, Goblin, Heroes{}, 1_000_000_000_000_000_000))
 }

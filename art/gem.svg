@@ -1,0 +1,8 @@
+<!-- Gem: the resource of the mines. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" stroke="#231a2e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+  <polygon points="32,18 96,18 120,50 64,116 8,50" fill="#8f5bd6" stroke-width="7"/>
+  <polygon points="48,50 64,18 80,50" fill="#c3a3f2" stroke-width="5"/>
+  <polyline points="8,50 120,50" fill="none"/>
+  <polyline points="32,18 48,50 64,116 80,50 96,18" fill="none"/>
+  <polygon points="26,28 38,24 30,42" fill="#ffffff" stroke="none"/>
+</svg>

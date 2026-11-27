@@ -1,0 +1,24 @@
+<!-- Foreman: a stocky gnome foreman in a hard hat with a headlamp, holding up a rolled blueprint. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" stroke="#231a2e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M10 128 V114 Q12 96 40 92 H84 Q108 96 110 114 V128 Z" fill="#d9822b"/>
+  <rect x="10" y="114" width="100" height="9" fill="#f2c14e" stroke-width="4"/>
+  <circle cx="38" cy="72" r="6" fill="#f2c6a0"/>
+  <circle cx="60" cy="70" r="22" fill="#f2c6a0"/>
+  <path d="M38 76 Q40 108 62 112 Q84 108 84 76 Q74 90 62 90 Q50 90 38 76 Z" fill="#f4efe6"/>
+  <path d="M56 87 Q64 80 72 85 Q80 80 88 87 Q80 93 72 90 Q64 93 56 87 Z" fill="#e6dccb" stroke-width="4"/>
+  <ellipse cx="74" cy="79" rx="7" ry="5.5" fill="#e8a07a" stroke-width="4"/>
+  <circle cx="57" cy="68" r="3.5" fill="#231a2e" stroke="none"/>
+  <circle cx="72" cy="68" r="3.5" fill="#231a2e" stroke="none"/>
+  <path d="M34 55 C34 22 88 22 88 55 Z" fill="#f2c14e"/>
+  <rect x="28" y="51" width="68" height="10" rx="5" fill="#f2c14e" stroke-width="4"/>
+  <path d="M42 43 Q45 35 52 31" stroke="#ffffff" stroke-width="4" fill="none"/>
+  <path d="M74 41 L124 21 V53 Z" fill="#fff3b0" stroke="none" opacity="0.8"/>
+  <circle cx="74" cy="41" r="8" fill="#ffe680" stroke-width="4"/>
+  <rect x="100" y="60" width="16" height="44" rx="4" fill="#4aa3df"/>
+  <ellipse cx="108" cy="61" rx="8" ry="4" fill="#8fe3ff" stroke-width="4"/>
+  <rect x="100" y="72" width="16" height="6" fill="#e05a4f" stroke-width="3"/>
+  <path d="M104 128 L108 100" stroke-width="18"/>
+  <path d="M104 128 L108 100" stroke="#f2c6a0" stroke-width="9"/>
+  <rect x="94" y="112" width="22" height="10" rx="4" fill="#e6dccb" stroke-width="4"/>
+  <circle cx="108" cy="96" r="9" fill="#f2c6a0"/>
+</svg>

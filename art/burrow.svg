@@ -1,0 +1,11 @@
+<!-- Burrow: a grassy hill with a round wooden door. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" stroke="#231a2e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M6 106 Q64 18 122 106 Z" fill="#3bb37f"/>
+  <path d="M30 66 q4 -6 8 0 M86 58 q4 -6 8 0 M98 80 q4 -6 8 0" stroke-width="3" fill="none"/>
+  <circle cx="66" cy="86" r="22" fill="#a86b3c"/>
+  <path d="M58 66 V106 M66 64 V108 M74 66 V106" stroke-width="3"/>
+  <circle cx="78" cy="88" r="3.5" fill="#f2c14e" stroke-width="2"/>
+  <circle cx="32" cy="90" r="8" fill="#8fe3ff" stroke-width="4"/>
+  <path d="M32 82 V98 M24 90 H40" stroke-width="2"/>
+  <path d="M2 106 H126" stroke-width="5"/>
+</svg>

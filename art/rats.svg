@@ -1,0 +1,12 @@
+<!-- Rats: a grey tunnel rat with a long pink tail. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" stroke="#231a2e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M100 84 Q124 92 114 110 Q106 122 90 114" fill="none" stroke-width="9"/>
+  <path d="M100 84 Q124 92 114 110 Q106 122 90 114" fill="none" stroke="#e8a07a" stroke-width="3"/>
+  <ellipse cx="74" cy="80" rx="34" ry="22" fill="#9a8f84"/>
+  <path d="M48 66 Q12 80 48 96 Z" fill="#9a8f84"/>
+  <circle cx="52" cy="62" r="10" fill="#e8a07a" stroke-width="4"/>
+  <circle cx="18" cy="81" r="4.5" fill="#e05a4f" stroke-width="3"/>
+  <circle cx="36" cy="77" r="3" fill="#231a2e" stroke="none"/>
+  <path d="M22 86 L8 90 M22 82 L8 80" stroke-width="2"/>
+  <path d="M58 100 v8 M86 100 v8" stroke-width="6"/>
+</svg>

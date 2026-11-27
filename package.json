@@ -9,6 +9,7 @@
   "scripts": {
     "test:gno": "cd gno && gno test ./...",
     "lint:gno": "cd gno && gno lint ./... && gno fmt -diff ./...",
-    "fmt:gno": "cd gno && gno fmt -w ./..."
+    "fmt:gno": "cd gno && gno fmt -w ./...",
+    "gen:art": "node scripts/gen-art.mjs"
   }
 }

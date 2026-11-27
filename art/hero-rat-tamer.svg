@@ -1,0 +1,31 @@
+<!-- Rat Tamer: a scruffy goblin in a battered top hat, playing a pipe, with a rat on his shoulder. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" stroke="#231a2e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M10 128 V114 Q12 96 38 92 H80 Q104 96 108 114 V128 Z" fill="#a86b3c"/>
+  <rect x="56" y="106" width="14" height="13" rx="2" fill="#c98a4f" stroke-width="3"/>
+  <path d="M41 66 L14 56 L41 80 Z" fill="#7cc47a"/>
+  <circle cx="60" cy="70" r="21" fill="#7cc47a"/>
+  <circle cx="59" cy="67" r="3.5" fill="#231a2e" stroke="none"/>
+  <circle cx="74" cy="67" r="3.5" fill="#231a2e" stroke="none"/>
+  <path d="M53 60 L63 62 M70 61 L79 58" stroke-width="4"/>
+  <path d="M67 73 Q88 78 71 84 Z" fill="#4e8f4c" stroke-width="4"/>
+  <g transform="rotate(8 60 50)">
+    <path d="M42 50 L45 16 L58 20 L76 16 L78 50 Z" fill="#6f655c"/>
+    <rect x="42" y="38" width="36" height="8" fill="#e05a4f" stroke-width="4"/>
+    <rect x="58" y="22" width="11" height="10" fill="#c98a4f" stroke-width="3"/>
+    <rect x="30" y="46" width="60" height="9" rx="4" fill="#6f655c"/>
+  </g>
+  <path d="M70 88 L122 98" stroke-width="12"/>
+  <path d="M70 88 L122 98" stroke="#c98a4f" stroke-width="5"/>
+  <circle cx="106" cy="95" r="1.8" fill="#231a2e" stroke="none"/>
+  <circle cx="115" cy="96.6" r="1.8" fill="#231a2e" stroke="none"/>
+  <path d="M98 124 L92 97" stroke-width="16"/>
+  <path d="M98 124 L92 97" stroke="#a86b3c" stroke-width="8"/>
+  <circle cx="92" cy="92" r="7" fill="#7cc47a"/>
+  <path d="M44 100 Q56 112 48 126" fill="none" stroke-width="8"/>
+  <path d="M44 100 Q56 112 48 126" fill="none" stroke="#e8a07a" stroke-width="3"/>
+  <ellipse cx="32" cy="100" rx="15" ry="10" fill="#9a8f84"/>
+  <path d="M24 92 L6 100 L24 108 Z" fill="#9a8f84"/>
+  <circle cx="26" cy="90" r="5" fill="#e8a07a" stroke-width="3"/>
+  <circle cx="7" cy="100" r="3" fill="#e05a4f" stroke-width="2"/>
+  <circle cx="17" cy="98" r="2" fill="#231a2e" stroke="none"/>
+</svg>

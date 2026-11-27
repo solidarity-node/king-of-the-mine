@@ -1,0 +1,13 @@
+<!-- Ferret: a long cream ferret with a dark mask, a rat hunter. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" stroke="#231a2e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M20 88 Q6 80 4 66" fill="none" stroke-width="13"/>
+  <path d="M20 88 Q6 80 4 66" fill="none" stroke="#6f655c" stroke-width="6"/>
+  <path d="M18 88 Q26 64 66 70 Q96 72 104 86 Q98 100 66 100 Q32 102 18 88 Z" fill="#e6dccb"/>
+  <path d="M34 98 v12 M54 100 v12 M80 98 v12" stroke-width="6"/>
+  <circle cx="104" cy="74" r="17" fill="#e6dccb"/>
+  <circle cx="96" cy="58" r="6" fill="#e6dccb" stroke-width="4"/>
+  <path d="M90 72 Q104 64 118 72 Q104 80 90 72 Z" fill="#6f655c" stroke-width="3"/>
+  <circle cx="98" cy="72" r="2.5" fill="#ffffff" stroke="none"/>
+  <circle cx="111" cy="72" r="2.5" fill="#ffffff" stroke="none"/>
+  <circle cx="119" cy="80" r="3.5" fill="#231a2e" stroke="none"/>
+</svg>

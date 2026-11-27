@@ -24,6 +24,20 @@ export function App() {
       .catch((e: unknown) => setPhase({ kind: "error", message: e instanceof Error ? e.message : String(e) }));
   }, []);
 
+  // Every move spends GNOT (fees and storage deposits): keep the balance
+  // shown current, and top it up from the faucet when it runs low.
+  const session = phase.kind === "ready" ? phase.session : null;
+  useEffect(() => {
+    if (!session) return;
+    const timer = setInterval(() => {
+      fundIfNeeded(session)
+        .catch(() => session.signer.balanceUgnot())
+        .then(setBalance)
+        .catch(() => undefined);
+    }, 20_000);
+    return () => clearInterval(timer);
+  }, [session]);
+
   const open = (id: number | null) => {
     setMatchId(id);
     history.replaceState(null, "", id ? `?match=${id}` : location.pathname);

@@ -1,0 +1,18 @@
+<!-- Dwarf Wardens: steel helmet with nose guard, braided orange beard. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" stroke="#231a2e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+  <circle cx="64" cy="74" r="23" fill="#f2c6a0"/>
+  <path d="M34 78 Q30 120 64 125 Q98 120 94 78 Q80 93 64 93 Q48 93 34 78 Z" fill="#d9822b"/>
+  <path d="M52 100 V118 M64 98 V122 M76 100 V118" stroke-width="3"/>
+  <rect x="47" y="112" width="10" height="6" rx="2" fill="#f2c14e" stroke-width="3"/>
+  <rect x="71" y="112" width="10" height="6" rx="2" fill="#f2c14e" stroke-width="3"/>
+  <ellipse cx="64" cy="86" rx="8" ry="7" fill="#e8a07a" stroke-width="4"/>
+  <path d="M46 72 L58 75 M82 72 L70 75" stroke-width="5"/>
+  <circle cx="54" cy="79" r="3.5" fill="#231a2e" stroke="none"/>
+  <circle cx="74" cy="79" r="3.5" fill="#231a2e" stroke="none"/>
+  <path d="M30 62 C30 26 98 26 98 62 Z" fill="#9fb3c8"/>
+  <rect x="26" y="56" width="76" height="11" rx="5" fill="#6f7f92" stroke-width="4"/>
+  <rect x="59" y="56" width="10" height="26" rx="3" fill="#9fb3c8" stroke-width="4"/>
+  <circle cx="40" cy="61" r="2.5" fill="#231a2e" stroke="none"/>
+  <circle cx="88" cy="61" r="2.5" fill="#231a2e" stroke="none"/>
+  <path d="M44 40 Q52 32 62 31" stroke="#ffffff" stroke-width="4" fill="none"/>
+</svg>

@@ -1,28 +1,36 @@
 // The bot's decisions: one action per turn, from the match as the realm
-// computed it. The realm stays the only judge of the rules; the estimates
-// below (loot, diverted production) are rough heuristics to pick a move,
-// not a copy of the rules.
+// computed it. The realm stays the only judge of the rules: the bot reads
+// its estimates (raid loot, production rats would divert, what a hero's
+// active would give) and only weighs them against costs.
 
-import { AttackKind, Building, Race, type MatchView, type SeatView } from "@clickerwars/core";
+import { AttackKind, Building, Hero, Race, Upgrade, type MatchView, type SeatView } from "@clickerwars/core";
 
 export type BotAction =
   | { kind: "reveal" }
   | { kind: "settle" }
-  | { kind: "rush" }
+  | { kind: "click"; count: number }
   | { kind: "build"; building: Building }
+  | { kind: "upgrade"; upgrade: Upgrade }
   | { kind: "attack"; target: number; attack: AttackKind }
   | { kind: "ferret" }
   | { kind: "hide" }
+  | { kind: "hire"; hero: Hero }
+  | { kind: "levelUp"; hero: Hero }
+  | { kind: "useHero"; hero: Hero; target: number }
   | { kind: "wait" };
 
-// Heuristic shares, close to the rules: enough to rank moves.
-const raidShare = 0.25;
-const ratsShare = 0.2;
-const goblinLootBonus = 1.5;
 /** An attack is worth it when its expected gain beats its cost by this factor. */
 const attackMargin = 1.4;
 /** A building is worth it when it pays back well before the end. */
 const paybackMargin = 1.3;
+
+/** The three heroes the bot hires for each race, in order: its style. */
+export const heroPlan: Record<Race, [Hero, Hero, Hero]> = {
+  [Race.Gnome]: [Hero.Foreman, Hero.Engineer, Hero.Sentinel],
+  [Race.Goblin]: [Hero.Pilferer, Hero.RatTamer, Hero.Foreman],
+  [Race.Dwarf]: [Hero.Sentinel, Hero.Foreman, Hero.FerretBreeder],
+  [Race.Sprite]: [Hero.Engineer, Hero.Foreman, Hero.RatTamer],
+};
 
 export function decide(view: MatchView, me: SeatView): BotAction {
   const t = view.now;
@@ -39,24 +47,42 @@ export function decide(view: MatchView, me: SeatView): BotAction {
 
   const defense = defend(view, me, t);
   if (defense) return defense;
-  if (me.rushReadyAt <= t) return { kind: "rush" };
+  // The bot clicks at the maximum rate, in batches of about 5 seconds.
+  if (me.clickTokens >= 5 * view.maxClicksPerSecond) return { kind: "click", count: me.clickTokens };
+  // Actives are free: a hidden bot can use them too.
+  const active = heroActive(view, me, t);
+  if (active) return active;
 
   const hidden = t < me.hideUntil; // a hidden player cannot spend
   if (hidden) return { kind: "wait" };
 
   const attack = bestAttack(view, me, t);
   if (attack) return attack;
+  const hire = nextHire(view, me, t);
+  if (hire) return hire;
   const build = bestBuilding(view, me, t);
   if (build) return build;
+  const level = nextLevel(view, me, t);
+  if (level) return level;
   return { kind: "wait" };
+}
+
+function ready(me: SeatView, hero: Hero, t: number): boolean {
+  const h = me.heroes[hero];
+  return !!h && h.level > 0 && h.readyAt <= t;
 }
 
 /** Answers the first attack coming at the bot, if answering is worth it. */
 function defend(view: MatchView, me: SeatView, t: number): BotAction | null {
   for (const a of view.incoming ?? []) {
     if (a.to !== me.seat || a.arriveAt <= t) continue;
+    // The Sentinel sends back any attack that lands while the window is open.
+    const sentinel = me.heroes[Hero.Sentinel];
+    if (sentinel && ready(me, Hero.Sentinel, t) && sentinel.until <= t && a.arriveAt < t + sentinel.duration) {
+      return { kind: "useHero", hero: Hero.Sentinel, target: -1 };
+    }
     if (a.kind === AttackKind.Rats) {
-      const loss = me.rate * ratsShare * view.ratsDuration;
+      const loss = (view.players?.[a.from]?.ratsLoss[me.seat] ?? 0) * view.ratsDuration;
       if (me.ferrets === 0 && me.ferretCost <= me.stock && me.ferretCost < loss && t >= me.hideUntil) {
         return { kind: "ferret" };
       }
@@ -65,9 +91,50 @@ function defend(view: MatchView, me: SeatView, t: number): BotAction | null {
     // A raid: hide if the hiding place covers its arrival and it would hurt.
     const covered = a.arriveAt < t + view.hideDuration;
     const alreadySafe = a.arriveAt < me.hideUntil || a.arriveAt < me.raidShieldUntil;
-    const stockThen = me.stock + me.rate * (a.arriveAt - t);
-    const loss = stockThen * (1 - me.protection / 10_000) * raidShare;
+    const loss = view.players?.[a.from]?.raidLoot[me.seat] ?? 0;
     if (covered && !alreadySafe && me.hideReadyAt <= t && loss >= 10_000) return { kind: "hide" };
+  }
+  // Rats already in the mine: the Ferret Breeder drives them out.
+  if (ready(me, Hero.FerretBreeder, t) && (me.heroes[Hero.FerretBreeder]?.value ?? 0) > 0) {
+    return { kind: "useHero", hero: Hero.FerretBreeder, target: -1 };
+  }
+  return null;
+}
+
+/** Fires a hero's active as soon as it gives something. */
+function heroActive(view: MatchView, me: SeatView, t: number): BotAction | null {
+  for (const hero of [Hero.Foreman, Hero.Engineer] as const) {
+    if (ready(me, hero, t) && (me.heroes[hero]?.value ?? 0) > 0) return { kind: "useHero", hero, target: -1 };
+  }
+  const enemies = (view.players ?? []).filter((p) => p.team !== me.team && !p.surrendered);
+  if (ready(me, Hero.RatTamer, t) && me.inFlight < 2 && t + me.attackTravel[AttackKind.Rats] < view.endAt) {
+    const target = enemies
+      .filter((e) => e.ferrets === 0)
+      .sort((a, b) => (me.ratsLoss[b.seat] ?? 0) - (me.ratsLoss[a.seat] ?? 0))[0];
+    if (target && (me.ratsLoss[target.seat] ?? 0) > 0) return { kind: "useHero", hero: Hero.RatTamer, target: target.seat };
+  }
+  // Wallwalk is worth arming against Strongboxes, just before the next raid.
+  if (ready(me, Hero.Pilferer, t) && !me.wallwalk && me.attackReadyAt[AttackKind.Raid] <= t + 5 && enemies.some((e) => e.protection > 0)) {
+    return { kind: "useHero", hero: Hero.Pilferer, target: -1 };
+  }
+  return null;
+}
+
+/** Hires the next hero of the race's plan, once the bot can afford it comfortably. */
+function nextHire(view: MatchView, me: SeatView, t: number): BotAction | null {
+  if (me.hireCost <= 0 || me.stock < 1.2 * me.hireCost || view.endAt - t < 75) return null;
+  const plan = heroPlan[(me.race in heroPlan ? me.race : Race.Gnome) as Race];
+  const hero = plan.find((h) => (me.heroes[h]?.level ?? 0) === 0);
+  return hero === undefined ? null : { kind: "hire", hero };
+}
+
+/** Levels up a hired hero once the bot is rich and the match long enough. */
+function nextLevel(view: MatchView, me: SeatView, t: number): BotAction | null {
+  if (view.endAt - t < 90) return null;
+  const plan = heroPlan[(me.race in heroPlan ? me.race : Race.Gnome) as Race];
+  for (const hero of plan) {
+    const h = me.heroes[hero];
+    if (h && h.level > 0 && h.levelCost > 0 && me.stock >= 3 * h.levelCost) return { kind: "levelUp", hero };
   }
   return null;
 }
@@ -83,10 +150,7 @@ function bestAttack(view: MatchView, me: SeatView, t: number): BotAction | null 
     const raidArrive = t + me.attackTravel[AttackKind.Raid];
     if (me.attackReadyAt[AttackKind.Raid] <= t && me.stock >= raidCost && raidArrive < view.endAt) {
       const blocked = raidArrive < enemy.hideUntil || raidArrive < enemy.raidShieldUntil;
-      const stockThen = enemy.stock + enemy.rate * (raidArrive - t);
-      let loot = stockThen * (1 - enemy.protection / 10_000) * raidShare;
-      if (me.race === Race.Goblin) loot *= goblinLootBonus;
-      loot = Math.min(loot, 3 * raidCost);
+      const loot = me.raidLoot[enemy.seat] ?? 0;
       if (!blocked && loot >= attackMargin * raidCost) {
         const value = loot - raidCost;
         if (!best || value > best.value) best = { value, action: { kind: "attack", target: enemy.seat, attack: AttackKind.Raid } };
@@ -98,7 +162,7 @@ function bestAttack(view: MatchView, me: SeatView, t: number): BotAction | null 
     const ratsArrive = t + me.attackTravel[AttackKind.Rats];
     if (me.attackReadyAt[AttackKind.Rats] <= t && me.stock >= ratsCost && ratsArrive < view.endAt && enemy.ferrets === 0) {
       const lasts = Math.min(view.ratsDuration, view.endAt - ratsArrive);
-      const gain = enemy.rate * ratsShare * lasts;
+      const gain = (me.ratsLoss[enemy.seat] ?? 0) * lasts;
       if (gain >= attackMargin * ratsCost) {
         const value = gain - ratsCost;
         if (!best || value > best.value) best = { value, action: { kind: "attack", target: enemy.seat, attack: AttackKind.Rats } };
@@ -110,17 +174,23 @@ function bestAttack(view: MatchView, me: SeatView, t: number): BotAction | null 
 
 function bestBuilding(view: MatchView, me: SeatView, t: number): BotAction | null {
   const remaining = view.endAt - t;
-  let best: { score: number; building: Building } | null = null;
-  for (const b of [Building.Prospector, Building.MineShaft, Building.CrystalForge]) {
-    const cost = me.nextCost[b] ?? 0;
-    const gain = me.buildingGain[b] ?? 0;
-    if (cost <= 0 || gain <= 0 || me.stock < cost) continue;
+  let best: { score: number; action: BotAction } | null = null;
+  const consider = (cost: number, gain: number, action: BotAction) => {
+    if (cost <= 0 || gain <= 0 || me.stock < cost) return;
     const payback = cost / gain; // seconds
-    if (payback * paybackMargin >= remaining) continue;
+    if (payback * paybackMargin >= remaining) return;
     const score = gain / cost;
-    if (!best || score > best.score) best = { score, building: b };
+    if (!best || score > best.score) best = { score, action };
+  };
+  for (const b of [Building.Prospector, Building.MineShaft, Building.CrystalForge]) {
+    consider(me.nextCost[b] ?? 0, me.buildingGain[b] ?? 0, { kind: "build", building: b });
   }
-  if (best) return { kind: "build", building: best.building };
+  // A click upgrade is worth its extra gems per click at the bot's clicking rate.
+  for (const u of [Upgrade.Pickaxe, Upgrade.Instinct]) {
+    const extra = ((me.clickGainAfter[u] ?? 0) - me.clickGain) * view.maxClicksPerSecond;
+    consider(me.upgradeCost[u] ?? 0, extra, { kind: "upgrade", upgrade: u });
+  }
+  if (best) return (best as { action: BotAction }).action;
 
   // A strongbox once the hoard is worth protecting and nothing better is left.
   const boxCost = me.nextCost[Building.Strongbox] ?? 0;

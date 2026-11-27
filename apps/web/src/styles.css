@@ -15,7 +15,7 @@
   --line: 3px solid var(--ink);
   --pop: 0 4px 0 var(--ink);
   --radius: 16px;
-  font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+  font-family: "Fredoka", ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
   color: var(--ink);
   background: var(--cream);
 }
@@ -85,10 +85,6 @@ h4 {
   margin-left: 6px;
 }
 
-.chip.pending {
-  background: var(--sun);
-}
-
 .card {
   background: var(--paper);
   border: var(--line);
@@ -144,19 +140,6 @@ h4 {
   flex: 1;
 }
 
-.btn.rush {
-  width: 100%;
-  font-size: 1.3rem;
-  padding: 16px;
-  background: var(--sun);
-  margin-bottom: 14px;
-}
-
-.btn.attack {
-  background: var(--berry);
-  color: var(--paper);
-}
-
 .btn.ghost {
   background: transparent;
   box-shadow: none;
@@ -206,7 +189,9 @@ h4 {
   font: inherit;
   text-align: left;
   display: grid;
-  gap: 2px;
+  grid-template-columns: 56px 1fr;
+  column-gap: 12px;
+  row-gap: 2px;
   padding: 12px;
   border: var(--line);
   border-radius: 14px;
@@ -217,6 +202,11 @@ h4 {
 
 .race.selected {
   background: var(--race);
+}
+
+.race .art {
+  grid-row: span 3;
+  align-self: center;
 }
 
 .race-name {
@@ -284,160 +274,10 @@ h4 {
   flex: 1;
 }
 
-.status {
-  margin: 0;
-  font-weight: 800;
-}
-
-.big-status {
-  font-size: 1.5rem;
-}
-
-.boards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 16px;
-}
-
-.board header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.board.mine {
-  background: #f3ebff;
-}
-
-.board.enemy {
-  background: #ffe9e3;
-}
-
-.board.ally {
-  background: #e6f5ee;
-}
-
-.stock {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin: 6px 0 14px;
-}
-
-.stock-value {
-  font-size: 2.8rem;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
-}
-
-.stock.small .stock-value {
-  font-size: 2rem;
-}
-
-.stock-unit {
-  font-weight: 800;
-  color: var(--muted);
-}
-
-.rate {
-  margin-left: auto;
-  font-weight: 800;
-  background: var(--mint);
-  color: var(--paper);
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  padding: 2px 10px;
-}
-
-.buildings {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 10px;
-  margin-bottom: 14px;
-}
-
-.building {
-  font: inherit;
-  display: grid;
-  gap: 2px;
-  text-align: left;
-  padding: 10px 12px;
-  border: var(--line);
-  border-radius: 12px;
-  background: var(--paper);
-  box-shadow: var(--pop);
-  cursor: pointer;
-}
-
-.building:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.b-name {
-  font-weight: 900;
-}
-
-.b-prod,
-.b-cost {
-  font-size: 0.85rem;
-  font-weight: 700;
-}
-
-.b-cost {
-  color: var(--gem-dark);
-}
-
-.incoming {
-  display: grid;
-  gap: 8px;
-  margin-bottom: 16px;
-}
-
-.alert {
-  border: var(--line);
-  border-radius: 12px;
-  padding: 10px 14px;
-  background: var(--sun);
-  box-shadow: var(--pop);
-  font-weight: 700;
-}
-
-.alert.danger {
-  background: var(--berry);
-  color: var(--paper);
-  animation: pulse 1s ease-in-out infinite alternate;
-}
-
 @keyframes pulse {
   to {
     transform: scale(1.01);
   }
-}
-
-.effects {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  gap: 6px;
-}
-
-.effects li {
-  border: 2px solid var(--ink);
-  border-radius: 10px;
-  padding: 6px 10px;
-  font-weight: 700;
-}
-
-.effects .bad {
-  background: #ffd3cc;
-}
-
-.effects .good {
-  background: #d4f1e4;
 }
 
 .journal {
@@ -467,11 +307,1247 @@ h4 {
   .lobby {
     grid-template-columns: 1fr;
   }
-  .races,
-  .buildings {
+  .races {
     grid-template-columns: 1fr;
   }
-  .stock-value {
-    font-size: 2.2rem;
+}
+
+.art {
+  display: inline-block;
+  vertical-align: middle;
+  flex: none;
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.btn .art {
+  margin-right: 4px;
+}
+
+/* ── Match screen: the battlefield on top, the action tiles below ── */
+
+.btn.small {
+  padding: 6px 12px;
+  font-size: 0.9rem;
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+.match-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.match-title {
+  flex: 1;
+  font-size: 1.15rem;
+}
+
+.timer {
+  font-size: 1.6rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.timer.hurry {
+  color: var(--berry);
+}
+
+.sending {
+  margin: -6px 0 12px;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.get-ready h2 {
+  font-size: 2rem;
+}
+
+.how-to ol {
+  margin: 0 0 12px;
+  padding-left: 22px;
+  display: grid;
+  gap: 6px;
+}
+
+@keyframes shake {
+  25% {
+    transform: translateX(-5px);
   }
+  75% {
+    transform: translateX(5px);
+  }
+}
+
+.floater {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  font-weight: 900;
+  font-size: 1.3rem;
+  color: var(--gem-dark);
+  text-shadow: 0 2px 0 var(--paper);
+  animation: float-up 0.8s ease-out forwards;
+}
+
+@keyframes float-up {
+  to {
+    transform: translate(-50%, -160%);
+    opacity: 0;
+  }
+}
+
+.intro {
+  grid-column: 1 / -1;
+}
+
+.intro ol {
+  margin: 8px 0 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 4px;
+}
+
+/* The battlefield: both mines cut open, face to face (Battlefield.tsx),
+   folded under the crystal. */
+.field-toggle {
+  padding: 10px 14px;
+}
+
+.field-toggle summary {
+  cursor: pointer;
+  font-weight: 800;
+}
+
+.field-toggle[open] summary {
+  margin-bottom: 10px;
+}
+
+.battlefield {
+  position: relative;
+  border: var(--line);
+  border-radius: var(--radius);
+  background: #bfe3f2;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.battlefield svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.battlefield .floater {
+  font-size: clamp(0.9rem, 2.4vw, 1.4rem);
+}
+
+.floater.gain {
+  color: var(--gem-dark);
+}
+
+.floater.loss {
+  color: var(--berry);
+}
+
+.floater.good {
+  color: #1f7a52;
+}
+
+.target-picker {
+  justify-content: center;
+  margin-bottom: 10px;
+}
+
+/* ── Match screen, option 1: duel bar, alerts, giant crystal, heroes, dock ── */
+
+.match.with-dock {
+  padding-bottom: calc(84px + env(safe-area-inset-bottom));
+}
+
+/* The duel bar (DuelBar.tsx). The column matches the dock's width. */
+.duel,
+.threats {
+  max-width: 760px;
+  margin-inline: auto;
+}
+
+.duel {
+  margin-bottom: 12px;
+}
+
+.duel-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.duel-side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: var(--line);
+  border-radius: 14px;
+  box-shadow: 0 3px 0 var(--ink);
+  min-width: 0;
+}
+
+.duel-side.me {
+  background: #efe4ff;
+}
+
+.duel-side.them {
+  background: #ffe5df;
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+.duel-side img {
+  width: 40px;
+  height: 40px;
+  flex: none;
+}
+
+.duel-hidden {
+  width: 40px;
+  text-align: center;
+  font-weight: 900;
+  font-size: 1.4rem;
+}
+
+.duel-numbers {
+  display: grid;
+  min-width: 0;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.duel-numbers small {
+  color: var(--muted);
+  font-weight: 800;
+}
+
+.duel-numbers b {
+  font-size: 0.95rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.duel-vs {
+  font-weight: 900;
+  font-size: 1.1rem;
+}
+
+.duel-heroes {
+  display: flex;
+  justify-content: flex-end;
+  gap: 3px;
+  margin-top: 2px;
+}
+
+.duel-heroes img {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 0 0 2px #9a8fa3;
+}
+
+.duel-heroes img.ready {
+  box-shadow: 0 0 0 2px var(--mint);
+}
+
+.duel-heroes img.running {
+  box-shadow: 0 0 0 2px var(--sun);
+}
+
+.duel-flying {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.duel-flying .chip {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.duel-flying .chip img {
+  width: 20px;
+  height: 20px;
+}
+
+.duel-flying .chip.out {
+  background: #dff5ea;
+}
+
+.duel-flying .chip.in {
+  background: #ffe0dc;
+}
+
+/* The alerts (Threats in ActionTiles.tsx). */
+.threats {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.threat-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: var(--line);
+  border-radius: 14px;
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+.threat-bar.threat {
+  background: var(--berry);
+  color: var(--paper);
+  animation: pulse 0.9s ease-in-out infinite alternate;
+}
+
+.threat-bar.safe {
+  background: #dff5ea;
+}
+
+.threat-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  font-size: 0.92rem;
+}
+
+.threat-text small {
+  font-weight: 700;
+  opacity: 0.9;
+}
+
+/* The giant crystal (Crystal.tsx). */
+.crystal-zone {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 4px 0 10px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.crystal-stock {
+  font-size: clamp(1.9rem, 7vw, 2.6rem);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.crystal {
+  position: relative;
+  width: min(68vw, 260px);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.crystal.open {
+  cursor: pointer;
+}
+
+/* A purple light that breathes behind the crystal while the mine is open. */
+.crystal::before {
+  content: "";
+  position: absolute;
+  inset: 6%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(190, 140, 255, 0.6), transparent 70%);
+  pointer-events: none;
+}
+
+.crystal.open::before {
+  animation: crystal-breathe 1.8s ease-in-out infinite alternate;
+}
+
+.crystal svg {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.crystal.open svg {
+  animation: crystal-press 0.15s ease-out;
+}
+
+.crystal.closed svg {
+  filter: grayscale(0.7);
+  opacity: 0.6;
+}
+
+.crystal-zone .spark {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  pointer-events: none;
+  animation: spark-burst 0.6s ease-out forwards;
+}
+
+@keyframes spark-burst {
+  to {
+    transform: translate(var(--dx), var(--dy)) rotate(200deg) scale(0.4);
+    opacity: 0;
+  }
+}
+
+.crystal-hint {
+  color: var(--muted);
+  font-weight: 800;
+  font-size: 0.92rem;
+}
+
+.crystal-zone .floater {
+  font-size: 1.5rem;
+}
+
+@keyframes crystal-breathe {
+  from {
+    transform: scale(0.9);
+    opacity: 0.7;
+  }
+  to {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+}
+
+@keyframes crystal-press {
+  50% {
+    transform: translateY(5px) scale(0.93);
+  }
+}
+
+/* The heroes under the crystal (HeroQuick in HeroTiles.tsx). */
+.hero-quick {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  margin-bottom: 14px;
+}
+
+.hero-quick-btn {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.hero-quick-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  /* The ring fills up while the active recharges. */
+  background: conic-gradient(var(--ring, #9a8fa3) var(--share, 100%), #e6dfd3 0);
+}
+
+.hero-quick-ring img {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  border: 3px solid var(--ink);
+  background: var(--paper);
+}
+
+.hero-quick-btn.ready .hero-quick-ring {
+  --ring: var(--mint);
+}
+
+.hero-quick-btn.running .hero-quick-ring {
+  --ring: var(--sun);
+  --share: 100%;
+}
+
+.hero-quick-btn.waiting {
+  cursor: default;
+}
+
+.hero-quick-btn .lv {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--gem-dark);
+  color: var(--paper);
+  font-size: 0.7rem;
+  font-weight: 900;
+}
+
+.hero-quick-label {
+  font-weight: 900;
+  font-size: 0.82rem;
+}
+
+.hero-quick-btn small {
+  color: var(--muted);
+  font-weight: 800;
+  font-size: 0.74rem;
+}
+
+.hero-quick-btn.ready small {
+  color: #1f7a52;
+}
+
+/* The dock at the bottom and the sheet it opens (ActionDock in ActionTiles.tsx). */
+.dock {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  background: var(--paper);
+  border-top: var(--line);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.dock-inner {
+  max-width: 760px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.dock button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 8px 2px 10px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 800;
+  font-size: 0.82rem;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.dock button.on {
+  background: var(--sun);
+}
+
+.dock .ready {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 10px);
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--mint);
+  color: var(--paper);
+  font-size: 0.72rem;
+  line-height: 16px;
+  text-align: center;
+}
+
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  background: rgba(35, 26, 46, 0.25);
+}
+
+.sheet {
+  position: fixed;
+  left: 50%;
+  bottom: calc(62px + env(safe-area-inset-bottom));
+  z-index: 26;
+  width: min(760px, 100%);
+  max-height: 64vh;
+  overflow-y: auto;
+  padding: 12px 12px 16px;
+  background: var(--paper);
+  border: var(--line);
+  border-bottom: 0;
+  border-radius: 22px 22px 0 0;
+  transform: translate(-50%, calc(100% + 90px));
+  transition: transform 0.2s ease-out;
+}
+
+.sheet.open {
+  transform: translate(-50%, 0);
+}
+
+.sheet-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  font-size: 1.1rem;
+}
+
+.arows {
+  display: grid;
+  gap: 8px;
+}
+
+.arows-title {
+  margin: 8px 2px 0;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.arow {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.arow.best {
+  background: #fff6d8;
+}
+
+.arow-text {
+  display: grid;
+  min-width: 0;
+}
+
+.arow-text b {
+  font-size: 0.95rem;
+}
+
+.arow-text small {
+  color: var(--muted);
+  font-weight: 700;
+  font-size: 0.78rem;
+  line-height: 1.25;
+}
+
+.arow .badge,
+.duel .badge {
+  margin-left: 6px;
+  padding: 0 7px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--sun);
+  font-size: 0.68rem;
+  vertical-align: 1px;
+}
+
+.arow-buttons {
+  display: grid;
+  gap: 6px;
+}
+
+.buy {
+  padding: 7px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: var(--mint);
+  color: var(--paper);
+  font: inherit;
+  font-weight: 900;
+  font-size: 0.84rem;
+  white-space: nowrap;
+  box-shadow: 0 2px 0 var(--ink);
+  cursor: pointer;
+}
+
+.buy.primary {
+  background: var(--gem);
+}
+
+.buy.off {
+  background: #e6dfd3;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.buy:active:not(.off) {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.threat-bar .buy.off {
+  background: rgba(255, 250, 242, 0.85);
+  color: var(--ink);
+}
+
+.shake {
+  animation: shake 0.3s;
+}
+
+/* ── The glowing cave: the look of the match screen (CaveScene.tsx) ──
+   Dark stone, gold trims, a breathing purple light. */
+/* The page background goes behind the cave scene (z-index -1), so the
+   body must stay transparent. */
+html.in-cave {
+  background: #160f24;
+}
+
+html.in-cave body {
+  background: transparent;
+}
+
+.cave-scene {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(ellipse at 50% 42%, #4b3170 0%, #2a1c40 45%, #160f24 100%);
+  pointer-events: none;
+}
+
+.cave-top,
+.cave-bottom {
+  position: absolute;
+  left: 0;
+  width: 100%;
+}
+
+.cave-top {
+  top: 0;
+  height: 110px;
+}
+
+.cave-bottom {
+  bottom: 0;
+  height: 26vh;
+}
+
+.torch {
+  position: absolute;
+  top: 56vh;
+  width: 8px;
+  height: 40px;
+  background: #5c4129;
+}
+
+.torch.left {
+  left: 18px;
+}
+
+.torch.right {
+  right: 18px;
+}
+
+.torch::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -22px;
+  width: 16px;
+  height: 22px;
+  margin-left: -8px;
+  border-radius: 50% 50% 45% 45%;
+  background: #ffb347;
+  animation: torch-flicker 0.5s ease-in-out infinite alternate;
+}
+
+.torch::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -60px;
+  width: 110px;
+  height: 110px;
+  margin-left: -55px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 170, 70, 0.25), transparent 70%);
+}
+
+@keyframes torch-flicker {
+  to {
+    transform: scaleY(1.15) translateY(-2px);
+    opacity: 0.85;
+  }
+}
+
+html.in-cave .topbar .brand {
+  color: #f4ecff;
+}
+
+html.in-cave .topbar .chip {
+  background: rgba(20, 12, 34, 0.75);
+  border-color: #f2c14e;
+  color: #f4ecff;
+}
+
+.match.cave {
+  color: #f4ecff;
+}
+
+.match.cave .card {
+  background: rgba(20, 12, 34, 0.78);
+  border: 2px solid rgba(242, 193, 78, 0.7);
+  box-shadow: 0 3px 0 #000;
+  color: #f4ecff;
+}
+
+.match.cave .hint,
+.match.cave .sending {
+  color: #c9b7e6;
+}
+
+.match.cave .timer {
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  color: #ffe08a;
+  text-shadow: 0 2px 0 #000;
+}
+
+.match.cave .timer.hurry {
+  color: #ff8a7d;
+}
+
+/* Things that keep a light background keep dark text. */
+.match.cave .btn,
+.match.cave .chip,
+.match.cave .segmented button,
+.match.cave .race,
+.match.cave .results tr.me {
+  color: var(--ink);
+}
+
+.match.cave .btn.ghost {
+  color: #f4ecff;
+  border-color: rgba(242, 193, 78, 0.7);
+}
+
+.match.cave .btn.primary {
+  color: var(--paper);
+}
+
+.match.cave .results th,
+.match.cave .results td {
+  border-bottom-color: rgba(242, 193, 78, 0.4);
+}
+
+/* Big numbers */
+.match.cave .crystal-stock,
+.match.cave .duel-numbers > span,
+.match.cave .duel-vs {
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  letter-spacing: 0.02em;
+}
+
+.match.cave .crystal-stock {
+  color: #ffe08a;
+  text-shadow: 0 3px 0 #000, 0 0 18px rgba(255, 210, 110, 0.55);
+}
+
+.match.cave .crystal-hint {
+  color: #c9b7e6;
+}
+
+.match.cave .floater {
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  text-shadow: 0 3px 0 #000;
+}
+
+.match.cave .floater.gain {
+  color: #ffe08a;
+}
+
+.match.cave .floater.loss {
+  color: #ff8a7d;
+}
+
+.match.cave .floater.good {
+  color: #5be0a0;
+}
+
+/* Duel bar */
+.match.cave .duel-side {
+  background: rgba(20, 12, 34, 0.75);
+  border: 2px solid #f2c14e;
+  box-shadow: 0 3px 0 #000;
+}
+
+.match.cave .duel-side.them {
+  border-color: #e0786d;
+}
+
+.match.cave .duel-numbers small {
+  color: #c9b7e6;
+}
+
+.match.cave .duel-vs {
+  color: #f2c14e;
+  text-shadow: 0 2px 0 #000;
+}
+
+.match.cave .duel-flying .chip.out {
+  background: #1f4a37;
+  border-color: #5be0a0;
+  color: #e6fff2;
+}
+
+.match.cave .duel-flying .chip.in {
+  background: #5a1f1a;
+  border-color: #ff8a7d;
+  color: #ffe9e6;
+}
+
+/* Alerts */
+.match.cave .threat-bar {
+  border: 2px solid #000;
+  box-shadow: 0 3px 0 #000;
+}
+
+.match.cave .threat-bar.threat {
+  background: linear-gradient(#e2584c, #b63a30);
+  border-color: #ffb4a8;
+}
+
+.match.cave .threat-bar.safe {
+  background: #1f4a37;
+  border-color: #5be0a0;
+  color: #e6fff2;
+}
+
+.match.cave .threat-bar .buy:not(.off) {
+  background: #fff3c4;
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+/* Heroes under the crystal */
+.match.cave .hero-quick-ring {
+  background: conic-gradient(var(--ring, #7d6b95) var(--share, 100%), rgba(255, 255, 255, 0.12) 0);
+}
+
+.match.cave .hero-quick-btn.ready .hero-quick-ring {
+  --ring: #5be0a0;
+}
+
+.match.cave .hero-quick-btn.running .hero-quick-ring {
+  --ring: #f2c14e;
+}
+
+.match.cave .hero-quick-ring img {
+  background: #2a1c40;
+  border-color: #f2c14e;
+}
+
+.match.cave .hero-quick-btn .lv {
+  background: #f2c14e;
+  color: var(--ink);
+  border-color: #000;
+}
+
+.match.cave .hero-quick-btn {
+  color: #f4ecff;
+}
+
+.match.cave .hero-quick-btn small {
+  color: #c9b7e6;
+}
+
+.match.cave .hero-quick-btn.ready small {
+  color: #5be0a0;
+}
+
+/* Dock and sheet */
+.match.cave .dock {
+  background: linear-gradient(#3a2a52, #22172f);
+  border-top: 2px solid #f2c14e;
+}
+
+.match.cave .dock-inner {
+  gap: 6px;
+  padding: 8px 8px 0;
+}
+
+.match.cave .dock button {
+  border: 2px solid rgba(242, 193, 78, 0.6);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #f4ecff;
+  padding: 6px 2px 5px;
+  margin-bottom: 8px;
+}
+
+.match.cave .dock button.on {
+  background: rgba(242, 193, 78, 0.28);
+}
+
+.match.cave .dock .ready {
+  background: #5be0a0;
+  color: #0e2a1d;
+  border-color: #000;
+}
+
+.match.cave .sheet {
+  background: #241833;
+  border: 2px solid #f2c14e;
+  border-bottom: 0;
+  color: #f4ecff;
+  bottom: calc(74px + env(safe-area-inset-bottom));
+}
+
+.match.cave .sheet .btn {
+  color: var(--ink);
+}
+
+.match.cave .arow {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(242, 193, 78, 0.45);
+}
+
+.match.cave .arow.best {
+  background: rgba(242, 193, 78, 0.16);
+}
+
+.match.cave .arow-text small,
+.match.cave .arows-title {
+  color: #c9b7e6;
+}
+
+.match.cave .arow .badge {
+  color: var(--ink);
+}
+
+.match.cave .buy {
+  border-color: #000;
+}
+
+.match.cave .buy.off {
+  background: rgba(255, 255, 255, 0.12);
+  color: #c9b7e6;
+  border-color: rgba(255, 255, 255, 0.25);
+  box-shadow: none;
+}
+
+.match.cave .with-dock,
+.match.cave.with-dock {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+}
+
+/* ── Laptop layout: the actions in a column on the right, as squares
+   (ActionPanel in ActionTiles.tsx). On a phone they open from the dock.
+   The breakpoint matches wideQuery in MatchScreen.tsx. ── */
+.action-panel {
+  display: none;
+}
+
+.panel-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.panel-tabs button {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 6px 2px 5px;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: var(--paper);
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.8rem;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.panel-tabs button.on {
+  background: var(--sun);
+}
+
+.panel-tabs .ready {
+  position: absolute;
+  top: -7px;
+  right: 4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--mint);
+  color: var(--paper);
+  font-size: 0.72rem;
+  line-height: 16px;
+  text-align: center;
+}
+
+.squares {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.squares-title {
+  grid-column: 1 / -1;
+  margin: 6px 2px 0;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.square {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 200px;
+  padding: 12px 10px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 16px;
+  background: var(--paper);
+  text-align: center;
+}
+
+.square b {
+  font-size: 0.95rem;
+  line-height: 1.15;
+}
+
+.square small {
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--muted);
+}
+
+.square > .badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 0 7px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--sun);
+  color: var(--ink);
+  font-size: 0.68rem;
+}
+
+.square .arow-buttons {
+  width: 100%;
+  margin-top: auto;
+  padding-top: 6px;
+}
+
+.square .buy {
+  width: 100%;
+}
+
+@media (min-width: 1024px) {
+  .play-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 420px;
+    gap: 20px;
+    align-items: start;
+  }
+
+  .action-panel {
+    display: block;
+    position: sticky;
+    top: 12px;
+    max-height: calc(100vh - 24px);
+    overflow-y: auto;
+    padding: 12px;
+    border: var(--line);
+    border-radius: 18px;
+    background: var(--paper);
+  }
+
+  .dock,
+  .sheet,
+  .sheet-backdrop {
+    display: none !important;
+  }
+
+  .match.with-dock,
+  .match.cave.with-dock {
+    padding-bottom: 24px;
+  }
+}
+
+/* The action panel in the cave. */
+.match.cave .action-panel {
+  background: rgba(20, 12, 34, 0.8);
+  border: 2px solid rgba(242, 193, 78, 0.7);
+  box-shadow: 0 3px 0 #000;
+}
+
+.match.cave .panel-tabs button {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(242, 193, 78, 0.6);
+  color: #f4ecff;
+}
+
+.match.cave .panel-tabs button.on {
+  background: rgba(242, 193, 78, 0.28);
+}
+
+.match.cave .panel-tabs .ready {
+  background: #5be0a0;
+  color: #0e2a1d;
+  border-color: #000;
+}
+
+.match.cave .square {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(242, 193, 78, 0.45);
+}
+
+.match.cave .square.best {
+  background: rgba(242, 193, 78, 0.16);
+}
+
+.match.cave .square small,
+.match.cave .squares-title {
+  color: #c9b7e6;
+}
+
+/* A little more room on a laptop, for the action column. */
+html.in-cave .app {
+  max-width: 1240px;
+}
+
+.match.cave .square > .badge {
+  color: var(--ink);
 }

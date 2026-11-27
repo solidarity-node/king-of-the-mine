@@ -85,12 +85,11 @@ export class BotPool {
 
   /** Marks a bot key on chain before its first action, and keeps it funded. */
   private async prepare(bot: Bot) {
-    const { storage, reader } = this.deps;
-    if (storage.get(`bot.${bot.address}.marked`) !== "1") {
-      const mark = qevalValues(await reader.qeval(reader.config.playersPath, `MarkOf("${bot.address}")`))[0]?.[0];
-      if (mark !== "2") await this.deps.markBot(bot.address);
-      storage.set(`bot.${bot.address}.marked`, "1");
-    }
+    // Read the mark on chain every time: a local flag would go stale when a
+    // development chain restarts from scratch.
+    const { reader } = this.deps;
+    const mark = qevalValues(await reader.qeval(reader.config.playersPath, `MarkOf("${bot.address}")`))[0]?.[0];
+    if (mark !== "2") await this.deps.markBot(bot.address);
     if ((await bot.signer.balanceUgnot()) < fundBelow) await this.deps.fund(bot.address, fundAmount);
   }
 
@@ -121,7 +120,9 @@ export class BotPool {
       }
       await this.play(bot, view, decide(view, me));
     } catch (err) {
-      console.warn(`bot ${bot.address.slice(0, 10)}: ${err instanceof Error ? err.message : err}`);
+      const message = err instanceof Error ? err.message : String(err);
+      if (message.includes("unknown match")) this.assign(bot, null); // e.g. a chain restarted from scratch
+      else console.warn(`bot ${bot.address.slice(0, 10)}: ${message}`);
     } finally {
       bot.acting = false;
     }
@@ -134,16 +135,24 @@ export class BotPool {
         return c.revealRace(view.id);
       case "settle":
         return c.settle(view.id);
-      case "rush":
-        return c.rush(view.id);
+      case "click":
+        return c.sendClicks(view.id, action.count);
       case "build":
         return c.build(view.id, action.building);
+      case "upgrade":
+        return c.upgrade(view.id, action.upgrade);
       case "attack":
         return c.attack(view.id, action.target, action.attack);
       case "ferret":
         return c.buyFerret(view.id);
       case "hide":
         return c.hide(view.id);
+      case "hire":
+        return c.hireHero(view.id, action.hero);
+      case "levelUp":
+        return c.levelUpHero(view.id, action.hero);
+      case "useHero":
+        return c.useHero(view.id, action.hero, action.target);
       case "wait":
         return;
     }

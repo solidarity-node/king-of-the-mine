@@ -1,4 +1,5 @@
-import type { Race } from "@clickerwars/core";
+import { raceArt, type Race } from "@clickerwars/core";
+import { Art } from "./Art.tsx";
 import { races } from "./names.ts";
 
 export function RacePicker({ value, onChange }: { value: Race; onChange: (r: Race) => void }) {
@@ -14,6 +15,7 @@ export function RacePicker({ value, onChange }: { value: Race; onChange: (r: Rac
           style={{ "--race": r.color } as React.CSSProperties}
           onClick={() => onChange(r.race)}
         >
+          <Art name={raceArt[r.race]} size={56} />
           <span className="race-name">{r.name}</span>
           <span className="race-style">{r.style}</span>
           <span className="race-perks">{r.perks}</span>

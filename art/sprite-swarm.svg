@@ -1,0 +1,24 @@
+<!-- Sprite Swarm: three glowing sprites with glassy wings. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" stroke="#231a2e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+  <g>
+    <circle cx="42" cy="54" r="24" fill="#fff3b0" stroke="none" opacity="0.7"/>
+    <ellipse cx="30" cy="40" rx="11" ry="7" fill="#8fe3ff" stroke-width="3" transform="rotate(-35 30 40)"/>
+    <ellipse cx="54" cy="40" rx="11" ry="7" fill="#8fe3ff" stroke-width="3" transform="rotate(35 54 40)"/>
+    <circle cx="42" cy="54" r="12" fill="#ffe680" stroke-width="4"/>
+    <circle cx="38" cy="52" r="2" fill="#231a2e" stroke="none"/>
+    <circle cx="46" cy="52" r="2" fill="#231a2e" stroke="none"/>
+  </g>
+  <g>
+    <circle cx="92" cy="40" r="18" fill="#fff3b0" stroke="none" opacity="0.7"/>
+    <ellipse cx="83" cy="29" rx="8" ry="5" fill="#8fe3ff" stroke-width="3" transform="rotate(-35 83 29)"/>
+    <ellipse cx="101" cy="29" rx="8" ry="5" fill="#8fe3ff" stroke-width="3" transform="rotate(35 101 29)"/>
+    <circle cx="92" cy="40" r="9" fill="#ffe680" stroke-width="4"/>
+  </g>
+  <g>
+    <circle cx="74" cy="94" r="20" fill="#fff3b0" stroke="none" opacity="0.7"/>
+    <ellipse cx="64" cy="82" rx="9" ry="6" fill="#8fe3ff" stroke-width="3" transform="rotate(-35 64 82)"/>
+    <ellipse cx="84" cy="82" rx="9" ry="6" fill="#8fe3ff" stroke-width="3" transform="rotate(35 84 82)"/>
+    <circle cx="74" cy="94" r="10" fill="#ffe680" stroke-width="4"/>
+  </g>
+  <path d="M108 78 l0 10 M103 83 l10 0 M24 96 l0 8 M20 100 l8 0 M112 108 l0 6 M109 111 l6 0" stroke="#f2c14e" stroke-width="3"/>
+</svg>

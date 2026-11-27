@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicker Wars · Mockups</title>
+<link rel="stylesheet" href="./mockups.css">
+<style>
+  .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 14px; }
+  .option { text-decoration: none; color: var(--ink); display: grid; gap: 8px; }
+  .option:hover { transform: translateY(-2px); }
+  .option img { width: 64px; height: 64px; }
+  .badge { justify-self: start; background: var(--sun); }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Clicker Wars · battlefield mockups</h1>
+  <p class="muted">Three ways to show your mine against theirs. Each page simulates a match against a bot: click to mine, build, attack and defend. The Bot sends rats after 6 s and a raid after 25 s, so you can see the alerts.</p>
+  <p><a class="btn" href="./controls.html">The click zone and the actions, 4 proposals →</a> <a class="btn" href="./skins.html">New · three looks for the match screen →</a></p>
+  <div class="options">
+    <a class="card option" href="./a.html">
+      <span class="chip badge">Recommended</span>
+      <img src="/art/mine-shaft.svg" alt="">
+      <b>Option A · two mines face to face</b>
+      <span>Both mines cut open side by side: buildings in underground rows, the gem pile at the door, attacks crossing the tunnel with a countdown.</span>
+    </a>
+    <a class="card option" href="./b.html">
+      <img src="/art/burrow.svg" alt="">
+      <b>Option B · top-down board</b>
+      <span>Two villages seen from above, a tile per building, units walking on the road between them.</span>
+    </a>
+    <a class="card option" href="./c.html">
+      <img src="/art/strongbox.svg" alt="">
+      <b>Option C · card duel</b>
+      <span>Their buildings as cards on top, yours below, attacks as cards in a battle lane, your actions as a hand of cards.</span>
+    </a>
+  </div>
+</div>
+</body>
+</html>

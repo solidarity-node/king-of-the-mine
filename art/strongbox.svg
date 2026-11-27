@@ -1,0 +1,10 @@
+<!-- Strongbox: an iron-banded wooden chest with a gem lock. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" stroke="#231a2e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+  <rect x="16" y="58" width="96" height="52" rx="6" fill="#a86b3c"/>
+  <path d="M16 62 V46 Q64 18 112 46 V62 Z" fill="#c98a4f"/>
+  <path d="M32 34 V110 M96 34 V110" stroke="#6f7f92" stroke-width="13"/>
+  <path d="M32 34 V110 M96 34 V110" stroke="#9fb3c8" stroke-width="5"/>
+  <path d="M16 62 H112" stroke-width="5"/>
+  <rect x="52" y="54" width="24" height="26" rx="5" fill="#f2c14e"/>
+  <path d="M64 60 L71 67 L64 74 L57 67 Z" fill="#8f5bd6" stroke-width="3"/>
+</svg>

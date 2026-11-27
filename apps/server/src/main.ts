@@ -32,7 +32,9 @@ const config = {
   port: Number(env.PORT ?? 8787),
   grant: Number(env.GRANT_UGNOT ?? 2_000_000),
   topUpBelow: 500_000,
-  grantsPerIpPerDay: 3,
+  // Every local player shares 127.0.0.1: on a dev chain, the limit would stop a
+  // two-player test after three top-ups.
+  grantsPerIpPerDay: env.DEV === "1" ? 1000 : 3,
   feePerGas: Number(env.FEE_PER_GAS ?? 0.001),
   bots: Number(env.BOTS ?? 6),
   dataDir: env.DATA_DIR ?? ".data",

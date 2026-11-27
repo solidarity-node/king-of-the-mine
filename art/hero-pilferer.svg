@@ -1,0 +1,23 @@
+<!-- Pilferer: a sly gnome thief in a red bandana and a black mask, with a loot sack of gems. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" stroke="#231a2e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M10 128 V114 Q12 96 38 92 H76 Q98 96 102 114 V128 Z" fill="#4a3a5c"/>
+  <path d="M36 50 Q20 38 6 44 Q18 50 28 60 Z" fill="#e05a4f" stroke-width="4"/>
+  <path d="M36 56 Q22 62 12 76 Q28 72 36 64 Z" fill="#e05a4f" stroke-width="4"/>
+  <circle cx="37" cy="68" r="6" fill="#f2c6a0"/>
+  <circle cx="58" cy="64" r="22" fill="#f2c6a0"/>
+  <path d="M36 60 C34 32 82 30 80 60 Q58 48 36 60 Z" fill="#e05a4f"/>
+  <circle cx="36" cy="54" r="6" fill="#e05a4f" stroke-width="4"/>
+  <path d="M37 64 Q58 54 81 60 Q84 72 76 74 Q68 74 65 70 Q61 74 53 74 Q41 74 37 64 Z" fill="#231a2e"/>
+  <ellipse cx="56" cy="66" rx="4.5" ry="3.5" fill="#ffffff" stroke="none"/>
+  <ellipse cx="73" cy="65" rx="4.5" ry="3.5" fill="#ffffff" stroke="none"/>
+  <circle cx="58" cy="66" r="2" fill="#231a2e" stroke="none"/>
+  <circle cx="75" cy="65" r="2" fill="#231a2e" stroke="none"/>
+  <ellipse cx="72" cy="76" rx="6" ry="5" fill="#e8a07a" stroke-width="4"/>
+  <path d="M56 82 Q63 86 71 81" fill="none" stroke-width="4"/>
+  <polygon points="82,84 86,72 98,72 102,84 92,96" fill="#8f5bd6" stroke-width="4"/>
+  <path d="M89 76 L87 82" stroke="#c3a3f2" stroke-width="3"/>
+  <circle cx="106" cy="84" r="6" fill="#f2c14e" stroke-width="4"/>
+  <path d="M78 128 Q66 108 80 94 Q84 90 82 86 H108 Q106 90 110 94 Q124 108 114 128 Z" fill="#c98a4f"/>
+  <path d="M81 94 Q95 99 110 94" fill="none" stroke-width="4"/>
+  <circle cx="110" cy="96" r="7" fill="#f2c6a0"/>
+</svg>

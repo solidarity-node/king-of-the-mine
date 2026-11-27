@@ -1,0 +1,11 @@
+<!-- Crystal Forge: a stone furnace crowned with crystals, glowing inside. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" stroke="#231a2e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M22 114 V60 Q64 30 106 60 V114 Z" fill="#9a8f84"/>
+  <path d="M22 78 H44 M84 78 H106 M22 96 H40 M88 96 H106 M34 60 V78 M94 60 V78" stroke-width="3"/>
+  <path d="M42 114 V88 Q64 68 86 88 V114 Z" fill="#f2c14e"/>
+  <path d="M50 114 Q48 100 58 92 Q56 102 64 104 Q62 94 70 88 Q80 100 76 114 Z" fill="#e05a4f" stroke-width="3"/>
+  <path d="M54 44 L64 12 L74 44 Z" fill="#8f5bd6"/>
+  <path d="M38 52 L46 28 L54 50 Z" fill="#4aa3df"/>
+  <path d="M74 50 L82 26 L90 52 Z" fill="#3bb37f"/>
+  <path d="M62 20 L64 34 M44 34 L46 42 M80 32 L82 40" stroke="#ffffff" stroke-width="3"/>
+</svg>

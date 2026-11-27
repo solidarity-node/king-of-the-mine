@@ -110,7 +110,7 @@ func renderMatch(stored *match) string {
 			", arrives in " + seconds(e.arrive-t) + ".\n\n")
 	}
 
-	b.WriteString("| Player | Team | Race | Gems | Per second | Buildings | Defenses |\n|---|---|---|---|---|---|---|\n")
+	b.WriteString("| Player | Team | Race | Gems | Per second | Buildings | Heroes | Defenses |\n|---|---|---|---|---|---|---|---|\n")
 	for _, s := range m.seats {
 		race, public := m.effectiveRace(s, t)
 		name := "hidden"
@@ -122,7 +122,7 @@ func renderMatch(stored *match) string {
 			rate = m.rate(s, t)
 		}
 		b.WriteString("| " + displayName(s.playerID) + " | " + strconv.Itoa(s.team+1) + " | " + name + " | " +
-			gems(s.stock) + " | " + gems(rate) + " | " + buildingList(s) + " | " + defenseList(s, t) + " |\n")
+			gems(s.stock) + " | " + gems(rate) + " | " + buildingList(s) + " | " + heroList(s) + " | " + defenseList(s, t) + " |\n")
 	}
 
 	if len(m.log) > 0 {
@@ -145,10 +145,45 @@ func (m *match) describe(l logEntry) string {
 		return from + " raided " + to + " for " + gems(l.amount) + " gems."
 	case "raid_blocked":
 		return to + " was protected from the raid of " + from + "."
+	case "returned":
+		return "The Sentinel of " + to + " sent the attack of " + from + " back."
+	case "hunt":
+		return "The ferrets of " + from + " drove out " + gems(l.amount) + " gems per second of rats."
 	case "surrender":
 		return from + " surrendered."
 	}
 	return l.what
+}
+
+func heroList(s *seat) string {
+	var parts []string
+	for x := rules.Hero(0); x < rules.NumHeroes; x++ {
+		if n := s.heroes[x]; n > 0 {
+			parts = append(parts, heroName(x)+" "+strconv.Itoa(n))
+		}
+	}
+	if len(parts) == 0 {
+		return "—"
+	}
+	return strings.Join(parts, ", ")
+}
+
+func heroName(x rules.Hero) string {
+	switch x {
+	case rules.Foreman:
+		return "Foreman"
+	case rules.Engineer:
+		return "Engineer"
+	case rules.RatTamer:
+		return "Rat Tamer"
+	case rules.Pilferer:
+		return "Pilferer"
+	case rules.Sentinel:
+		return "Sentinel"
+	case rules.FerretBreeder:
+		return "Ferret Breeder"
+	}
+	return "unknown"
 }
 
 func defenseList(s *seat, t int64) string {

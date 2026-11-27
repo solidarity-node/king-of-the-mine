@@ -1,0 +1,80 @@
+/* Shared look of the Clicker Wars mockups: the app's flat cartoon tokens. */
+:root {
+  --ink: #231a2e;
+  --cream: #efe7da;
+  --paper: #fffaf2;
+  --stone: #b9ad9c;
+  --stone-dark: #8a7d6d;
+  --earth: #7a5a3c;
+  --earth-dark: #5c4129;
+  --grass: #3bb37f;
+  --gem: #8f5bd6;
+  --gem-light: #c3a3f2;
+  --gem-dark: #5b2fa0;
+  --sun: #f2c14e;
+  --berry: #e05a4f;
+  --sky: #4aa3df;
+  --mint: #3bb37f;
+  --muted: #6b6273;
+  --mine: #efe4ff;
+  --theirs: #ffe5df;
+  --line: 3px solid var(--ink);
+  --pop: 0 4px 0 var(--ink);
+  font-family: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, sans-serif;
+  color: var(--ink);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--cream); min-height: 100vh; }
+img { display: block; }
+.page { max-width: 1180px; margin: 0 auto; padding: 14px; }
+.card { background: var(--paper); border: var(--line); border-radius: 16px; box-shadow: var(--pop); padding: 14px; }
+.btn { font: inherit; font-weight: 800; padding: 9px 14px; border: var(--line); border-radius: 12px; background: var(--paper); color: var(--ink); box-shadow: var(--pop); cursor: pointer; }
+.btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border: 2px solid var(--ink); border-radius: 999px; background: var(--paper); font-weight: 800; font-size: 0.85rem; }
+.muted { color: var(--muted); }
+
+/* Top bar */
+.topbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+.topbar .title { font-weight: 900; font-size: 1.15rem; flex: 1; }
+.timer { font-weight: 900; font-size: 1.6rem; font-variant-numeric: tabular-nums; }
+.versus { display: flex; align-items: center; gap: 10px; font-weight: 800; }
+.versus .side { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border: 2px solid var(--ink); border-radius: 999px; }
+.versus .me { background: var(--mine); }
+.versus .them { background: var(--theirs); }
+
+/* Action tiles */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.tile { position: relative; display: grid; grid-template-columns: 52px 1fr; gap: 4px 10px; align-items: center; text-align: left; font: inherit; color: var(--ink); background: var(--paper); border: var(--line); border-radius: 14px; box-shadow: var(--pop); padding: 10px 12px; cursor: pointer; }
+.tile img { grid-row: span 3; width: 52px; height: 52px; }
+.tile .verb { font-weight: 900; font-size: 1.02rem; }
+.tile .what { font-size: 0.86rem; line-height: 1.25; }
+.tile .price { font-size: 0.82rem; font-weight: 800; color: var(--gem-dark); }
+.tile:active:not(.off) { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.tile.off { cursor: not-allowed; background: #f1ebe0; box-shadow: 0 2px 0 var(--ink); }
+.tile.off .verb, .tile.off .what { opacity: 0.55; }
+.tile.off .price { color: var(--muted); }
+.tile.attack { background: #fff0ec; }
+.tile.threat { background: var(--berry); color: var(--paper); animation: pulse 0.9s ease-in-out infinite alternate; }
+.tile.threat .price { color: var(--paper); }
+.tile.safe { background: #dff5ea; }
+@keyframes pulse { to { transform: scale(1.015); } }
+
+/* The gem to click */
+.gem-btn { position: relative; display: grid; place-items: center; width: 150px; height: 150px; border: 4px solid var(--ink); border-radius: 50%; background: #e9dcff; box-shadow: 0 5px 0 var(--ink); cursor: pointer; user-select: none; touch-action: manipulation; }
+.gem-btn:active { transform: translateY(4px) scale(0.97); box-shadow: 0 1px 0 var(--ink); }
+.gem-btn img { width: 96px; height: 96px; pointer-events: none; }
+.floater { position: absolute; pointer-events: none; font-weight: 900; font-size: 1.25rem; color: var(--gem-dark); text-shadow: 0 2px 0 var(--paper); animation: float 0.9s ease-out forwards; transform: translate(-50%, -50%); white-space: nowrap; }
+.floater.bad { color: var(--berry); }
+.floater.good { color: #1f7a52; }
+@keyframes float { to { transform: translate(-50%, -170%); opacity: 0; } }
+.shake { animation: shake 0.3s; }
+@keyframes shake { 25% { translate: -5px 0; } 75% { translate: 5px 0; } }
+
+/* Journal */
+.journal { margin: 0; padding-left: 18px; display: grid; gap: 3px; font-size: 0.9rem; }
+
+/* Mockup switcher */
+.switch { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 4px 0 14px; }
+.switch a { text-decoration: none; color: var(--ink); }
+.switch a.on .chip { background: var(--sun); }
+.note { font-size: 0.85rem; color: var(--muted); }
