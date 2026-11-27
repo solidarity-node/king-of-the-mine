@@ -135,8 +135,8 @@ export class BotPool {
         return c.revealRace(view.id);
       case "settle":
         return c.settle(view.id);
-      case "click":
-        return c.sendClicks(view.id, action.count);
+      case "mine":
+        return c.mine(view.id, action.gems);
       case "build":
         return c.build(view.id, action.building);
       case "upgrade":

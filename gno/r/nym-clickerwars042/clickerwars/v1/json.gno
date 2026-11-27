@@ -40,7 +40,7 @@ func GetMatchJSON(id uint64) string {
 		jField("hideDuration", jInt(m.timings().HideDuration)),
 		jField("raidShieldDuration", jInt(m.timings().RaidShield)),
 		jField("maxClicksPerSecond", jInt(rules.MaxClicksPerSecond)),
-		jField("clickBank", jInt(rules.ClickBank)),
+		jField("mineWindow", jInt(rules.MineWindow)),
 		jField("maxHeroes", strconv.Itoa(rules.MaxHeroes)),
 		jField("maxHeroLevel", strconv.Itoa(rules.MaxHeroLevel)),
 	}
@@ -98,10 +98,9 @@ func GetMatchJSON(id uint64) string {
 
 func (m *match) seatJSON(i int, s *seat, t int64, running bool) string {
 	race, public := m.effectiveRace(s, t)
-	var rate, tokens int64
+	var rate int64
 	if running {
 		rate = m.rate(s, t)
-		tokens = m.clickTokens(s, t)
 	}
 	current := m.rate(s, t)
 
@@ -202,7 +201,7 @@ func (m *match) seatJSON(i int, s *seat, t int64, running bool) string {
 		jField("attackTravel", jArr([]string{jInt(ratsTravel), jInt(raidTravel)})),
 		jField("clickGain", jInt(clickGain)),
 		jField("clickGainAfter", jArr([]string{jInt(pickaxeNext), jInt(instinctNext)})),
-		jField("clickTokens", jInt(tokens)),
+		jField("minedAt", jInt(s.minedAt)),
 		jField("upgrades", jArr([]string{strconv.Itoa(s.upgrades[rules.Pickaxe]), strconv.Itoa(s.upgrades[rules.Instinct])})),
 		jField("upgradeCost", jArr([]string{
 			jInt(rules.UpgradeCost(rules.Pickaxe, s.upgrades[rules.Pickaxe])),

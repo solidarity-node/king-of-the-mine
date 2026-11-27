@@ -109,9 +109,8 @@ type seat struct {
 	inFlight        int   // attacks launched and not arrived yet
 	surrendered     bool
 
-	upgrades    [rules.NumUpgrades]int // click upgrade levels
-	clickTokens int64                  // clicks banked at clickAt
-	clickAt     int64                  // last time the click bank was updated
+	upgrades [rules.NumUpgrades]int // click upgrade levels
+	minedAt  int64                  // last time gems mined by hand were credited (Mine)
 
 	heroes      rules.Heroes           // level of each hero, 0 if not hired
 	heroRank    [rules.NumHeroes]int   // hiring order, 1 to 3: it prices the levels

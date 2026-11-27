@@ -10,7 +10,7 @@ import { HeroQuick } from "./HeroTiles.tsx";
 import { useMatch, useNow, usePending } from "./hooks.ts";
 import { formatName, gems, lengthName, perSecond, raceName, seconds } from "./names.ts";
 import { RacePicker } from "./RacePicker.tsx";
-import { fillWithBots, browserStorage, type Session } from "./session.ts";
+import { fillWithBots, browserStorage, reportClicks, type Session } from "./session.ts";
 
 export function MatchScreen({ session, id, onLeave }: { session: Session; id: number; onLeave: () => void }) {
   const { client, reader } = session;
@@ -47,14 +47,44 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
       .finally(live.refresh);
   };
 
-  // Send the clicks every 8 seconds while the match runs: the click bank holds
-  // 10 seconds of clicks, and fewer batches cost fewer fees.
+  // Gems mined by hand leave with the next move (GameClient). When no move
+  // comes, they are saved on their own before a minute is up, since a save
+  // credits a minute of clicking at most, and a last time just before the end.
+  // The number of clicks goes to the server, for statistics, never to the chain.
+  const endAt = useRef(0);
+  const offset = useRef(0);
+  endAt.current = live.view?.endAt ?? 0;
+  offset.current = live.offset;
   useEffect(() => {
     if (!running) return;
-    const timer = setInterval(() => batcher.flush().catch(() => undefined).finally(live.refresh), 8000);
+    let lastSaved = false;
+    let reported = 0;
+    let reportedAt = Date.now();
+    const report = () => {
+      if (batcher.clicks === reported) return;
+      reported = batcher.clicks;
+      reportedAt = Date.now();
+      reportClicks(session, id, reported);
+    };
+    const save = () => {
+      batcher.flush().catch(() => undefined).finally(live.refresh);
+      report();
+    };
+    const timer = setInterval(() => {
+      const left = endAt.current - (Date.now() / 1000 + offset.current);
+      if (Date.now() - reportedAt >= saveEvery) report();
+      if (batcher.counts.pending === 0) return;
+      if (left <= lastSaveBeforeEnd && !lastSaved) {
+        lastSaved = true;
+        save();
+      } else if (batcher.sinceLastSave >= saveEvery) {
+        save();
+      }
+    }, 1000);
     return () => {
       clearInterval(timer);
       batcher.flush().catch(() => undefined);
+      report();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running, batcher]);
@@ -75,7 +105,7 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
 
   if (!view) return <p className="center">{live.error ?? "Loading the match…"}</p>;
 
-  const myStock = me ? stockAt(view, me, t) + unseen * me.clickGain : 0;
+  const myStock = me ? stockAt(view, me, t) + unseen : 0;
   const enemies = (view.players ?? []).filter((p) => me && p.team !== me.team);
   const mate = (view.players ?? []).find((p) => me && p.team === me.team && p.seat !== me.seat) ?? null;
   const target = enemies.find((p) => p.seat === targetSeat) ?? enemies.find((p) => !p.surrendered) ?? enemies[0] ?? null;
@@ -152,7 +182,7 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
             )}
             <DuelBar view={view} me={me} opponent={target} t={t} myStock={myStock} />
             <Threats {...actions} />
-            <Crystal view={view} mySeat={me.seat} stock={myStock} gain={me.clickGain} onMine={running ? () => batcher.click() : undefined} />
+            <Crystal view={view} mySeat={me.seat} stock={myStock} gain={me.clickGain} onMine={running ? () => batcher.click(me.clickGain) : undefined} />
             <HeroQuick {...actions} />
             {mate && (
               <p className="hint center">
@@ -186,6 +216,11 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
     </div>
   );
 }
+
+/** Mined gems are saved on their own when no move carried them for this long, in milliseconds: under the minute a save can credit. */
+const saveEvery = 50_000;
+/** Seconds before the end of the last save of mined gems. */
+const lastSaveBeforeEnd = 6;
 
 /** The width from which the match screen uses the laptop layout. Keep in sync with styles.css. */
 const wideQuery = "(min-width: 1024px)";

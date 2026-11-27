@@ -117,8 +117,8 @@ export interface SeatView {
   clickGain: number;
   /** What one click would yield after one more level of [Pickaxe, Instinct]. */
   clickGainAfter: [number, number];
-  /** Clicks the chain will credit right now (the click bank). */
-  clickTokens: number;
+  /** Last time gems mined by hand were credited (Mine); the next save credits at most a minute of clicking since. */
+  minedAt: number;
   /** Levels of [Pickaxe, Instinct]. */
   upgrades: [number, number];
   /** Price of the next level of [Pickaxe, Instinct], in MG. */
@@ -184,7 +184,8 @@ export interface MatchView {
   hideDuration: number;
   raidShieldDuration: number;
   maxClicksPerSecond: number;
-  clickBank: number;
+  /** Seconds of clicking one save of mined gems can credit at most. */
+  mineWindow: number;
   maxHeroes: number;
   maxHeroLevel: number;
   // Before settlement:

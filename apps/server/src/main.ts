@@ -1,6 +1,7 @@
 // The Clicker Wars server: the faucet, which funds guest keys and marks them
 // as guests on chain, the bots that fill
-// empty seats, and the sweep that settles ended matches.
+// empty seats, the sweep that settles ended matches, and the click
+// statistics, which never go to the chain.
 //
 // Configuration, from the environment:
 //   RPC_URL          JSON-RPC of the node             (default http://127.0.0.1:26657)
@@ -18,6 +19,7 @@ import { ChainReader, TxQueue, qevalString } from "@clickerwars/core";
 import { GnoJSONRPCProvider, GnoWallet } from "@gnolang/gno-js-client";
 import { TransactionEndpoint } from "@gnolang/tm2-js-client";
 import { BotPool } from "./bot/pool.ts";
+import { ClickStats } from "./stats.ts";
 import { FileStorage } from "./storage.ts";
 
 // The well-known gnodev test1 seed (gno.land/pkg/integration DefaultAccount_Seed).
@@ -171,6 +173,19 @@ async function grant(address: string, ip: string): Promise<{ status: number; bod
   return { status: 200, body: { granted: config.grant, balance: balance + config.grant } };
 }
 
+const clickStats = new ClickStats(new FileStorage(`${config.dataDir}/stats.json`), reader);
+const reportsByIp = new Map<string, number[]>();
+
+/** At most 240 click reports per hour from one network: a player sends one a minute or so. */
+function allowReport(ip: string): boolean {
+  const hour = Date.now() - 3600_000;
+  const recent = (reportsByIp.get(ip) ?? []).filter((t) => t > hour);
+  reportsByIp.set(ip, recent);
+  if (recent.length >= 240) return false;
+  recent.push(Date.now());
+  return true;
+}
+
 function send(res: ServerResponse, status: number, body: unknown) {
   res.writeHead(status, {
     "content-type": "application/json",
@@ -206,6 +221,17 @@ const server = createServer(async (req, res) => {
       } catch (err) {
         return send(res, 409, { error: err instanceof Error ? err.message : String(err) });
       }
+    }
+    if (req.method === "POST" && req.url === "/stats/clicks") {
+      const ip = (req.headers["x-forwarded-for"] as string | undefined)?.split(",")[0]?.trim() || req.socket.remoteAddress || "";
+      if (!allowReport(ip)) return send(res, 429, { error: "too many reports from this network" });
+      const out = await clickStats.record(await readJson(req));
+      return send(res, out.status, out.body);
+    }
+    if (req.method === "GET" && req.url?.startsWith("/stats/clicks?")) {
+      const matchId = Number(new URL(req.url, "http://local").searchParams.get("match"));
+      if (!(matchId > 0)) return send(res, 400, { error: "invalid match id" });
+      return send(res, 200, { matchId, clicks: clickStats.forMatch(matchId) });
     }
     if (req.method === "POST" && req.url === "/faucet") {
       const body = await readJson(req);

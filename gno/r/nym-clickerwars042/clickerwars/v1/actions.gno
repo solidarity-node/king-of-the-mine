@@ -47,27 +47,30 @@ func Build(cur realm, id uint64, building int) {
 	s.buildings[b]++
 }
 
-// Click credits a batch of clicks, each worth ClickGain gems, and returns how
-// many were credited: at most what the caller's click bank holds. The bank
-// refills at 3 clicks per second up to 30, so the app can send the clicks of
-// the last few seconds in one transaction. Clicking is not spending: a hidden
-// player can click.
-func Click(cur realm, id uint64, count int) int {
+// Mine credits the gems the caller mined by hand since their previous save,
+// in milli-gems, and returns what was credited. The chain never sees the
+// clicks: the app counts them and sends only their gems, along with the
+// player's next move or at least once a minute. A save is credited with at
+// most what clicking 3 times per second since the previous one could have
+// mined, over 60 seconds at most, at the current value of a click. Mining is
+// not spending: a hidden player can mine.
+func Mine(cur realm, id uint64, gems int64) int64 {
 	m, s, t := beginAction(cur, id)
-	if count <= 0 {
-		panic("clickerwars: click at least once")
+	if gems <= 0 {
+		panic("clickerwars: mine at least one milli-gem")
 	}
-	tokens := m.clickTokens(s, t)
-	credited := int64(count)
-	if credited > tokens {
-		credited = tokens
+	since := s.minedAt
+	if start := m.start(t); since < start {
+		since = start
 	}
-	s.clickTokens = tokens - credited
-	s.clickAt = t
-	gain := credited * m.clickGain(s, t)
-	s.stock += gain
-	s.produced += gain
-	return int(credited)
+	credited := rules.MineAllowance(m.clickGain(s, t), since, t)
+	if gems < credited {
+		credited = gems
+	}
+	s.minedAt = t
+	s.stock += credited
+	s.produced += credited
+	return credited
 }
 
 // Upgrade buys the next level of a click upgrade: 0 for the Pickaxe (+1 gem
@@ -82,15 +85,6 @@ func Upgrade(cur realm, id uint64, upgrade int) {
 	u := rules.Upgrade(upgrade)
 	pay(s, rules.UpgradeCost(u, s.upgrades[u]))
 	s.upgrades[u]++
-}
-
-// clickTokens is the caller's click bank at t. It is empty at the start.
-func (m *match) clickTokens(s *seat, t int64) int64 {
-	at, tokens := s.clickAt, s.clickTokens
-	if start := m.start(t); at < start {
-		at, tokens = start, 0
-	}
-	return rules.ClickTokens(tokens, at, t)
 }
 
 // clickGain is what one click of seat s yields at t, in MG.

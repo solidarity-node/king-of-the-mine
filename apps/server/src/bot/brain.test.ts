@@ -21,7 +21,7 @@ function seat(over: Partial<SeatView>): SeatView {
     milestone: [1, 1, 1, 1, 1], nextMilestone: [0, 10, 10, 10, 0],
     buildingGain: [0, 1_250, 6_250, 37_500, 0], protection: 0, protectionNext: 3_000,
     ratsLoss: [0, 0], raidLoot: [0, 0], attackTravel: [20, 25],
-    clickGain: 1_000, clickGainAfter: [2_000, 1_100], clickTokens: 0,
+    clickGain: 1_000, clickGainAfter: [2_000, 1_100], minedAt: 990,
     upgrades: [0, 0], upgradeCost: [9e15, 9e15],
     attackCost: [55_000, 85_000], attackReadyAt: [0, 0], inFlight: 0,
     ferretCost: 40_000, ferrets: 0, hideUntil: 0, hideReadyAt: 0, raidShieldUntil: 0,
@@ -34,7 +34,7 @@ function match(players: SeatView[], over: Partial<MatchView> = {}): MatchView {
   return {
     id: 1, format: 0, length: 0, status: "running", now: 1_000, createdAt: 0, lobbyDeadline: 0,
     revealDeadline: 0, startAt: 990, endAt: 1_290, ranked: false, forfeitTeam: -1,
-    ratsDuration: 45, hideDuration: 20, raidShieldDuration: 30, maxClicksPerSecond: 3, clickBank: 30,
+    ratsDuration: 45, hideDuration: 20, raidShieldDuration: 30, maxClicksPerSecond: 3, mineWindow: 60,
     maxHeroes: 3, maxHeroLevel: 5,
     players, incoming: [], log: [], ...over,
   };
@@ -50,10 +50,15 @@ describe("bot brain", () => {
     expect(decide(match([me, enemy()], { status: "lobby" }), me)).toEqual({ kind: "wait" });
   });
 
-  it("clicks once about 5 seconds of clicks are banked", () => {
-    expect(decide(match([seat({ clickTokens: 14 }), enemy()]), seat({ clickTokens: 14 }))).not.toMatchObject({ kind: "click" });
-    const me = seat({ clickTokens: 15 });
-    expect(decide(match([me, enemy()]), me)).toEqual({ kind: "click", count: 15 });
+  it("saves the gems it mined when the minute is nearly full, or just before the end", () => {
+    const me = seat({});
+    expect(decide(match([me, enemy()], { now: 1_030 }), me)).not.toMatchObject({ kind: "mine" }); // 40 s of mining
+    expect(decide(match([me, enemy()], { now: 1_040 }), me)).toEqual({ kind: "mine", gems: 150_000 }); // 50 s × 3 × 1 gem
+    expect(decide(match([seat({ minedAt: 900 }), enemy()], { now: 1_200 }), seat({ minedAt: 900 }))).toEqual({ kind: "mine", gems: 180_000 }); // a minute at most
+    const late = seat({ minedAt: 1_270 });
+    expect(decide(match([late, enemy()], { now: 1_280 }), late)).toEqual({ kind: "mine", gems: 30_000 }); // 10 s before the end
+    const justSaved = seat({ minedAt: 1_276 });
+    expect(decide(match([justSaved, enemy()], { now: 1_280 }), justSaved)).not.toMatchObject({ kind: "mine" });
   });
 
   it("buys a click upgrade when it beats the buildings", () => {

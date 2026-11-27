@@ -137,35 +137,53 @@ describe("art", async () => {
 
 describe("ClickBatcher", async () => {
   const { ClickBatcher } = await import("./clicks.ts");
-  it("holds the rate limit of 3 clicks per second", () => {
+  it("holds the rate limit of 3 clicks per second, and counts gems and clicks", () => {
     let t = 0;
-    const b = new ClickBatcher(async (n) => n, 3, () => t);
-    expect([b.click(), b.click(), b.click(), b.click()]).toEqual([true, true, true, false]);
+    const b = new ClickBatcher(async (g) => g, 3, () => t);
+    expect([b.click(1_500), b.click(1_500), b.click(1_500), b.click(1_500)]).toEqual([true, true, true, false]);
     t = 999;
-    expect(b.click()).toBe(false);
+    expect(b.click(1_500)).toBe(false);
     t = 1_000;
-    expect(b.click()).toBe(true);
-    expect(b.counts.pending).toBe(4);
+    expect(b.click(2_000)).toBe(true);
+    expect(b.counts.pending).toBe(6_500);
+    expect(b.clicks).toBe(4);
   });
-  it("sends a batch and keeps it unseen until a later read", async () => {
+  it("saves the gems on their own and keeps them unseen until a later read", async () => {
     let t = 0;
     const sent: number[] = [];
-    const b = new ClickBatcher(async (n) => {
-      sent.push(n);
-      return n - 1; // the chain credits one less
+    const b = new ClickBatcher(async (g) => {
+      sent.push(g);
+      return g - 500; // the chain credits a little less
     }, 3, () => t);
-    b.click();
-    b.click();
+    b.click(1_000);
+    b.click(1_000);
     t = 10;
     const p = b.flush();
-    expect(b.counts).toEqual({ pending: 0, inFlight: 2, credited: 0 });
-    expect(await p).toBe(1);
-    expect(sent).toEqual([2]);
-    expect(b.unseen).toBe(1);
+    expect(b.counts).toEqual({ pending: 0, inFlight: 2_000, credited: 0 });
+    expect(b.sinceLastSave).toBe(0);
+    expect(await p).toBe(1_500);
+    expect(sent).toEqual([2_000]);
+    expect(b.unseen).toBe(1_500);
     b.viewRead(5); // a read that started before the confirmation
-    expect(b.unseen).toBe(1);
+    expect(b.unseen).toBe(1_500);
     b.viewRead(11); // a read that started after it
     expect(b.unseen).toBe(0);
     expect(await b.flush()).toBe(0); // nothing pending
+    expect(b.clicks).toBe(2); // the clicks stay counted for the statistics
+  });
+  it("hands the gems to a move, and takes them back if the move fails", () => {
+    let t = 0;
+    const b = new ClickBatcher(async (g) => g, 3, () => t);
+    b.click(1_000);
+    t = 5_000;
+    const taken = b.take();
+    expect(taken.gems).toBe(1_000);
+    expect(b.counts).toEqual({ pending: 0, inFlight: 1_000, credited: 0 });
+    taken.done(false);
+    expect(b.counts).toEqual({ pending: 1_000, inFlight: 0, credited: 0 });
+    const again = b.take();
+    again.done(true);
+    again.done(true); // a second call changes nothing
+    expect(b.counts).toEqual({ pending: 0, inFlight: 0, credited: 1_000 });
   });
 });

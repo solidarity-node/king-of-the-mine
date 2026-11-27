@@ -1,6 +1,7 @@
 package clickerwars
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -44,9 +45,9 @@ func build(cur realm, who address, id uint64, b rules.Building) {
 	Build(cross(cur), id, int(b))
 }
 
-func click(cur realm, who address, id uint64, count int) int {
+func mine(cur realm, who address, id uint64, gems int64) int64 {
 	testing.SetRealm(testing.NewUserRealm(who))
-	return Click(cross(cur), id, count)
+	return Mine(cross(cur), id, gems)
 }
 
 func upgrade(cur realm, who address, id uint64, u rules.Upgrade) {
@@ -107,11 +108,9 @@ func TestFullMatch(cur realm, t *testing.T) {
 	wait(10)
 	has(t, GetMatchJSON(id), `"stock":122500`) // 10 s × (1 + 1 × 1.25) g/s
 
-	// 70 s in, the click bank is full: 30 clicks of 1 gem.
-	uassert.Equal(t, 5, click(cur, alice, id, 5))
-	has(t, GetMatchJSON(id), `"stock":127500`)
-	uassert.Equal(t, 25, click(cur, alice, id, 100), "only what the bank holds")
-	uassert.Equal(t, 0, click(cur, alice, id, 1), "the bank is empty")
+	// 70 s in: 30 gems mined by hand, sent in one save.
+	uassert.Equal(t, int64(30_000), mine(cur, alice, id, 30_000))
+	uassert.Equal(t, int64(0), mine(cur, alice, id, 1_000), "the allowance restarts at each save")
 	has(t, GetMatchJSON(id), `"stock":152500`)
 
 	stranger := testutils.TestAddress("flow_stranger")
@@ -373,26 +372,28 @@ func TestPendingSettlements(cur realm, t *testing.T) {
 	uassert.Equal(t, "[]", PendingSettlementsJSON())
 }
 
-func TestClicksAndUpgrades(cur realm, t *testing.T) {
+func TestMineAndUpgrades(cur realm, t *testing.T) {
 	setup(cur)
 	alice := testutils.TestAddress("clk_alice")
 	bob := testutils.TestAddress("clk_bob")
 	id := duel(cur, alice, bob, rules.Sprite, rules.Dwarf)
 
-	uassert.AbortsWithMessage(t, cur, "clickerwars: click at least once", func() {
-		click(cur, alice, id, 0)
+	uassert.AbortsWithMessage(t, cur, "clickerwars: mine at least one milli-gem", func() {
+		mine(cur, alice, id, 0)
 	})
-	uassert.Equal(t, 0, click(cur, alice, id, 3), "the bank starts empty")
+	uassert.Equal(t, int64(0), mine(cur, alice, id, 3_000), "nothing to credit at the start")
 
-	wait(10)                                      // 30 clicks banked
-	uassert.Equal(t, 3, click(cur, alice, id, 3)) // Sprite: 1.5 gems per click
-	uassert.Equal(t, 10, click(cur, bob, id, 10)) // Dwarf: 0.7 gem per click
+	wait(10)                                                    // up to 30 clicks since the start
+	uassert.Equal(t, int64(4_500), mine(cur, alice, id, 4_500)) // 3 clicks of 1.5 gems (Sprite)
+	uassert.Equal(t, int64(7_000), mine(cur, bob, id, 7_000))   // 10 clicks of 0.7 gem (Dwarf)
 	js := GetMatchJSON(id)
-	has(t, js, `"stock":114500`) // alice: 100 + 10 s × 1 + 3 × 1.5
-	has(t, js, `"stock":117000`) // bob: 100 + 10 s × 1 + 10 × 0.7
+	has(t, js, `"stock":114500`) // alice: 100 + 10 s × 1 + 4.5
+	has(t, js, `"stock":117000`) // bob: 100 + 10 s × 1 + 7
 	has(t, js, `"clickGain":1500`)
-	has(t, js, `"clickTokens":27`)
-	has(t, js, `"maxClicksPerSecond":3,"clickBank":30`)
+	has(t, js, `"maxClicksPerSecond":3,"mineWindow":60`)
+	has(t, js, `"minedAt":`+strconv.FormatInt(now(), 10))
+	hasNot(t, js, "click"+"Tokens")
+	uassert.Equal(t, int64(0), mine(cur, alice, id, 1_000), "the allowance restarts at each save")
 
 	upgrade(cur, alice, id, rules.Pickaxe) // 50 gems
 	js = GetMatchJSON(id)
@@ -401,19 +402,22 @@ func TestClicksAndUpgrades(cur realm, t *testing.T) {
 	has(t, js, `"upgradeCost":[80000,300000]`)
 	has(t, js, `"clickGain":3000`)             // (1 + 1) × 1.5
 	has(t, js, `"clickGainAfter":[4500,3150]`) // one more Pickaxe, or a first Instinct
-	uassert.Equal(t, 2, click(cur, alice, id, 2))
-	has(t, GetMatchJSON(id), `"stock":70500`)
+
+	wait(5) // at most 15 clicks of 3 gems
+	uassert.Equal(t, int64(45_000), mine(cur, alice, id, 100_000), "no more than clicking could mine")
+	has(t, GetMatchJSON(id), `"stock":114500`) // 64.5 + 5 s × 1 + 45
 
 	testing.SetRealm(testing.NewUserRealm(alice))
 	Hide(cross(cur), id)
 	uassert.AbortsWithMessage(t, cur, "clickerwars: a hidden player cannot spend", func() {
 		upgrade(cur, alice, id, rules.Pickaxe)
 	})
-	uassert.Equal(t, 1, click(cur, alice, id, 1), "a hidden player can click")
+	wait(5)
+	uassert.Equal(t, int64(1_000), mine(cur, alice, id, 1_000), "a hidden player can mine")
 	uassert.AbortsWithMessage(t, cur, "clickerwars: unknown upgrade", func() {
 		upgrade(cur, alice, id, rules.NumUpgrades)
 	})
 
-	wait(60) // the bank refills, but never beyond 30 clicks
-	uassert.Equal(t, 30, click(cur, alice, id, 50))
+	wait(100) // one save credits a minute of clicking at most
+	uassert.Equal(t, int64(540_000), mine(cur, alice, id, 1_000_000))
 }

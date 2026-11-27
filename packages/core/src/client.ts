@@ -3,7 +3,7 @@ import { ClickBatcher } from "./clicks.ts";
 import { randomSalt, raceCommitment } from "./commit.ts";
 import { qevalValues } from "./gnovalue.ts";
 import { TxQueue } from "./queue.ts";
-import type { CallResult, GameSigner } from "./signer.ts";
+import type { CallResult, GameSigner, RealmCall } from "./signer.ts";
 import type { KeyValueStorage } from "./storage.ts";
 import { heroActive } from "./heroes.ts";
 import { AttackKind, Building, Format, Hero, Length, Race, Upgrade } from "./types.ts";
@@ -15,7 +15,7 @@ import { AttackKind, Building, Format, Hero, Length, Race, Upgrade } from "./typ
  * estimates with a margin. Functions not listed get the signer's default.
  */
 export const gasFor: Record<string, number> = {
-  Click: 15_000_000,
+  Mine: 15_000_000,
   RevealRace: 15_000_000,
   CommitRace: 15_000_000,
   Hide: 15_000_000,
@@ -27,6 +27,12 @@ export const gasFor: Record<string, number> = {
   CreateMatch: 20_000_000,
   JoinMatch: 25_000_000,
 };
+
+/** Gas asked for a move not listed in gasFor (Attack, UseHero). */
+const defaultMoveGas = 30_000_000;
+/** Extra gas asked when a move also carries mined gems (Mine in the same
+ * transaction): measured on gnodev, Mine + Build used 13.5 M gas in all. */
+const mineAlongGas = 4_000_000;
 
 interface Secret {
   race: Race;
@@ -96,29 +102,50 @@ export class GameClient {
     return this.send("Leave", "LeaveMatch", [String(id)]);
   }
 
-  /** The click counter of a match: click() on each tap, flush() now and then. */
+  /** The click counter of a match: click(gain) on each tap; the gems leave with the next move, or flush(). */
   clicker(id: number): ClickBatcher {
     let b = this.batchers.get(id);
     if (!b) {
-      b = new ClickBatcher((count) => this.sendClicks(id, count));
+      // The click count survives a reload of the page: it is kept on the device.
+      const key = `clickerwars.clicks.${id}`;
+      const batcher = new ClickBatcher((gems) => this.mine(id, gems), 3, () => Date.now(), Number(this.storage.get(key) ?? 0));
+      let saved = batcher.clicks;
+      batcher.subscribe(() => {
+        if (batcher.clicks === saved) return;
+        saved = batcher.clicks;
+        this.storage.set(key, String(saved));
+      });
+      b = batcher;
       this.batchers.set(id, b);
     }
     return b;
   }
 
-  /** Sends a batch of clicks at once and returns how many were credited. */
-  async sendClicks(id: number, count: number): Promise<number> {
-    const res = await this.send(`${count} clicks`, "Click", [String(id), String(count)]);
+  /** Saves gems mined by hand, in milli-gems, on their own; returns what the chain credited. */
+  async mine(id: number, gems: number): Promise<number> {
+    const res = await this.send("Save mined gems", "Mine", [String(id), String(Math.floor(gems))]);
     return Number(qevalValues(res.data)[0]?.[0] ?? 0);
   }
 
-  // Purchases send the pending clicks first, in the same queue, so that the
-  // gems clicked are in the stock when the purchase lands.
+  // Every move of a match carries the gems mined by hand since the last save,
+  // in the same transaction and before the move: they are in the stock when
+  // it lands, and they cost no transaction of their own.
   private async spend(id: number, label: string, func: string, args: string[]) {
-    const clicks = this.batchers.get(id)?.flush();
-    const res = this.send(label, func, args);
-    await clicks;
-    return res;
+    const taken = this.batchers.get(id)?.take();
+    const calls: RealmCall[] = [{ func, args }];
+    let gasWanted = gasFor[func] ?? defaultMoveGas;
+    if (taken && taken.gems > 0) {
+      calls.unshift({ func: "Mine", args: [String(id), String(Math.floor(taken.gems))] });
+      gasWanted += mineAlongGas;
+    }
+    try {
+      const res = await this.queue.enqueue(label, () => this.signer.callMany(this.reader.config.gamePath, calls, { gasWanted }));
+      taken?.done(true);
+      return res;
+    } catch (err) {
+      taken?.done(false);
+      throw err;
+    }
   }
 
   build(id: number, building: Building) {
@@ -134,7 +161,7 @@ export class GameClient {
     return this.spend(id, "Ferret", "BuyDefense", [String(id), "0"]);
   }
   hide(id: number) {
-    return this.send("Hide", "Hide", [String(id)]);
+    return this.spend(id, "Hide", "Hide", [String(id)]);
   }
   hireHero(id: number, hero: Hero) {
     return this.spend(id, `Hire ${Hero[hero]}`, "HireHero", [String(id), String(hero)]);
@@ -144,7 +171,7 @@ export class GameClient {
   }
   /** Fires a hero's active; targetSeat is where the Rat Tamer's Pack goes. */
   useHero(id: number, hero: Hero, targetSeat = -1) {
-    return this.send(heroActive[hero], "UseHero", [String(id), String(hero), String(targetSeat)]);
+    return this.spend(id, heroActive[hero], "UseHero", [String(id), String(hero), String(targetSeat)]);
   }
   surrender(id: number) {
     return this.send("Surrender", "Surrender", [String(id)]);

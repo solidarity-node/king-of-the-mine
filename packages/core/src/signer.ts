@@ -1,5 +1,5 @@
-import { GnoJSONRPCProvider, GnoWallet } from "@gnolang/gno-js-client";
-import { TransactionEndpoint } from "@gnolang/tm2-js-client";
+import { GnoJSONRPCProvider, GnoWallet, MsgCall, decodeTxMessages } from "@gnolang/gno-js-client";
+import { TransactionEndpoint, type BroadcastTxCommitResult, type Tx } from "@gnolang/tm2-js-client";
 import { base64ToBytes, utf8 } from "./base64.ts";
 import { cleanError, ChainError } from "./chain.ts";
 import type { KeyValueStorage } from "./storage.ts";
@@ -19,10 +19,18 @@ export interface CallResult {
   gasUsed: number;
 }
 
+/** One call to a realm function, in a transaction that may hold several. */
+export interface RealmCall {
+  func: string;
+  args: string[];
+}
+
 /** Signs and sends calls to realm functions for one account. */
 export interface GameSigner {
   address(): Promise<string>;
   call(pkgPath: string, func: string, args: string[], options?: CallOptions): Promise<CallResult>;
+  /** Sends several calls in one transaction: one fee, one block, all or nothing. */
+  callMany(pkgPath: string, calls: RealmCall[], options?: CallOptions): Promise<CallResult>;
 }
 
 export interface FeeConfig {
@@ -69,6 +77,33 @@ export class KeySigner implements GameSigner {
     } catch (err) {
       throw new ChainError(cleanError(err instanceof Error ? err.message : String(err)));
     }
+    return this.result(res);
+  }
+
+  async callMany(pkgPath: string, calls: RealmCall[], options: CallOptions = {}): Promise<CallResult> {
+    if (options.sendUgnot) throw new Error("callMany sends no coins");
+    const gasWanted = options.gasWanted ?? this.fees.defaultGasWanted;
+    const caller = await this.wallet.getAddress();
+    const tx: Tx = {
+      messages: calls.map((c) => ({
+        type_url: "/vm.m_call",
+        value: MsgCall.encode({ caller, send: "", max_deposit: "", pkg_path: pkgPath, func: c.func, args: c.args }).finish(),
+      })),
+      fee: { gas_wanted: BigInt(gasWanted), gas_fee: `${Math.ceil(gasWanted * this.fees.feePerGas)}ugnot` },
+      memo: "",
+      signatures: [],
+    };
+    let res;
+    try {
+      const signed = await this.wallet.signTransaction(tx, decodeTxMessages);
+      res = await this.wallet.sendTransaction(signed, TransactionEndpoint.BROADCAST_TX_COMMIT);
+    } catch (err) {
+      throw new ChainError(cleanError(err instanceof Error ? err.message : String(err)));
+    }
+    return this.result(res);
+  }
+
+  private result(res: BroadcastTxCommitResult): CallResult {
     for (const step of [res.check_tx, res.deliver_tx]) {
       if (step?.ResponseBase?.Error) {
         throw new ChainError(cleanError(step.ResponseBase.Log || JSON.stringify(step.ResponseBase.Error)));

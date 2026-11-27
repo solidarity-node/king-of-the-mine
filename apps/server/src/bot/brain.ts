@@ -8,7 +8,7 @@ import { AttackKind, Building, Hero, Race, Upgrade, type MatchView, type SeatVie
 export type BotAction =
   | { kind: "reveal" }
   | { kind: "settle" }
-  | { kind: "click"; count: number }
+  | { kind: "mine"; gems: number }
   | { kind: "build"; building: Building }
   | { kind: "upgrade"; upgrade: Upgrade }
   | { kind: "attack"; target: number; attack: AttackKind }
@@ -47,8 +47,8 @@ export function decide(view: MatchView, me: SeatView): BotAction {
 
   const defense = defend(view, me, t);
   if (defense) return defense;
-  // The bot clicks at the maximum rate, in batches of about 5 seconds.
-  if (me.clickTokens >= 5 * view.maxClicksPerSecond) return { kind: "click", count: me.clickTokens };
+  const mine = mineNow(view, me, t);
+  if (mine) return mine;
   // Actives are free: a hidden bot can use them too.
   const active = heroActive(view, me, t);
   if (active) return active;
@@ -65,6 +65,15 @@ export function decide(view: MatchView, me: SeatView): BotAction {
   const level = nextLevel(view, me, t);
   if (level) return level;
   return { kind: "wait" };
+}
+
+/** The bot mines by hand at the maximum rate, and saves the gems when the
+ * minute a save can credit is nearly full, or just before the end. */
+function mineNow(view: MatchView, me: SeatView, t: number): BotAction | null {
+  const seconds = Math.min(view.mineWindow, t - Math.max(me.minedAt, view.startAt));
+  const nearEnd = view.endAt - t <= 12;
+  if (seconds < 45 && !(nearEnd && seconds >= 8)) return null;
+  return { kind: "mine", gems: seconds * view.maxClicksPerSecond * me.clickGain };
 }
 
 function ready(me: SeatView, hero: Hero, t: number): boolean {

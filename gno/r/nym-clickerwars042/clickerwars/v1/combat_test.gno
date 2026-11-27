@@ -152,7 +152,7 @@ func TestHideBlocksRaidsAndSpending(cur realm, t *testing.T) {
 	uassert.AbortsWithMessage(t, cur, "clickerwars: hide is cooling down", func() {
 		hide(cur, bob, id)
 	})
-	click(cur, bob, id, 1) // clicking is not spending
+	mine(cur, bob, id, 1_000) // mining is not spending
 
 	wait(15)
 	js := GetMatchJSON(id)

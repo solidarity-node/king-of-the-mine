@@ -66,6 +66,18 @@ async function requestFunds(session: Session): Promise<number> {
   return body.balance ?? (await session.signer.balanceUgnot());
 }
 
+/** Reports the clicks counted on this device in a match, for the server's
+ * statistics. The count never goes to the chain, which only receives the gems
+ * the clicks mined. Best effort: a lost report changes nothing in the game. */
+export function reportClicks(session: Session, matchId: number, clicks: number): void {
+  if (clicks <= 0) return;
+  fetch(`${config.serverUrl}/stats/clicks`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ matchId, address: session.address, clicks }),
+  }).catch(() => undefined);
+}
+
 /** Asks the server to seat bots in every free seat of an open lobby. */
 export async function fillWithBots(matchId: number): Promise<number> {
   const res = await fetch(`${config.serverUrl}/bots/fill`, {

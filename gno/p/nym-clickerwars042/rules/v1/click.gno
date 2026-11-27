@@ -1,12 +1,14 @@
 package rules
 
 // Clicks. A click mines gems by hand: 1 gem, plus what the player's click
-// upgrades add. Clicks are sent to the chain in batches, so each player has a
-// bank of clicks that refills at MaxClicksPerSecond, up to ClickBank: a batch
-// is credited with at most the clicks banked when it lands.
+// upgrades add. The chain never sees the clicks: the app counts them and
+// sends only the gems they mined, along with the player's next move or at
+// least once a minute (Mine). The chain credits a save with at most what
+// clicking at MaxClicksPerSecond since the previous save could have mined,
+// over MineWindow seconds at most.
 const (
 	MaxClicksPerSecond int64 = 3
-	ClickBank          int64 = 30 // 10 s of clicking: room for a batch every few seconds
+	MineWindow         int64 = 60 // seconds of clicking one save can credit
 
 	clickBase       int64 = 1 * MG // one gem per click
 	pickaxeStep     int64 = 1 * MG // each Pickaxe level adds one gem per click
@@ -73,15 +75,20 @@ func UpgradeCost(u Upgrade, level int) int64 {
 	return cost
 }
 
-// ClickTokens is the size of a click bank at time t, given that it held
-// `tokens` clicks at time `at`: it refills at MaxClicksPerSecond, up to
-// ClickBank.
-func ClickTokens(tokens, at, t int64) int64 {
-	if t > at {
-		tokens += (t - at) * MaxClicksPerSecond
+// MineAllowance is the most gems, in MG, that a save at t can credit to a
+// player whose previous save was at `since`, one click being worth gain MG:
+// clicking at MaxClicksPerSecond the whole time, over MineWindow seconds at
+// most.
+func MineAllowance(gain, since, t int64) int64 {
+	if gain < 0 {
+		panic("rules: negative click gain")
 	}
-	if tokens > ClickBank {
-		return ClickBank
+	d := t - since
+	if d <= 0 {
+		return 0
 	}
-	return tokens
+	if d > MineWindow {
+		d = MineWindow
+	}
+	return d * MaxClicksPerSecond * gain
 }

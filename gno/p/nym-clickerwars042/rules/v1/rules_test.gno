@@ -118,11 +118,13 @@ func TestUpgradeCost(t *testing.T) {
 	mustPanic(t, "unknown upgrade", func() { UpgradeCost(NumUpgrades, 0) })
 }
 
-func TestClickTokens(t *testing.T) {
-	eq(t, "refills at 3 per second", 15, ClickTokens(0, 100, 105))
-	eq(t, "capped at the bank", ClickBank, ClickTokens(0, 100, 200))
-	eq(t, "no time, no refill", 10, ClickTokens(10, 100, 100))
-	eq(t, "time going backwards changes nothing", 5, ClickTokens(5, 100, 99))
+func TestMineAllowance(t *testing.T) {
+	eq(t, "3 clicks of 1 gem per second", 15_000, MineAllowance(1_000, 100, 105))
+	eq(t, "a minute at most", 180_000, MineAllowance(1_000, 100, 400))
+	eq(t, "worth more with a better click", 270_000, MineAllowance(1_500, 100, 160))
+	eq(t, "no time, nothing", 0, MineAllowance(1_000, 100, 100))
+	eq(t, "time going backwards, nothing", 0, MineAllowance(1_000, 100, 99))
+	mustPanic(t, "negative gain", func() { MineAllowance(-1, 0, 10) })
 }
 
 func TestAttackAndDefenseCost(t *testing.T) {
