@@ -1,0 +1,615 @@
+import * as THREE from "three";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { createKit, type Character, type CharacterKind, type Hoard, type Kit, type Pedestal, type Torch } from "./models.ts";
+
+// The arena of the match screen in real-time 3D (option 1 of
+// public/mockups/match-3d.html, "Your heroes up front"): your island close
+// up, your hired heroes in an arc in front of the crystal, the opponent's
+// island far off with their heroes, the bridge with the attacks in flight.
+//
+// The arena only draws what it is given (ArenaState, computed from the match
+// as the realm returned it): no rule of the game lives here. Taps go back
+// through ArenaCallbacks. It draws in its own animation loop, so React does
+// not render at every frame.
+
+export type HeroState = "ready" | "wait" | "on";
+
+export interface HeroSpot {
+  /** The Hero enum value, given back to onHero. */
+  hero: number;
+  kind: CharacterKind;
+  state: HeroState;
+  /** How full its ring is, from 0 to 1. */
+  share: number;
+  label: string;
+  detail: string;
+}
+
+export interface SideState {
+  /** The race's miner. */
+  miner: CharacterKind;
+  /** How big the hoard is, from 0 to 1. */
+  hoard: number;
+  buildings: { prospector: number; shaft: number; forge: number; box: number };
+  heroes: HeroSpot[];
+  overtime: boolean;
+  shielded: boolean;
+  automaton: boolean;
+  hidden: boolean;
+  ratsIn: boolean;
+  ferret: boolean;
+  leads: boolean;
+}
+
+export interface FlyingAttack {
+  id: number;
+  rats: boolean;
+  /** Sent by me (it climbs to the opponent), or coming at me. */
+  mine: boolean;
+  /** From 0 at launch to 1 at arrival. */
+  progress: number;
+  label: string;
+}
+
+export interface ArenaState {
+  me: SideState;
+  them: SideState | null;
+  attacks: FlyingAttack[];
+  /** Whether tapping the crystal mines now. */
+  open: boolean;
+}
+
+export interface ArenaCallbacks {
+  /** A tap on the crystal; returns the text to float (the gain), or null when it did not count. */
+  onMine(): string | null;
+  /** A tap on one of my heroes; returns the text to float (the power, or why not). */
+  onHero(hero: number): string;
+}
+
+// The staging, in world units.
+const MY = { at: new THREE.Vector3(0, 0, 1.4), r: 3.4 };
+const THEIR = { at: new THREE.Vector3(3.6, 0.9, -8.6), r: 2.6 };
+const BRIDGE: [THREE.Vector3, THREE.Vector3] = [new THREE.Vector3(1.0, 0.32, -1.8), new THREE.Vector3(2.9, 1.22, -6.3)];
+const CAMERA = new THREE.Vector3(0.2, 12.8, 17.4);
+const LOOK_AT = new THREE.Vector3(0.55, 0.2, -3.4);
+/** Half the horizontal field of view, as a tangent: keeps the island's width whatever the stage's shape. */
+const HALF_WIDTH = 0.19;
+
+type Spot = [number, number, number?];
+interface Layout {
+  crystal: Spot;
+  crystalScale: number;
+  hoard: Spot;
+  hoardSize: [number, number, number];
+  miner: Spot;
+  minerScale: number;
+  heroes: Spot[];
+  heroScale: number;
+  prospector: Spot[];
+  shaft: Spot[];
+  forge: Spot[];
+  box: Spot[];
+  torches: Spot[];
+  ferret: Spot;
+}
+const MY_LAYOUT: Layout = {
+  crystal: [0.35, -1.0],
+  crystalScale: 1.1,
+  hoard: [-1.9, -1.0],
+  hoardSize: [1.0, 1.1, 240],
+  miner: [1.2, -0.3, -0.35],
+  minerScale: 1.45,
+  heroes: [[-1.55, 1.55, 0.25], [0.05, 2.25, 0], [1.6, 1.5, -0.25]],
+  heroScale: 1.45,
+  prospector: [[-2.6, 0.6, 0.4], [-1.0, -2.4, -0.3], [-3.0, -0.4, 0.2], [-2.0, -2.3, 0.6], [0.0, -2.9, -0.2]],
+  shaft: [[2.0, -1.6, -0.4], [2.95, -0.45, -0.8]],
+  forge: [[1.3, -2.6, -0.3]],
+  box: [[2.75, 0.55, -0.5]],
+  torches: [[-2.8, -1.7], [2.9, 1.6]],
+  ferret: [-0.3, 0.9, 0.6],
+};
+const THEIR_LAYOUT: Layout = {
+  crystal: [0.7, -0.6],
+  crystalScale: 0.8,
+  hoard: [-0.9, -0.8],
+  hoardSize: [0.8, 0.9, 180],
+  miner: [0.1, -0.2, -0.4],
+  minerScale: 1.3,
+  heroes: [[-0.9, 1.4, 0.2], [0.4, 1.65, 0], [1.5, 1.0, -0.2]],
+  heroScale: 1.15,
+  prospector: [[-1.8, 0.4, 0.5], [-1.9, -0.7, 0.2]],
+  shaft: [[1.8, -0.5, 0.3]],
+  forge: [[1.0, -1.8, 0]],
+  box: [[-0.6, -1.9, 0]],
+  torches: [[1.9, -1.6]],
+  ferret: [-0.3, 0.6, 0.4],
+};
+
+interface HeroModel {
+  spot: HeroSpot;
+  base: Pedestal;
+  who: Character;
+  tag?: HTMLElement;
+  jump: number;
+}
+
+/** One island with everything that can stand on it. */
+class Side {
+  readonly island: ReturnType<Kit["island"]>;
+  readonly crystal: THREE.Group;
+  readonly hoard: Hoard;
+  readonly torches: Torch[] = [];
+  readonly buildings: Record<keyof SideState["buildings"], THREE.Group[]>;
+  readonly shield: THREE.Mesh;
+  readonly sparkles: THREE.Points;
+  readonly cover: THREE.Mesh;
+  readonly rats: THREE.Group[] = [];
+  readonly ferret: THREE.Group;
+  miner: Character | null = null;
+  minerKind: CharacterKind | null = null;
+  heroes: HeroModel[] = [];
+  heroKey = "";
+
+  constructor(
+    private readonly kit: Kit,
+    readonly layout: Layout,
+    radius: number,
+    top: string,
+    trim: string,
+  ) {
+    this.island = kit.island(radius, top, trim);
+    this.crystal = this.place(kit.crystalCluster(), layout.crystal, layout.crystalScale);
+    this.hoard = this.place(kit.hoard(...layout.hoardSize), layout.hoard) as Hoard;
+    for (const p of layout.torches) this.torches.push(this.place(kit.torch(), p) as Torch);
+    this.buildings = {
+      prospector: layout.prospector.map((p) => this.place(kit.prospector(), p)),
+      shaft: layout.shaft.map((p) => this.place(kit.mineShaft(), p)),
+      forge: layout.forge.map((p) => this.place(kit.crystalForge(), p)),
+      box: layout.box.map((p) => this.place(kit.strongbox(), p)),
+    };
+    this.shield = kit.mesh(
+      new THREE.SphereGeometry(radius * 1.02, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: "#8fd3ff", emissive: "#4aa3df", emissiveIntensity: 0.7, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }),
+      { cast: false },
+    );
+    this.shield.position.y = 0.3;
+    this.island.add(this.shield);
+    this.sparkles = new THREE.Points(
+      new THREE.BufferGeometry().setAttribute(
+        "position",
+        new THREE.Float32BufferAttribute(Array.from({ length: 90 * 3 }, (_, i) => (i % 3 === 1 ? kit.rand() * 2.5 + 0.3 : (kit.rand() - 0.5) * radius * 1.8)), 3),
+      ),
+      new THREE.PointsMaterial({ color: "#ffd86b", size: 0.12, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }),
+    );
+    this.island.add(this.sparkles);
+    // Hidden: a dark cloud over the hoard.
+    this.cover = kit.mesh(
+      new THREE.SphereGeometry(layout.hoardSize[0] * 1.25, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: "#2a1c40", emissive: "#120b1e", transparent: true, opacity: 0.85, depthWrite: false }),
+      { cast: false },
+    );
+    this.cover.position.set(layout.hoard[0], 0.3, layout.hoard[1]);
+    this.island.add(this.cover);
+    for (let i = 0; i < 3; i++) {
+      const r = kit.rat();
+      r.scale.setScalar(0.8);
+      this.island.add(r);
+      this.rats.push(r);
+    }
+    this.ferret = this.place(kit.ferret(), layout.ferret, 1.2);
+  }
+
+  place<T extends THREE.Object3D>(obj: T, [x, z, ry = 0]: Spot, s = 1): T {
+    obj.position.set(x, 0.3, z);
+    obj.rotation.y = ry;
+    obj.scale.multiplyScalar(s);
+    this.island.add(obj);
+    return obj;
+  }
+
+  /** Builds the miner and the heroes again when the race or the hired heroes change. */
+  sync(state: SideState, overlay: HTMLElement | null) {
+    if (state.miner !== this.minerKind) {
+      if (this.miner) this.island.remove(this.miner);
+      this.miner = this.place(this.kit.character(state.miner), this.layout.miner, this.layout.minerScale);
+      this.minerKind = state.miner;
+    }
+    const key = state.heroes.map((h) => h.kind).join(",");
+    if (key !== this.heroKey) {
+      for (const h of this.heroes) {
+        this.island.remove(h.base);
+        h.tag?.remove();
+      }
+      this.heroes = state.heroes.slice(0, this.layout.heroes.length).map((spot, i) => {
+        const base = this.place(this.kit.pedestal(), this.layout.heroes[i]!, this.layout.heroScale);
+        const who = this.kit.character(spot.kind);
+        who.position.y = 0.15;
+        base.add(who);
+        let tag: HTMLElement | undefined;
+        if (overlay) {
+          tag = document.createElement("span");
+          overlay.appendChild(tag);
+        }
+        return { spot, base, who, tag, jump: 0 };
+      });
+      this.heroKey = key;
+    }
+    this.heroes.forEach((h, i) => (h.spot = state.heroes[i] ?? h.spot));
+    for (const [kind, list] of Object.entries(this.buildings) as Array<[keyof SideState["buildings"], THREE.Group[]]>) {
+      list.forEach((b, i) => (b.visible = i < state.buildings[kind]));
+    }
+  }
+}
+
+export class Arena {
+  private readonly renderer: THREE.WebGLRenderer;
+  private readonly scene = new THREE.Scene();
+  private readonly camera: THREE.PerspectiveCamera;
+  private readonly composer: EffectComposer;
+  private readonly kit = createKit(7);
+  private readonly me: Side;
+  private readonly them: Side;
+  private readonly crown: THREE.Group;
+  private readonly curve: THREE.CatmullRomCurve3;
+  private readonly dust: THREE.Points;
+  private readonly attacks = new Map<number, { obj: THREE.Group; tag: HTMLElement }>();
+  private readonly bursts: Array<THREE.Mesh & { userData: { v: THREE.Vector3; life: number } }> = [];
+  private readonly raycaster = new THREE.Raycaster();
+  private readonly clock = new THREE.Clock();
+  private readonly resize: ResizeObserver;
+  private readonly reduced = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  private state: ArenaState | null = null;
+  private frameId = 0;
+  private width = 1;
+  private height = 1;
+  private bloom = true;
+  private slowFrames = 0;
+  private frames = 0;
+
+  constructor(
+    private readonly container: HTMLElement,
+    private readonly overlay: HTMLElement,
+    private readonly callbacks: ArenaCallbacks,
+  ) {
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.domElement.className = "arena-canvas";
+    container.prepend(this.renderer.domElement);
+
+    const scene = this.scene;
+    scene.background = new THREE.Color("#1a1029");
+    scene.fog = new THREE.Fog("#1a1029", 17, 38);
+    this.camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
+    scene.add(new THREE.HemisphereLight("#9a86e0", "#140b22", 0.75));
+    const sun = new THREE.DirectionalLight("#ffe2b8", 1.9);
+    sun.position.set(-6, 12, 7);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 45 });
+    sun.shadow.bias = -0.0008;
+    scene.add(sun);
+    const rim = new THREE.DirectionalLight("#8f5bd6", 0.9);
+    rim.position.set(6, 4, -10);
+    scene.add(rim);
+
+    this.me = new Side(this.kit, MY_LAYOUT, MY.r, "#54467c", "#ffd86b");
+    this.me.island.position.copy(MY.at);
+    this.them = new Side(this.kit, THEIR_LAYOUT, THEIR.r, "#5e3a58", "#ff7a6b");
+    this.them.island.position.copy(THEIR.at);
+    scene.add(this.me.island, this.them.island);
+    this.crown = this.kit.crown();
+    scene.add(this.crown);
+
+    // The rope bridge.
+    const [from, to] = BRIDGE;
+    this.curve = new THREE.CatmullRomCurve3([from, new THREE.Vector3().lerpVectors(from, to, 0.5).add(new THREE.Vector3(0, -0.55, 0)), to]);
+    const plankMat = this.kit.mat("#a86b3c");
+    const n = Math.round(from.distanceTo(to) / 0.3);
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, p = this.curve.getPointAt(t);
+      const plank = this.kit.mesh(new THREE.BoxGeometry(0.62, 0.05, 0.17), plankMat, { receive: true });
+      plank.position.copy(p);
+      plank.lookAt(p.clone().add(this.curve.getTangentAt(t)));
+      scene.add(plank);
+    }
+    const side = new THREE.Vector3().subVectors(to, from).cross(new THREE.Vector3(0, 1, 0)).normalize().multiplyScalar(0.33);
+    for (const s of [1, -1]) {
+      const pts = this.curve.getPoints(30).map((p) => p.clone().addScaledVector(side, s).add(new THREE.Vector3(0, 0.28, 0)));
+      scene.add(this.kit.mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.02, 5), this.kit.mat("#d9b38a"), { cast: false }));
+    }
+
+    // Dust in the air, far stalactites.
+    const rand = this.kit.rand;
+    this.dust = new THREE.Points(
+      new THREE.BufferGeometry().setAttribute(
+        "position",
+        new THREE.Float32BufferAttribute(Array.from({ length: 220 * 3 }, (_, i) => (i % 3 === 0 ? (rand() - 0.5) * 20 : i % 3 === 1 ? rand() * 10 - 2 : rand() * -20 + 6)), 3),
+      ),
+      new THREE.PointsMaterial({ color: "#c9a6ff", size: 0.06, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }),
+    );
+    scene.add(this.dust);
+    for (let i = 0; i < 14; i++) {
+      const h = 2 + rand() * 4;
+      const s = this.kit.mesh(new THREE.ConeGeometry(0.4 + rand() * 0.6, h, 6), this.kit.mat("#120b1e"), { cast: false });
+      s.rotation.x = Math.PI;
+      s.position.set((rand() - 0.5) * 28, 10 - h / 2 + rand(), -16 - rand() * 6);
+      scene.add(s);
+    }
+
+    this.composer = new EffectComposer(this.renderer);
+    this.composer.addPass(new RenderPass(scene, this.camera));
+    this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.8, 0.5, 0.78));
+    this.composer.addPass(new OutputPass());
+
+    this.resize = new ResizeObserver(() => this.fit());
+    this.resize.observe(container);
+    this.fit();
+    this.renderer.domElement.addEventListener("pointerdown", this.onPointer);
+    this.frame();
+  }
+
+  update(state: ArenaState) {
+    this.state = state;
+    this.me.sync(state.me, this.overlay);
+    if (state.them) this.them.sync(state.them, null);
+    this.them.island.visible = !!state.them;
+  }
+
+  dispose() {
+    cancelAnimationFrame(this.frameId);
+    this.resize.disconnect();
+    this.renderer.domElement.removeEventListener("pointerdown", this.onPointer);
+    for (const h of this.me.heroes) h.tag?.remove();
+    for (const a of this.attacks.values()) a.tag.remove();
+    this.scene.traverse((o) => {
+      const m = o as THREE.Mesh;
+      m.geometry?.dispose();
+      const material = m.material as THREE.Material | THREE.Material[] | undefined;
+      if (Array.isArray(material)) material.forEach((x) => x.dispose());
+      else material?.dispose();
+    });
+    this.composer.dispose();
+    this.renderer.dispose();
+    this.renderer.domElement.remove();
+  }
+
+  private fit() {
+    const w = Math.max(1, this.container.clientWidth), h = Math.max(1, this.container.clientHeight);
+    this.width = w;
+    this.height = h;
+    this.renderer.setSize(w, h);
+    this.composer.setSize(w, h);
+    this.camera.aspect = w / h;
+    this.camera.fov = (2 * Math.atan(HALF_WIDTH / this.camera.aspect) * 180) / Math.PI;
+    this.camera.updateProjectionMatrix();
+  }
+
+  private readonly onPointer = (ev: PointerEvent) => {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const px = ev.clientX - r.left, py = ev.clientY - r.top;
+    this.raycaster.setFromCamera(new THREE.Vector2((px / r.width) * 2 - 1, -(py / r.height) * 2 + 1), this.camera);
+    for (const h of this.me.heroes) {
+      if (this.raycaster.intersectObject(h.base, true).length === 0) continue;
+      const text = this.callbacks.onHero(h.spot.hero);
+      if (h.spot.state === "ready") h.jump = 1;
+      this.float(px, py, text, "power");
+      return;
+    }
+    if (this.raycaster.intersectObject(this.me.crystal, true).length === 0) return;
+    const text = this.callbacks.onMine();
+    if (text === null) return;
+    this.me.crystal.userData.hit = 1;
+    const origin = new THREE.Vector3();
+    this.me.crystal.getWorldPosition(origin);
+    origin.y += 1.4;
+    const geo = new THREE.OctahedronGeometry(0.08, 0);
+    for (let i = 0; i < 8; i++) {
+      const g = this.kit.mesh(geo, this.kit.crystalMat, { cast: false }) as THREE.Mesh & { userData: { v: THREE.Vector3; life: number } };
+      g.position.copy(origin);
+      const a = this.kit.rand() * Math.PI * 2;
+      g.userData = { v: new THREE.Vector3(Math.cos(a) * (1 + this.kit.rand() * 1.5), 3 + this.kit.rand() * 2.5, Math.sin(a) * (1 + this.kit.rand() * 1.5)), life: 0.9 };
+      this.scene.add(g);
+      this.bursts.push(g);
+    }
+    this.float(px, py, text, "");
+  };
+
+  private float(x: number, y: number, text: string, cls: string) {
+    const f = document.createElement("span");
+    f.className = `arena-float ${cls}`;
+    f.textContent = text;
+    f.style.left = `${x}px`;
+    f.style.top = `${y - 30}px`;
+    this.overlay.appendChild(f);
+    setTimeout(() => f.remove(), 900);
+  }
+
+  private readonly v = new THREE.Vector3();
+  private project(obj: THREE.Object3D, dy: number, el: HTMLElement) {
+    obj.getWorldPosition(this.v);
+    this.v.y += dy;
+    this.v.project(this.camera);
+    el.style.left = `${((this.v.x + 1) / 2) * this.width}px`;
+    el.style.top = `${((1 - this.v.y) / 2) * this.height}px`;
+    el.style.display = this.v.z > 1 ? "none" : "";
+  }
+
+  private ring(base: Pedestal, spot: HeroSpot) {
+    const steps = Math.max(1, Math.round(Math.max(0, Math.min(1, spot.share)) * 48));
+    const u = base.userData;
+    if (u.steps === steps && u.state === spot.state) return;
+    u.ring.geometry.dispose();
+    u.ring.geometry = new THREE.RingGeometry(0.5, 0.62, 48, 1, Math.PI / 2, (steps / 48) * Math.PI * 2);
+    u.ringMat.color.set(spot.state === "on" ? "#ffd86b" : spot.state === "ready" ? "#5be0a0" : "#8a78a8");
+    u.steps = steps;
+    u.state = spot.state;
+  }
+
+  private animateSide(side: Side, s: SideState, time: number, dt: number) {
+    side.hoard.userData.fill(s.hoard);
+    side.hoard.visible = true;
+    side.cover.visible = s.hidden;
+    side.shield.visible = s.shielded;
+    if (s.shielded) (side.shield.material as THREE.MeshStandardMaterial).opacity = 0.13 + Math.sin(time * 3) * 0.04;
+    side.sparkles.visible = s.overtime || s.automaton;
+    (side.sparkles.material as THREE.PointsMaterial).color.set(s.overtime ? "#ffd86b" : "#8fe3ff");
+    side.island.userData.ringMat.emissiveIntensity = s.overtime ? 1.4 + Math.sin(time * 6) * 0.4 : 0.22;
+    if (side.sparkles.visible) {
+      const p = side.sparkles.geometry.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < p.count; i++) {
+        let y = p.getY(i) + dt * 1.2;
+        if (y > 3) y = 0.3;
+        p.setY(i, y);
+      }
+      p.needsUpdate = true;
+    }
+    side.ferret.visible = s.ferret;
+    side.rats.forEach((r, i) => {
+      r.visible = s.ratsIn;
+      if (!s.ratsIn) return;
+      const a = time * 1.6 + (i * Math.PI * 2) / 3;
+      const [hx, hz] = side.layout.hoard;
+      r.position.set(hx + Math.cos(a) * 1.25, 0.3, hz + Math.sin(a) * 1.25);
+      r.rotation.y = -a;
+    });
+    side.heroes.forEach((h, i) => {
+      this.ring(h.base, h.spot);
+      h.jump = Math.max(0, h.jump - dt * 2.5);
+      h.who.position.y = 0.15 + Math.sin((1 - h.jump) * Math.PI) * h.jump * 0.6;
+      h.who.rotation.y = h.jump > 0 ? (1 - h.jump) * Math.PI * 2 : this.reduced ? 0 : Math.sin(time * 0.8 + i) * 0.15;
+      if (!this.reduced && h.who.userData.torso) h.who.userData.torso.position.y = 0.47 + Math.sin(time * 2.4 + i) * 0.012;
+      h.base.userData.ring.scale.setScalar(h.spot.state === "ready" && !this.reduced ? 1 + Math.sin(time * 4 + i) * 0.04 : 1);
+      if (h.tag) {
+        h.tag.className = `arena-tag hero ${h.spot.state}`;
+        h.tag.innerHTML = `<b>${h.spot.label}</b>${h.spot.detail}`;
+        this.project(h.base, 1.75 * side.layout.heroScale, h.tag);
+      }
+    });
+    const m = side.miner;
+    if (m && !this.reduced) {
+      if (m.userData.flying) m.position.y = 0.3 + Math.sin(time * 2) * 0.12;
+      else if (m.userData.armR) {
+        const swing = (time * 1.1 + (side === this.them ? 1.3 : 0)) % 1.6;
+        m.userData.armR.rotation.x = swing < 0.35 ? -2.6 + (swing / 0.35) * 2.2 : -0.4 - ((swing - 0.35) / 1.25) * 2.2;
+      }
+    }
+  }
+
+  private readonly frame = () => {
+    this.frameId = requestAnimationFrame(this.frame);
+    const dt = Math.min(0.05, this.clock.getDelta());
+    const time = this.clock.elapsedTime;
+    const st = this.state;
+    if (!st) return;
+
+    // Small phones: drop the glow and the shadows when frames run slow.
+    if (this.bloom && document.visibilityState === "visible") {
+      this.frames++;
+      if (dt > 1 / 28) this.slowFrames++;
+      if (this.frames === 120 && this.slowFrames > 60) {
+        this.bloom = false;
+        this.renderer.shadowMap.enabled = false;
+        this.renderer.setPixelRatio(1);
+        this.fit();
+      }
+    }
+
+    this.animateSide(this.me, st.me, time, dt);
+    if (st.them) this.animateSide(this.them, st.them, time, dt);
+    const leader = st.me.leads ? this.me : st.them?.leads ? this.them : null;
+    this.crown.visible = !!leader?.miner;
+    if (leader?.miner) {
+      leader.miner.getWorldPosition(this.v);
+      const s = leader.layout.minerScale;
+      // Above the head, and above the gnome's tall hat.
+      this.crown.position.set(this.v.x, this.v.y + s * 1.9 + Math.sin(time * 2.2) * 0.06, this.v.z);
+      this.crown.rotation.y = time * 1.4;
+      this.crown.scale.setScalar(s * 0.85);
+    }
+
+    if (!this.reduced) {
+      for (const tc of [...this.me.torches, ...this.them.torches]) {
+        const k = 0.85 + Math.sin(time * 17 + tc.userData.seed) * 0.08 + Math.sin(time * 7.3 + tc.userData.seed * 2) * 0.07;
+        tc.userData.light.intensity = 3.2 * k;
+        tc.userData.flame.scale.set(1, k * 1.1, 1);
+      }
+      this.kit.crystalMat.emissiveIntensity = st.open ? 1.25 + Math.sin(time * 2) * 0.2 : 0.5;
+      const pos = this.dust.geometry.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < pos.count; i++) {
+        let y = pos.getY(i) + dt * 0.15;
+        if (y > 8) y = -2;
+        pos.setY(i, y);
+      }
+      pos.needsUpdate = true;
+      this.camera.position.set(CAMERA.x + Math.sin(time * 0.25) * 0.3, CAMERA.y + Math.sin(time * 0.31) * 0.1, CAMERA.z);
+    } else {
+      this.camera.position.copy(CAMERA);
+      this.kit.crystalMat.emissiveIntensity = st.open ? 1.3 : 0.5;
+    }
+    this.camera.lookAt(LOOK_AT);
+
+    const crystal = this.me.crystal;
+    const hit = (crystal.userData.hit as number | undefined) ?? 0;
+    const s0 = MY_LAYOUT.crystalScale;
+    crystal.scale.set(s0 * (1 + hit * 0.06), s0 * (1 - hit * 0.1), s0 * (1 + hit * 0.06));
+    crystal.userData.hit = Math.max(0, hit - dt * 8);
+    for (let i = this.bursts.length - 1; i >= 0; i--) {
+      const g = this.bursts[i]!;
+      g.userData.v.y -= 9.8 * dt;
+      g.position.addScaledVector(g.userData.v, dt);
+      g.rotation.x += dt * 8;
+      g.userData.life -= dt;
+      if (g.userData.life <= 0) {
+        this.scene.remove(g);
+        this.bursts.splice(i, 1);
+      }
+    }
+
+    // Attacks in flight walk the bridge; their tags follow them.
+    const seen = new Set<number>();
+    for (const a of st.attacks) {
+      seen.add(a.id);
+      let model = this.attacks.get(a.id);
+      if (!model) {
+        const obj = a.rats ? this.kit.rat() : this.kit.raidSack();
+        const tag = document.createElement("span");
+        tag.className = `arena-tag ${a.mine ? "out" : "in"}`;
+        this.overlay.appendChild(tag);
+        this.scene.add(obj);
+        model = { obj, tag };
+        this.attacks.set(a.id, model);
+      }
+      const t = Math.max(0, Math.min(1, a.mine ? a.progress : 1 - a.progress));
+      const p = this.curve.getPointAt(t), tan = this.curve.getTangentAt(t);
+      model.obj.position.copy(p).add(new THREE.Vector3(0, 0.04 + Math.abs(Math.sin(time * 12)) * 0.03, 0));
+      model.obj.lookAt(p.clone().add(a.mine ? tan : tan.negate()));
+      model.tag.textContent = a.label;
+      this.project(model.obj, 0.75, model.tag);
+    }
+    for (const [id, model] of this.attacks) {
+      if (seen.has(id)) continue;
+      this.scene.remove(model.obj);
+      model.tag.remove();
+      this.attacks.delete(id);
+    }
+
+    if (this.bloom) this.composer.render();
+    else this.renderer.render(this.scene, this.camera);
+  };
+}
+
+/** Whether this device can draw the arena. */
+export function canDraw3D(): boolean {
+  try {
+    const c = document.createElement("canvas");
+    return !!(c.getContext("webgl2") ?? c.getContext("webgl"));
+  } catch {
+    return false;
+  }
+}

@@ -1,4 +1,4 @@
-import { ChainReader, GameClient, KeySigner, loadOrCreateGuestKey, type KeyValueStorage } from "@clickerwars/core";
+import { ChainReader, GameClient, KeySigner, clickReportMessage, loadOrCreateGuestKey, type KeyValueStorage } from "@clickerwars/core";
 import { config } from "./config.ts";
 
 /** localStorage, wrapped so that a blocked storage never breaks the app. */
@@ -67,15 +67,21 @@ async function requestFunds(session: Session): Promise<number> {
 }
 
 /** Reports the clicks counted on this device in a match, for the server's
- * statistics. The count never goes to the chain, which only receives the gems
- * the clicks mined. Best effort: a lost report changes nothing in the game. */
+ * statistics, signed with the guest key so that nobody can report for someone
+ * else. The count never goes to the chain, which only receives the gems the
+ * clicks mined. Best effort: a lost report changes nothing in the game. */
 export function reportClicks(session: Session, matchId: number, clicks: number): void {
   if (clicks <= 0) return;
-  fetch(`${config.serverUrl}/stats/clicks`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ matchId, address: session.address, clicks }),
-  }).catch(() => undefined);
+  session.signer
+    .signText(clickReportMessage(matchId, session.address, clicks))
+    .then(({ pubKey, signature }) =>
+      fetch(`${config.serverUrl}/stats/clicks`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ matchId, address: session.address, clicks, pubKey, signature }),
+      }),
+    )
+    .catch(() => undefined);
 }
 
 /** Asks the server to seat bots in every free seat of an open lobby. */

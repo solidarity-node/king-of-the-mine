@@ -110,7 +110,8 @@ type seat struct {
 	surrendered     bool
 
 	upgrades [rules.NumUpgrades]int // click upgrade levels
-	minedAt  int64                  // last time gems mined by hand were credited (Mine)
+	mineBank int64                  // milliseconds of clicking in hand at minedAt
+	minedAt  int64                  // last time the mine bank was updated (Mine)
 
 	heroes      rules.Heroes           // level of each hero, 0 if not hired
 	heroRank    [rules.NumHeroes]int   // hiring order, 1 to 3: it prices the levels
@@ -208,6 +209,12 @@ func (m *match) end(t int64) int64 {
 		return 0
 	}
 	return s + m.length.Seconds()
+}
+
+// settleableAt is when Settle may run: once the end is MineGrace seconds
+// past, so that the last gems mined by hand can still be saved.
+func (m *match) settleableAt(t int64) int64 {
+	return m.end(t) + rules.MineGrace
 }
 
 func (m *match) status(t int64) Status {

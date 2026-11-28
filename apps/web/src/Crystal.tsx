@@ -4,7 +4,8 @@ import { gems, perSecond } from "./names.ts";
 
 // The giant crystal in the middle of the match screen: tap it to mine.
 // Numbers float up from it at each tap, and when an attack lands on you or
-// pays you.
+// pays you. Before the start, the countdown turns around it; at the end,
+// "Time's up!" is stamped on it.
 
 interface Spark {
   id: number;
@@ -24,6 +25,8 @@ interface Floater {
 
 export function Crystal(props: {
   view: MatchView;
+  /** Estimated block time. */
+  t: number;
   mySeat: number;
   /** My stock as displayed, including clicks not read back yet. */
   stock: number;
@@ -32,7 +35,7 @@ export function Crystal(props: {
   /** Registers a click, false when above the rate limit; absent while the mine is closed. */
   onMine?: () => boolean;
 }) {
-  const { view, mySeat, stock, gain, onMine } = props;
+  const { view, t, mySeat, stock, gain, onMine } = props;
   const [floaters, setFloaters] = useState<Floater[]>([]);
   const [hits, setHits] = useState(0);
   const [sparks, setSparks] = useState<Spark[]>([]);
@@ -81,30 +84,66 @@ export function Crystal(props: {
     setTimeout(() => setSparks((list) => list.filter((p) => !ids.has(p.id))), 650);
   };
 
+  // The countdown: from the moment the start is known, then "Go!" for a second.
+  const startsIn = view.startAt - t;
+  const counting = view.status === "starting" || (view.status === "running" && startsIn > -1);
+  const countFrom = useRef(0);
+  if (view.status === "starting") countFrom.current = Math.max(countFrom.current, startsIn);
+  const n = Math.ceil(startsIn);
+
   const open = !!onMine;
+  const hint = open
+    ? `Tap the crystal · +${gems(gain, 1)} per tap`
+    : view.status === "ended"
+      ? `${view.forfeitTeam >= 0 ? "Game over!" : "Time is up!"} Counting the gems…`
+      : view.status === "starting"
+        ? "Get ready to tap!"
+        : "The mine opens when the match starts";
   return (
     <div className="crystal-zone" ref={zone}>
       <div className="crystal-stock">
         {gems(stock)} <span aria-hidden="true">💎</span>
       </div>
-      <button
-        className={`crystal ${open ? "open" : "closed"}`}
-        aria-label={open ? "Mine gems" : "The mine opens when the match starts"}
-        aria-disabled={!open}
-        onPointerDown={(e) => {
-          if (!onMine) return;
-          setHits((n) => n + 1);
-          const r = zone.current?.getBoundingClientRect();
-          // Clicks above the chain's rate limit are simply not counted.
-          if (onMine() && r) {
-            float(((e.clientX - r.left) / r.width) * 100, ((e.clientY - r.top) / r.height) * 100, `+${gems(gain, 1)}`, "gain");
-            burst(e.clientX - r.left, e.clientY - r.top);
-          }
-        }}
-      >
-        <CrystalCluster key={hits} />
-      </button>
-      <div className="crystal-hint">{open ? `Tap the crystal · +${gems(gain, 1)} per tap` : view.status === "ended" ? "Time is up! Counting the gems…" : "The mine opens when the match starts"}</div>
+      <div className="crystal-stage">
+        <button
+          className={`crystal ${open ? "open" : counting ? "waking" : "closed"}`}
+          aria-label={open ? "Mine gems" : "The mine opens when the match starts"}
+          aria-disabled={!open}
+          onPointerDown={(e) => {
+            if (!onMine) return;
+            setHits((n) => n + 1);
+            const r = zone.current?.getBoundingClientRect();
+            // Clicks above the chain's rate limit are simply not counted.
+            if (onMine() && r) {
+              float(((e.clientX - r.left) / r.width) * 100, ((e.clientY - r.top) / r.height) * 100, `+${gems(gain, 1)}`, "gain");
+              burst(e.clientX - r.left, e.clientY - r.top);
+            }
+          }}
+        >
+          <CrystalCluster key={hits} />
+        </button>
+        {counting && (
+          <div className="countdown" role="timer" aria-live="assertive">
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <circle className="countdown-track" cx="50" cy="50" r="46" />
+              <circle
+                className="countdown-ring"
+                cx="50"
+                cy="50"
+                r="46"
+                pathLength="100"
+                strokeDasharray="100"
+                strokeDashoffset={100 - 100 * Math.max(0, Math.min(1, countFrom.current > 0 ? startsIn / countFrom.current : 0))}
+              />
+            </svg>
+            <span key={n > 0 ? n : "go"} className={`countdown-number ${n > 0 ? "" : "go"}`}>
+              {n > 0 ? n : "Go!"}
+            </span>
+          </div>
+        )}
+        {view.status === "ended" && <div className="times-up">{view.forfeitTeam >= 0 ? "Game over!" : "Time's up!"}</div>}
+      </div>
+      <div className="crystal-hint">{hint}</div>
       {sparks.map((p) => (
         <img
           key={p.id}

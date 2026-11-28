@@ -3,13 +3,14 @@ import { AttackKind, Building, Hero, Upgrade, type ArtName, type MatchView, type
 import { Art } from "./Art.tsx";
 import { heroActionsReady, heroRows } from "./HeroTiles.tsx";
 import { gems, perSecond, seconds } from "./names.ts";
-import { browserStorage, type Session } from "./session.ts";
+import type { Session } from "./session.ts";
 
 // The actions of the match screen (option 1 of the mockups): what threatens
 // you shows as red bars on top; everything else sits behind a dock of four
 // buttons (build, heroes, attack, click) that opens a sheet of short rows.
-// Every number comes from the match as the realm computed it; the rows only
-// compare times and stocks.
+// Every row and every alert has a "?" that unfolds what the action does, in
+// plain words. Every number comes from the match as the realm computed it;
+// the rows only compare times and stocks.
 
 export type Act = (fn: () => Promise<unknown>) => void;
 
@@ -52,6 +53,8 @@ export interface ActionRow {
   name: string;
   badge?: string;
   what: string;
+  /** What the action does, in plain words, unfolded by the row's "?". */
+  help: string;
   best?: boolean;
   buttons: ActionButton[];
 }
@@ -64,6 +67,8 @@ interface Threat {
   art: ArtName;
   text: string;
   detail?: string;
+  /** What the parade does, unfolded by the alert's "?". */
+  help?: string;
   button?: ActionButton;
 }
 
@@ -87,6 +92,7 @@ function threatsOf(props: ActionProps, cant: Cant): Threat[] {
       tone: "threat",
       art: "ferret",
       text: `Rats eat ${perSecond(breeder.value)} of your mining`,
+      help: "Hunt, your Ferret Breeder's button: it drives the rats out of your mine right away, so your mining comes back. Then it recharges.",
       button: { label: "Hunt", why: breeder.readyAt > t ? `In ${seconds(breeder.readyAt - t)}` : null, run: () => client.useHero(view.id, Hero.FerretBreeder) },
     });
   }
@@ -107,6 +113,7 @@ function threatsOf(props: ActionProps, cant: Cant): Threat[] {
           art: "hero-sentinel",
           text: `${kind} from ${from} in ${left}`,
           detail: "Your Sentinel can send it back",
+          help: `Return to Sender, your Sentinel's button: the next attack that lands on you in the next ${seconds(sentinel.duration)} hits the player who sent it instead, with all its strength. Free, then it recharges.`,
           button: { label: "Send back", why: null, run: () => client.useHero(view.id, Hero.Sentinel) },
         });
         continue;
@@ -123,6 +130,7 @@ function threatsOf(props: ActionProps, cant: Cant): Threat[] {
           art: "rats",
           text: `Rats from ${from} in ${left}`,
           detail: `−${perSecond(loss)} for ${seconds(view.ratsDuration)}`,
+          help: `When the rats land, they eat ${perSecond(loss)} of your mining for ${seconds(view.ratsDuration)} and bring it to ${from}. A ferret waits in your mine and catches the next wave of rats, then it is gone: buy it before they arrive. Worth it when it costs less than what the rats would eat.`,
           button: { label: `Ferret · ${gems(me.ferretCost)}`, why: cant(me.ferretCost), run: () => client.buyFerret(view.id) },
         });
       }
@@ -142,6 +150,7 @@ function threatsOf(props: ActionProps, cant: Cant): Threat[] {
         art: "raid",
         text: `Raid from ${from} in ${left}`,
         detail: `≈ ${gems(atRisk)} gems at risk${early ? ` · hide when it is ${seconds(view.hideDuration)} away` : ""}`,
+        help: `When the raid lands, ${from} steals about ${gems(atRisk)} of your gems. Hiding keeps all your gems safe from raids for ${seconds(view.hideDuration)}: hide when the raid is less than that away. While hidden you cannot spend, but tapping and hero buttons still work. Hiding does not stop rats, and it takes a while to recharge.`,
         button: { label: "Hide", why, run: () => client.hide(view.id) },
       });
     }
@@ -152,10 +161,10 @@ function threatsOf(props: ActionProps, cant: Cant): Threat[] {
 function buildRows(props: ActionProps, cant: Cant): ActionRow[] {
   const { view, me } = props;
   const { client } = props.session;
-  const mines: Array<{ building: Building; name: string; art: ArtName }> = [
-    { building: Building.Prospector, name: "Prospector", art: "prospector" },
-    { building: Building.MineShaft, name: "Mine Shaft", art: "mine-shaft" },
-    { building: Building.CrystalForge, name: "Crystal Forge", art: "crystal-forge" },
+  const mines: Array<{ building: Building; name: string; plural: string; art: ArtName; about: string }> = [
+    { building: Building.Prospector, name: "Prospector", plural: "Prospectors", art: "prospector", about: "A small, cheap mine that pays back fast: the best start, and the best in short matches." },
+    { building: Building.MineShaft, name: "Mine Shaft", plural: "Mine Shafts", art: "mine-shaft", about: "A bigger mine, for the middle of the match." },
+    { building: Building.CrystalForge, name: "Crystal Forge", plural: "Crystal Forges", art: "crystal-forge", about: "A huge mine, but expensive: made for long matches." },
   ];
   const payback = (b: Building) => (me.nextCost[b] ?? 0) / Math.max(1, me.buildingGain[b] ?? 0);
   const best = [...mines].sort((x, y) => payback(x.building) - payback(y.building))[0]?.building;
@@ -171,6 +180,10 @@ function buildRows(props: ActionProps, cant: Cant): ActionRow[] {
       badge: m.building === best ? "Best" : undefined,
       best: m.building === best,
       what: `+${gems(me.buildingGain[m.building] ?? 0, 2)} / s · back in ${seconds(payback(m.building))}${boost}`,
+      help:
+        `${m.about} The next one mines ${perSecond(me.buildingGain[m.building] ?? 0)} for you until the end, and pays itself back in ${seconds(payback(m.building))}. ` +
+        `Each one costs more than the last.${milestone > 0 ? ` At ${milestone} ${m.plural}, they all mine twice as much.` : ""} ` +
+        "Spent gems leave your score: buy what pays itself back well before the end.",
       buttons: [{ label: `Buy · ${gems(cost)}`, why: cant(cost), run: () => client.build(view.id, m.building) }],
     };
   });
@@ -180,6 +193,7 @@ function buildRows(props: ActionProps, cant: Cant): ActionRow[] {
     art: "strongbox",
     name: "Strongbox",
     what: `Safe from raids: ${pct(me.protection)} → ${pct(me.protectionNext)}`,
+    help: `Keeps part of your gems out of reach of raids, for the whole match: ${pct(me.protection)} now, ${pct(me.protectionNext)} with one more. Each one adds less, up to a limit. It does nothing against rats.`,
     buttons: [{ label: `Buy · ${gems(box)}`, why: me.protectionNext <= me.protection ? "Max" : cant(box), run: () => client.build(view.id, Building.Strongbox) }],
   });
   return rows;
@@ -202,6 +216,9 @@ function attackRows(props: ActionProps, cant: Cant): ActionRow[] {
       art: "rats",
       name: "Send rats",
       what: `−${perSecond(drain)} for them, ≈ ${gems(drain * ratsLasts)} for you · lands in ${seconds(me.attackTravel[AttackKind.Rats])}`,
+      help:
+        `Rats run to ${nameOf(view, target.seat)} and land in ${seconds(me.attackTravel[AttackKind.Rats])}. Then, for ${seconds(view.ratsDuration)}, they eat ${perSecond(drain)} of their mining and bring it to you. ` +
+        "A ferret in their mine catches them. They see the rats coming, and you can have 2 attacks on the way at once.",
       buttons: [
         {
           label: `Send · ${gems(ratsCost)}`,
@@ -218,6 +235,9 @@ function attackRows(props: ActionProps, cant: Cant): ActionRow[] {
       art: "raid",
       name: "Raid",
       what: `Steal ≈ ${gems(me.raidLoot[target.seat] ?? 0)} gems · ${me.wallwalk ? "Wallwalk armed" : `lands in ${seconds(me.attackTravel[AttackKind.Raid])}`}`,
+      help:
+        `Raiders run to ${nameOf(view, target.seat)} and land in ${seconds(me.attackTravel[AttackKind.Raid])}. They steal part of the gems they hold: about ${gems(me.raidLoot[target.seat] ?? 0)} now. ` +
+        `Their strongboxes keep part of their gems safe, and if they hide when it lands, the raid finds nothing. After a raid lands, they cannot be raided for ${seconds(view.raidShieldDuration)}.`,
       buttons: [
         {
           label: `Raid · ${gems(raidCost)}`,
@@ -243,6 +263,7 @@ function clickRows(props: ActionProps, cant: Cant): ActionRow[] {
       art: "gem",
       name: `Better pickaxe (${me.upgrades[Upgrade.Pickaxe]})`,
       what: `Per tap: ${gems(me.clickGain, 1)} → ${gems(me.clickGainAfter[Upgrade.Pickaxe], 1)} gems`,
+      help: `Every tap on the crystal mines more: ${gems(me.clickGain, 1)} → ${gems(me.clickGainAfter[Upgrade.Pickaxe], 1)} gems per tap. Worth it if you tap a lot. Each level costs more than the last.`,
       buttons: [{ label: `Buy · ${gems(pickaxe)}`, why: cant(pickaxe), run: () => client.upgrade(view.id, Upgrade.Pickaxe) }],
     },
     {
@@ -250,6 +271,7 @@ function clickRows(props: ActionProps, cant: Cant): ActionRow[] {
       art: "sprite-swarm",
       name: `Miner's instinct (${me.upgrades[Upgrade.Instinct]})`,
       what: `Per tap: ${gems(me.clickGain, 1)} → ${gems(me.clickGainAfter[Upgrade.Instinct], 1)} gems · grows with your mining`,
+      help: `Every tap also mines a share of what your buildings mine each second, so tapping stays worth it as your mine grows: ${gems(me.clickGain, 1)} → ${gems(me.clickGainAfter[Upgrade.Instinct], 1)} gems per tap now. Each level costs more than the last.`,
       buttons: [{ label: `Buy · ${gems(instinct)}`, why: cant(instinct), run: () => client.upgrade(view.id, Upgrade.Instinct) }],
     },
   ];
@@ -283,8 +305,18 @@ function Buttons({ buttons, act }: { buttons: ActionButton[]; act: Act }) {
   );
 }
 
+/** The "?" next to an action: unfolds what it does. */
+function HelpButton({ name, open, onToggle }: { name: string; open: boolean; onToggle: () => void }) {
+  return (
+    <button className={`help-btn ${open ? "on" : ""}`} aria-expanded={open} aria-label={`What does ${name} do?`} onClick={onToggle}>
+      ?
+    </button>
+  );
+}
+
 /** The attacks coming at me, as red bars that say what to do (green once I am safe). */
 export function Threats(props: ActionProps) {
+  const [help, setHelp] = useState<string | null>(null);
   const threats = threatsOf(props, makeCant(props));
   if (threats.length === 0) return null;
   return (
@@ -293,10 +325,14 @@ export function Threats(props: ActionProps) {
         <div key={x.key} className={`threat-bar ${x.tone}`}>
           <Art name={x.art} size={34} />
           <span className="threat-text">
-            <b>{x.text}</b>
+            <b>
+              {x.text}
+              {x.help && <HelpButton name={x.button?.label ?? x.text} open={help === x.key} onToggle={() => setHelp(help === x.key ? null : x.key)} />}
+            </b>
             {x.detail && <small>{x.detail}</small>}
           </span>
           {x.button && <Buttons buttons={[x.button]} act={props.act} />}
+          {x.help && help === x.key && <p className="action-help">{x.help}</p>}
         </div>
       ))}
     </section>
@@ -339,9 +375,10 @@ function actionSheets(props: ActionProps) {
 
 const noTarget = <p className="hint center">Nobody to attack right now.</p>;
 
-/** On a phone: the dock at the bottom of the screen, and the sheet it opens. */
+/** The dock at the bottom of the screen, and the sheet it opens. */
 export function ActionDock(props: ActionProps) {
   const [open, setOpen] = useState<DockKey | null>(null);
+  const [help, setHelp] = useState<string | null>(null);
   const { sheets, counts, title } = actionSheets(props);
 
   return (
@@ -370,10 +407,12 @@ export function ActionDock(props: ActionProps) {
                       <b>
                         {r.name}
                         {r.badge && <small className="badge">{r.badge}</small>}
+                        <HelpButton name={r.name} open={help === r.key} onToggle={() => setHelp(help === r.key ? null : r.key)} />
                       </b>
                       <small>{r.what}</small>
                     </span>
                     <Buttons buttons={r.buttons} act={props.act} />
+                    {help === r.key && <p className="action-help">{r.help}</p>}
                   </div>
                 ),
               )}
@@ -399,59 +438,5 @@ export function ActionDock(props: ActionProps) {
         </div>
       </nav>
     </>
-  );
-}
-
-const panelStorageKey = "clickerwars.actionsTab";
-
-/** On a laptop: the actions always shown in a column on the right, as squares, one family at a time. */
-export function ActionPanel(props: ActionProps) {
-  const [tab, setTab] = useState<DockKey>(() => {
-    const saved = browserStorage.get(panelStorageKey);
-    return dockItems.some((d) => d.key === saved) ? (saved as DockKey) : "build";
-  });
-  const { sheets, counts, title } = actionSheets(props);
-  const choose = (key: DockKey) => {
-    setTab(key);
-    browserStorage.set(panelStorageKey, key);
-  };
-
-  return (
-    <aside className="action-panel" aria-label="Actions">
-      <div className="panel-tabs" role="tablist">
-        {dockItems.map((d) => (
-          <button
-            key={d.key}
-            role="tab"
-            aria-selected={tab === d.key}
-            aria-label={`${title(d.key)}${counts[d.key] ? `, ${counts[d.key]} available` : ""}`}
-            className={tab === d.key ? "on" : ""}
-            onClick={() => choose(d.key)}
-          >
-            <Art name={d.art} size={28} />
-            <span>{title(d.key)}</span>
-            {counts[d.key] > 0 && <b className="ready">{counts[d.key]}</b>}
-          </button>
-        ))}
-      </div>
-      <div className="squares" role="tabpanel">
-        {sheets[tab].length === 0 && noTarget}
-        {sheets[tab].map((r, i) =>
-          "title" in r ? (
-            <h4 key={`title-${i}`} className="squares-title">
-              {r.title}
-            </h4>
-          ) : (
-            <div key={r.key} className={`square ${r.best ? "best" : ""}`}>
-              {r.badge && <small className="badge">{r.badge}</small>}
-              <Art name={r.art} size={56} />
-              <b>{r.name}</b>
-              <small>{r.what}</small>
-              <Buttons buttons={r.buttons} act={props.act} />
-            </div>
-          ),
-        )}
-      </div>
-    </aside>
   );
 }

@@ -237,6 +237,7 @@ func TestSurrenderBeforeTheStart(cur realm, t *testing.T) {
 	})
 	join(cur, bob, id, 1, "b")
 	surrender(cur, alice, id) // dodging after seeing the opponent costs a loss
+	wait(10)
 	settle(cur, bob, id)
 	has(t, GetMatchJSON(id), `"winner":1`)
 }
@@ -274,6 +275,7 @@ func TestSurrenderNeedsTheWholeTeam(cur realm, t *testing.T) {
 	})
 	surrender(cur, b2, id)
 	has(t, GetMatchJSON(id), `"forfeitTeam":1`)
+	wait(10)
 	settle(cur, a1, id)
 	has(t, GetMatchJSON(id), `"winner":0`)
 }

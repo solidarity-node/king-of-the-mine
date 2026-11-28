@@ -160,7 +160,7 @@ describe("ClickBatcher", async () => {
     t = 10;
     const p = b.flush();
     expect(b.counts).toEqual({ pending: 0, inFlight: 2_000, credited: 0 });
-    expect(b.sinceLastSave).toBe(0);
+    expect(b.pendingAge).toBe(0);
     expect(await p).toBe(1_500);
     expect(sent).toEqual([2_000]);
     expect(b.unseen).toBe(1_500);
@@ -176,11 +176,13 @@ describe("ClickBatcher", async () => {
     const b = new ClickBatcher(async (g) => g, 3, () => t);
     b.click(1_000);
     t = 5_000;
+    expect(b.pendingAge).toBe(5_000); // dated from the first pending click
     const taken = b.take();
     expect(taken.gems).toBe(1_000);
     expect(b.counts).toEqual({ pending: 0, inFlight: 1_000, credited: 0 });
     taken.done(false);
     expect(b.counts).toEqual({ pending: 1_000, inFlight: 0, credited: 0 });
+    expect(b.pendingAge).toBe(5_000); // still dated from when they were mined
     const again = b.take();
     again.done(true);
     again.done(true); // a second call changes nothing

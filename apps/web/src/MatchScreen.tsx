@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import { raceArt, stockAt, type ClickBatcher, type LogEntry, type MatchView } from "@clickerwars/core";
-import { ActionDock, ActionPanel, Threats, type Act, type ActionProps } from "./ActionTiles.tsx";
+import { Format, raceArt, stockAt, type ClickBatcher, type LogEntry, type MatchView, type SeatView } from "@clickerwars/core";
+import { ActionDock, Threats, type Act, type ActionProps } from "./ActionTiles.tsx";
+import { ArenaMoment, ArenaView } from "./ArenaView.tsx";
 import { Art } from "./Art.tsx";
-import { Battlefield } from "./Battlefield.tsx";
 import { CaveScene } from "./CaveScene.tsx";
 import { Crystal } from "./Crystal.tsx";
-import { DuelBar } from "./DuelBar.tsx";
 import { HeroQuick } from "./HeroTiles.tsx";
 import { useMatch, useNow, usePending } from "./hooks.ts";
-import { formatName, gems, lengthName, perSecond, raceName, seconds } from "./names.ts";
+import { formatName, gems, lengthName, perSecond, seconds } from "./names.ts";
 import { RacePicker } from "./RacePicker.tsx";
-import { fillWithBots, browserStorage, reportClicks, type Session } from "./session.ts";
+import { Results } from "./Results.tsx";
+import { fillWithBots, reportClicks, type Session } from "./session.ts";
 
 export function MatchScreen({ session, id, onLeave }: { session: Session; id: number; onLeave: () => void }) {
   const { client, reader } = session;
@@ -22,9 +22,7 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
   const [myId, setMyId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [targetSeat, setTargetSeat] = useState<number | null>(null);
-  // On a laptop the actions sit in a column on the right and both mines show
-  // by default; on a phone the actions open from the dock.
-  const [wide] = useState(() => typeof matchMedia !== "undefined" && matchMedia(wideQuery).matches);
+  const [menu, setMenu] = useState(false);
   const revealed = useRef(false);
   const settled = useRef(false);
 
@@ -48,9 +46,11 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
   };
 
   // Gems mined by hand leave with the next move (GameClient). When no move
-  // comes, they are saved on their own before a minute is up, since a save
-  // credits a minute of clicking at most, and a last time just before the end.
-  // The number of clicks goes to the server, for statistics, never to the chain.
+  // comes, they are saved on their own before they are a minute old, since
+  // the chain banks a minute of clicking at most, and a last time once time is up:
+  // the chain takes them for 10 more seconds, so the clicks of the last
+  // seconds count. The number of clicks goes to the server, for statistics,
+  // never to the chain.
   const endAt = useRef(0);
   const offset = useRef(0);
   endAt.current = live.view?.endAt ?? 0;
@@ -74,13 +74,13 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
       const left = endAt.current - (Date.now() / 1000 + offset.current);
       if (Date.now() - reportedAt >= saveEvery) report();
       if (batcher.counts.pending === 0) return;
-      if (left <= lastSaveBeforeEnd && !lastSaved) {
+      if (left <= 0 && !lastSaved) {
         lastSaved = true;
         save();
-      } else if (batcher.sinceLastSave >= saveEvery) {
+      } else if (left > 0 && batcher.pendingAge >= saveEvery) {
         save();
       }
-    }, 1000);
+    }, 500);
     return () => {
       clearInterval(timer);
       batcher.flush().catch(() => undefined);
@@ -96,9 +96,12 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
       revealed.current = true;
       act(() => client.revealRace(id));
     }
+    // Settle once the 10 seconds left for the last mined gems are over.
     if (view.status === "ended" && !settled.current) {
       settled.current = true;
-      act(() => client.settle(id));
+      const wait = Math.max(0, (view.endAt + view.mineGrace + 1 - (Date.now() / 1000 + live.offset)) * 1000);
+      const timer = setTimeout(() => act(() => client.settle(id)), wait);
+      return () => clearTimeout(timer);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view?.status, me?.revealed]);
@@ -106,17 +109,125 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
   if (!view) return <p className="center">{live.error ?? "Loading the match…"}</p>;
 
   const myStock = me ? stockAt(view, me, t) + unseen : 0;
-  const enemies = (view.players ?? []).filter((p) => me && p.team !== me.team);
-  const mate = (view.players ?? []).find((p) => me && p.team === me.team && p.seat !== me.seat) ?? null;
+  const players = view.players ?? [];
+  const enemies = players.filter((p) => me && p.team !== me.team);
+  const mate = players.find((p) => me && p.team === me.team && p.seat !== me.seat) ?? null;
   const target = enemies.find((p) => p.seat === targetSeat) ?? enemies.find((p) => !p.surrendered) ?? enemies[0] ?? null;
   const actions: ActionProps | null = me ? { view, me, target, t, stock: myStock, act, session } : null;
+  const playing = running || view.status === "ended" || view.status === "starting";
+  const sending = pending.length > 0 && <p className="sending">Sending: {pending.map((p) => p.label).join(", ")}…</p>;
+  const failed = error && <p className="error banner">{error}</p>;
+
+  // The match itself: the arena, then the scores, the alerts and the dock.
+  if (playing && me && actions) {
+    const stockOf = (p: SeatView) => (p.seat === me.seat ? myStock : stockAt(view, p, t));
+    const team = (inMine: boolean) => players.filter((p) => (p.team === me.team) === inMine).reduce((n, p) => n + stockOf(p), 0);
+    const ours = team(true), theirs = team(false);
+    const weLead = ours >= theirs;
+    const duo = view.format === Format.Teams;
+    const rival = target ? target.name || `Player #${target.playerId}` : "Them";
+    const lead = Math.abs(ours - theirs) < 1 ? "Tied" : weLead ? `${duo ? "Your team leads" : "You lead"} +${gems(ours - theirs)}` : `${duo ? "They lead" : `${rival} leads`} +${gems(theirs - ours)}`;
+    const open = running && t < view.endAt;
+    const mine = open ? () => batcher.click(me.clickGain) : null;
+    const left = view.status === "running" ? seconds(view.endAt - t) : view.status === "starting" ? seconds(view.startAt - t) : "0 s";
+    return (
+      <div className="match cave arena-mode with-dock">
+        <CaveScene />
+        <ArenaView
+          props={actions}
+          theirStock={target ? stockAt(view, target, t) : 0}
+          weLead={weLead}
+          mine={mine}
+          fallback={
+            <>
+              <Crystal view={view} t={t} mySeat={me.seat} stock={myStock} gain={me.clickGain} onMine={mine ?? undefined} />
+              <HeroQuick {...actions} />
+            </>
+          }
+        >
+          <div className="arena-hud">
+            <button className="arena-round" onClick={onLeave} aria-label="Back to the home page">
+              ‹
+            </button>
+            <span className={`arena-timer ${view.status === "running" && view.endAt - t < 30 ? "hurry" : ""}`}>⏱ {left}</span>
+            <button className="arena-round" onClick={() => setMenu(true)} aria-label="Match menu">
+              ?
+            </button>
+          </div>
+          <div className={`arena-lead ${weLead ? "up" : "down"}`}>{lead}</div>
+          <ArenaMoment view={view} t={t} />
+        </ArenaView>
+
+        <div className="arena-lower">
+          {sending}
+          {failed}
+          {enemies.length > 1 && (
+            <div className="segmented target-picker" role="radiogroup" aria-label="Opponent shown and attacked">
+              {enemies.map((e) => (
+                <button key={e.seat} role="radio" aria-checked={target?.seat === e.seat} className={target?.seat === e.seat ? "on" : ""} onClick={() => setTargetSeat(e.seat)}>
+                  {e.name || `Player #${e.playerId}`}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="arena-scores">
+            <Score seat={me} stock={myStock} name="You" mine running={running} />
+            {target ? <Score seat={target} stock={stockAt(view, target, t)} name={rival} mine={false} running={running} /> : <span />}
+          </div>
+          {mate && (
+            <p className="hint center">
+              Teammate {mate.name || `Player #${mate.playerId}`}: {gems(stockAt(view, mate, t))} gems, {perSecond(running ? mate.rate : 0)}
+              {mate.surrendered && " (surrendered)"}
+            </p>
+          )}
+          {me.surrendered && <p className="hint center">You surrendered; waiting for your teammate.</p>}
+          <Threats {...actions} />
+        </div>
+        <ActionDock {...actions} />
+
+        {menu && <div className="sheet-backdrop" onClick={() => setMenu(false)} />}
+        <section className={`sheet ${menu ? "open" : ""}`} aria-hidden={!menu} aria-label="Match menu">
+          {menu && (
+            <>
+              <div className="sheet-head">
+                <b>
+                  Match #{view.id} · {formatName(view.format)} · {lengthName(view.length)}
+                  {view.ranked ? " · ranked" : ""}
+                </b>
+                <button className="btn small" onClick={() => setMenu(false)} aria-label="Close">
+                  ✕
+                </button>
+              </div>
+              <HowToPlay />
+              <Journal view={view} myId={myId} />
+              {!me.surrendered && running && (
+                <p className="center">
+                  <button
+                    className="btn ghost small"
+                    onClick={() => {
+                      if (confirm("Give up? It counts as a loss.")) {
+                        setMenu(false);
+                        act(() => client.surrender(view.id));
+                      }
+                    }}
+                  >
+                    Surrender
+                  </button>
+                </p>
+              )}
+            </>
+          )}
+        </section>
+      </div>
+    );
+  }
 
   return (
-    <div className="match with-dock cave">
+    <div className="match cave">
       <CaveScene />
       <header className="match-head card">
         <button className="btn small" onClick={onLeave}>
-          ← Lobby
+          ← Home
         </button>
         <div className="match-title">
           <b>
@@ -126,10 +237,10 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
         </div>
         <Timer view={view} t={t} />
       </header>
-      {pending.length > 0 && <p className="sending">Sending: {pending.map((p) => p.label).join(", ")}…</p>}
-      {error && <p className="error banner">{error}</p>}
+      {sending}
+      {failed}
 
-      {view.status === "settled" && <Results view={view} myId={myId} />}
+      {view.status === "settled" && <Results view={view} myId={myId} onLeave={onLeave} />}
       {view.status === "cancelled" && <p className="card center">This lobby closed before it filled.</p>}
 
       {view.status === "lobby" && me && (
@@ -157,73 +268,34 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
         </div>
       )}
 
-      {(view.status === "reveal" || view.status === "starting") && (
+      {view.status === "reveal" && (
         <div className="card center get-ready">
-          <h2>{view.status === "reveal" ? "Revealing races…" : `Get ready: ${seconds(view.startAt - t)}`}</h2>
+          <h2>Revealing races…</h2>
           <p>The match starts as soon as every race is revealed.</p>
-        </div>
-      )}
-
-      {(running || view.status === "ended" || view.status === "starting") && me && actions && (
-        <div className="play-layout">
-          <div className="play-col">
-            <HowToPlay />
-            {enemies.length > 1 && (
-              <div className="row target-picker">
-                <span className="hint">Looking at:</span>
-                <div className="segmented">
-                  {enemies.map((e) => (
-                    <button key={e.seat} className={target?.seat === e.seat ? "on" : ""} onClick={() => setTargetSeat(e.seat)}>
-                      {e.name || `Player #${e.playerId}`}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-            <DuelBar view={view} me={me} opponent={target} t={t} myStock={myStock} />
-            <Threats {...actions} />
-            <Crystal view={view} mySeat={me.seat} stock={myStock} gain={me.clickGain} onMine={running ? () => batcher.click(me.clickGain) : undefined} />
-            <HeroQuick {...actions} />
-            {mate && (
-              <p className="hint center">
-                Teammate {mate.name || `Player #${mate.playerId}`}: {gems(stockAt(view, mate, t))} gems, {perSecond(running ? mate.rate : 0)}
-                {mate.surrendered && " (surrendered)"}
-              </p>
-            )}
-            <details className="card field-toggle" open={wide || undefined}>
-              <summary>See both mines</summary>
-              <Battlefield view={view} me={me} opponent={target} t={t} myStock={myStock} />
-            </details>
-            <Journal view={view} myId={myId} />
-            {!me.surrendered && running && (
-              <p className="center">
-                <button
-                  className="btn ghost small"
-                  onClick={() => {
-                    if (confirm("Give up? It counts as a loss.")) act(() => client.surrender(view.id));
-                  }}
-                >
-                  Surrender
-                </button>
-              </p>
-            )}
-            {me.surrendered && <p className="hint center">You surrendered; waiting for your teammate.</p>}
-          </div>
-          <ActionPanel {...actions} />
-          <ActionDock {...actions} />
         </div>
       )}
     </div>
   );
 }
 
-/** Mined gems are saved on their own when no move carried them for this long, in milliseconds: under the minute a save can credit. */
-const saveEvery = 50_000;
-/** Seconds before the end of the last save of mined gems. */
-const lastSaveBeforeEnd = 6;
+/** One side of the scores under the arena: the race, the stock, the mining speed. */
+function Score({ seat, stock, name, mine, running }: { seat: SeatView; stock: number; name: string; mine: boolean; running: boolean }) {
+  const race = raceArt[seat.race as keyof typeof raceArt];
+  return (
+    <div className={`arena-score ${mine ? "me" : "them"}`}>
+      {race ? <Art name={race} size={30} /> : <span className="arena-hidden">?</span>}
+      <span>
+        <b>{gems(stock)}</b>
+        <small>
+          {name} · {perSecond(running ? seat.rate : 0)}
+        </small>
+      </span>
+    </div>
+  );
+}
 
-/** The width from which the match screen uses the laptop layout. Keep in sync with styles.css. */
-const wideQuery = "(min-width: 1024px)";
+/** Mined gems are saved on their own once the oldest has waited this long for a move to carry it, in milliseconds: under the minute the chain's bank holds. */
+const saveEvery = 50_000;
 
 function useUnseen(batcher: ClickBatcher): number {
   const [n, setN] = useState(batcher.unseen);
@@ -247,7 +319,7 @@ function Timer({ view, t }: { view: MatchView; t: number }) {
       text = `⏱ ${seconds(view.endAt - t)}`;
       break;
     case "ended":
-      text = "Time is up";
+      text = view.forfeitTeam >= 0 ? "Game over" : "Time is up";
       break;
     case "settled":
       text = "Finished";
@@ -256,51 +328,29 @@ function Timer({ view, t }: { view: MatchView; t: number }) {
   return <div className={`timer ${view.status === "running" && view.endAt - t < 30 ? "hurry" : ""}`}>{text}</div>;
 }
 
-const howToKey = "clickerwars.howToPlay.closed";
-
 function HowToPlay() {
-  const [open, setOpen] = useState(() => browserStorage.get(howToKey) !== "1");
-  if (!open) {
-    return (
-      <p className="center">
-        <button className="btn ghost small" onClick={() => setOpen(true)}>
-          How to play?
-        </button>
-      </p>
-    );
-  }
   return (
-    <section className="card how-to">
-      <h3>How to play</h3>
+    <section className="how-to">
+      <h4>How to play</h4>
       <ol>
         <li>
-          <b>Tap the crystal</b> to mine gems by hand.
+          <b>Tap the big crystal</b> on your island to mine gems by hand.
         </li>
         <li>
-          <b>Build</b> in the actions: buildings mine gems for you every second, and 10 of the same kind mine twice as
-          much.
+          <b>Build</b> from the dock: buildings mine gems for you every second, and appear on your island.
         </li>
         <li>
-          <b>Hire up to 3 heroes</b> (Heroes): each one helps all the time. Tap its round button under the crystal to fire
-          its active.
+          <b>Hire up to 3 heroes</b>: they stand in front of the crystal. When a hero's ring turns green, tap the hero to fire
+          its power.
         </li>
         <li>
-          <b>Attack</b> your opponent with rats and raids. When one comes at you, a red bar tells you how to{" "}
+          <b>Attack</b> with rats and raids: they cross the bridge. When one comes at you, a red bar says how to{" "}
           <b>defend</b>.
         </li>
         <li>
-          When time runs out, <b>the player with the most gems wins</b>. Spent gems do not count!
+          When time runs out, <b>the player with the most gems wins</b>. The crown shows who leads. Spent gems do not count!
         </li>
       </ol>
-      <button
-        className="btn small"
-        onClick={() => {
-          browserStorage.set(howToKey, "1");
-          setOpen(false);
-        }}
-      >
-        Got it
-      </button>
     </section>
   );
 }
@@ -338,7 +388,7 @@ function Journal({ view, myId }: { view: MatchView; myId: number | null }) {
     }
   };
   return (
-    <section className="card journal-card">
+    <section className="journal-card">
       <h4>What happened</h4>
       <ul className="journal">
         {log
@@ -353,42 +403,6 @@ function Journal({ view, myId }: { view: MatchView; myId: number | null }) {
             <li key={i}>{text}</li>
           ))}
       </ul>
-    </section>
-  );
-}
-
-function Results({ view, myId }: { view: MatchView; myId: number | null }) {
-  const mine = view.summary?.find((p) => p.playerId === myId);
-  const won = mine && view.winner === mine.team;
-  return (
-    <section className="card results">
-      <h2>{view.winner === -1 ? "Draw" : mine ? (won ? "Victory! 🎉" : "Defeat") : `Team ${(view.winner ?? 0) + 1} wins`}</h2>
-      {view.forfeitTeam >= 0 && <p className="hint">Team {view.forfeitTeam + 1} surrendered.</p>}
-      <table>
-        <thead>
-          <tr>
-            <th>Player</th>
-            <th>Team</th>
-            <th>Race</th>
-            <th>Gems</th>
-            <th>Rating</th>
-          </tr>
-        </thead>
-        <tbody>
-          {view.summary?.map((p) => (
-            <tr key={p.playerId} className={p.playerId === myId ? "me" : ""}>
-              <td>{p.playerId === myId ? "You" : p.name || `Player #${p.playerId}`}</td>
-              <td>{p.team + 1}</td>
-              <td className="who">
-                <Art name={raceArt[p.race as keyof typeof raceArt]} size={28} />
-                {raceName(p.race)}
-              </td>
-              <td>{gems(p.score)}</td>
-              <td>{view.ranked ? (p.eloDelta > 0 ? `+${p.eloDelta}` : p.eloDelta) : "—"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </section>
   );
 }

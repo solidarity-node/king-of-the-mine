@@ -21,7 +21,7 @@ function seat(over: Partial<SeatView>): SeatView {
     milestone: [1, 1, 1, 1, 1], nextMilestone: [0, 10, 10, 10, 0],
     buildingGain: [0, 1_250, 6_250, 37_500, 0], protection: 0, protectionNext: 3_000,
     ratsLoss: [0, 0], raidLoot: [0, 0], attackTravel: [20, 25],
-    clickGain: 1_000, clickGainAfter: [2_000, 1_100], minedAt: 990,
+    clickGain: 1_000, clickGainAfter: [2_000, 1_100], minedAt: 990, mineBank: 0,
     upgrades: [0, 0], upgradeCost: [9e15, 9e15],
     attackCost: [55_000, 85_000], attackReadyAt: [0, 0], inFlight: 0,
     ferretCost: 40_000, ferrets: 0, hideUntil: 0, hideReadyAt: 0, raidShieldUntil: 0,
@@ -34,7 +34,7 @@ function match(players: SeatView[], over: Partial<MatchView> = {}): MatchView {
   return {
     id: 1, format: 0, length: 0, status: "running", now: 1_000, createdAt: 0, lobbyDeadline: 0,
     revealDeadline: 0, startAt: 990, endAt: 1_290, ranked: false, forfeitTeam: -1,
-    ratsDuration: 45, hideDuration: 20, raidShieldDuration: 30, maxClicksPerSecond: 3, mineWindow: 60,
+    ratsDuration: 45, hideDuration: 20, raidShieldDuration: 30, maxClicksPerSecond: 3, mineWindow: 60, mineGrace: 10,
     maxHeroes: 3, maxHeroLevel: 5,
     players, incoming: [], log: [], ...over,
   };
@@ -46,19 +46,24 @@ describe("bot brain", () => {
   it("reveals, then settles at the end", () => {
     const me = seat({ revealed: false });
     expect(decide(match([me, enemy()], { status: "reveal" }), me)).toEqual({ kind: "reveal" });
-    expect(decide(match([me, enemy()], { status: "ended" }), me)).toEqual({ kind: "settle" });
+    expect(decide(match([me, enemy()], { status: "ended", now: 1_301 }), me)).toEqual({ kind: "settle" });
     expect(decide(match([me, enemy()], { status: "lobby" }), me)).toEqual({ kind: "wait" });
   });
 
-  it("saves the gems it mined when the minute is nearly full, or just before the end", () => {
+  it("saves the gems it mined when the minute is nearly full, and once time is up", () => {
     const me = seat({});
     expect(decide(match([me, enemy()], { now: 1_030 }), me)).not.toMatchObject({ kind: "mine" }); // 40 s of mining
     expect(decide(match([me, enemy()], { now: 1_040 }), me)).toEqual({ kind: "mine", gems: 150_000 }); // 50 s × 3 × 1 gem
     expect(decide(match([seat({ minedAt: 900 }), enemy()], { now: 1_200 }), seat({ minedAt: 900 }))).toEqual({ kind: "mine", gems: 180_000 }); // a minute at most
+    const banked = seat({ minedAt: 1_000, mineBank: 40_000 }); // 40 s in hand, plus 10 s since
+    expect(decide(match([banked, enemy()], { now: 1_010 }), banked)).toEqual({ kind: "mine", gems: 150_000 });
     const late = seat({ minedAt: 1_270 });
-    expect(decide(match([late, enemy()], { now: 1_280 }), late)).toEqual({ kind: "mine", gems: 30_000 }); // 10 s before the end
-    const justSaved = seat({ minedAt: 1_276 });
-    expect(decide(match([justSaved, enemy()], { now: 1_280 }), justSaved)).not.toMatchObject({ kind: "mine" });
+    expect(decide(match([late, enemy()], { now: 1_280 }), late)).not.toMatchObject({ kind: "mine" }); // waits for the end
+    // Time is up (end 1290): the last 20 s of clicking, saved during the grace, then settle.
+    expect(decide(match([late, enemy()], { status: "ended", now: 1_293 }), late)).toEqual({ kind: "mine", gems: 60_000 });
+    const saved = seat({ minedAt: 1_290 });
+    expect(decide(match([saved, enemy()], { status: "ended", now: 1_295 }), saved)).toEqual({ kind: "wait" });
+    expect(decide(match([saved, enemy()], { status: "ended", now: 1_300 }), saved)).toEqual({ kind: "settle" });
   });
 
   it("buys a click upgrade when it beats the buildings", () => {

@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicker Wars · The match in 2.5D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #160f24; --gold: #f2c14e; --gold-hi: #ffd86b; --mint: #5be0a0; --red: #ff7a6b; --text: #f4ecff; --muted: #c9b7e6; }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+
+  .page { max-width: 1800px; margin: 0 auto; padding: 28px 20px 64px; }
+  .page-head h1 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2rem; color: var(--gold-hi); }
+  .page-head p { margin: 0; max-width: 72ch; color: var(--muted); line-height: 1.45; }
+  .phones { display: grid; grid-template-columns: repeat(auto-fill, minmax(410px, 1fr)); gap: 44px 24px; margin-top: 28px; }
+  .option { display: grid; gap: 16px; align-content: start; justify-items: center; }
+  .about { width: 390px; }
+  .about h2 { margin: 0 0 4px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.4rem; color: var(--gold-hi); }
+  .about p { margin: 0 0 8px; font-size: 0.95rem; line-height: 1.42; color: #e4d8f5; }
+  .pc { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 0.9rem; line-height: 1.35; }
+  .pc li { padding-left: 18px; text-indent: -18px; }
+  .pc .plus::before { content: "+"; display: inline-block; width: 18px; text-indent: 0; color: var(--mint); font-weight: 900; }
+  .pc .minus::before { content: "−"; display: inline-block; width: 18px; text-indent: 0; color: #ff8a7d; font-weight: 900; }
+
+  .phone { position: relative; width: 390px; height: 844px; border: 11px solid #0b0712; border-radius: 54px; overflow: clip; transform: translateZ(0); user-select: none; -webkit-user-select: none;
+    box-shadow: 0 0 0 2px #4a3668, 0 0 0 5px #0b0712, 0 26px 70px rgba(0, 0, 0, 0.55); }
+  .phone::before { content: ""; position: absolute; top: 9px; left: 50%; z-index: 50; width: 108px; height: 30px; margin-left: -54px; border-radius: 999px; background: #0b0712; pointer-events: none; }
+  .screen { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; padding: 44px 12px 0;
+    background: radial-gradient(ellipse at 50% 38%, #4b3170 0%, #2a1c40 50%, #160f24 100%); }
+  .screen > * { position: relative; z-index: 1; }
+
+  .hud { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; height: 44px; }
+  .hud .round { width: 38px; height: 38px; padding: 0; border: 2px solid rgba(242, 193, 78, 0.75); border-radius: 50%; background: rgba(22, 15, 36, 0.7); font-family: "Lilita One", sans-serif; font-size: 1.2rem; color: var(--gold-hi); }
+  .timer { justify-self: center; padding: 2px 14px; border-radius: 999px; background: rgba(22, 15, 36, 0.72); border: 2px solid rgba(242, 193, 78, 0.6); font-family: "Lilita One", sans-serif; font-size: 1.55rem; color: var(--gold-hi); text-shadow: 0 2px 0 #000; font-variant-numeric: tabular-nums; }
+
+  .scene { margin: 0 -12px; }
+  .scene svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .scene [data-tap] { cursor: pointer; }
+  .scores { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 2px; }
+  .score { display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 14px; background: rgba(20, 12, 34, 0.75); border: 2px solid; }
+  .score img { width: 30px; height: 30px; }
+  .score b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.3rem; line-height: 1; font-variant-numeric: tabular-nums; }
+  .score small { font-weight: 700; font-size: 0.72rem; color: var(--muted); }
+  .score.me { border-color: rgba(255, 216, 107, 0.8); }
+  .score.me b { color: var(--gold-hi); }
+  .score.them { border-color: rgba(255, 122, 107, 0.8); flex-direction: row-reverse; text-align: right; }
+  .score.them b { color: #ffb0a6; }
+
+  .threat { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 6px 9px; border: 2px solid #ffb4a8; border-radius: 14px; background: linear-gradient(#e2584c, #b63a30); box-shadow: 0 3px 0 #000; font-weight: 700; font-size: 0.86rem; }
+  .threat img { width: 28px; height: 28px; }
+  .threat small { display: block; font-weight: 600; opacity: 0.9; font-size: 0.74rem; }
+  .threat button { margin-left: auto; padding: 5px 10px; border: 2px solid var(--ink); border-radius: 10px; background: #fff3c4; color: var(--ink); font-weight: 800; box-shadow: 0 2px 0 #000; white-space: nowrap; }
+  .arena { position: relative; display: grid; place-items: center; flex: 1; min-height: 0; }
+  .crystal { position: relative; width: var(--size, 150px); height: var(--size, 150px); padding: 0; border: 0; background: none; touch-action: manipulation; }
+  .crystal::before { content: ""; position: absolute; inset: 8%; border-radius: 50%; background: radial-gradient(circle, rgba(200, 150, 255, 0.6), transparent 68%); animation: breathe 1.8s ease-in-out infinite alternate; }
+  @keyframes breathe { from { transform: scale(0.9); opacity: 0.7; } to { transform: scale(1.14); opacity: 1; } }
+  .crystal svg { position: relative; width: 100%; height: 100%; overflow: visible; }
+  .tap-hint { position: absolute; bottom: -14px; color: var(--muted); font-weight: 700; font-size: 0.78rem; }
+  .heroes { display: flex; justify-content: center; gap: 18px; padding: 4px 0 8px; margin-top: auto; }
+  .hero { display: grid; justify-items: center; gap: 1px; border: 0; background: none; padding: 0; }
+  .hero .ring { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 50%; background: conic-gradient(var(--c, #5be0a0) var(--s, 100%), rgba(255, 255, 255, 0.15) 0); }
+  .hero .ring img { width: 42px; height: 42px; border-radius: 50%; background: #2a1c40; border: 3px solid var(--gold); }
+  .hero b { font-size: 0.74rem; }
+  .hero small { font-size: 0.66rem; font-weight: 600; color: #9fe8c2; }
+  .dock { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0 -12px; padding: 8px 8px 22px; background: linear-gradient(#3a2a52, #22172f); border-top: 2px solid var(--gold); }
+  .dock button { position: relative; display: grid; justify-items: center; gap: 2px; padding: 6px 2px 5px; border: 2px solid rgba(242, 193, 78, 0.6); border-radius: 16px; background: rgba(255, 255, 255, 0.07); font-weight: 700; font-size: 0.76rem; }
+  .dock img { width: 26px; height: 26px; }
+  .dock .n { position: absolute; top: -7px; right: 6px; min-width: 22px; height: 22px; border: 2px solid #000; border-radius: 999px; background: var(--mint); color: #0e2a1d; font-family: "Lilita One", sans-serif; font-size: 0.8rem; line-height: 18px; }
+  .float { position: absolute; z-index: 6; pointer-events: none; font-family: "Lilita One", sans-serif; font-size: 1.5rem; color: var(--gold-hi); text-shadow: 0 3px 0 #000; animation: rise 0.8s ease-out forwards; }
+  @keyframes rise { to { transform: translateY(-60px); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="page-head">
+    <h1>The match in 2.5D</h1>
+    <p>Three isometric scenes: cave islands seen from above at an angle, with the game's buildings standing on them, gem hoards that grow with the stocks, the miners, and the attacks travelling between the two mines. The leader wears the crown. Bob mines a bit faster than you: tap your crystal (in the scene for A and C, below it for B) and watch the lead change.</p>
+  </header>
+  <div class="phones" id="phones"></div>
+</div>
+
+<script>
+const INK = "#160f24";
+const P = (pt) => `${pt[0].toFixed(1)},${pt[1].toFixed(1)}`;
+const gems = (v) => Math.floor(v).toLocaleString("en-US");
+const rate = (r) => `+${r.toFixed(2)} / s`;
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const CRYSTAL_INNER = `<g stroke="#160f24" stroke-width="5" stroke-linejoin="round"><polygon points="58,92 80,114.96 75.6,174 58,174" fill="#5b2fa0"/><polygon points="58,92 36,114.96 40.4,174 58,174" fill="#8f5bd6"/><polygon points="146,98 166,119.28 162,174 146,174" fill="#5b2fa0"/><polygon points="146,98 126,119.28 130,174 146,174" fill="#8f5bd6"/><polygon points="100,18 134,61.68 127.2,174 100,174" fill="#5b2fa0"/><polygon points="100,18 66,61.68 72.8,174 100,174" fill="#8f5bd6"/></g><g fill="#b48cff" opacity="0.9"><polygon points="58,92 50.3,116.6 51.4,161.7"/><polygon points="146,98 139,120.8 140,162.6"/><polygon points="100,18 88.1,64.8 89.8,150.6"/></g><path d="M38 172 Q100 150 162 172 L150 192 L50 192 Z" fill="#2a1c40" stroke="#160f24" stroke-width="5" stroke-linejoin="round"/><g fill="#fff"><path d="M150 40 l4 10 l10 4 l-10 4 l-4 10 l-4 -10 l-10 -4 l10 -4 z"/></g>`;
+
+const ME = { art: "/art/gnome-tinkerer.svg", tunic: "#3f7fc4", skin: "#f2c6a0", legs: "#6d4426" };
+const THEM = { art: "/art/goblin-raider.svg", tunic: "#4a3a5c", skin: "#7cc47a", legs: "#2f2540" };
+
+// ── Flat pieces (as on the home page) ──
+function seeded(seed) { let a = seed; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function gem(x, y, s, fill = "#8f5bd6", rot = 0) { const k = s / 112; return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${k})"><polygon points="-32,-49 32,-49 56,-17 0,49 -56,-17" fill="${fill}" stroke="${INK}" stroke-width="16" stroke-linejoin="round"/><polygon points="-16,-17 0,-49 16,-17" fill="#fff" opacity="0.45"/></g>`; }
+function coin(x, y, r) { return `<circle cx="${x}" cy="${y}" r="${r}" fill="#f2c14e" stroke="${INK}" stroke-width="2"/>`; }
+function pile(cx, base, halfW, height, seed) {
+  const rnd = seeded(seed);
+  const colors = ["#8f5bd6", "#c3a3f2", "#5b2fa0", "#b48cff", "#e05a4f", "#3bb37f"];
+  let out = `<ellipse cx="${cx}" cy="${base}" rx="${halfW * 1.05}" ry="${halfW * 0.34}" fill="#000" opacity="0.3"/><path d="M${cx - halfW} ${base} Q${cx} ${base - height * 2} ${cx + halfW} ${base} Z" fill="#3b2259" stroke="${INK}" stroke-width="3"/>`;
+  const rows = Math.max(2, Math.round(height / 11));
+  for (let r = rows - 1; r >= 0; r--) {
+    const y = base - (r + 0.45) * (height / rows) * 0.98;
+    const hw = halfW * Math.sqrt(Math.max(0.02, 1 - (base - y) / height)) * 0.9;
+    const n = Math.max(1, Math.round((2 * hw) / 11));
+    for (let j = 0; j < n; j++) {
+      const x = cx - hw + (j + 0.5) * ((2 * hw) / n) + (rnd() - 0.5) * 4;
+      const yy = y + (rnd() - 0.5) * 4;
+      const s = 10 + rnd() * 5;
+      out += rnd() < 0.3 ? coin(x, yy, s * 0.36) : gem(x, yy, s, colors[Math.floor(rnd() * colors.length)], (rnd() - 0.5) * 50);
+    }
+  }
+  return out;
+}
+const limb = (d, color) => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="15" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${color}" stroke-width="8.5" stroke-linecap="round"/>`;
+function miner(who, x, y, s, mirror) {
+  return `<ellipse cx="${x}" cy="${y}" rx="${30 * s}" ry="${10 * s}" fill="#000" opacity="0.3"/><g transform="translate(${x} ${y}) scale(${mirror ? -s : s} ${s})">
+    ${limb("M-11 -30 V-8", who.legs)}${limb("M11 -30 V-8", who.legs)}
+    <ellipse cx="-13" cy="-4" rx="11" ry="6.5" fill="#4a2e17" stroke="${INK}" stroke-width="3"/><ellipse cx="13" cy="-4" rx="11" ry="6.5" fill="#4a2e17" stroke="${INK}" stroke-width="3"/>
+    <path d="M-25 -26 Q-31 -66 -16 -80 H16 Q31 -66 25 -26 Z" fill="${who.tunic}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+    <rect x="-27" y="-44" width="54" height="9" rx="3" fill="#7a4a28" stroke="${INK}" stroke-width="3"/>
+    ${limb("M-20 -70 Q-34 -54 -30 -36", who.tunic)}<circle cx="-30" cy="-34" r="6.5" fill="${who.skin}" stroke="${INK}" stroke-width="3"/>
+    <image href="${who.art}" x="-46" y="-164" width="92" height="92"/>
+    <path d="M44 -114 L54 -164" stroke="${INK}" stroke-width="10" stroke-linecap="round"/><path d="M44 -114 L54 -164" stroke="#8a5a35" stroke-width="5" stroke-linecap="round"/>
+    <path d="M28 -160 Q54 -182 82 -154" fill="none" stroke="${INK}" stroke-width="13" stroke-linecap="round"/><path d="M28 -160 Q54 -182 82 -154" fill="none" stroke="#b8c4d2" stroke-width="7" stroke-linecap="round"/>
+    ${limb("M20 -70 Q42 -88 44 -112", who.tunic)}<circle cx="44" cy="-116" r="7" fill="${who.skin}" stroke="${INK}" stroke-width="3"/>
+  </g>`;
+}
+function crown(x, y, s = 1) { return `<g transform="translate(${x} ${y}) scale(${s})"><circle cx="0" cy="-2" r="16" fill="#ffd86b" opacity="0.25"/><path d="M-12 6 L-11 -6 L-5 0 L0 -10 L5 0 L11 -6 L12 6 Z" fill="#ffd86b" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/></g>`; }
+function sprite(name, x, y, size) { return `<ellipse cx="${x}" cy="${y}" rx="${size * 0.36}" ry="${size * 0.13}" fill="#000" opacity="0.32"/><image href="/art/${name}.svg" x="${x - size / 2}" y="${y - size * 0.9}" width="${size}" height="${size}"/>`; }
+function crystalAt(x, y, size, tap) {
+  return `<g ${tap ? 'data-tap="1"' : ""} transform="translate(${x - size / 2} ${y - size * 0.95}) scale(${size / 200})">
+    <circle cx="100" cy="110" r="96" fill="#c896ff" opacity="${tap ? 0.28 : 0.15}"/>${CRYSTAL_INNER}${tap ? '<circle cx="100" cy="100" r="100" fill="transparent"/>' : ""}</g>`;
+}
+
+// ── Isometric pieces ──
+/** A point of an island's top: gx, gy from −1 to 1. */
+const iso = (I, gx, gy) => [I.cx + ((gx - gy) * I.a) / 2, I.cy + ((gx + gy) * I.a) / 4];
+/** A floating cave island: a diamond top, two rock faces and a rocky spike under it. */
+function island(I, c) {
+  const T = iso(I, -1, -1), R = iso(I, 1, -1), B = iso(I, 1, 1), L = iso(I, -1, 1);
+  const th = c.thick ?? I.a * 0.26;
+  const down = (p, d = th) => [p[0], p[1] + d];
+  let s = c.spike === false ? "" : `<path d="M${P(down(L, th * 0.8))} L${P([I.cx - I.a * 0.18, B[1] + th + I.a * 0.42])} L${P([I.cx + I.a * 0.08, B[1] + th + I.a * 0.3])} L${P([I.cx + I.a * 0.3, B[1] + th + I.a * 0.48])} L${P(down(R, th * 0.8))} Z" fill="#170f24" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`;
+  s += `<polygon points="${P(L)} ${P(B)} ${P(down(B))} ${P(down(L))}" fill="${c.left}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`;
+  s += `<polygon points="${P(B)} ${P(R)} ${P(down(R))} ${P(down(B))}" fill="${c.right}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`;
+  s += `<path d="M${P(down(L, th * 0.45))} L${P(down(B, th * 0.45))} L${P(down(R, th * 0.45))}" fill="none" stroke="#000" stroke-width="2" opacity="0.25"/>`;
+  s += `<polygon points="${P(T)} ${P(R)} ${P(B)} ${P(L)}" fill="${c.top}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`;
+  s += `<polygon points="${P(iso(I, -0.9, -0.9))} ${P(iso(I, 0.9, -0.9))} ${P(iso(I, 0.9, 0.9))} ${P(iso(I, -0.9, 0.9))}" fill="none" stroke="${c.trim}" stroke-width="2" opacity="0.8"/>`;
+  for (const k of [-0.5, 0, 0.5]) {
+    s += `<path d="M${P(iso(I, k, -0.9))} L${P(iso(I, k, 0.9))} M${P(iso(I, -0.9, k))} L${P(iso(I, 0.9, k))}" stroke="#fff" stroke-width="1" opacity="0.08"/>`;
+  }
+  return s;
+}
+/** Things standing on an island, drawn from the back to the front. */
+function standing(I, items) {
+  return items.slice().sort((a, b) => a.gx + a.gy - (b.gx + b.gy)).map((it) => { const [x, y] = iso(I, it.gx, it.gy); return it.draw(x, y); }).join("");
+}
+/** A rope bridge from p to q, w wide at p and w2 at q. */
+function bridge(p, q, w, w2 = w) {
+  const dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy), nx = -dy / len, ny = dx / len;
+  const side = (k) => [[p[0] + nx * w * k, p[1] + ny * w * k], [q[0] + nx * w2 * k, q[1] + ny * w2 * k]];
+  const [a1, a2] = side(1), [b1, b2] = side(-1);
+  let s = `<polygon points="${P(a1)} ${P(a2)} ${P(b2)} ${P(b1)}" fill="#3e2814" opacity="0.35"/>`;
+  const n = Math.round(len / 9);
+  for (let i = 1; i < n; i++) {
+    const t = i / n, ww = w + (w2 - w) * t, cx = p[0] + dx * t, cy = p[1] + dy * t;
+    s += `<path d="M${P([cx + nx * ww, cy + ny * ww])} L${P([cx - nx * ww, cy - ny * ww])}" stroke="${INK}" stroke-width="6" stroke-linecap="round"/><path d="M${P([cx + nx * ww, cy + ny * ww])} L${P([cx - nx * ww, cy - ny * ww])}" stroke="#a86b3c" stroke-width="3.2" stroke-linecap="round"/>`;
+  }
+  s += `<path d="M${P(a1)} L${P(a2)} M${P(b1)} L${P(b2)}" stroke="#d9b38a" stroke-width="2" opacity="0.9"/>`;
+  return s;
+}
+function along(p, q, t) { return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; }
+function attack(name, at, label, mine) {
+  const [x, y] = at;
+  return `${sprite(name, x, y + 10, 34)}<g transform="translate(${x + (mine ? 26 : -26)} ${y - 6})"><rect x="${mine ? 0 : -58}" y="-12" width="58" height="24" rx="12" fill="${mine ? "#1f4a37" : "#7a2620"}" stroke="${mine ? "#5be0a0" : "#ff8a7d"}" stroke-width="2"/><text x="${mine ? 29 : -29}" y="5" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="700" font-size="12" fill="#fff">${label}</text></g>`;
+}
+function banner(x, y, lead, diff) {
+  const fill = lead ? "#ffd86b" : "#e05a4f", tc = lead ? INK : "#fff";
+  const text = lead ? `You lead +${gems(diff)}` : `Bob leads +${gems(diff)}`;
+  return `<g transform="translate(${x} ${y})"><path d="M-84 -17 H84 L74 0 L84 17 H-84 L-74 0 Z" fill="${fill}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><text y="7" text-anchor="middle" font-family="Lilita One, sans-serif" font-size="18" fill="${tc}">${text}</text></g>`;
+}
+/** The pile heights: the leader's pile is full, the other one shrinks with the gap, so a small lead still shows. */
+function heights(st, full, low) {
+  const top = Math.max(st.me, st.them, 1);
+  const h = (v) => Math.round(full - Math.min(full - low, ((full - low) * 9 * (top - v)) / top));
+  return [h(st.me), h(st.them)];
+}
+
+// ── The three scenes ──
+const scenes = {
+  // A · The arena: two islands of equal size, linked by a rope bridge.
+  arena(st) {
+    const lead = st.me >= st.them, diff = Math.abs(st.me - st.them);
+    const TI = { cx: 252, cy: 128, a: 96 }, MI = { cx: 112, cy: 296, a: 104 };
+    const [hMe, hThem] = heights(st, 46, 20);
+    const from = iso(MI, 1, -0.2), to = iso(TI, -0.2, 1);
+    const ph = (st.t % 14) / 14, pr = ((st.t + 6) % 11) / 11;
+    let s = `<g fill="#fff3c4" opacity="0.5"><circle cx="30" cy="250" r="1.5"/><circle cx="340" cy="250" r="1.2"/><circle cx="80" cy="150" r="1"/></g>`;
+    s += island(TI, { top: "#6b4260", left: "#4a2a40", right: "#3a1f33", trim: "#ff8a7d" });
+    s += standing(TI, [
+      { gx: -0.75, gy: -0.75, draw: (x, y) => pile(x, y, 30, hThem, 11) },
+      { gx: 0.6, gy: -0.5, draw: (x, y) => crystalAt(x, y, 54, false) },
+      { gx: -0.75, gy: 0.0, draw: (x, y) => sprite("prospector", x, y, 30) },
+      { gx: -0.3, gy: 0.5, draw: (x, y) => sprite("prospector", x, y, 30) },
+      { gx: 0.2, gy: -0.3, draw: (x, y) => sprite("mine-shaft", x, y, 36) },
+      { gx: 0.6, gy: 0.6, draw: (x, y) => miner(THEM, x, y, 0.33, true) + (lead ? "" : crown(x, y - 64, 1.1)) },
+    ]);
+    s += bridge(from, to, 9);
+    s += island(MI, { top: "#5a4a82", left: "#3a2d57", right: "#2c2245", trim: "#ffd86b" });
+    s += standing(MI, [
+      { gx: -0.7, gy: 0.3, draw: (x, y) => pile(x, y, 33, hMe, 3) },
+      { gx: 0.3, gy: -0.5, draw: (x, y) => crystalAt(x, y, 92, true) },
+      { gx: -0.6, gy: -0.75, draw: (x, y) => sprite("mine-shaft", x, y, 38) },
+      { gx: 0.1, gy: 0.6, draw: (x, y) => sprite("prospector", x, y, 32) },
+      { gx: 0.55, gy: 0.45, draw: (x, y) => sprite("prospector", x, y, 32) },
+      { gx: 0.85, gy: 0.2, draw: (x, y) => sprite("strongbox", x, y, 30) },
+      { gx: -0.3, gy: 0.8, draw: (x, y) => miner(ME, x, y, 0.36, false) + (lead ? crown(x, y - 70, 1.1) : "") },
+    ]);
+    s += attack("raid", along(from, to, ph), `Raid ${Math.ceil(14 - ph * 14)} s`, true);
+    s += attack("rats", along(to, from, pr), `Rats ${Math.ceil(11 - pr * 11)} s`, false);
+    s += banner(96, 46, lead, diff);
+    return `<svg viewBox="0 0 360 430" aria-hidden="true">${s}</svg>`;
+  },
+
+  // B · The gem towers: two isometric towers of gem blocks on a stone slab.
+  towers(st) {
+    const lead = st.me >= st.them, diff = Math.abs(st.me - st.them);
+    const top = Math.max(st.me, st.them, 1);
+    const n = (v) => Math.max(2, Math.round(8 - Math.min(6, (6 * 5 * (top - v)) / top)));
+    const nMe = n(st.me), nThem = n(st.them);
+    const SL = { cx: 180, cy: 268, a: 160 };
+    let s = island(SL, { top: "#3b2a55", left: "#2a1e3f", right: "#221833", trim: "#8f5bd6", spike: false, thick: 14 });
+    const cube = (x, y, w, h, c) => `<polygon points="${x - w},${y} ${x},${y + w / 2} ${x},${y + w / 2 + h} ${x - w},${y + h}" fill="${c[1]}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
+      <polygon points="${x},${y + w / 2} ${x + w},${y} ${x + w},${y + h} ${x},${y + w / 2 + h}" fill="${c[2]}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
+      <polygon points="${x},${y - w / 2} ${x + w},${y} ${x},${y + w / 2} ${x - w},${y}" fill="${c[0]}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M${x - w * 0.7} ${y + h * 0.3} L${x - w * 0.35} ${y + h * 0.55}" stroke="#fff" stroke-width="2.5" opacity="0.5" stroke-linecap="round"/>`;
+    const W = 30, Hc = 24;
+    const tower = (x, base, count, palette, who, mirror, crowned, label, tone) => {
+      // Each block sits on the one below: its top is one block higher.
+      let t = cube(x, base, W + 6, 16, palette.base);
+      let y = base;
+      for (let i = 0; i < count; i++) { y -= Hc; t += cube(x, y, W, Hc, i % 2 ? palette.a : palette.b); }
+      const topY = y;
+      t += miner(who, x, topY + 2, 0.36, mirror);
+      if (crowned) t += crown(x, topY - 66, 1.2);
+      t += `<g transform="translate(${x} ${base + 44})"><rect x="-44" y="-15" width="88" height="30" rx="15" fill="#160f24" stroke="${tone}" stroke-width="2.5"/><text y="7" text-anchor="middle" font-family="Lilita One, sans-serif" font-size="19" fill="${tone}">${label}</text></g>`;
+      return { svg: t, topY };
+    };
+    const gold = { base: ["#ffe38f", "#e0a83a", "#b07d22"], a: ["#c3a3f2", "#8f5bd6", "#5b2fa0"], b: ["#d9c2ff", "#a274e6", "#6d3db8"] };
+    const red = { base: ["#ffb0a6", "#e05a4f", "#a83a30"], a: ["#c3a3f2", "#8f5bd6", "#5b2fa0"], b: ["#d9c2ff", "#a274e6", "#6d3db8"] };
+    const mine = tower(112, 268, nMe, gold, ME, false, lead, gems(st.me), "#ffd86b");
+    const theirs = tower(248, 268, nThem, red, THEM, true, !lead, gems(st.them), "#ffb0a6");
+    s += mine.svg + theirs.svg;
+    const hi = Math.min(mine.topY, theirs.topY), lo = Math.max(mine.topY, theirs.topY);
+    if (lo - hi > 4) {
+      s += `<path d="M150 ${hi} H210 M180 ${hi} V${lo} M150 ${lo} H210" stroke="#fff" stroke-width="2" stroke-dasharray="5 4" opacity="0.7"/>`;
+    }
+    s += `<g transform="translate(180 ${(hi + lo) / 2 - 2})"><rect x="-34" y="-15" width="68" height="30" rx="15" fill="${lead ? "#ffd86b" : "#e05a4f"}" stroke="${INK}" stroke-width="3"/><text y="7" text-anchor="middle" font-family="Lilita One, sans-serif" font-size="18" fill="${lead ? INK : "#fff"}">+${gems(diff)}</text></g>`;
+    return `<svg viewBox="0 0 360 366" aria-hidden="true">${s}</svg>`;
+  },
+
+  // C · You up front: your island fills the screen, Bob's floats far away.
+  front(st) {
+    const lead = st.me >= st.them, diff = Math.abs(st.me - st.them);
+    const TI = { cx: 262, cy: 96, a: 66 }, MI = { cx: 180, cy: 318, a: 170 };
+    const [hMe, hThem] = heights(st, 60, 26);
+    const [, hThemSmall] = heights(st, 34, 14);
+    const from = iso(MI, -1, -1), to = iso(TI, 1, 1);
+    const ph = (st.t % 14) / 14, pr = ((st.t + 6) % 11) / 11;
+    let s = `<g opacity="0.82">${island(TI, { top: "#6b4260", left: "#4a2a40", right: "#3a1f33", trim: "#ff8a7d" })}${standing(TI, [
+      { gx: -0.4, gy: -0.5, draw: (x, y) => pile(x, y, 20, hThemSmall, 11) },
+      { gx: 0.5, gy: -0.2, draw: (x, y) => sprite("mine-shaft", x, y, 24) },
+      { gx: -0.5, gy: 0.4, draw: (x, y) => sprite("prospector", x, y, 20) },
+      { gx: 0.2, gy: 0.5, draw: (x, y) => miner(THEM, x, y, 0.24, true) + (lead ? "" : crown(x, y - 46, 0.9)) },
+    ])}</g>`;
+    s += bridge(from, to, 11, 5);
+    s += island(MI, { top: "#5a4a82", left: "#3a2d57", right: "#2c2245", trim: "#ffd86b" });
+    s += standing(MI, [
+      { gx: -0.55, gy: -0.3, draw: (x, y) => pile(x, y, 46, hMe, 3) },
+      { gx: 0.15, gy: -0.15, draw: (x, y) => crystalAt(x, y, 140, true) },
+      { gx: -0.8, gy: 0.3, draw: (x, y) => sprite("prospector", x, y, 40) },
+      { gx: -0.45, gy: 0.55, draw: (x, y) => sprite("prospector", x, y, 40) },
+      { gx: -0.1, gy: 0.8, draw: (x, y) => sprite("prospector", x, y, 40) },
+      { gx: 0.75, gy: -0.5, draw: (x, y) => sprite("mine-shaft", x, y, 48) },
+      { gx: 0.8, gy: 0.05, draw: (x, y) => sprite("strongbox", x, y, 38) },
+      { gx: 0.55, gy: 0.6, draw: (x, y) => miner(ME, x, y, 0.42, false) + (lead ? crown(x, y - 82, 1.2) : "") },
+    ]);
+    s += attack("raid", along(from, to, ph), `Raid ${Math.ceil(14 - ph * 14)} s`, true);
+    s += attack("rats", along(to, from, pr), `Rats ${Math.ceil(11 - pr * 11)} s`, false);
+    s += banner(100, 46, lead, diff);
+    return `<svg viewBox="0 0 360 450" aria-hidden="true">${s}</svg>`;
+  },
+};
+
+const LOWER = (withCrystal) => `
+  <div class="threat"><img src="/art/rats.svg" alt=""><span>Rats from Bob in 9 s<small>−1.04 / s for 30 s</small></span><button>Ferret · 84</button></div>
+  ${withCrystal ? `<div class="arena"><button class="crystal" style="--size:140px" aria-label="Mine gems"><svg viewBox="0 0 200 200">${CRYSTAL_INNER}</svg></button></div>` : ""}
+  <div class="heroes">
+    <button class="hero"><span class="ring"><img src="/art/hero-foreman.svg" alt=""></span><b>Overtime</b><small>Ready</small></button>
+    <button class="hero"><span class="ring" style="--c:#7d6b95; --s:40%"><img src="/art/hero-sentinel.svg" alt=""></span><b>Return</b><small style="color:#c9b7e6">54 s</small></button>
+  </div>
+  <nav class="dock">
+    <button><img src="/art/prospector.svg" alt="">Build<b class="n">2</b></button>
+    <button><img src="/art/hero-foreman.svg" alt="">Heroes 2/3</button>
+    <button><img src="/art/raid.svg" alt="">Attack<b class="n">1</b></button>
+    <button><img src="/art/gem.svg" alt="">Click<b class="n">1</b></button>
+  </nav>`;
+const SCORES = `<div class="scores">
+  <div class="score me"><img src="/art/gnome-tinkerer.svg" alt=""><span><b data-k="me"></b><small data-k="rateMe"></small></span></div>
+  <div class="score them"><img src="/art/goblin-raider.svg" alt=""><span><b data-k="them"></b><small data-k="rateThem"></small></span></div>
+</div>`;
+const HUD = `<div class="hud"><button class="round" aria-label="Back to the home page">‹</button><span class="timer">⏱ <span data-k="timer"></span></span><button class="round" aria-label="How to play">?</button></div>`;
+
+const options = [
+  { key: "arena", title: "A · The arena", scores: true, crystal: false,
+    text: "Both mines as floating cave islands, face to face, linked by a rope bridge where the raids and rats travel with their countdown. Your crystal stands on your island: tap it there. Buildings stand on the islands, the hoards grow with the stocks, and the leader wears the crown.",
+    plus: ["The whole match in one picture: your mine, theirs, the attacks between.", "Every building you buy appears on your island."],
+    minus: ["Everything is smaller, your crystal included.", "The heaviest to draw and to animate well."] },
+  { key: "towers", title: "B · The gem towers", scores: false, crystal: true,
+    text: "Two towers of gem blocks on a stone slab, one per player, with the miner on top. The leader's tower is the tallest and wears the crown; a bracket between the tops shows the gap. Your crystal stays below, big.",
+    plus: ["The lead is unmissable: who is higher, by how much.", "Simple shapes: the easiest to build and to keep smooth."],
+    minus: ["Shows the scores, not the mines: buildings and attacks stay in the sheets and alerts."] },
+  { key: "front", title: "C · You up front", scores: true, crystal: false,
+    text: "Your island fills the bottom of the screen, big, with your crystal in the middle to tap, your buildings, your hoard and your miner. Bob's island floats far away at the top, smaller and in the haze; the bridge and the attacks run between.",
+    plus: ["Your mine is big and alive: the place you play in.", "Still shows the rival and the attacks, in depth."],
+    minus: ["Bob's island is small: their buildings are hard to read."] },
+];
+
+const root = document.getElementById("phones");
+options.forEach((o) => {
+  const section = document.createElement("section");
+  section.className = "option";
+  section.innerHTML = `<div class="phone"><div class="screen">${HUD}<div class="scene" data-k="scene"></div>${o.scores ? SCORES : ""}${LOWER(o.crystal)}</div></div>
+    <div class="about"><h2>${o.title}</h2><p>${o.text}</p><ul class="pc">${o.plus.map((p) => `<li class="plus">${p}</li>`).join("")}${o.minus.map((m) => `<li class="minus">${m}</li>`).join("")}</ul></div>`;
+  root.appendChild(section);
+  const set = (name, fn) => section.querySelectorAll(`[data-k="${name}"]`).forEach(fn);
+  const st = { me: 1180, them: 1238, rMe: 4.5, rThem: 5.2, left: 252, t: 0 };
+  const render = () => {
+    set("scene", (e) => (e.innerHTML = scenes[o.key](st)));
+    set("me", (e) => (e.textContent = gems(st.me)));
+    set("them", (e) => (e.textContent = gems(st.them)));
+    set("rateMe", (e) => (e.textContent = rate(st.rMe)));
+    set("rateThem", (e) => (e.textContent = rate(st.rThem)));
+    set("timer", (e) => (e.textContent = clock(st.left)));
+  };
+  setInterval(() => {
+    st.me += st.rMe / 4;
+    st.them += st.rThem / 4;
+    st.t += 0.25;
+    st.left = st.left <= 0 ? 252 : st.left - 0.25;
+    render();
+  }, 250);
+  const screen = section.querySelector(".screen");
+  const tap = (ev) => {
+    st.me += 3;
+    const r = screen.getBoundingClientRect();
+    const f = document.createElement("span");
+    f.className = "float";
+    f.textContent = "+3";
+    f.style.left = `${ev.clientX - r.left - 14}px`;
+    f.style.top = `${ev.clientY - r.top - 30}px`;
+    screen.appendChild(f);
+    setTimeout(() => f.remove(), 800);
+    render();
+  };
+  section.querySelector(".scene").addEventListener("pointerdown", (ev) => { if (ev.target.closest("[data-tap]")) tap(ev); });
+  section.querySelector(".crystal")?.addEventListener("pointerdown", tap);
+  render();
+});
+</script>
+</body>
+</html>

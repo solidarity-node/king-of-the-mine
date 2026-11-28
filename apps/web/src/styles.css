@@ -40,7 +40,7 @@ h4 {
 }
 
 .app {
-  max-width: 1100px;
+  max-width: 520px;
   margin: 0 auto;
   padding: 16px;
 }
@@ -172,15 +172,9 @@ h4 {
   background: var(--sun);
 }
 
-.lobby {
-  display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  gap: 16px;
-}
-
 .races {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 10px;
   margin-bottom: 10px;
 }
@@ -243,25 +237,6 @@ h4 {
   padding: 10px 14px;
 }
 
-.list {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 18px;
-  display: grid;
-  gap: 8px;
-}
-
-.list li {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 2px solid var(--ink);
-  border-radius: 12px;
-  background: var(--cream);
-}
-
 .match-head {
   display: flex;
   align-items: center;
@@ -303,15 +278,6 @@ h4 {
   background: var(--sun);
 }
 
-@media (max-width: 760px) {
-  .lobby {
-    grid-template-columns: 1fr;
-  }
-  .races {
-    grid-template-columns: 1fr;
-  }
-}
-
 .art {
   display: inline-block;
   vertical-align: middle;
@@ -328,7 +294,7 @@ h4 {
   margin-right: 4px;
 }
 
-/* ── Match screen: the battlefield on top, the action tiles below ── */
+/* ── Match screen: header of the lobby and the end, journal, help ── */
 
 .btn.small {
   padding: 6px 12px;
@@ -403,52 +369,6 @@ h4 {
   }
 }
 
-.intro {
-  grid-column: 1 / -1;
-}
-
-.intro ol {
-  margin: 8px 0 0;
-  padding-left: 22px;
-  display: grid;
-  gap: 4px;
-}
-
-/* The battlefield: both mines cut open, face to face (Battlefield.tsx),
-   folded under the crystal. */
-.field-toggle {
-  padding: 10px 14px;
-}
-
-.field-toggle summary {
-  cursor: pointer;
-  font-weight: 800;
-}
-
-.field-toggle[open] summary {
-  margin-bottom: 10px;
-}
-
-.battlefield {
-  position: relative;
-  border: var(--line);
-  border-radius: var(--radius);
-  background: #bfe3f2;
-  overflow: hidden;
-  user-select: none;
-  -webkit-user-select: none;
-}
-
-.battlefield svg {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
-.battlefield .floater {
-  font-size: clamp(0.9rem, 2.4vw, 1.4rem);
-}
-
 .floater.gain {
   color: var(--gem-dark);
 }
@@ -466,137 +386,16 @@ h4 {
   margin-bottom: 10px;
 }
 
-/* ── Match screen, option 1: duel bar, alerts, giant crystal, heroes, dock ── */
+/* ── Match screen: alerts, the 2D crystal and heroes (used without 3D), dock ── */
 
 .match.with-dock {
   padding-bottom: calc(84px + env(safe-area-inset-bottom));
 }
 
-/* The duel bar (DuelBar.tsx). The column matches the dock's width. */
-.duel,
+/* The alerts keep the dock's width. */
 .threats {
   max-width: 760px;
   margin-inline: auto;
-}
-
-.duel {
-  margin-bottom: 12px;
-}
-
-.duel-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 8px;
-}
-
-.duel-side {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border: var(--line);
-  border-radius: 14px;
-  box-shadow: 0 3px 0 var(--ink);
-  min-width: 0;
-}
-
-.duel-side.me {
-  background: #efe4ff;
-}
-
-.duel-side.them {
-  background: #ffe5df;
-  flex-direction: row-reverse;
-  text-align: right;
-}
-
-.duel-side img {
-  width: 40px;
-  height: 40px;
-  flex: none;
-}
-
-.duel-hidden {
-  width: 40px;
-  text-align: center;
-  font-weight: 900;
-  font-size: 1.4rem;
-}
-
-.duel-numbers {
-  display: grid;
-  min-width: 0;
-  font-size: 0.85rem;
-  font-weight: 700;
-}
-
-.duel-numbers small {
-  color: var(--muted);
-  font-weight: 800;
-}
-
-.duel-numbers b {
-  font-size: 0.95rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.duel-vs {
-  font-weight: 900;
-  font-size: 1.1rem;
-}
-
-.duel-heroes {
-  display: flex;
-  justify-content: flex-end;
-  gap: 3px;
-  margin-top: 2px;
-}
-
-.duel-heroes img {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--paper);
-  box-shadow: 0 0 0 2px #9a8fa3;
-}
-
-.duel-heroes img.ready {
-  box-shadow: 0 0 0 2px var(--mint);
-}
-
-.duel-heroes img.running {
-  box-shadow: 0 0 0 2px var(--sun);
-}
-
-.duel-flying {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-  margin-top: 8px;
-}
-
-.duel-flying .chip {
-  margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.duel-flying .chip img {
-  width: 20px;
-  height: 20px;
-}
-
-.duel-flying .chip.out {
-  background: #dff5ea;
-}
-
-.duel-flying .chip.in {
-  background: #ffe0dc;
 }
 
 /* The alerts (Threats in ActionTiles.tsx). */
@@ -650,14 +449,14 @@ h4 {
 }
 
 .crystal-stock {
-  font-size: clamp(1.9rem, 7vw, 2.6rem);
+  font-size: clamp(1.9rem, 7cqw, 2.6rem);
   font-weight: 900;
   font-variant-numeric: tabular-nums;
 }
 
 .crystal {
   position: relative;
-  width: min(68vw, 260px);
+  width: min(68cqw, 260px);
   aspect-ratio: 1;
   padding: 0;
   border: 0;
@@ -895,7 +694,7 @@ h4 {
   bottom: calc(62px + env(safe-area-inset-bottom));
   z-index: 26;
   width: min(760px, 100%);
-  max-height: 64vh;
+  max-height: 64cqh;
   overflow-y: auto;
   padding: 12px 12px 16px;
   background: var(--paper);
@@ -962,8 +761,7 @@ h4 {
   line-height: 1.25;
 }
 
-.arow .badge,
-.duel .badge {
+.arow .badge {
   margin-left: 6px;
   padding: 0 7px;
   border: 2px solid var(--ink);
@@ -1032,6 +830,7 @@ html.in-cave body {
   position: fixed;
   inset: 0;
   z-index: -1;
+  overflow: hidden;
   background: radial-gradient(ellipse at 50% 42%, #4b3170 0%, #2a1c40 45%, #160f24 100%);
   pointer-events: none;
 }
@@ -1050,12 +849,12 @@ html.in-cave body {
 
 .cave-bottom {
   bottom: 0;
-  height: 26vh;
+  height: 26cqh;
 }
 
 .torch {
   position: absolute;
-  top: 56vh;
+  top: 56cqh;
   width: 8px;
   height: 40px;
   background: #5c4129;
@@ -1111,192 +910,158 @@ html.in-cave .topbar .chip {
   color: #f4ecff;
 }
 
-.match.cave {
+.cave {
   color: #f4ecff;
 }
 
-.match.cave .card {
+.cave .card {
   background: rgba(20, 12, 34, 0.78);
   border: 2px solid rgba(242, 193, 78, 0.7);
   box-shadow: 0 3px 0 #000;
   color: #f4ecff;
 }
 
-.match.cave .hint,
-.match.cave .sending {
+.cave .hint,
+.cave .sending {
   color: #c9b7e6;
 }
 
-.match.cave .timer {
+.cave .timer {
   font-family: "Lilita One", "Fredoka", sans-serif;
   color: #ffe08a;
   text-shadow: 0 2px 0 #000;
 }
 
-.match.cave .timer.hurry {
+.cave .timer.hurry {
   color: #ff8a7d;
 }
 
 /* Things that keep a light background keep dark text. */
-.match.cave .btn,
-.match.cave .chip,
-.match.cave .segmented button,
-.match.cave .race,
-.match.cave .results tr.me {
+.cave .btn,
+.cave .chip,
+.cave .segmented button,
+.cave .race,
+.cave .results tr.me {
   color: var(--ink);
 }
 
-.match.cave .btn.ghost {
+.cave .btn.ghost {
   color: #f4ecff;
   border-color: rgba(242, 193, 78, 0.7);
 }
 
-.match.cave .btn.primary {
+.cave .btn.primary {
   color: var(--paper);
 }
 
-.match.cave .results th,
-.match.cave .results td {
+.cave .results th,
+.cave .results td {
   border-bottom-color: rgba(242, 193, 78, 0.4);
 }
 
 /* Big numbers */
-.match.cave .crystal-stock,
-.match.cave .duel-numbers > span,
-.match.cave .duel-vs {
+.cave .crystal-stock {
   font-family: "Lilita One", "Fredoka", sans-serif;
   letter-spacing: 0.02em;
 }
 
-.match.cave .crystal-stock {
+.cave .crystal-stock {
   color: #ffe08a;
   text-shadow: 0 3px 0 #000, 0 0 18px rgba(255, 210, 110, 0.55);
 }
 
-.match.cave .crystal-hint {
+.cave .crystal-hint {
   color: #c9b7e6;
 }
 
-.match.cave .floater {
+.cave .floater {
   font-family: "Lilita One", "Fredoka", sans-serif;
   text-shadow: 0 3px 0 #000;
 }
 
-.match.cave .floater.gain {
+.cave .floater.gain {
   color: #ffe08a;
 }
 
-.match.cave .floater.loss {
+.cave .floater.loss {
   color: #ff8a7d;
 }
 
-.match.cave .floater.good {
+.cave .floater.good {
   color: #5be0a0;
 }
 
-/* Duel bar */
-.match.cave .duel-side {
-  background: rgba(20, 12, 34, 0.75);
-  border: 2px solid #f2c14e;
-  box-shadow: 0 3px 0 #000;
-}
-
-.match.cave .duel-side.them {
-  border-color: #e0786d;
-}
-
-.match.cave .duel-numbers small {
-  color: #c9b7e6;
-}
-
-.match.cave .duel-vs {
-  color: #f2c14e;
-  text-shadow: 0 2px 0 #000;
-}
-
-.match.cave .duel-flying .chip.out {
-  background: #1f4a37;
-  border-color: #5be0a0;
-  color: #e6fff2;
-}
-
-.match.cave .duel-flying .chip.in {
-  background: #5a1f1a;
-  border-color: #ff8a7d;
-  color: #ffe9e6;
-}
-
 /* Alerts */
-.match.cave .threat-bar {
+.cave .threat-bar {
   border: 2px solid #000;
   box-shadow: 0 3px 0 #000;
 }
 
-.match.cave .threat-bar.threat {
+.cave .threat-bar.threat {
   background: linear-gradient(#e2584c, #b63a30);
   border-color: #ffb4a8;
 }
 
-.match.cave .threat-bar.safe {
+.cave .threat-bar.safe {
   background: #1f4a37;
   border-color: #5be0a0;
   color: #e6fff2;
 }
 
-.match.cave .threat-bar .buy:not(.off) {
+.cave .threat-bar .buy:not(.off) {
   background: #fff3c4;
   color: var(--ink);
   border-color: var(--ink);
 }
 
 /* Heroes under the crystal */
-.match.cave .hero-quick-ring {
+.cave .hero-quick-ring {
   background: conic-gradient(var(--ring, #7d6b95) var(--share, 100%), rgba(255, 255, 255, 0.12) 0);
 }
 
-.match.cave .hero-quick-btn.ready .hero-quick-ring {
+.cave .hero-quick-btn.ready .hero-quick-ring {
   --ring: #5be0a0;
 }
 
-.match.cave .hero-quick-btn.running .hero-quick-ring {
+.cave .hero-quick-btn.running .hero-quick-ring {
   --ring: #f2c14e;
 }
 
-.match.cave .hero-quick-ring img {
+.cave .hero-quick-ring img {
   background: #2a1c40;
   border-color: #f2c14e;
 }
 
-.match.cave .hero-quick-btn .lv {
+.cave .hero-quick-btn .lv {
   background: #f2c14e;
   color: var(--ink);
   border-color: #000;
 }
 
-.match.cave .hero-quick-btn {
+.cave .hero-quick-btn {
   color: #f4ecff;
 }
 
-.match.cave .hero-quick-btn small {
+.cave .hero-quick-btn small {
   color: #c9b7e6;
 }
 
-.match.cave .hero-quick-btn.ready small {
+.cave .hero-quick-btn.ready small {
   color: #5be0a0;
 }
 
 /* Dock and sheet */
-.match.cave .dock {
+.cave .dock {
   background: linear-gradient(#3a2a52, #22172f);
   border-top: 2px solid #f2c14e;
 }
 
-.match.cave .dock-inner {
+.cave .dock-inner {
   gap: 6px;
   padding: 8px 8px 0;
 }
 
-.match.cave .dock button {
+.cave .dock button {
   border: 2px solid rgba(242, 193, 78, 0.6);
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.07);
@@ -1305,17 +1070,17 @@ html.in-cave .topbar .chip {
   margin-bottom: 8px;
 }
 
-.match.cave .dock button.on {
+.cave .dock button.on {
   background: rgba(242, 193, 78, 0.28);
 }
 
-.match.cave .dock .ready {
+.cave .dock .ready {
   background: #5be0a0;
   color: #0e2a1d;
   border-color: #000;
 }
 
-.match.cave .sheet {
+.cave .sheet {
   background: #241833;
   border: 2px solid #f2c14e;
   border-bottom: 0;
@@ -1323,231 +1088,1150 @@ html.in-cave .topbar .chip {
   bottom: calc(74px + env(safe-area-inset-bottom));
 }
 
-.match.cave .sheet .btn {
+.cave .sheet .btn {
   color: var(--ink);
 }
 
-.match.cave .arow {
+.cave .arow {
   background: rgba(255, 255, 255, 0.06);
   border-color: rgba(242, 193, 78, 0.45);
 }
 
-.match.cave .arow.best {
+.cave .arow.best {
   background: rgba(242, 193, 78, 0.16);
 }
 
-.match.cave .arow-text small,
-.match.cave .arows-title {
+.cave .arow-text small,
+.cave .arows-title {
   color: #c9b7e6;
 }
 
-.match.cave .arow .badge {
+.cave .arow .badge {
   color: var(--ink);
 }
 
-.match.cave .buy {
+.cave .buy {
   border-color: #000;
 }
 
-.match.cave .buy.off {
+.cave .buy.off {
   background: rgba(255, 255, 255, 0.12);
   color: #c9b7e6;
   border-color: rgba(255, 255, 255, 0.25);
   box-shadow: none;
 }
 
-.match.cave .with-dock,
-.match.cave.with-dock {
+.cave .with-dock,
+.cave.with-dock {
   padding-bottom: calc(96px + env(safe-area-inset-bottom));
 }
 
-/* ── Laptop layout: the actions in a column on the right, as squares
-   (ActionPanel in ActionTiles.tsx). On a phone they open from the dock.
-   The breakpoint matches wideQuery in MatchScreen.tsx. ── */
-.action-panel {
-  display: none;
-}
-
-.panel-tabs {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  margin-bottom: 12px;
-}
-
-.panel-tabs button {
+/* ── The "?" next to each action, and what it unfolds (ActionTiles.tsx) ── */
+.help-btn {
   position: relative;
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  padding: 6px 2px 5px;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-left: 6px;
+  padding: 0;
   border: 2px solid var(--ink);
-  border-radius: 14px;
+  border-radius: 50%;
   background: var(--paper);
-  font: inherit;
-  font-weight: 700;
-  font-size: 0.8rem;
   color: var(--ink);
+  font: inherit;
+  font-weight: 900;
+  font-size: 0.78rem;
+  line-height: 1;
+  vertical-align: 1px;
   cursor: pointer;
 }
 
-.panel-tabs button.on {
+/* A bigger target for the finger than the circle. */
+.help-btn::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+}
+
+.help-btn.on {
   background: var(--sun);
 }
 
-.panel-tabs .ready {
-  position: absolute;
-  top: -7px;
-  right: 4px;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 5px;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  background: var(--mint);
-  color: var(--paper);
-  font-size: 0.72rem;
-  line-height: 16px;
-  text-align: center;
-}
-
-.squares {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.squares-title {
+.action-help {
   grid-column: 1 / -1;
-  margin: 6px 2px 0;
-  font-size: 0.78rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--muted);
-}
-
-.square {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  min-height: 200px;
-  padding: 12px 10px 10px;
-  border: 2px solid var(--ink);
-  border-radius: 16px;
-  background: var(--paper);
-  text-align: center;
-}
-
-.square b {
-  font-size: 0.95rem;
-  line-height: 1.15;
-}
-
-.square small {
-  font-size: 0.76rem;
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(35, 26, 46, 0.07);
   font-weight: 600;
-  line-height: 1.25;
-  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.35;
 }
 
-.square > .badge {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  padding: 0 7px;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  background: var(--sun);
+.threat-bar {
+  flex-wrap: wrap;
+}
+
+.cave .help-btn {
+  border-color: rgba(242, 193, 78, 0.85);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffe08a;
+}
+
+.cave .help-btn.on {
+  background: #f2c14e;
   color: var(--ink);
-  font-size: 0.68rem;
 }
 
-.square .arow-buttons {
-  width: 100%;
-  margin-top: auto;
-  padding-top: 6px;
+.cave .threat-bar .help-btn {
+  border-color: #fff;
+  color: #fff;
 }
 
-.square .buy {
-  width: 100%;
-}
-
-@media (min-width: 1024px) {
-  .play-layout {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 420px;
-    gap: 20px;
-    align-items: start;
-  }
-
-  .action-panel {
-    display: block;
-    position: sticky;
-    top: 12px;
-    max-height: calc(100vh - 24px);
-    overflow-y: auto;
-    padding: 12px;
-    border: var(--line);
-    border-radius: 18px;
-    background: var(--paper);
-  }
-
-  .dock,
-  .sheet,
-  .sheet-backdrop {
-    display: none !important;
-  }
-
-  .match.with-dock,
-  .match.cave.with-dock {
-    padding-bottom: 24px;
-  }
-}
-
-/* The action panel in the cave. */
-.match.cave .action-panel {
-  background: rgba(20, 12, 34, 0.8);
-  border: 2px solid rgba(242, 193, 78, 0.7);
-  box-shadow: 0 3px 0 #000;
-}
-
-.match.cave .panel-tabs button {
-  background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(242, 193, 78, 0.6);
+.cave .action-help {
+  background: rgba(0, 0, 0, 0.32);
   color: #f4ecff;
 }
 
-.match.cave .panel-tabs button.on {
-  background: rgba(242, 193, 78, 0.28);
+/* ── End of the match (Results.tsx): Victory or Defeat, big ── */
+.result-hero {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding: 26px 16px 22px;
+  border: 3px solid #c9b7e6;
+  border-radius: 24px;
+  background: radial-gradient(ellipse at 50% 22%, #4b3170 0%, #2a1c40 50%, #1d1430 100%);
+  box-shadow: 0 4px 0 #000;
+  color: #f4ecff;
+  text-align: center;
 }
 
-.match.cave .panel-tabs .ready {
-  background: #5be0a0;
-  color: #0e2a1d;
-  border-color: #000;
+.result-hero.victory {
+  border-color: #ffd86b;
+  background: radial-gradient(ellipse at 50% 20%, #7a5520 0%, #3b2759 48%, #1d1430 100%);
+  box-shadow:
+    0 4px 0 #000,
+    0 0 48px rgba(242, 193, 78, 0.45);
 }
 
-.match.cave .square {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(242, 193, 78, 0.45);
+.result-hero.defeat {
+  border-color: #ff8a7d;
+  background: radial-gradient(ellipse at 50% 20%, #55222e 0%, #271a35 55%, #150f1e 100%);
 }
 
-.match.cave .square.best {
-  background: rgba(242, 193, 78, 0.16);
+/* Everything sits above the rays and the falling gems. */
+.result-hero > :not(.result-party) {
+  position: relative;
 }
 
-.match.cave .square small,
-.match.cave .squares-title {
+.result-party {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.result-rays {
+  position: absolute;
+  left: 50%;
+  top: 86px;
+  width: 560px;
+  height: 560px;
+  margin: -280px 0 0 -280px;
+  background: repeating-conic-gradient(rgba(255, 216, 107, 0.3) 0 9deg, transparent 9deg 18deg);
+  -webkit-mask-image: radial-gradient(circle, #000 0, transparent 62%);
+  mask-image: radial-gradient(circle, #000 0, transparent 62%);
+  animation: rays-turn 16s linear infinite;
+}
+
+@keyframes rays-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.result-drop {
+  position: absolute;
+  top: -32px;
+  animation: drop-fall linear infinite both;
+}
+
+@keyframes drop-fall {
+  to {
+    transform: translateY(620px) rotate(320deg);
+  }
+}
+
+.result-emblem {
+  width: 124px;
+  height: 124px;
+}
+
+.result-emblem svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.result-emblem svg.dim {
+  filter: grayscale(0.5) brightness(0.85);
+}
+
+.result-hero.victory .result-emblem {
+  animation:
+    emblem-drop 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) both,
+    emblem-bob 2.2s ease-in-out 0.7s infinite alternate;
+}
+
+.result-hero.defeat .result-emblem {
+  animation: emblem-sink 0.7s ease-out both;
+}
+
+@keyframes emblem-drop {
+  from {
+    transform: translateY(-70px) scale(0.4);
+    opacity: 0;
+  }
+}
+
+@keyframes emblem-bob {
+  to {
+    transform: translateY(-6px) rotate(-3deg);
+  }
+}
+
+@keyframes emblem-sink {
+  from {
+    transform: translateY(-24px);
+    opacity: 0;
+  }
+  60% {
+    transform: translateY(4px) rotate(4deg);
+  }
+}
+
+/* An ink outline made of shadows: text-stroke draws inside the letters. */
+.result-title {
+  margin: 0;
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  font-weight: 400;
+  font-size: clamp(3rem, 17cqw, 4.4rem);
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: #c3a3f2;
+  text-shadow:
+    3px 0 #160f24,
+    -3px 0 #160f24,
+    0 3px #160f24,
+    0 -3px #160f24,
+    2px 2px #160f24,
+    -2px -2px #160f24,
+    2px -2px #160f24,
+    -2px 2px #160f24,
+    0 8px 0 #000;
+  animation: title-pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) 0.15s both;
+}
+
+.result-hero.victory .result-title {
+  color: #ffd86b;
+}
+
+.result-hero.defeat .result-title {
+  color: #ff7a6b;
+  animation:
+    title-pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) 0.15s both,
+    title-shake 0.4s ease-in-out 0.7s;
+}
+
+.result-hero.over .result-title {
+  font-size: 2.4rem;
+}
+
+@keyframes title-pop {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.12);
+  }
+}
+
+@keyframes title-shake {
+  25% {
+    transform: translateX(-7px);
+  }
+  50% {
+    transform: translateX(7px);
+  }
+  75% {
+    transform: translateX(-3px);
+  }
+}
+
+.result-line {
+  max-width: 30ch;
+  margin: 0;
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.result-scores {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 6px;
+}
+
+.result-side {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 6px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.28);
+}
+
+.result-side b {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.result-hero.victory .result-side.me {
+  border-color: #ffd86b;
+  background: rgba(242, 193, 78, 0.18);
+}
+
+.result-hero.defeat .result-side:not(.me) {
+  border-color: rgba(255, 138, 125, 0.7);
+}
+
+.result-mascots {
+  display: flex;
+  gap: 2px;
+}
+
+.result-hero.defeat .result-side.me .result-mascots {
+  filter: grayscale(0.7);
+}
+
+.result-gems {
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+  color: #ffe08a;
+  text-shadow: 0 2px 0 #000;
+}
+
+.result-hero.defeat .result-side.me .result-gems {
   color: #c9b7e6;
 }
 
-/* A little more room on a laptop, for the action column. */
-html.in-cave .app {
-  max-width: 1240px;
+.result-vs {
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  color: #c9b7e6;
 }
 
-.match.cave .square > .badge {
-  color: var(--ink);
+.result-rating {
+  margin: 4px 0 0;
+  padding: 3px 14px;
+  border: 2px solid #000;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  font-weight: 900;
+}
+
+.result-rating.up {
+  background: #5be0a0;
+  color: #0e2a1d;
+}
+
+.result-rating.down {
+  background: #ff8a7d;
+  color: #2a0d0a;
+}
+
+.result-hero .btn.big {
+  margin-top: 10px;
+}
+
+/* The crystal and what is stamped on it: the start countdown, "Time's up!". */
+.crystal-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+/* Before the start the crystal is lit, but cannot be tapped yet. */
+.crystal.waking svg {
+  filter: saturate(0.8);
+  opacity: 0.85;
+}
+
+.countdown {
+  position: absolute;
+  inset: -10px;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.countdown svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.countdown-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.12);
+  stroke-width: 5;
+}
+
+.countdown-ring {
+  fill: none;
+  stroke: #ffd86b;
+  stroke-width: 5;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 6px rgba(255, 216, 107, 0.8));
+  transition: stroke-dashoffset 0.12s linear;
+}
+
+.countdown-number {
+  position: relative;
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  font-size: 6.5rem;
+  line-height: 1;
+  color: #ffd86b;
+  text-shadow:
+    4px 0 #160f24,
+    -4px 0 #160f24,
+    0 4px #160f24,
+    0 -4px #160f24,
+    3px 3px #160f24,
+    -3px -3px #160f24,
+    3px -3px #160f24,
+    -3px 3px #160f24,
+    0 9px 0 #000;
+  animation: count-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+.countdown-number.go {
+  color: #5be0a0;
+  font-size: 5rem;
+  text-transform: uppercase;
+  animation: count-go 1s ease-out both;
+}
+
+@keyframes count-pop {
+  from {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}
+
+@keyframes count-go {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  30% {
+    transform: scale(1.15);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+
+/* "Time's up!" stamped on the crystal while the last gems are counted. */
+.times-up {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  padding: 6px 18px;
+  border: 4px solid #160f24;
+  border-radius: 14px;
+  background: #ff7a6b;
+  color: #fff;
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  font-size: 2.2rem;
+  text-transform: uppercase;
+  white-space: nowrap;
+  box-shadow: 0 5px 0 #000;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  animation: stamp 0.35s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  pointer-events: none;
+}
+
+@keyframes stamp {
+  from {
+    transform: translate(-50%, -50%) rotate(-8deg) scale(2.4);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .result-rays,
+  .result-emblem,
+  .result-title,
+  .times-up,
+  .countdown-number,
+  .champion-rays,
+  .champion-bob,
+  .champion-hop {
+    animation: none !important;
+  }
+
+  .result-drop {
+    display: none;
+  }
+}
+
+/* ── The home page (Lobby.tsx): the cave, your race, the crystal to play ── */
+.topbar.bare .account {
+  flex: 1;
+  justify-content: space-between;
+}
+
+.home {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+
+.home-logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  font-weight: 400;
+  font-size: 2.3rem;
+  line-height: 1;
+  color: #ffd86b;
+  text-shadow: 0 3px 0 #000;
+}
+
+.home-stage {
+  position: relative;
+  width: 100%;
+}
+
+.champion {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.champion-rays {
+  transform-box: view-box;
+  transform-origin: 160px 130px;
+  animation: rays-turn 22s linear infinite;
+}
+
+.champion-bob {
+  transform-box: fill-box;
+  animation: champion-bob 1.7s ease-in-out infinite alternate;
+}
+
+@keyframes champion-bob {
+  to {
+    transform: translateY(-5px);
+  }
+}
+
+/* A new race hops in. */
+.champion-hop {
+  transform-box: fill-box;
+  animation: champion-hop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+@keyframes champion-hop {
+  40% {
+    transform: translateY(-18px);
+  }
+}
+
+.home-arrow {
+  position: absolute;
+  top: 44%;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 2px solid rgba(242, 193, 78, 0.85);
+  border-radius: 50%;
+  background: rgba(22, 15, 36, 0.7);
+  color: #ffd86b;
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.home-arrow.prev {
+  left: -4px;
+}
+
+.home-arrow.next {
+  right: -4px;
+}
+
+.home-who b {
+  display: block;
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  font-weight: 400;
+  font-size: 1.35rem;
+  line-height: 1.1;
+}
+
+.home-who small {
+  display: block;
+  max-width: 32ch;
+  min-height: 2.5em;
+  margin: 2px auto 0;
+  color: #c9b7e6;
+  font-weight: 600;
+  font-size: 0.84rem;
+  line-height: 1.28;
+}
+
+.home-play {
+  margin: 10px 0 14px;
+  padding: 9px 34px 11px;
+  border: 4px solid #160f24;
+  border-radius: 16px;
+  background: linear-gradient(#ffe38f, #f2c14e);
+  color: #160f24;
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  font-size: 1.6rem;
+  box-shadow: 0 5px 0 #000;
+  cursor: pointer;
+}
+
+.home-play:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 #000;
+}
+
+.home-play:disabled {
+  background: linear-gradient(#e4d8f5, #b5a5cc);
+  cursor: progress;
+}
+
+.home-picks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+  width: 100%;
+}
+
+.home-gems {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.home-gem,
+.home-format button {
+  border: 2px solid rgba(242, 193, 78, 0.45);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  color: #f4ecff;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.home-gem {
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  gap: 2px;
+  height: 80px;
+  padding: 4px 2px 6px;
+  font-size: 0.84rem;
+}
+
+.home-gem .art {
+  filter: grayscale(0.6) brightness(0.8);
+}
+
+.home-gem.on .art {
+  filter: drop-shadow(0 0 8px rgba(195, 163, 242, 0.9));
+}
+
+.home-format {
+  display: grid;
+  gap: 6px;
+}
+
+.home-format button {
+  padding: 8px 12px;
+  white-space: nowrap;
+}
+
+.home-gem.on,
+.home-format button.on {
+  border-color: #ffd86b;
+  background: rgba(242, 193, 78, 0.22);
+}
+
+.home-resume {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 14px;
+  padding: 8px 12px;
+  border: 2px solid #5be0a0;
+  border-radius: 14px;
+  background: rgba(14, 42, 29, 0.6);
+  color: #f4ecff;
+  font: inherit;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+}
+
+.home-resume span {
+  flex: 1;
+}
+
+.home-resume small {
+  display: block;
+  color: #5be0a0;
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+
+.home .error.banner {
+  width: 100%;
+  margin-top: 12px;
+  color: var(--berry);
+}
+
+.home .sheet {
+  text-align: left;
+}
+
+.home-sheet {
+  display: grid;
+  gap: 12px;
+}
+
+.home-sheet p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.home-steps {
+  margin: 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 8px;
+  line-height: 1.35;
+}
+
+/* ── The arena of the match (ArenaView.tsx, arena/Arena.ts) ──
+   The 3D scene takes the whole width from the top of the screen; the bar,
+   the lead and the tags of the heroes and attacks sit on it. */
+.arena-mode {
+  margin: -16px -16px 0;
+}
+
+.arena {
+  position: relative;
+  height: clamp(380px, calc(100cqh - 210px), 720px);
+  overflow: hidden;
+  background: #1a1029;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.arena.is-flat {
+  height: auto;
+  min-height: 380px;
+}
+
+.arena-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: manipulation;
+}
+
+.arena-tags,
+.arena-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.arena-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: #c9b7e6;
+  font-weight: 700;
+}
+
+.arena-flat {
+  padding: 110px 12px 8px;
+}
+
+.arena-hud {
+  position: absolute;
+  top: calc(10px + env(safe-area-inset-top));
+  left: 12px;
+  right: 12px;
+  display: grid;
+  grid-template-columns: 40px 1fr 40px;
+  align-items: center;
+}
+
+.arena-round {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 2px solid rgba(242, 193, 78, 0.75);
+  border-radius: 50%;
+  background: rgba(22, 15, 36, 0.6);
+  color: #ffd86b;
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  font-size: 1.25rem;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.arena-timer {
+  justify-self: center;
+  padding: 2px 14px;
+  border: 2px solid rgba(242, 193, 78, 0.6);
+  border-radius: 999px;
+  background: rgba(22, 15, 36, 0.6);
+  color: #ffd86b;
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  font-size: 1.55rem;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 0 #000;
+}
+
+.arena-timer.hurry {
+  border-color: #ff8a7d;
+  color: #ff8a7d;
+}
+
+/* Who leads, and by how much. */
+.arena-lead {
+  position: absolute;
+  top: calc(60px + env(safe-area-inset-top));
+  left: 12px;
+  padding: 5px 22px 6px;
+  border: 3px solid #160f24;
+  clip-path: polygon(0 0, 100% 0, 94% 50%, 100% 100%, 0 100%, 6% 50%);
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  font-size: 1.1rem;
+  white-space: nowrap;
+}
+
+.arena-lead.up {
+  background: linear-gradient(#ffe38f, #f2c14e);
+  color: #160f24;
+}
+
+.arena-lead.down {
+  background: linear-gradient(#ff8a7d, #c8423a);
+  color: #fff;
+}
+
+/* Tags that follow the heroes and the attacks on the screen. */
+.arena-tag {
+  position: absolute;
+  padding: 2px 8px;
+  border: 2px solid;
+  border-radius: 999px;
+  color: #f4ecff;
+  font-weight: 700;
+  font-size: 0.7rem;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+  transform: translate(-50%, -100%);
+}
+
+.arena-tag.out {
+  border-color: #5be0a0;
+  background: rgba(14, 42, 29, 0.88);
+  color: #c8ffe3;
+}
+
+.arena-tag.in {
+  border-color: #ff7a6b;
+  background: rgba(60, 14, 10, 0.88);
+  color: #ffe1dc;
+}
+
+.arena-tag.hero {
+  padding: 2px 8px 3px;
+  border-radius: 12px;
+  background: rgba(20, 12, 34, 0.9);
+}
+
+.arena-tag.hero b {
+  display: block;
+  font-size: 0.72rem;
+}
+
+.arena-tag.hero.ready {
+  border-color: #5be0a0;
+  color: #c8ffe3;
+  box-shadow: 0 0 10px rgba(91, 224, 160, 0.6);
+}
+
+.arena-tag.hero.wait {
+  border-color: #7d6b95;
+  color: #c9b7e6;
+}
+
+.arena-tag.hero.on {
+  border-color: #ffd86b;
+  color: #ffd86b;
+  box-shadow: 0 0 10px rgba(255, 216, 107, 0.6);
+}
+
+.arena-float {
+  position: absolute;
+  z-index: 6;
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  font-size: 1.5rem;
+  color: #ffd86b;
+  text-shadow: 0 3px 0 #000, 0 0 12px rgba(255, 210, 110, 0.7);
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+  animation: arena-rise 0.9s ease-out forwards;
+}
+
+.arena-float.power {
+  font-size: 1.15rem;
+  color: #c8ffe3;
+  text-shadow: 0 3px 0 #000, 0 0 12px rgba(91, 224, 160, 0.8);
+}
+
+@keyframes arena-rise {
+  to {
+    transform: translate(-50%, -70px) scale(1.15);
+    opacity: 0;
+  }
+}
+
+/* The countdown before the start and "Time's up!", in the middle of the arena. */
+.arena-moment {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+/* Under the arena: the scores and the alerts, above the dock. */
+.arena-lower {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 8px;
+  margin-top: -26px;
+  padding: 0 12px;
+}
+
+.arena-lower .target-picker {
+  justify-self: center;
+  margin: 0;
+}
+
+.arena-lower .threats {
+  margin-bottom: 0;
+}
+
+.arena-scores {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.arena-score {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 10px;
+  border: 2px solid;
+  border-radius: 14px;
+  background: rgba(20, 12, 34, 0.88);
+}
+
+.arena-score > span {
+  min-width: 0;
+}
+
+.arena-score b {
+  display: block;
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  font-weight: 400;
+  font-size: 1.3rem;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.arena-score small {
+  display: block;
+  overflow: hidden;
+  color: #c9b7e6;
+  font-weight: 700;
+  font-size: 0.72rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arena-score.me {
+  border-color: rgba(255, 216, 107, 0.8);
+}
+
+.arena-score.me b {
+  color: #ffd86b;
+}
+
+.arena-score.them {
+  flex-direction: row-reverse;
+  border-color: rgba(255, 122, 107, 0.8);
+  text-align: right;
+}
+
+.arena-score.them b {
+  color: #ffb0a6;
+}
+
+.arena-hidden {
+  width: 30px;
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  text-align: center;
+}
+
+.sheet .how-to ol,
+.sheet .journal {
+  margin-bottom: 12px;
+}
+
+/* ── The phone frame (App.tsx) ──
+   On a laptop the app shows inside a phone, so it looks and plays as on a
+   phone: one column, the dock at the bottom. The frame is a size container
+   (the cqw and cqh units above; without a frame they fall back to the
+   screen) and, with its transform, the containing block of the fixed dock,
+   sheet and cave scene: they stay inside it while its screen scrolls. */
+@media (min-width: 640px) and (min-height: 600px) {
+  :root,
+  html.in-cave {
+    background: radial-gradient(ellipse at 50% 35%, #3b2759 0%, #1d1430 55%, #120b1e 100%);
+  }
+
+  body,
+  html.in-cave body {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    background: transparent;
+  }
+
+  #root {
+    display: grid;
+    place-items: center;
+    height: 100%;
+  }
+
+  .phone {
+    position: relative;
+    width: 414px;
+    height: min(896px, calc(100dvh - 40px));
+    border: 12px solid #0b0712;
+    border-radius: 56px;
+    background:
+      radial-gradient(circle at 12% 18%, #ded3c2 0 2px, transparent 3px) 0 0 / 46px 46px,
+      var(--cream);
+    box-shadow:
+      0 0 0 2px #4a3668,
+      0 0 0 5px #0b0712,
+      0 30px 80px rgba(0, 0, 0, 0.55);
+    /* clip, not hidden: a hidden box can still be scrolled sideways, by
+       focus, when something overflows it (the torches' glow). */
+    overflow: clip;
+    transform: translateZ(0);
+    container-type: size;
+  }
+
+  html.in-cave .phone {
+    background: #160f24;
+  }
+
+  /* The camera island. */
+  .phone::before {
+    content: "";
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    z-index: 60;
+    width: 112px;
+    height: 30px;
+    margin-left: -56px;
+    border-radius: 999px;
+    background: #0b0712;
+    pointer-events: none;
+  }
+
+  .phone > .app {
+    height: 100%;
+    max-width: none;
+    padding-top: 50px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+
+  .phone > .app::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* The arena starts at the top of the screen, under the camera island. */
+  .phone .arena-mode {
+    margin-top: -50px;
+  }
+
+  .phone .arena-hud {
+    top: 46px;
+  }
+
+  .phone .arena-lead {
+    top: 96px;
+  }
 }

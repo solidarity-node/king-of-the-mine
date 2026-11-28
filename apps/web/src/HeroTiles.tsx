@@ -45,10 +45,46 @@ function activeText(h: Hero, v: HeroView): string {
   }
 }
 
+/** What a hero's passive does, as a phrase for its help. */
+function passiveHelp(h: Hero, bp: number): string {
+  switch (h) {
+    case Hero.Foreman:
+      return `your buildings mine ${pct(bp)} more`;
+    case Hero.Engineer:
+      return `buildings and strongboxes cost ${pct(bp)} less`;
+    case Hero.RatTamer:
+      return `your rats take ${pct(bp)} of the target's mining`;
+    case Hero.Pilferer:
+      return `your raids steal ${pct(bp)} more`;
+    case Hero.Sentinel:
+      return `hiding recharges ${pct(bp)} faster`;
+    case Hero.FerretBreeder:
+      return `ferrets cost ${pct(bp)} less`;
+  }
+}
+
+/** What a hero's active does, as a phrase for its help. */
+function activeHelp(h: Hero, v: HeroView): string {
+  switch (h) {
+    case Hero.Foreman:
+      return `your buildings mine twice as much for ${seconds(v.duration)}`;
+    case Hero.Engineer:
+      return `a machine taps the crystal for you, +${perSecond(v.value)} for ${seconds(v.duration)}`;
+    case Hero.RatTamer:
+      return "sends a free wave of rats at your opponent, even while your rats recharge";
+    case Hero.Pilferer:
+      return "your next raid ignores strongboxes (hiding still stops it)";
+    case Hero.Sentinel:
+      return `the next attack that lands on you in the next ${seconds(v.duration)} hits its sender instead`;
+    case Hero.FerretBreeder:
+      return "drives out the rats eating your mining";
+  }
+}
+
 const styleName = { economy: "Economy", attack: "Attack", defense: "Defense" } as const;
 
 /** Why the active of hero h cannot be fired now, or null. Actives are free: hiding does not stop them. */
-function activeWhy({ view, me, target, t }: ActionProps, h: Hero, v: HeroView): string | null {
+export function activeWhy({ view, me, target, t }: ActionProps, h: Hero, v: HeroView): string | null {
   if (view.status !== "running") return view.status === "ended" ? "Match over" : "Wait";
   if (v.until > t) return `On · ${seconds(v.until - t)}`;
   if (v.readyAt > t) return seconds(v.readyAt - t);
@@ -70,7 +106,7 @@ function activeWhy({ view, me, target, t }: ActionProps, h: Hero, v: HeroView): 
 
 const hiredHeroes = (me: SeatView) => heroes.filter((h) => (me.heroes[h]?.level ?? 0) > 0);
 
-function fireActive(props: ActionProps, h: Hero) {
+export function fireActive(props: ActionProps, h: Hero) {
   return props.session.client.useHero(props.view.id, h, h === Hero.RatTamer && props.target ? props.target.seat : -1);
 }
 
@@ -87,6 +123,9 @@ export function heroRows(props: ActionProps, cant: Cant): SheetItem[] {
       art: heroArt[h],
       name: `${heroName[h]} · Lv ${v.level}`,
       what: `${passiveText(h, v.passive)}${max ? "" : ` (next: ${pct(v.passiveNext)})`} · ${heroActive[h]}: ${activeText(h, v)}`,
+      help:
+        `Always on: ${passiveHelp(h, v.passive)}. ${heroActive[h]}, its round button under the crystal: ${activeHelp(h, v)}. It is free, then ready again ${seconds(v.cooldown)} later. ` +
+        `Level ${v.level} of ${view.maxHeroLevel}: ${max ? "the highest." : `the next level makes both stronger (${pct(v.passiveNext)}).`}`,
       buttons: [
         { label: heroActive[h], why: activeWhy(props, h, v), run: () => fireActive(props, h), primary: true },
         { label: `Lv up · ${gems(v.levelCost)}`, why: max ? "Max" : cant(v.levelCost), run: () => client.levelUpHero(view.id, h) },
@@ -104,6 +143,9 @@ export function heroRows(props: ActionProps, cant: Cant): SheetItem[] {
         name: heroName[h],
         badge: styleName[heroStyle[h]],
         what: `${passiveText(h, v.passive)} · ${heroActive[h]}: ${activeText(h, v)}, every ${seconds(v.cooldown)}`,
+        help:
+          `${styleName[heroStyle[h]]} hero. Always on: ${passiveHelp(h, v.passive)}. Its button, ${heroActive[h]}: ${activeHelp(h, v)}, free every ${seconds(v.cooldown)}. ` +
+          `You can hire ${view.maxHeroes} heroes for the match, each one dearer than the last, and level them up with gems.`,
         buttons: [{ label: `Hire · ${gems(me.hireCost)}`, why: cant(me.hireCost), run: () => client.hireHero(view.id, h) }],
       });
     }

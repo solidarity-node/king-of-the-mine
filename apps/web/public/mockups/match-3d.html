@@ -1,0 +1,823 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicker Wars · The match in 3D, with the heroes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #160f24; --gold: #f2c14e; --gold-hi: #ffd86b; --mint: #5be0a0; --red: #ff7a6b; --text: #f4ecff; --muted: #c9b7e6; }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .page { max-width: 1800px; margin: 0 auto; padding: 28px 20px 64px; }
+  .page-head h1 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2rem; color: var(--gold-hi); }
+  .page-head p { margin: 0 0 6px; max-width: 80ch; color: var(--muted); line-height: 1.45; }
+  .phones { display: grid; grid-template-columns: repeat(auto-fill, minmax(410px, 1fr)); gap: 44px 24px; margin-top: 24px; }
+  .option { display: grid; gap: 16px; align-content: start; justify-items: center; }
+  .about { width: 390px; }
+  .about h2 { margin: 0 0 4px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.4rem; color: var(--gold-hi); }
+  .about p { margin: 0 0 8px; font-size: 0.95rem; line-height: 1.42; color: #e4d8f5; }
+  .pc { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 0.9rem; line-height: 1.35; }
+  .pc li { padding-left: 18px; text-indent: -18px; }
+  .pc .plus::before { content: "+"; display: inline-block; width: 18px; text-indent: 0; color: var(--mint); font-weight: 900; }
+  .pc .minus::before { content: "−"; display: inline-block; width: 18px; text-indent: 0; color: #ff8a7d; font-weight: 900; }
+  .costs { max-width: 80ch; margin-top: 30px; padding: 14px 18px; border: 2px solid rgba(242, 193, 78, 0.5); border-radius: 16px; background: rgba(20, 12, 34, 0.6); }
+  .costs h2 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; color: var(--gold-hi); }
+
+  .phone { position: relative; width: 390px; height: 844px; border: 11px solid #0b0712; border-radius: 54px; overflow: clip; transform: translateZ(0); user-select: none; -webkit-user-select: none;
+    box-shadow: 0 0 0 2px #4a3668, 0 0 0 5px #0b0712, 0 26px 70px rgba(0, 0, 0, 0.55); }
+  .phone::before { content: ""; position: absolute; top: 9px; left: 50%; z-index: 50; width: 108px; height: 30px; margin-left: -54px; border-radius: 999px; background: #0b0712; pointer-events: none; }
+  .screen { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; background: #1a1029; }
+  .stage { position: relative; height: 630px; flex: none; }
+  .stage canvas { display: block; width: 100%; height: 100%; touch-action: manipulation; }
+  .overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+  .hud { position: absolute; top: 44px; left: 12px; right: 12px; display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; pointer-events: auto; }
+  .hud .round { width: 38px; height: 38px; padding: 0; border: 2px solid rgba(242, 193, 78, 0.75); border-radius: 50%; background: rgba(22, 15, 36, 0.6); font-family: "Lilita One", sans-serif; font-size: 1.2rem; color: var(--gold-hi); }
+  .timer { justify-self: center; padding: 2px 14px; border-radius: 999px; background: rgba(22, 15, 36, 0.6); border: 2px solid rgba(242, 193, 78, 0.6); font-family: "Lilita One", sans-serif; font-size: 1.55rem; color: var(--gold-hi); text-shadow: 0 2px 0 #000; font-variant-numeric: tabular-nums; }
+  .banner { position: absolute; top: 94px; left: 12px; padding: 5px 22px 6px; border: 3px solid var(--ink); clip-path: polygon(0 0, 100% 0, 94% 50%, 100% 100%, 0 100%, 6% 50%); font-family: "Lilita One", sans-serif; font-size: 1.1rem; white-space: nowrap; }
+  .banner.up { background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink); }
+  .banner.down { background: linear-gradient(#ff8a7d, #c8423a); color: #fff; }
+  .tag { position: absolute; transform: translate(-50%, -100%); padding: 2px 8px; border-radius: 999px; font-weight: 700; font-size: 0.7rem; white-space: nowrap; border: 2px solid; line-height: 1.2; text-align: center; }
+  .tag.out { background: rgba(14, 42, 29, 0.88); border-color: var(--mint); color: #c8ffe3; }
+  .tag.in { background: rgba(60, 14, 10, 0.88); border-color: var(--red); color: #ffe1dc; }
+  .tag.hero { padding: 2px 8px 3px; background: rgba(20, 12, 34, 0.9); border-radius: 12px; }
+  .tag.hero b { display: block; font-size: 0.72rem; }
+  .tag.hero.ready { border-color: var(--mint); color: #c8ffe3; box-shadow: 0 0 10px rgba(91, 224, 160, 0.6); }
+  .tag.hero.wait { border-color: #7d6b95; color: var(--muted); }
+  .tag.hero.on { border-color: var(--gold-hi); color: var(--gold-hi); box-shadow: 0 0 10px rgba(255, 216, 107, 0.6); }
+  .hint { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); padding: 4px 12px; border-radius: 999px; background: rgba(20, 12, 34, 0.85); border: 2px solid var(--mint); font-weight: 700; font-size: 0.78rem; white-space: nowrap; transition: opacity 0.4s; }
+  .float { position: absolute; z-index: 6; pointer-events: none; font-family: "Lilita One", sans-serif; font-size: 1.5rem; color: var(--gold-hi); text-shadow: 0 3px 0 #000, 0 0 12px rgba(255, 210, 110, 0.7); animation: rise 0.9s ease-out forwards; white-space: nowrap; }
+  .float.power { font-size: 1.25rem; color: #c8ffe3; text-shadow: 0 3px 0 #000, 0 0 12px rgba(91, 224, 160, 0.8); }
+  @keyframes rise { to { transform: translateY(-70px) scale(1.15); opacity: 0; } }
+
+  .lower { position: relative; flex: 1; display: flex; flex-direction: column; padding: 0 12px; background: linear-gradient(rgba(26, 16, 41, 0), #160f24 30%); margin-top: -24px; }
+  .scores { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .score { display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 14px; background: rgba(20, 12, 34, 0.88); border: 2px solid; }
+  .score img { width: 30px; height: 30px; }
+  .score b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.3rem; line-height: 1; font-variant-numeric: tabular-nums; }
+  .score small { font-weight: 700; font-size: 0.72rem; color: var(--muted); }
+  .score.me { border-color: rgba(255, 216, 107, 0.8); }
+  .score.me b { color: var(--gold-hi); }
+  .score.them { border-color: rgba(255, 122, 107, 0.8); flex-direction: row-reverse; text-align: right; }
+  .score.them b { color: #ffb0a6; }
+  .threat { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 6px 9px; border: 2px solid #ffb4a8; border-radius: 14px; background: linear-gradient(#e2584c, #b63a30); box-shadow: 0 3px 0 #000; font-weight: 700; font-size: 0.86rem; }
+  .threat img { width: 28px; height: 28px; }
+  .threat small { display: block; font-weight: 600; opacity: 0.9; font-size: 0.74rem; }
+  .threat button { margin-left: auto; padding: 5px 10px; border: 2px solid var(--ink); border-radius: 10px; background: #fff3c4; color: var(--ink); font-weight: 800; box-shadow: 0 2px 0 #000; white-space: nowrap; }
+  .dock { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: auto -12px 0; padding: 8px 8px 22px; background: linear-gradient(#3a2a52, #22172f); border-top: 2px solid var(--gold); }
+  .dock button { position: relative; display: grid; justify-items: center; gap: 2px; padding: 6px 2px 5px; border: 2px solid rgba(242, 193, 78, 0.6); border-radius: 16px; background: rgba(255, 255, 255, 0.07); font-weight: 700; font-size: 0.76rem; }
+  .dock img { width: 26px; height: 26px; }
+  .dock .n { position: absolute; top: -7px; right: 6px; min-width: 22px; height: 22px; border: 2px solid #000; border-radius: 999px; background: var(--mint); color: #0e2a1d; font-family: "Lilita One", sans-serif; font-size: 0.8rem; line-height: 18px; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div class="page">
+  <header class="page-head">
+    <h1>The match in 3D, with the heroes</h1>
+    <p>Three ways to stage the same match in real-time 3D. Your hired heroes now stand in the arena, each on a stone base: its ring fills while the power recharges, turns green when it is ready and gold while it acts. <b>Tap a hero</b> to fire its power: the Foreman's Overtime makes the mine sparkle and doubles your mining, the Sentinel's Return to Sender covers your island with a shield, the Rat Tamer's Pack sends rats over the bridge. <b>Tap the big crystal</b> to mine. Bob's heroes stand on his island.</p>
+  </header>
+  <div class="phones" id="phones"></div>
+  <section class="costs">
+    <h2>For all three</h2>
+    <ul class="pc">
+      <li class="plus">The scene only reads the match (stocks, buildings, heroes, attacks): nothing changes on the chain.</li>
+      <li class="plus">Made for a phone held upright; it runs in Safari and Chrome on phones, and in the mobile app later (same web code).</li>
+      <li class="minus">About 600 KB more, loaded only when a match opens; the quality must adapt to small phones (no shadows or glow when they struggle), with a flat 2D scene when a phone has no 3D.</li>
+      <li class="minus">Several days of work to do properly, against the freeze on 15 December. Characters here are built from simple shapes; modelled ones (Blender, or an asset pack) would look better still.</li>
+    </ul>
+  </section>
+</div>
+
+<template id="phone">
+  <div class="phone"><div class="screen">
+    <div class="stage">
+      <div class="overlay">
+        <div class="hud"><button class="round" aria-label="Back to the home page">‹</button><span class="timer">⏱ <span data-k="timer"></span></span><button class="round" aria-label="How to play">?</button></div>
+        <div class="banner down" data-k="banner"></div>
+        <div class="hint" data-k="hint">Tap a hero to fire its power</div>
+      </div>
+    </div>
+    <div class="lower">
+      <div class="scores">
+        <div class="score me"><img src="/art/gnome-tinkerer.svg" alt=""><span><b data-k="me"></b><small data-k="rateMe"></small></span></div>
+        <div class="score them"><img src="/art/goblin-raider.svg" alt=""><span><b data-k="them"></b><small data-k="rateThem"></small></span></div>
+      </div>
+      <div class="threat"><img src="/art/rats.svg" alt=""><span>Rats from Bob in 9 s<small>−1.04 / s for 30 s</small></span><button>Ferret · 84</button></div>
+      <nav class="dock">
+        <button><img src="/art/prospector.svg" alt="">Build<b class="n">2</b></button>
+        <button><img src="/art/hero-foreman.svg" alt="">Heroes 3/3</button>
+        <button><img src="/art/raid.svg" alt="">Attack<b class="n">1</b></button>
+        <button><img src="/art/gem.svg" alt="">Click<b class="n">1</b></button>
+      </nav>
+    </div>
+  </div></div>
+</template>
+
+<script type="module">
+import * as THREE from "three";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+
+const gems = (v) => Math.floor(v).toLocaleString("en-US");
+const clockText = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// The heroes' powers, as in the game for a 5-minute match.
+const HEROES = {
+  foreman: { name: "Foreman", active: "Overtime", duration: 15, cooldown: 90 },
+  sentinel: { name: "Sentinel", active: "Return", duration: 15, cooldown: 120 },
+  ratTamer: { name: "Rat Tamer", active: "Pack", duration: 0, cooldown: 90 },
+  pilferer: { name: "Pilferer", active: "Wallwalk", duration: 0, cooldown: 120 },
+};
+
+// ═══ Models, built from simple shapes ═══
+function kit(seedStart) {
+  let seed = seedStart;
+  const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  const mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, flatShading: true, ...o });
+  const mesh = (geo, material, { cast = true, receive = false } = {}) => { const m = new THREE.Mesh(geo, material); m.castShadow = cast; m.receiveShadow = receive; return m; };
+  const at = (obj, x, y, z) => { obj.position.set(x, y, z); return obj; };
+  function roughen(geo, amount, keep = () => false) {
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      if (keep(x, y, z)) continue;
+      const n = (a) => (Math.sin(x * 12.9898 * a + y * 78.233 + z * 37.719 * a) * 43758.5453) % 1;
+      p.setXYZ(i, x + n(1.1) * amount, y + n(1.7) * amount, z + n(2.3) * amount);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
+  const crystalMat = new THREE.MeshStandardMaterial({ color: "#a47bff", emissive: "#6a2fd0", emissiveIntensity: 1.3, roughness: 0.12, metalness: 0.1, flatShading: true });
+  const gold = () => mat("#ffc94a", { metalness: 0.9, roughness: 0.28, emissive: "#6a4500", emissiveIntensity: 0.4 });
+  const steel = () => mat("#b8c4d2", { metalness: 0.85, roughness: 0.3 });
+
+  function island(radius, top, trim) {
+    const g = new THREE.Group();
+    g.add(mesh(roughen(new THREE.CylinderGeometry(radius, radius * 0.95, 0.6, 12, 1), 0.06, (x, y) => y > 0.29), mat(top, { roughness: 0.95 }), { receive: true }));
+    const ringMat = mat(trim, { emissive: trim, emissiveIntensity: 0.22, roughness: 0.4, metalness: 0.6 });
+    const ring = mesh(new THREE.TorusGeometry(radius * 0.93, 0.035, 6, 48), ringMat, { cast: false });
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.305;
+    g.add(ring);
+    const under = mesh(roughen(new THREE.ConeGeometry(radius * 0.96, radius * 1.45, 12, 5), 0.22, (x, y) => y > radius * 0.72), mat("#2b2040"));
+    under.rotation.x = Math.PI;
+    under.position.y = -0.3 - radius * 0.725;
+    g.add(under);
+    for (let i = 0; i < 6; i++) {
+      const a = rand() * Math.PI * 2, r = radius * (0.4 + rand() * 0.5);
+      const stone = mesh(roughen(new THREE.DodecahedronGeometry(0.1 + rand() * 0.1, 0), 0.03), mat("#6d5f8f"));
+      stone.position.set(Math.cos(a) * r, 0.33, Math.sin(a) * r);
+      stone.scale.y = 0.5;
+      g.add(stone);
+    }
+    g.userData.ringMat = ringMat;
+    return g;
+  }
+  function prism(h, r) {
+    const g = new THREE.Group();
+    g.add(at(mesh(new THREE.CylinderGeometry(r, r * 0.92, h, 6), crystalMat), 0, h / 2, 0));
+    g.add(at(mesh(new THREE.ConeGeometry(r, r * 1.7, 6), crystalMat), 0, h + r * 0.85, 0));
+    return g;
+  }
+  function crystalCluster(scale, light = true) {
+    const g = new THREE.Group();
+    for (const [x, z, h, r, rx, rz] of [[0, 0, 1.7, 0.36, 0, 0], [0.42, 0.12, 1.05, 0.25, 0, -0.35], [-0.4, 0.1, 1.15, 0.26, 0, 0.32], [0.12, -0.38, 0.9, 0.22, 0.3, 0], [-0.2, 0.42, 0.75, 0.2, -0.35, 0.1]]) {
+      const p = prism(h, r);
+      p.position.set(x, 0, z);
+      p.rotation.set(rx, 0, rz);
+      g.add(p);
+    }
+    const base = mesh(roughen(new THREE.DodecahedronGeometry(0.55, 0), 0.06), mat("#3a2d57"), { receive: true });
+    base.scale.set(1.25, 0.45, 1.1);
+    g.add(base);
+    if (light) g.add(at(new THREE.PointLight("#b07cff", 7, 7, 1.6), 0, 1.2, 0));
+    g.scale.setScalar(scale);
+    g.userData.scale = scale;
+    return g;
+  }
+  function hoard(radius, height, max) {
+    const g = new THREE.Group();
+    const gemsMesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.13, 0), new THREE.MeshStandardMaterial({ color: "#fff", roughness: 0.18, metalness: 0.25, flatShading: true, emissive: "#2a1250", emissiveIntensity: 0.5 }), max);
+    const coinsMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.11, 0.035, 14), gold(), max);
+    gemsMesh.castShadow = coinsMesh.castShadow = true;
+    const colors = ["#8f5bd6", "#c3a3f2", "#6d3db8", "#b48cff", "#e05a4f", "#3bb37f", "#8f5bd6"].map((c) => new THREE.Color(c));
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+    let ng = 0, nc = 0;
+    for (let i = 0; i < max; i++) {
+      const r = radius * Math.sqrt(rand()), a = rand() * Math.PI * 2;
+      const top = height * Math.pow(1 - r / radius, 1.1);
+      const y = rand() < 0.75 ? top * (0.82 + rand() * 0.18) : rand() * top;
+      q.setFromEuler(new THREE.Euler(rand() * 3, rand() * 3, 0));
+      m4.compose(new THREE.Vector3(Math.cos(a) * r, y + 0.06, Math.sin(a) * r), q, one);
+      if (rand() < 0.3) coinsMesh.setMatrixAt(nc++, m4);
+      else { gemsMesh.setMatrixAt(ng, m4); gemsMesh.setColorAt(ng++, colors[Math.floor(rand() * colors.length)]); }
+    }
+    gemsMesh.count = ng;
+    coinsMesh.count = nc;
+    g.add(gemsMesh, coinsMesh);
+    g.userData.fill = (share) => { const k = Math.max(0.35, Math.min(1, share)); g.scale.set(Math.sqrt(k), k, Math.sqrt(k)); };
+    return g;
+  }
+
+  // ── Characters: a shared body, then each one's hat, face and props ──
+  function limb(len, r, material) { const pivot = new THREE.Group(); pivot.add(at(mesh(new THREE.CapsuleGeometry(r, len, 4, 8), material), 0, -len / 2, 0)); return pivot; }
+  function pickaxe() {
+    const g = new THREE.Group();
+    g.add(at(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 6), mat("#8a5a35")), 0, 0.35, 0));
+    g.add(at(mesh(new THREE.TorusGeometry(0.22, 0.04, 6, 12, Math.PI * 0.9), steel()), 0, 0.62, 0));
+    return g;
+  }
+  function body({ skin, tunic, legs = "#6d4426", beard = true, beardColor = "#f4efe6" }) {
+    const g = new THREE.Group();
+    const skinM = mat(skin, { roughness: 0.6 }), tunicM = mat(tunic, { roughness: 0.7 });
+    const torso = at(mesh(new THREE.CylinderGeometry(0.2, 0.28, 0.5, 10), tunicM), 0, 0.47, 0);
+    g.add(torso);
+    g.add(at(mesh(new THREE.CylinderGeometry(0.235, 0.25, 0.07, 10), mat("#7a4a28")), 0, 0.4, 0));
+    g.add(at(mesh(new THREE.BoxGeometry(0.09, 0.08, 0.04), gold()), 0, 0.4, 0.25));
+    for (const x of [-0.1, 0.1]) {
+      g.add(at(mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.24, 8), mat(legs)), x, 0.14, 0));
+      const boot = at(mesh(new THREE.SphereGeometry(0.09, 10, 8), mat("#4a2e17")), x, 0.04, 0.03);
+      boot.scale.set(1, 0.6, 1.4);
+      g.add(boot);
+    }
+    g.add(at(mesh(new THREE.SphereGeometry(0.21, 18, 14), skinM), 0, 0.88, 0));
+    if (beard) {
+      const b = at(mesh(new THREE.ConeGeometry(0.2, 0.42, 12), mat(beardColor, { roughness: 0.9 })), 0, 0.68, 0.09);
+      b.rotation.x = Math.PI;
+      g.add(b);
+      g.add(at(mesh(new THREE.SphereGeometry(0.065, 10, 8), mat("#e8a07a", { roughness: 0.6 })), 0, 0.85, 0.21));
+    }
+    const armL = limb(0.26, 0.06, tunicM), armR = limb(0.26, 0.06, tunicM);
+    armL.position.set(-0.26, 0.66, 0);
+    armL.rotation.z = -0.25;
+    armR.position.set(0.26, 0.66, 0);
+    g.add(armL, armR);
+    g.userData = { torso, armL, armR, skinM, tunicM };
+    return g;
+  }
+  const inHand = (arm, obj, y = -0.38) => { obj.position.y = y; arm.add(obj); return obj; };
+  function eyes(g, color = "#231a2e", glow = false) {
+    for (const s of [-1, 1]) g.add(at(mesh(new THREE.SphereGeometry(0.035, 8, 6), glow ? mat(color, { emissive: color, emissiveIntensity: 1.4 }) : mat(color)), s * 0.075, 0.92, 0.19));
+  }
+  function goggles(g, y = 1.0, z = 0.18) {
+    for (const s of [-1, 1]) {
+      g.add(at(mesh(new THREE.TorusGeometry(0.06, 0.02, 6, 12), gold()), s * 0.085, y, z));
+      g.add(at(mesh(new THREE.SphereGeometry(0.05, 10, 8), mat("#8fe3ff", { emissive: "#2aa7d6", emissiveIntensity: 0.6, roughness: 0.1 })), s * 0.085, y, z));
+    }
+  }
+  const BUILD = {
+    gnome() {
+      const g = body({ skin: "#f2c6a0", tunic: "#3f7fc4" });
+      const hat = at(mesh(new THREE.ConeGeometry(0.23, 0.62, 12), mat("#e05a4f", { roughness: 0.7 })), 0, 1.32, 0);
+      hat.rotation.z = 0.12;
+      const brim = at(mesh(new THREE.TorusGeometry(0.2, 0.04, 6, 16), mat("#7a4a28")), 0, 1.03, 0);
+      brim.rotation.x = Math.PI / 2;
+      g.add(hat, brim);
+      goggles(g);
+      inHand(g.userData.armR, pickaxe()).rotation.x = Math.PI / 2;
+      return g;
+    },
+    goblin() {
+      const g = body({ skin: "#7cc47a", tunic: "#4a3a5c", legs: "#2f2540", beard: false });
+      const hood = at(mesh(new THREE.SphereGeometry(0.25, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), mat("#3a2d4a")), 0, 0.9, 0);
+      hood.rotation.x = -0.25;
+      g.add(hood);
+      for (const s of [-1, 1]) { const ear = at(mesh(new THREE.ConeGeometry(0.07, 0.32, 6), g.userData.skinM), s * 0.27, 0.9, 0); ear.rotation.z = s * Math.PI * 0.42; g.add(ear); }
+      eyes(g, "#ffd86b", true);
+      inHand(g.userData.armR, pickaxe()).rotation.x = Math.PI / 2;
+      return g;
+    },
+    foreman() {
+      const g = body({ skin: "#f2c6a0", tunic: "#f08a24" });
+      const stripe = at(mesh(new THREE.TorusGeometry(0.245, 0.025, 6, 20), mat("#fff3b0", { emissive: "#fff3b0", emissiveIntensity: 0.5 })), 0, 0.55, 0);
+      stripe.rotation.x = Math.PI / 2;
+      g.add(stripe);
+      g.add(at(mesh(new THREE.SphereGeometry(0.25, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat("#f2c14e", { roughness: 0.4 })), 0, 1.0, 0));
+      g.add(at(mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 16), mat("#e0a83a", { roughness: 0.4 })), 0, 1.0, 0.03));
+      const lamp = at(mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.06, 10), mat("#fff3b0", { emissive: "#ffe9a0", emissiveIntensity: 0.9 })), 0, 1.13, 0.22);
+      lamp.rotation.x = Math.PI / 2;
+      g.add(lamp);
+      eyes(g);
+      const plan = inHand(g.userData.armR, mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.5, 10), mat("#8fc6ff", { roughness: 0.6 })), -0.36);
+      plan.rotation.z = Math.PI / 2;
+      g.userData.armR.rotation.x = -2.6;
+      return g;
+    },
+    sentinel() {
+      const g = body({ skin: "#f2c6a0", tunic: "#6f7f92" });
+      g.add(at(mesh(new THREE.SphereGeometry(0.25, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), steel()), 0, 0.98, 0));
+      g.add(at(mesh(new THREE.BoxGeometry(0.06, 0.18, 0.36), mat("#e05a4f")), 0, 1.3, -0.03));
+      eyes(g);
+      const shield = new THREE.Group();
+      shield.add(mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.06, 20), mat("#6f7f92", { metalness: 0.7, roughness: 0.35 })));
+      const arrow = at(mesh(new THREE.TorusGeometry(0.17, 0.035, 6, 16, Math.PI * 1.4), gold()), 0, 0.04, 0);
+      arrow.rotation.x = Math.PI / 2;
+      shield.add(arrow);
+      shield.rotation.x = Math.PI / 2;
+      shield.position.set(-0.06, -0.2, 0.2);
+      g.userData.armL.add(shield);
+      g.userData.armL.rotation.set(-0.9, 0, -0.1);
+      const spear = inHand(g.userData.armR, new THREE.Group(), -0.36);
+      spear.add(at(mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.3, 6), mat("#8a5a35")), 0, 0.3, 0));
+      spear.add(at(mesh(new THREE.ConeGeometry(0.06, 0.22, 6), steel()), 0, 1.05, 0));
+      g.userData.armR.rotation.x = -0.4;
+      return g;
+    },
+    ratTamer() {
+      const g = body({ skin: "#7cc47a", tunic: "#5a4a3a", legs: "#2f2540", beard: false });
+      for (const s of [-1, 1]) { const ear = at(mesh(new THREE.ConeGeometry(0.06, 0.28, 6), g.userData.skinM), s * 0.26, 0.92, 0); ear.rotation.z = s * Math.PI * 0.42; g.add(ear); }
+      g.add(at(mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 16), mat("#231a2e")), 0, 1.06, 0));
+      const top = at(mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.36, 12), mat("#231a2e")), 0, 1.25, 0);
+      top.rotation.z = -0.15;
+      g.add(top, at(mesh(new THREE.CylinderGeometry(0.195, 0.195, 0.06, 12), mat("#e05a4f")), -0.02, 1.12, 0));
+      eyes(g, "#ffd86b", true);
+      const pipe = at(mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.36, 8), mat("#c98a4f")), 0.1, 0.8, 0.3);
+      pipe.rotation.x = Math.PI / 2.4;
+      g.add(pipe);
+      const rat = new THREE.Group();
+      const rb = mesh(new THREE.CapsuleGeometry(0.07, 0.12, 4, 8), mat("#9a8f84"));
+      rb.rotation.z = Math.PI / 2;
+      const rh = at(mesh(new THREE.ConeGeometry(0.06, 0.12, 8), mat("#9a8f84")), 0.15, 0.02, 0);
+      rh.rotation.z = -Math.PI / 2;
+      rat.add(rb, rh);
+      rat.position.set(-0.22, 0.78, 0);
+      g.add(rat);
+      g.userData.armR.rotation.set(-1.4, 0, 0.3);
+      return g;
+    },
+    pilferer() {
+      const g = body({ skin: "#f2c6a0", tunic: "#3a2d4a", legs: "#231a2e" });
+      g.add(at(mesh(new THREE.SphereGeometry(0.235, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2.2), mat("#e05a4f")), 0, 0.92, 0));
+      const mask = at(mesh(new THREE.TorusGeometry(0.205, 0.04, 6, 20), mat("#231a2e")), 0, 0.93, 0);
+      mask.rotation.x = Math.PI / 2;
+      g.add(mask);
+      eyes(g, "#ffffff");
+      const sack = at(mesh(new THREE.SphereGeometry(0.24, 12, 10), mat("#a8794a")), 0, 0.62, -0.3);
+      sack.scale.set(1, 1.1, 0.9);
+      g.add(sack, at(mesh(new THREE.OctahedronGeometry(0.08, 0), crystalMat), 0.05, 0.86, -0.3));
+      g.userData.armR.rotation.x = -0.6;
+      return g;
+    },
+  };
+
+  // ── Buildings and props ──
+  function prospector() {
+    const g = new THREE.Group();
+    const rock = at(mesh(roughen(new THREE.DodecahedronGeometry(0.3, 0), 0.05), mat("#8a85a0"), { receive: true }), 0, 0.16, 0);
+    rock.scale.set(1.2, 0.7, 1);
+    const tool = at(pickaxe(), -0.1, 0.18, 0);
+    tool.rotation.z = 0.6;
+    tool.scale.setScalar(0.8);
+    g.add(rock, at(mesh(new THREE.OctahedronGeometry(0.1, 0), crystalMat), 0.12, 0.3, 0.12), tool);
+    return g;
+  }
+  function mineShaft() {
+    const g = new THREE.Group();
+    const wood = mat("#8a5a35");
+    for (const [x, z, rz, rx] of [[-0.35, -0.25, -0.18, 0.12], [0.35, -0.25, 0.18, 0.12], [-0.35, 0.25, -0.18, -0.12], [0.35, 0.25, 0.18, -0.12]]) {
+      const leg = at(mesh(new THREE.BoxGeometry(0.09, 1.2, 0.09), wood), x, 0.6, z);
+      leg.rotation.set(rx, 0, rz);
+      g.add(leg);
+    }
+    g.add(at(mesh(new THREE.BoxGeometry(0.6, 0.09, 0.09), wood), 0, 1.18, 0));
+    g.add(at(mesh(new THREE.TorusGeometry(0.2, 0.045, 8, 18), mat("#3a3346", { metalness: 0.6, roughness: 0.4 })), 0, 1.3, 0));
+    g.add(at(mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.04, 16), mat("#0d0814"), { cast: false }), 0, 0.02, 0));
+    g.add(at(mesh(new THREE.BoxGeometry(0.34, 0.2, 0.24), mat("#6d5a85", { metalness: 0.3 })), 0.55, 0.13, 0.25));
+    g.add(at(mesh(new THREE.OctahedronGeometry(0.1, 0), crystalMat), 0.55, 0.28, 0.25));
+    return g;
+  }
+  function strongbox() {
+    const g = new THREE.Group();
+    g.add(at(mesh(new THREE.BoxGeometry(0.56, 0.32, 0.38), mat("#a86b3c"), { receive: true }), 0, 0.16, 0));
+    const lid = at(mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.56, 12, 1, false, 0, Math.PI), mat("#c98a4f")), 0, 0.32, 0);
+    lid.rotation.z = Math.PI / 2;
+    g.add(lid);
+    for (const x of [-0.17, 0.17]) g.add(at(mesh(new THREE.BoxGeometry(0.06, 0.34, 0.4), mat("#6f7f92", { metalness: 0.8, roughness: 0.35 })), x, 0.17, 0));
+    g.add(at(mesh(new THREE.BoxGeometry(0.1, 0.12, 0.04), gold()), 0, 0.2, 0.2));
+    return g;
+  }
+  function torch() {
+    const g = new THREE.Group();
+    g.add(at(mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.8, 6), mat("#5c4129")), 0, 0.4, 0));
+    g.add(at(mesh(new THREE.CylinderGeometry(0.09, 0.06, 0.1, 8), mat("#3a3346", { metalness: 0.6 })), 0, 0.82, 0));
+    const flame = at(mesh(new THREE.ConeGeometry(0.08, 0.26, 8), new THREE.MeshBasicMaterial({ color: "#ffb347" }), { cast: false }), 0, 0.98, 0);
+    const light = at(new THREE.PointLight("#ffa040", 3.2, 5, 1.8), 0, 1.05, 0);
+    g.add(flame, light);
+    g.userData = { flame, light, seed: rand() * 10 };
+    return g;
+  }
+  function crown() {
+    const g = new THREE.Group();
+    const m = mat("#ffc94a", { metalness: 0.95, roughness: 0.22, emissive: "#8a5a00", emissiveIntensity: 0.6, side: THREE.DoubleSide });
+    g.add(mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.12, 14, 1, true), m));
+    for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; g.add(at(mesh(new THREE.ConeGeometry(0.06, 0.18, 6), m), Math.cos(a) * 0.19, 0.14, Math.sin(a) * 0.19)); }
+    g.add(at(mesh(new THREE.OctahedronGeometry(0.06, 0), mat("#e05a4f", { emissive: "#c02a1a", emissiveIntensity: 1 })), 0, 0.02, 0.2));
+    return g;
+  }
+  /** The stone base a hero stands on, with the ring of its power. */
+  function pedestal() {
+    const g = new THREE.Group();
+    g.add(at(mesh(roughen(new THREE.CylinderGeometry(0.46, 0.52, 0.14, 14), 0.02), mat("#3a2d57"), { receive: true }), 0, 0.07, 0));
+    const track = at(mesh(new THREE.RingGeometry(0.5, 0.62, 48), new THREE.MeshBasicMaterial({ color: "#2a1f3d", side: THREE.DoubleSide }), { cast: false }), 0, 0.15, 0);
+    track.rotation.x = -Math.PI / 2;
+    const ringMat = new THREE.MeshBasicMaterial({ color: "#5be0a0", side: THREE.DoubleSide });
+    const ring = at(mesh(new THREE.RingGeometry(0.5, 0.62, 48), ringMat, { cast: false }), 0, 0.155, 0);
+    ring.rotation.x = -Math.PI / 2;
+    g.add(track, ring);
+    g.userData = { ring, ringMat, steps: -1 };
+    return g;
+  }
+  function rat() {
+    const g = new THREE.Group();
+    const grey = mat("#8a8698", { roughness: 0.7 });
+    const b = at(mesh(new THREE.CapsuleGeometry(0.11, 0.18, 4, 8), grey), 0, 0.12, 0);
+    b.rotation.x = Math.PI / 2;
+    const h = at(mesh(new THREE.ConeGeometry(0.09, 0.18, 8), grey), 0, 0.13, 0.25);
+    h.rotation.x = Math.PI / 2;
+    const t = at(mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.34, 5), mat("#e8a0b0")), 0, 0.16, -0.28);
+    t.rotation.x = Math.PI / 2.4;
+    g.add(b, h, t);
+    return g;
+  }
+  function raidSack() {
+    const g = new THREE.Group();
+    const s = at(mesh(new THREE.SphereGeometry(0.18, 10, 8), mat("#a8794a")), 0, 0.2, 0);
+    s.scale.set(1, 1.15, 1);
+    const tie = at(mesh(new THREE.TorusGeometry(0.07, 0.025, 6, 10), mat("#5c4129")), 0, 0.38, 0);
+    tie.rotation.x = Math.PI / 2;
+    g.add(s, tie);
+    return g;
+  }
+  return { rand, mat, mesh, at, crystalMat, island, crystalCluster, hoard, character: (k) => BUILD[k](), prospector, mineShaft, strongbox, torch, crown, pedestal, rat, raidSack };
+}
+
+// ═══ One arena per phone ═══
+function createArena(root, L) {
+  const stage = root.querySelector(".stage");
+  const overlay = root.querySelector(".overlay");
+  const set = (k, fn) => root.querySelectorAll(`[data-k="${k}"]`).forEach(fn);
+  const W = stage.clientWidth, H = stage.clientHeight;
+  const K = kit(L.seed);
+  const { mesh } = K;
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(W, H);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  stage.prepend(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color("#1a1029");
+  scene.fog = new THREE.Fog("#1a1029", L.fog[0], L.fog[1]);
+  const camera = new THREE.PerspectiveCamera(L.fov, W / H, 0.1, 100);
+  const camBase = new THREE.Vector3(...L.camera);
+  const lookAt = new THREE.Vector3(...L.lookAt);
+  scene.add(new THREE.HemisphereLight("#9a86e0", "#140b22", 0.75));
+  const sun = new THREE.DirectionalLight("#ffe2b8", 1.9);
+  sun.position.set(-6, 12, 7);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 45 });
+  sun.shadow.bias = -0.0008;
+  scene.add(sun);
+  const rim = new THREE.DirectionalLight("#8f5bd6", 0.9);
+  rim.position.set(6, 4, -10);
+  scene.add(rim);
+
+  const myIsland = K.island(L.my.r, "#54467c", "#ffd86b");
+  myIsland.position.set(...L.my.at);
+  const theirIsland = K.island(L.their.r, "#5e3a58", "#ff7a6b");
+  theirIsland.position.set(...L.their.at);
+  scene.add(myIsland, theirIsland);
+  const place = (isl, obj, [x, z, ry = 0], s = 1) => { obj.position.set(x, 0.3, z); obj.rotation.y = ry; obj.scale.multiplyScalar(s); isl.add(obj); return obj; };
+  const build = (isl, spec, side) => {
+    const out = { torches: [], heroes: [] };
+    out.crystal = place(isl, K.crystalCluster(spec.crystal[3]), spec.crystal);
+    if (spec.crystalLift) out.crystal.position.y += spec.crystalLift;
+    out.hoard = place(isl, K.hoard(...spec.hoard[3]), spec.hoard);
+    for (const p of spec.prospectors) place(isl, K.prospector(), p);
+    if (spec.shaft) place(isl, K.mineShaft(), spec.shaft);
+    if (spec.box) place(isl, K.strongbox(), spec.box);
+    for (const p of spec.torches ?? []) out.torches.push(place(isl, K.torch(), p));
+    out.miner = place(isl, K.character(side === "me" ? "gnome" : "goblin"), spec.miner, spec.miner[3]);
+    for (const h of spec.heroes) {
+      const base = place(isl, K.pedestal(), h.at, h.scale);
+      const who = K.character(h.kind);
+      who.position.y = 0.15;
+      base.add(who);
+      out.heroes.push({ ...h, base, who, info: HEROES[h.kind], until: 0, readyAt: 0, jump: 0 });
+    }
+    return out;
+  };
+  const me = build(myIsland, L.my, "me");
+  const bob = build(theirIsland, L.their, "them");
+  const theCrown = K.crown();
+  scene.add(theCrown);
+
+  const from = new THREE.Vector3(...L.bridge[0]), to = new THREE.Vector3(...L.bridge[1]);
+  const curve = new THREE.CatmullRomCurve3([from, new THREE.Vector3().lerpVectors(from, to, 0.5).add(new THREE.Vector3(0, -0.55, 0)), to]);
+  {
+    const plankMat = K.mat("#a86b3c");
+    const n = Math.round(from.distanceTo(to) / 0.3);
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, p = curve.getPointAt(t);
+      const plank = mesh(new THREE.BoxGeometry(0.62, 0.05, 0.17), plankMat, { receive: true });
+      plank.position.copy(p);
+      plank.lookAt(p.clone().add(curve.getTangentAt(t)));
+      scene.add(plank);
+    }
+    const side = new THREE.Vector3().subVectors(to, from).cross(new THREE.Vector3(0, 1, 0)).normalize().multiplyScalar(0.33);
+    for (const s of [1, -1]) {
+      const pts = curve.getPoints(30).map((p) => p.clone().addScaledVector(side, s).add(new THREE.Vector3(0, 0.28, 0)));
+      scene.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.02, 5), K.mat("#d9b38a"), { cast: false }));
+    }
+  }
+  const tagFor = (cls) => { const t = document.createElement("span"); t.className = `tag ${cls}`; overlay.appendChild(t); return t; };
+  const attacks = [
+    { obj: K.raidSack(), mine: true, period: 14, offset: 0, label: "Raid", tag: tagFor("out") },
+    { obj: K.rat(), mine: false, period: 11, offset: 6, label: "Rats", tag: tagFor("in") },
+    { obj: K.rat(), mine: false, period: 11, offset: 6.35 },
+  ];
+  for (const a of attacks) scene.add(a.obj);
+  const extra = [];
+
+  const dust = new THREE.Points(
+    new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(Array.from({ length: 220 * 3 }, (_, i) => (i % 3 === 0 ? (K.rand() - 0.5) * 20 : i % 3 === 1 ? K.rand() * 10 - 2 : K.rand() * -20 + 6)), 3)),
+    new THREE.PointsMaterial({ color: "#c9a6ff", size: 0.06, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }),
+  );
+  scene.add(dust);
+  for (let i = 0; i < 14; i++) {
+    const h = 2 + K.rand() * 4;
+    const s = mesh(new THREE.ConeGeometry(0.4 + K.rand() * 0.6, h, 6), K.mat("#120b1e"), { cast: false });
+    s.rotation.x = Math.PI;
+    s.position.set((K.rand() - 0.5) * 28, 10 - h / 2 + K.rand(), -16 - K.rand() * 6);
+    scene.add(s);
+  }
+
+  // Power effects: a shield over the island, sparkles over the mine.
+  const shield = mesh(new THREE.SphereGeometry(L.my.r * 1.02, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: "#8fd3ff", emissive: "#4aa3df", emissiveIntensity: 0.7, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }), { cast: false });
+  shield.position.y = 0.3;
+  shield.visible = false;
+  myIsland.add(shield);
+  const sparkles = new THREE.Points(
+    new THREE.BufferGeometry().setAttribute("position", new THREE.Float32BufferAttribute(Array.from({ length: 90 * 3 }, (_, i) => (i % 3 === 1 ? K.rand() * 2.5 + 0.3 : (K.rand() - 0.5) * L.my.r * 1.8)), 3)),
+    new THREE.PointsMaterial({ color: "#ffd86b", size: 0.12, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }),
+  );
+  sparkles.visible = false;
+  myIsland.add(sparkles);
+
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(W, H), 0.8, 0.5, 0.78));
+  composer.addPass(new OutputPass());
+
+  const st = { me: 1180, them: 1238, base: 4.5, rThem: 5.2, left: 252, t: 0 };
+  me.heroes.forEach((h, i) => (h.readyAt = i === 1 ? 54 : 0));
+  bob.heroes.forEach((h, i) => (h.readyAt = i === 1 ? 40 : 0));
+  const heroTags = me.heroes.map(() => tagFor("hero"));
+
+  const raycaster = new THREE.Raycaster();
+  const bursts = [];
+  const burstGeo = new THREE.OctahedronGeometry(0.08, 0);
+  const floatAt = (x, y, text, cls = "") => {
+    const f = document.createElement("span");
+    f.className = `float ${cls}`;
+    f.textContent = text;
+    f.style.left = `${x - 20}px`;
+    f.style.top = `${y - 36}px`;
+    overlay.appendChild(f);
+    setTimeout(() => f.remove(), 900);
+  };
+  renderer.domElement.addEventListener("pointerdown", (ev) => {
+    const r = renderer.domElement.getBoundingClientRect();
+    const px = ev.clientX - r.left, py = ev.clientY - r.top;
+    raycaster.setFromCamera(new THREE.Vector2((px / r.width) * 2 - 1, -(py / r.height) * 2 + 1), camera);
+    for (const h of me.heroes) {
+      if (raycaster.intersectObject(h.base, true).length === 0) continue;
+      root.querySelector('[data-k="hint"]').style.opacity = "0";
+      if (st.t < h.readyAt) { floatAt(px, py, `${Math.ceil(h.readyAt - st.t)} s`, "power"); return; }
+      h.until = st.t + h.info.duration;
+      h.readyAt = st.t + h.info.cooldown;
+      h.jump = 1;
+      floatAt(px, py, `${h.info.active}!`, "power");
+      if (h.kind === "ratTamer") extra.push({ obj: K.rat(), start: st.t });
+      return;
+    }
+    if (raycaster.intersectObject(me.crystal, true).length === 0) return;
+    st.me += 3;
+    me.crystal.userData.hit = 1;
+    const origin = new THREE.Vector3();
+    me.crystal.getWorldPosition(origin);
+    origin.y += 1.4;
+    for (let i = 0; i < 9; i++) {
+      const g = mesh(burstGeo, K.crystalMat, { cast: false });
+      g.position.copy(origin);
+      const a = K.rand() * Math.PI * 2;
+      g.userData = { v: new THREE.Vector3(Math.cos(a) * (1 + K.rand() * 1.5), 3 + K.rand() * 2.5, Math.sin(a) * (1 + K.rand() * 1.5)), life: 0.9 };
+      scene.add(g);
+      bursts.push(g);
+    }
+    floatAt(px, py, "+3");
+  });
+
+  const v = new THREE.Vector3();
+  const project = (obj, dy, el) => {
+    obj.getWorldPosition(v);
+    v.y += dy;
+    v.project(camera);
+    el.style.left = `${((v.x + 1) / 2) * W}px`;
+    el.style.top = `${((1 - v.y) / 2) * H}px`;
+  };
+  const updateRing = (h, t) => {
+    const state = h.until > t ? "on" : t >= h.readyAt ? "ready" : "wait";
+    const share = state === "wait" ? 1 - (h.readyAt - t) / h.info.cooldown : state === "on" ? (h.until - t) / Math.max(1, h.info.duration) : 1;
+    const steps = Math.max(1, Math.round(share * 48));
+    const u = h.base.userData;
+    if (u.steps !== steps || u.state !== state) {
+      u.ring.geometry.dispose();
+      u.ring.geometry = new THREE.RingGeometry(0.5, 0.62, 48, 1, Math.PI / 2, (steps / 48) * Math.PI * 2);
+      u.ringMat.color.set(state === "on" ? "#ffd86b" : state === "ready" ? "#5be0a0" : "#8a78a8");
+      u.steps = steps;
+      u.state = state;
+    }
+    return state;
+  };
+
+  let visible = true;
+  new IntersectionObserver(([e]) => (visible = e.isIntersecting)).observe(stage);
+  const clock = new THREE.Clock();
+  function frame() {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.05, clock.getDelta());
+    const time = clock.elapsedTime;
+    const overtime = me.heroes.some((h) => h.kind === "foreman" && h.until > st.t);
+    const shielded = me.heroes.some((h) => h.kind === "sentinel" && h.until > st.t);
+    const rMe = st.base * (overtime ? 2 : 1);
+    st.me += rMe * dt;
+    st.them += st.rThem * dt;
+    st.left = st.left <= 0 ? 252 : st.left - dt;
+    st.t += dt;
+    if (!visible) return;
+
+    const top = Math.max(st.me, st.them);
+    const share = (x) => 1 - Math.min(0.55, (6 * (top - x)) / top);
+    me.hoard.userData.fill(share(st.me));
+    bob.hoard.userData.fill(share(st.them));
+    const lead = st.me >= st.them;
+    (lead ? me.miner : bob.miner).getWorldPosition(v);
+    const ms = lead ? L.my.miner[3] : L.their.miner[3];
+    theCrown.position.set(v.x, v.y + ms * 1.55 + Math.sin(time * 2.2) * 0.06, v.z);
+    theCrown.rotation.y = time * 1.4;
+    theCrown.scale.setScalar(ms * 0.85);
+    const diff = Math.abs(st.me - st.them);
+    set("banner", (e) => { e.textContent = lead ? `You lead +${gems(diff)}` : `Bob leads +${gems(diff)}`; e.className = `banner ${lead ? "up" : "down"}`; });
+    set("me", (e) => (e.textContent = gems(st.me)));
+    set("them", (e) => (e.textContent = gems(st.them)));
+    set("rateMe", (e) => (e.textContent = `+${rMe.toFixed(2)} / s${overtime ? " · Overtime" : ""}`));
+    set("rateThem", (e) => (e.textContent = `+${st.rThem.toFixed(2)} / s`));
+    set("timer", (e) => (e.textContent = clockText(st.left)));
+
+    me.heroes.forEach((h, i) => {
+      const state = updateRing(h, st.t);
+      const tag = heroTags[i];
+      tag.className = `tag hero ${state}`;
+      tag.innerHTML = `<b>${h.info.active}</b>${state === "on" ? `${Math.ceil(h.until - st.t)} s` : state === "ready" ? "Ready" : `${Math.ceil(h.readyAt - st.t)} s`}`;
+      project(h.base, 1.75 * h.scale, tag);
+      h.jump = Math.max(0, h.jump - dt * 2.5);
+      h.who.position.y = 0.15 + Math.sin((1 - h.jump) * Math.PI) * h.jump * 0.6;
+      h.who.rotation.y = h.jump > 0 ? (1 - h.jump) * Math.PI * 2 : reduced ? 0 : Math.sin(time * 0.8 + i) * 0.15;
+      if (!reduced) h.who.userData.torso.position.y = 0.47 + Math.sin(time * 2.4 + i) * 0.012;
+      h.base.userData.ring.scale.setScalar(state === "ready" && !reduced ? 1 + Math.sin(time * 4 + i) * 0.04 : 1);
+    });
+    bob.heroes.forEach((h) => updateRing(h, st.t));
+    shield.visible = shielded;
+    if (shielded) shield.material.opacity = 0.13 + Math.sin(time * 3) * 0.04;
+    sparkles.visible = overtime;
+    myIsland.userData.ringMat.emissiveIntensity = overtime ? 1.4 + Math.sin(time * 6) * 0.4 : 0.22;
+    if (overtime) {
+      const p = sparkles.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) { let y = p.getY(i) + dt * 1.2; if (y > 3) y = 0.3; p.setY(i, y); }
+      p.needsUpdate = true;
+    }
+
+    if (!reduced) {
+      for (const m of [me.miner, bob.miner]) {
+        const swing = (time * 1.1 + (m === bob.miner ? 1.3 : 0)) % 1.6;
+        m.userData.armR.rotation.x = swing < 0.35 ? -2.6 + (swing / 0.35) * 2.2 : -0.4 - ((swing - 0.35) / 1.25) * 2.2;
+        m.userData.torso.position.y = 0.47 + Math.sin(time * 2.4) * 0.012;
+      }
+      for (const tc of [...me.torches, ...bob.torches]) {
+        const k = 0.85 + Math.sin(time * 17 + tc.userData.seed) * 0.08 + Math.sin(time * 7.3 + tc.userData.seed * 2) * 0.07;
+        tc.userData.light.intensity = 3.2 * k;
+        tc.userData.flame.scale.set(1, k * 1.1, 1);
+      }
+      K.crystalMat.emissiveIntensity = 1.25 + Math.sin(time * 2) * 0.2;
+      const pos = dust.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) { let y = pos.getY(i) + dt * 0.15; if (y > 8) y = -2; pos.setY(i, y); }
+      pos.needsUpdate = true;
+      camera.position.set(camBase.x + Math.sin(time * 0.25) * 0.3, camBase.y + Math.sin(time * 0.31) * 0.1, camBase.z);
+    } else camera.position.copy(camBase);
+    camera.lookAt(lookAt);
+
+    const hit = me.crystal.userData.hit || 0;
+    const s0 = me.crystal.userData.scale;
+    me.crystal.scale.set(s0 * (1 + hit * 0.06), s0 * (1 - hit * 0.1), s0 * (1 + hit * 0.06));
+    me.crystal.userData.hit = Math.max(0, hit - dt * 8);
+    for (let i = bursts.length - 1; i >= 0; i--) {
+      const g = bursts[i];
+      g.userData.v.y -= 9.8 * dt;
+      g.position.addScaledVector(g.userData.v, dt);
+      g.rotation.x += dt * 8;
+      g.userData.life -= dt;
+      if (g.userData.life <= 0) { scene.remove(g); bursts.splice(i, 1); }
+    }
+    const walk = (obj, t, forward) => {
+      const p = curve.getPointAt(t), tan = curve.getTangentAt(t);
+      obj.position.copy(p).add(new THREE.Vector3(0, 0.04 + Math.abs(Math.sin(time * 12)) * 0.03, 0));
+      obj.lookAt(p.clone().add(forward ? tan : tan.negate()));
+    };
+    for (const a of attacks) {
+      const p = ((st.t + a.offset) % a.period) / a.period;
+      walk(a.obj, a.mine ? p : 1 - p, a.mine);
+      if (a.tag) { project(a.obj, 0.75, a.tag); a.tag.textContent = `${a.label} ${Math.ceil(a.period * (1 - p))} s`; }
+    }
+    for (let i = extra.length - 1; i >= 0; i--) {
+      const e = extra[i], p = (st.t - e.start) / 6;
+      if (!e.obj.parent) scene.add(e.obj);
+      if (p >= 1) { scene.remove(e.obj); extra.splice(i, 1); continue; }
+      walk(e.obj, p, true);
+    }
+    composer.render();
+  }
+  frame();
+}
+
+// ═══ The three stagings ═══
+const H3 = (kind, x, z, s = 1, ry = 0) => ({ kind, at: [x, z, ry], scale: s });
+const layouts = [
+  {
+    title: "1 · Your heroes up front",
+    text: "Your island close up, your three heroes standing in an arc in front of the crystal, ready to be tapped. Bob's island floats far away with his own heroes, the bridge and the attacks between.",
+    plus: ["Your heroes are big, close to your thumb, and you see at once which one is ready.", "Keeps the rival and the attacks in sight."],
+    minus: ["Bob's heroes are small: you read them from their rings."],
+    seed: 7, fov: 34, camera: [0.4, 12.8, 17.4], lookAt: [0.9, 0.2, -3.4], fog: [17, 38],
+    my: { at: [0, 0, 1.4], r: 3.4, crystal: [0.35, -1.0, 0, 1.1], hoard: [-1.9, -1.0, 0, [1.0, 1.1, 240]], prospectors: [[-2.6, 0.5, 0.4], [-1.0, -2.3, -0.3]], shaft: [2.0, -1.6, -0.4], box: [2.7, 0.2, -0.5], torches: [[-2.8, -1.7], [2.9, 1.6]], miner: [1.2, -0.3, -0.35, 1.45],
+      heroes: [H3("foreman", -1.55, 1.55, 1.45, 0.25), H3("sentinel", 0.05, 2.25, 1.45), H3("ratTamer", 1.6, 1.5, 1.45, -0.25)] },
+    their: { at: [3.6, 0.9, -8.6], r: 2.6, crystal: [0.7, -0.6, 0, 0.8], hoard: [-0.9, -0.8, 0, [0.8, 0.9, 180]], prospectors: [[-1.6, 0.4, 0.5]], shaft: [1.6, 0.4, 0.3], torches: [[1.9, -1.3]], miner: [0.1, -0.2, -0.4, 1.3],
+      heroes: [H3("pilferer", -0.8, 1.4, 1.15, 0.2), H3("ratTamer", 0.7, 1.5, 1.15, -0.2)] },
+    bridge: [[1.0, 0.32, -1.8], [2.9, 1.22, -6.3]],
+  },
+  {
+    title: "2 · The arena",
+    text: "Two islands of the same size, face to face across the bridge, each with its heroes lined up in front like a team before a fight. The fairest view of the duel.",
+    plus: ["Both teams side by side: you compare heroes, hoards and buildings at a glance.", "Looks like a real versus screen."],
+    minus: ["Everything is smaller than in the other two, your crystal included."],
+    seed: 11, fov: 36, camera: [0, 15.5, 16.5], lookAt: [0.3, 0, -0.3], fog: [18, 40],
+    my: { at: [-0.9, 0, 3.0], r: 2.4, crystal: [0.3, -0.9, 0, 0.95], hoard: [-1.4, -0.7, 0, [0.85, 0.95, 200]], prospectors: [[-1.9, 0.6, 0.4]], shaft: [1.5, -1.0, -0.4], torches: [[2.2, 0.2]], miner: [1.1, 0.0, -0.3, 1.2],
+      heroes: [H3("foreman", -1.15, 1.45, 1.15, 0.2), H3("sentinel", 0.1, 1.85, 1.15), H3("ratTamer", 1.3, 1.35, 1.15, -0.2)] },
+    their: { at: [1.6, 0.35, -3.4], r: 2.4, crystal: [0.4, -0.9, 0, 0.95], hoard: [-1.3, -0.8, 0, [0.85, 0.95, 200]], prospectors: [[-1.9, 0.4, 0.5]], shaft: [1.6, -0.7, 0.3], torches: [[-2.2, -0.6]], miner: [1.1, 0.1, -0.4, 1.2],
+      heroes: [H3("pilferer", -0.9, 1.5, 1.15, 0.2), H3("ratTamer", 0.5, 1.7, 1.15, -0.2)] },
+    bridge: [[-0.1, 0.32, 0.95], [0.8, 0.67, -1.35]],
+  },
+  {
+    title: "3 · The line-up",
+    text: "The camera comes down to the level of your heroes: three big characters in the foreground, the glowing crystal raised behind them, and Bob's island far off in the cave.",
+    plus: ["The heroes are the stars: the most “game” and the most character.", "The crystal, raised on its rock, stays big and easy to tap."],
+    minus: ["Your buildings and hoard sit further back; Bob's island is small."],
+    seed: 19, fov: 38, camera: [0, 8.8, 15.6], lookAt: [0.3, 0.1, -2.0], fog: [16, 38],
+    my: { at: [0, 0, 1.0], r: 3.9, crystal: [0.0, -1.4, 0, 1.45], crystalLift: 0.35, hoard: [-2.4, -1.4, 0, [1.0, 1.1, 240]], prospectors: [[-2.9, 0.2, 0.4]], shaft: [2.5, -1.7, -0.5], box: [2.9, 0.0, -0.4], torches: [[-3.0, -2.2], [3.2, 1.2]], miner: [1.4, -0.6, -0.4, 1.5],
+      heroes: [H3("foreman", -1.7, 2.2, 1.7, 0.3), H3("sentinel", 0.0, 2.7, 1.7), H3("ratTamer", 1.75, 2.2, 1.7, -0.3)] },
+    their: { at: [3.3, 1.2, -12.5], r: 2.6, crystal: [0.6, -0.6, 0, 0.8], hoard: [-0.9, -0.7, 0, [0.8, 0.9, 180]], prospectors: [[-1.6, 0.4, 0.5]], shaft: [1.6, 0.4, 0.3], torches: [[1.9, -1.3]], miner: [0.1, -0.1, -0.4, 1.3],
+      heroes: [H3("pilferer", -0.8, 1.4, 1.15, 0.2), H3("ratTamer", 0.7, 1.5, 1.15, -0.2)] },
+    bridge: [[0.6, 0.32, -2.6], [2.7, 1.52, -10.0]],
+  },
+];
+
+const tpl = document.getElementById("phone");
+const holder = document.getElementById("phones");
+for (const L of layouts) {
+  const section = document.createElement("section");
+  section.className = "option";
+  section.appendChild(tpl.content.cloneNode(true));
+  section.insertAdjacentHTML("beforeend", `<div class="about"><h2>${L.title}</h2><p>${L.text}</p><ul class="pc">${L.plus.map((p) => `<li class="plus">${p}</li>`).join("")}${L.minus.map((m) => `<li class="minus">${m}</li>`).join("")}</ul></div>`);
+  holder.appendChild(section);
+  try { createArena(section, L); } catch (e) { section.querySelector(".stage").insertAdjacentHTML("beforeend", `<p style="padding:40px;color:#c9b7e6">This phone cannot draw 3D: the flat 2D scene would show here.</p>`); console.error(e); }
+}
+</script>
+</body>
+</html>

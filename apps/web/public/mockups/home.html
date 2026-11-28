@@ -1,0 +1,675 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicker Wars · Four home pages</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #160f24;
+    --gold: #f2c14e;
+    --gold-hi: #ffd86b;
+    --gem: #8f5bd6;
+    --gem-hi: #c3a3f2;
+    --mint: #5be0a0;
+    --berry: #e05a4f;
+    --text: #f4ecff;
+    --muted: #c9b7e6;
+  }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+  .lil { font-family: "Lilita One", "Fredoka", sans-serif; font-weight: 400; letter-spacing: 0.01em; }
+
+  .page { max-width: 1800px; margin: 0 auto; padding: 28px 20px 64px; }
+  .page-head h1 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2rem; color: var(--gold-hi); }
+  .page-head p { margin: 0; max-width: 72ch; color: var(--muted); line-height: 1.45; }
+  .phones { display: grid; grid-template-columns: repeat(auto-fill, minmax(410px, 1fr)); gap: 44px 24px; margin-top: 28px; }
+  .option { display: grid; gap: 16px; align-content: start; justify-items: center; }
+  .about { width: 390px; }
+  .about h2 { margin: 0 0 4px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.4rem; color: var(--gold-hi); }
+  .about p { margin: 0 0 8px; font-size: 0.95rem; line-height: 1.42; color: #e4d8f5; }
+  .pc { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 0.9rem; line-height: 1.35; }
+  .pc li { padding-left: 18px; text-indent: -18px; }
+  .pc .plus::before { content: "+"; display: inline-block; width: 18px; text-indent: 0; color: var(--mint); font-weight: 900; }
+  .pc .minus::before { content: "−"; display: inline-block; width: 18px; text-indent: 0; color: #ff8a7d; font-weight: 900; }
+
+  /* The phone */
+  .phone { position: relative; width: 390px; height: 844px; border: 11px solid #0b0712; border-radius: 54px; overflow: clip; transform: translateZ(0);
+    box-shadow: 0 0 0 2px #4a3668, 0 0 0 5px #0b0712, 0 26px 70px rgba(0, 0, 0, 0.55); }
+  .phone::before { content: ""; position: absolute; top: 9px; left: 50%; z-index: 50; width: 108px; height: 30px; margin-left: -54px; border-radius: 999px; background: #0b0712; pointer-events: none; }
+  .screen { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }
+  .screen::-webkit-scrollbar { display: none; }
+  .topbar { position: relative; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 48px 14px 0; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 0.78rem; white-space: nowrap; }
+  .chip img { width: 16px; height: 16px; }
+  .seg { display: inline-grid; grid-auto-flow: column; }
+  .live-left { font-variant-numeric: tabular-nums; }
+
+  /* ═════════ A · The way down: the mine entrance at dusk ═════════ */
+  .a { background: #2f2040; }
+  .a .topbar { position: absolute; left: 0; right: 0; top: 0; }
+  .a .chip { background: rgba(22, 15, 36, 0.7); border: 2px solid rgba(255, 216, 107, 0.7); color: var(--text); }
+  .a-scene { display: block; width: 100%; height: auto; }
+  .a-body { position: relative; padding: 4px 16px 28px; display: grid; gap: 18px; }
+  .a h3 { margin: 0 0 8px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.25rem; color: var(--gold-hi); text-shadow: 0 2px 0 var(--ink); }
+  .a-races { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .a-race { position: relative; display: grid; place-items: center; aspect-ratio: 1; padding: 6px; border: 3px solid #4a3668; border-radius: 22px; background: rgba(255, 255, 255, 0.05); transition: transform 0.15s; }
+  .a-race img { width: 100%; height: 100%; }
+  .a-race.on { border-color: var(--gold-hi); background: radial-gradient(circle at 50% 70%, rgba(255, 216, 107, 0.45), rgba(255, 216, 107, 0.06) 70%); transform: translateY(-4px); box-shadow: 0 4px 0 var(--ink); }
+  .a-caption { margin-top: 8px; min-height: 2.6em; font-size: 0.86rem; line-height: 1.3; color: var(--muted); }
+  .a-caption b { color: var(--text); }
+  .a-planks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .a-plank { display: grid; gap: 0; padding: 8px 4px 7px; border: 3px solid var(--ink); border-radius: 12px; background: linear-gradient(#8a5a35, #6d4426); color: #f3e3c3; box-shadow: 0 3px 0 var(--ink); }
+  .a-plank b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.15rem; }
+  .a-plank small { font-weight: 600; font-size: 0.74rem; opacity: 0.85; }
+  .a-plank.on { background: linear-gradient(#ffd86b, #e3aa3a); color: var(--ink); }
+  .a-format { display: flex; gap: 8px; margin-top: 8px; }
+  .a-format button { flex: 1; padding: 7px; border: 2px solid rgba(255, 216, 107, 0.55); border-radius: 12px; background: transparent; font-weight: 700; }
+  .a-format button.on { background: rgba(255, 216, 107, 0.2); border-color: var(--gold-hi); }
+  .a-go { display: grid; gap: 8px; }
+  .a-play { padding: 14px; border: 4px solid var(--ink); border-radius: 18px; background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink); font-family: "Lilita One", sans-serif; font-size: 1.5rem; box-shadow: 0 5px 0 var(--ink); }
+  .a-play:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+  .a-create { padding: 10px; border: 2px solid var(--gold-hi); border-radius: 14px; background: transparent; font-weight: 700; }
+  .a-carts { display: grid; gap: 8px; }
+  .a-cart { display: grid; grid-template-columns: 58px 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; border: 2px solid #4a3668; border-radius: 16px; background: rgba(0, 0, 0, 0.22); }
+  .a-cart svg { width: 58px; height: 40px; }
+  .a-cart b { display: block; }
+  .a-cart small { color: var(--muted); font-weight: 600; font-size: 0.8rem; }
+  .a-hop { padding: 7px 12px; border: 3px solid var(--ink); border-radius: 12px; background: var(--mint); color: #0e2a1d; font-weight: 800; box-shadow: 0 3px 0 var(--ink); }
+  .a-mine { display: flex; gap: 8px; flex-wrap: wrap; }
+  .a-mine span { padding: 5px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); font-weight: 700; font-size: 0.85rem; }
+  .a-mine .won { color: var(--gold-hi); }
+  .a-mine .lost { color: #ff9c90; }
+  .a-mine .live { color: var(--mint); }
+
+  /* ═════════ B · The Gnome Tavern ═════════ */
+  .b { color: #2b1a0f;
+    background:
+      radial-gradient(circle at 8% 4%, rgba(255, 190, 90, 0.35), transparent 30%),
+      radial-gradient(circle at 92% 4%, rgba(255, 190, 90, 0.35), transparent 30%),
+      repeating-linear-gradient(90deg, #5a3a20 0 44px, #4a2e17 44px 47px, #63412a 47px 92px, #4a2e17 92px 95px); }
+  .b .chip { background: #f3e3c3; border: 2px solid #4a2e17; color: #2b1a0f; box-shadow: 0 2px 0 #2b1a0f; }
+  .b-sign { display: block; width: 100%; height: auto; margin-top: -6px; }
+  .b-body { padding: 0 14px 26px; display: grid; gap: 18px; }
+  .b h3 { margin: 0 0 8px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.25rem; color: #f3d27a; text-shadow: 0 2px 0 #2b1a0f; }
+  .b-board { padding: 14px 10px 12px; border: 6px solid #3e2814; border-radius: 10px; box-shadow: inset 0 0 0 3px #d4a64a, 0 4px 0 #2b1a0f;
+    background:
+      radial-gradient(circle at 20% 30%, rgba(0, 0, 0, 0.12) 0 1.5px, transparent 2px) 0 0 / 13px 11px,
+      radial-gradient(circle at 70% 60%, rgba(255, 255, 255, 0.1) 0 1.5px, transparent 2px) 0 0 / 17px 15px,
+      #b8875a; }
+  .b-posters { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 10px; }
+  .b-poster { position: relative; display: grid; justify-items: center; gap: 2px; padding: 14px 8px 10px; background: #f3e3c3; border: 2px solid #8a6a3a; border-radius: 4px; text-align: center; box-shadow: 0 3px 0 rgba(43, 26, 15, 0.45); }
+  .b-poster:nth-child(odd) { transform: rotate(-2deg); }
+  .b-poster:nth-child(even) { transform: rotate(1.6deg); }
+  .b-poster::before { content: ""; position: absolute; top: -6px; left: 50%; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ff8a7d, #b8432f 60%); border: 2px solid #2b1a0f; }
+  .b-poster b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.05rem; }
+  .b-poster small { font-weight: 600; font-size: 0.76rem; color: #6d4a2a; }
+  .b-wanted { position: relative; width: 52px; height: 52px; }
+  .b-wanted img { width: 100%; height: 100%; filter: brightness(0) opacity(0.65); }
+  .b-wanted span { position: absolute; inset: 0; display: grid; place-items: center; font-family: "Lilita One", sans-serif; font-size: 1.5rem; color: #f3e3c3; }
+  .b-seal { margin-top: 4px; width: 56px; height: 56px; border: 3px solid #2b1a0f; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #e46a54, #a83525 65%); color: #fff4e0; font-family: "Lilita One", sans-serif; font-size: 0.95rem; box-shadow: 0 3px 0 #2b1a0f; }
+  .b-poster.blank { background: rgba(243, 227, 195, 0.35); border: 3px dashed #4a2e17; box-shadow: none; }
+  .b-poster.blank .plus { font-family: "Lilita One", sans-serif; font-size: 2.2rem; line-height: 1; color: #4a2e17; }
+  .b-counter { padding: 16px 10px 12px; border-radius: 14px; background: linear-gradient(#3e2814, #2b1a0f); border-top: 6px solid #d4a64a; box-shadow: 0 4px 0 #1a0f08; }
+  .b-cards { display: flex; justify-content: center; }
+  .b-card { width: 76px; margin: 0 -4px; padding: 6px 4px 5px; border: 3px solid #2b1a0f; border-radius: 10px; background: #f3e3c3; color: #2b1a0f; box-shadow: 0 3px 0 #1a0f08; transition: transform 0.15s; }
+  .b-card img { width: 56px; height: 56px; display: block; margin: 0 auto; }
+  .b-card small { display: block; font-weight: 700; font-size: 0.74rem; }
+  .b-card:nth-child(1) { transform: rotate(-8deg) translateY(6px); }
+  .b-card:nth-child(2) { transform: rotate(-3deg); }
+  .b-card:nth-child(3) { transform: rotate(3deg); }
+  .b-card:nth-child(4) { transform: rotate(8deg) translateY(6px); }
+  .b-card.on { z-index: 1; background: #ffe9a8; box-shadow: 0 0 0 3px #f3d27a, 0 6px 0 #1a0f08; transform: translateY(-12px) rotate(0); }
+  .b-caption { margin: 14px 4px 0; color: #f3e3c3; font-size: 0.86rem; line-height: 1.3; text-align: center; }
+  .b-caption b { color: #f3d27a; }
+  .b-candles { display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; gap: 6px; padding: 8px 6px 0; }
+  .b-candle { display: grid; justify-items: center; align-content: end; gap: 6px; border: 0; background: none; padding: 0; color: #f3e3c3; }
+  .b-wax { position: relative; width: 26px; border: 3px solid #2b1a0f; border-radius: 6px 6px 3px 3px; background: linear-gradient(90deg, #fff4dc, #e9d3a6); }
+  .b-wax::before { content: ""; position: absolute; left: 50%; top: -9px; width: 3px; height: 8px; margin-left: -1.5px; background: #2b1a0f; }
+  .b-wax::after { content: ""; position: absolute; left: 50%; top: -32px; width: 16px; height: 24px; margin-left: -8px; border-radius: 50% 50% 45% 45%; background: radial-gradient(circle at 50% 70%, #fff3c4, #ffb347 55%, #ff7b2e); opacity: 0; transform-origin: 50% 100%; }
+  .b-candle.on .b-wax::after { opacity: 1; animation: flicker 0.45s ease-in-out infinite alternate; }
+  .b-candle.on { color: #ffd86b; }
+  .b-candle b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.1rem; }
+  .b-candle small { margin-top: -6px; font-weight: 600; font-size: 0.72rem; opacity: 0.8; }
+  .b-holder { width: 46px; height: 8px; border: 3px solid #2b1a0f; border-radius: 6px; background: #d4a64a; }
+  @keyframes flicker { to { transform: scaleY(1.15) translateY(-2px) rotate(3deg); opacity: 0.85; } }
+  .b-plaques { display: flex; gap: 10px; justify-content: center; margin-top: 12px; }
+  .b-plaques button { padding: 6px 14px; border: 3px solid #2b1a0f; border-radius: 10px; background: linear-gradient(#e8c25a, #b8862f); color: #2b1a0f; font-weight: 800; box-shadow: 0 3px 0 #1a0f08; opacity: 0.6; }
+  .b-plaques button.on { opacity: 1; box-shadow: 0 0 0 3px #f3d27a, 0 3px 0 #1a0f08; }
+  .b-go { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; }
+  .b-bell { padding: 14px 8px; border: 4px solid #2b1a0f; border-radius: 18px; background: linear-gradient(#ffe38f, #d4a64a); font-family: "Lilita One", sans-serif; font-size: 1.3rem; color: #2b1a0f; box-shadow: 0 5px 0 #1a0f08; }
+  .b-pin { padding: 10px 8px; border: 3px solid #f3e3c3; border-radius: 16px; background: rgba(43, 26, 15, 0.6); color: #f3e3c3; font-weight: 800; }
+  .b-tab { padding: 12px 14px 10px; background: #f3e3c3; border-radius: 4px; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.4);
+    -webkit-mask: radial-gradient(circle 6px at 50% 100%, transparent 98%, #000) 0 0 / 14px 100% repeat-x; mask: radial-gradient(circle 6px at 50% 100%, transparent 98%, #000) 0 0 / 14px 100% repeat-x; padding-bottom: 18px; }
+  .b-tab h4 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.1rem; }
+  .b-line { display: flex; gap: 6px; align-items: baseline; font-weight: 600; font-size: 0.9rem; }
+  .b-line::after { content: ""; order: 1; flex: 1; border-bottom: 2px dotted #8a6a3a; }
+  .b-line span:last-child { order: 2; font-weight: 800; }
+  .b-line .won { color: #2f7a4a; }
+  .b-line .lost { color: #a83525; }
+
+  /* ═════════ C · The heart of the cave ═════════ */
+  .c { background: radial-gradient(ellipse at 50% 46%, #5a3a85 0%, #2a1c40 46%, #160f24 100%); }
+  .screen.c { overflow: hidden; }
+  .c .chip { background: rgba(20, 12, 34, 0.75); border: 2px solid rgba(242, 193, 78, 0.8); color: var(--text); }
+  .c-roof { position: absolute; top: 0; left: 0; width: 100%; height: 90px; }
+  .c-floor { position: absolute; bottom: 0; left: 0; width: 100%; height: 170px; }
+  .c-body { position: relative; z-index: 2; display: grid; justify-items: center; padding: 6px 16px 0; text-align: center; }
+  .c-logo { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px; font-family: "Lilita One", sans-serif; font-size: 2rem; color: var(--gold-hi); text-shadow: 0 3px 0 var(--ink); }
+  .c-logo img { width: 38px; height: 38px; }
+  .c-who { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; gap: 6px; width: 100%; }
+  .c-arrow { width: 40px; height: 40px; border: 2px solid rgba(242, 193, 78, 0.8); border-radius: 50%; background: rgba(255, 255, 255, 0.08); font-family: "Lilita One", sans-serif; font-size: 1.3rem; color: var(--gold-hi); }
+  .c-mascot { display: grid; justify-items: center; }
+  .c-mascot img { width: 74px; height: 74px; padding: 4px; border: 3px solid var(--gold-hi); border-radius: 50%; background: #2a1c40; box-shadow: 0 3px 0 #000; }
+  .c-mascot b { margin-top: 4px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.15rem; }
+  .c-mascot small { max-width: 26ch; min-height: 2.5em; color: var(--muted); font-weight: 600; font-size: 0.78rem; line-height: 1.25; }
+  .c-crystal { position: relative; width: 214px; height: 214px; margin-top: 2px; border: 0; padding: 0; background: none; touch-action: manipulation; }
+  .c-crystal::before { content: ""; position: absolute; inset: 4%; border-radius: 50%; background: radial-gradient(circle, rgba(200, 150, 255, 0.7), transparent 68%); animation: breathe 1.8s ease-in-out infinite alternate; }
+  @keyframes breathe { from { transform: scale(0.88); opacity: 0.7; } to { transform: scale(1.12); opacity: 1; } }
+  .c-crystal svg { position: relative; width: 100%; height: 100%; overflow: visible; transition: transform 0.08s; }
+  .c-crystal.hit svg { transform: scale(0.94) translateY(5px); }
+  .c-ribbon { position: relative; margin-top: -30px; padding: 6px 26px 8px; border: 3px solid var(--ink); border-radius: 12px; background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink); font-family: "Lilita One", sans-serif; font-size: 1.45rem; box-shadow: 0 4px 0 #000; pointer-events: none; }
+  .c-hint { margin: 6px 0 10px; color: var(--muted); font-weight: 700; font-size: 0.85rem; }
+  .c-picks { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; width: 100%; }
+  .c-gems { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .c-gem { display: grid; justify-items: center; align-content: end; gap: 2px; height: 74px; padding: 4px 2px; border: 2px solid rgba(242, 193, 78, 0.45); border-radius: 14px; background: rgba(255, 255, 255, 0.05); font-weight: 700; font-size: 0.8rem; }
+  .c-gem img { filter: grayscale(0.6) brightness(0.8); }
+  .c-gem.on { border-color: var(--gold-hi); background: rgba(242, 193, 78, 0.2); }
+  .c-gem.on img { filter: drop-shadow(0 0 8px rgba(195, 163, 242, 0.9)); }
+  .c-format { display: grid; gap: 6px; }
+  .c-format button { padding: 7px 12px; border: 2px solid rgba(242, 193, 78, 0.45); border-radius: 12px; background: rgba(255, 255, 255, 0.05); font-weight: 800; }
+  .c-format button.on { border-color: var(--gold-hi); background: rgba(242, 193, 78, 0.2); }
+  .c-dock { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 8px 8px 22px; background: linear-gradient(#3a2a52, #22172f); border-top: 2px solid var(--gold); }
+  .c-dock button { position: relative; display: grid; justify-items: center; gap: 2px; padding: 6px 2px 5px; border: 2px solid rgba(242, 193, 78, 0.6); border-radius: 16px; background: rgba(255, 255, 255, 0.07); font-weight: 700; font-size: 0.78rem; }
+  .c-dock button.on { background: rgba(242, 193, 78, 0.28); }
+  .c-dock img { width: 28px; height: 28px; }
+  .c-dock .n { position: absolute; top: -7px; right: 6px; min-width: 22px; height: 22px; border: 2px solid #000; border-radius: 999px; background: var(--mint); color: #0e2a1d; font-family: "Lilita One", sans-serif; font-size: 0.8rem; line-height: 18px; }
+  .c-sheet { position: absolute; left: 0; right: 0; bottom: 84px; z-index: 3; max-height: 60%; overflow-y: auto; padding: 12px 12px 14px; background: #241833; border: 2px solid var(--gold); border-bottom: 0; border-radius: 22px 22px 0 0; transform: translateY(110%); transition: transform 0.22s ease-out; }
+  .c-sheet.open { transform: none; }
+  .c-sheet h4 { margin: 0 0 8px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.15rem; color: var(--gold-hi); }
+  .c-row { display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; margin-bottom: 8px; border: 2px solid rgba(242, 193, 78, 0.45); border-radius: 12px; background: rgba(255, 255, 255, 0.05); text-align: left; }
+  .c-row img { width: 40px; height: 40px; }
+  .c-row small { display: block; color: var(--muted); font-weight: 600; font-size: 0.78rem; }
+  .c-join { padding: 7px 12px; border: 2px solid #000; border-radius: 10px; background: var(--mint); color: #0e2a1d; font-weight: 800; box-shadow: 0 2px 0 #000; }
+  .c-resume { position: relative; z-index: 2; display: flex; align-items: center; gap: 10px; width: calc(100% - 32px); margin: 16px auto 0; padding: 8px 12px; border: 2px solid var(--mint); border-radius: 14px; background: rgba(14, 42, 29, 0.6); color: var(--text); font-weight: 700; text-align: left; }
+  .c-resume img { width: 34px; height: 34px; }
+  .c-resume span { flex: 1; }
+  .c-resume small { display: block; color: var(--mint); font-weight: 600; font-size: 0.78rem; }
+  .c-toast { position: absolute; left: 50%; top: 46%; z-index: 6; padding: 8px 16px; border: 3px solid var(--ink); border-radius: 14px; background: var(--mint); color: #0e2a1d; font-weight: 800; transform: translate(-50%, -50%) scale(0.6); opacity: 0; transition: 0.2s; pointer-events: none; }
+  .c-toast.show { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+
+  /* ═════════ D · The galleries: deeper means longer ═════════ */
+  .d { background: #2a1c40; }
+  .d .chip { background: rgba(255, 255, 255, 0.85); border: 2px solid var(--ink); color: var(--ink); }
+  .d-world { position: relative; overflow: hidden; }
+  .d-surface { position: relative; height: 312px; background: linear-gradient(#7fc7ef 0%, #bfe6f7 46%, #bfe6f7 47%); }
+  .d-surface-art { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; }
+  .d .topbar { padding-top: 48px; }
+  .d-title { position: relative; z-index: 2; margin: 8px 0 0 112px; font-family: "Lilita One", sans-serif; font-size: 2rem; line-height: 1; color: #fff; text-shadow: 3px 0 var(--ink), -3px 0 var(--ink), 0 3px var(--ink), 0 -3px var(--ink), 2px 2px var(--ink), -2px -2px var(--ink), 2px -2px var(--ink), -2px 2px var(--ink), 0 6px 0 var(--ink); }
+  .d-pick { position: absolute; left: 100px; right: 12px; bottom: 14px; z-index: 2; display: grid; gap: 6px; }
+  .d-pick-row { display: flex; align-items: center; gap: 6px; }
+  .d-race { width: 48px; height: 48px; padding: 3px; border: 3px solid var(--ink); border-radius: 14px; background: rgba(255, 255, 255, 0.75); }
+  .d-race img { width: 100%; height: 100%; }
+  .d-race.on { background: #ffd86b; transform: translateY(-3px); box-shadow: 0 3px 0 var(--ink); }
+  .d-fmt { position: absolute; top: 104px; right: 14px; z-index: 3; display: grid; grid-auto-flow: column; gap: 4px; }
+  .d-fmt button { white-space: nowrap; padding: 4px 10px; border: 2px solid var(--ink); border-radius: 9px; background: rgba(255, 255, 255, 0.7); color: var(--ink); font-weight: 800; font-size: 0.8rem; }
+  .d-fmt button.on { background: #ffd86b; }
+  .d-perk { padding: 4px 8px; border-radius: 10px; background: rgba(22, 15, 36, 0.72); color: #fff; font-weight: 600; font-size: 0.76rem; line-height: 1.25; }
+  .d-perk b { color: var(--gold-hi); }
+  .d-level { position: relative; min-height: 212px; padding: 16px 12px 16px 92px; border-top: 4px solid rgba(0, 0, 0, 0.3); cursor: pointer; }
+  .d-level.l1 { background: radial-gradient(circle at 30% 40%, rgba(0, 0, 0, 0.12) 0 3px, transparent 4px) 0 0 / 38px 30px, #c9a06d; }
+  .d-level.l2 { background: radial-gradient(circle at 60% 30%, rgba(0, 0, 0, 0.16) 0 5px, transparent 6px) 0 0 / 52px 44px, #8a6f55; }
+  .d-level.l3 { background: radial-gradient(circle at 40% 60%, rgba(195, 163, 242, 0.25) 0 3px, transparent 4px) 0 0 / 44px 36px, #3a2756; }
+  .d-gallery { position: relative; padding: 10px 12px 12px; border: 3px solid var(--ink); border-radius: 0 26px 26px 0; background: rgba(22, 15, 36, 0.78); color: var(--text); box-shadow: 0 4px 0 rgba(0, 0, 0, 0.3); transition: box-shadow 0.2s; }
+  .d-gallery::before { content: ""; position: absolute; left: -26px; top: 26px; width: 26px; height: 40px; background: rgba(22, 15, 36, 0.78); border-top: 3px solid var(--ink); border-bottom: 3px solid var(--ink); }
+  .d-level.on .d-gallery { box-shadow: 0 0 0 3px var(--gold-hi), 0 0 26px rgba(255, 216, 107, 0.45); }
+  .d-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .d-head b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.25rem; color: var(--gold-hi); }
+  .d-head span { padding: 1px 9px; border-radius: 999px; background: var(--gold-hi); color: var(--ink); font-weight: 800; font-size: 0.8rem; }
+  .d-sub { margin: 2px 0 8px; color: var(--muted); font-weight: 600; font-size: 0.78rem; }
+  .d-doors { display: flex; gap: 8px; }
+  .d-door { display: grid; justify-items: center; gap: 1px; width: 96px; padding: 10px 6px 7px; border: 3px solid var(--ink); border-radius: 44px 44px 8px 8px; background: linear-gradient(#a86b3c, #7a4a26); color: #fff4e0; font-size: 0.74rem; font-weight: 700; text-align: center; }
+  .d-door b { font-size: 0.86rem; }
+  .d-door .who { display: flex; gap: 2px; }
+  .d-door .who i { width: 16px; height: 16px; border: 2px solid var(--ink); border-radius: 50%; background: #ffd86b; }
+  .d-door .who i.empty { background: transparent; border-style: dashed; border-color: #fff4e0; }
+  .d-door button { margin-top: 3px; padding: 2px 10px; border: 2px solid var(--ink); border-radius: 8px; background: var(--mint); color: #0e2a1d; font-weight: 800; font-size: 0.78rem; }
+  .d-empty { color: var(--muted); font-weight: 600; font-size: 0.82rem; }
+  .d-acts { display: none; gap: 8px; margin-top: 10px; }
+  .d-level.on .d-acts { display: grid; grid-template-columns: 1.3fr 1fr; }
+  .d-acts button { padding: 9px 6px; border: 3px solid var(--ink); border-radius: 12px; font-weight: 800; box-shadow: 0 3px 0 #000; }
+  .d-acts .go { background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink); font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.1rem; }
+  .d-acts .make { background: rgba(255, 255, 255, 0.12); color: var(--text); border-color: rgba(255, 216, 107, 0.7); box-shadow: none; }
+  .d-crystals { position: absolute; right: 8px; bottom: 6px; width: 90px; height: 54px; opacity: 0.9; }
+  .d-shaft { position: absolute; z-index: 2; left: 30px; top: 300px; bottom: 150px; width: 44px; background: #1a1029; border-left: 5px solid #6d4426; border-right: 5px solid #6d4426; }
+  .d-cage { position: absolute; left: 25px; top: var(--cage-y, 330px); z-index: 3; width: 54px; height: 62px; border: 3px solid var(--ink); border-radius: 8px; background: rgba(255, 216, 107, 0.25); transition: top 0.7s cubic-bezier(0.3, 1.25, 0.5, 1); }
+  .d-cage::before { content: ""; position: absolute; left: 50%; bottom: 100%; width: 3px; margin-left: -1.5px; height: calc(var(--cage-y, 330px) - 186px); background: var(--ink); }
+  .d-cage img { position: absolute; left: 3px; bottom: 2px; width: 42px; height: 42px; }
+  .d-cage::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 9px, rgba(22, 15, 36, 0.8) 9px 12px); border-radius: 5px; }
+  .d-bedrock { padding: 18px 14px 30px 14px; background: #1d1430; border-top: 4px solid rgba(0, 0, 0, 0.4); }
+  .d-bedrock h4 { margin: 0 0 8px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.15rem; color: var(--gold-hi); }
+  .d-bedrock ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+  .d-bedrock li { display: flex; justify-content: space-between; padding: 7px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); font-weight: 600; font-size: 0.88rem; }
+  .d-bedrock .won { color: var(--gold-hi); font-weight: 800; }
+  .d-bedrock .lost { color: #ff9c90; font-weight: 800; }
+  .d-bedrock .live { color: var(--mint); font-weight: 800; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="page-head">
+    <h1>Four home pages</h1>
+    <p>The same content in each: the account, your race, 1v1 or 2v2, the length, “Play vs bots”, “Create a match”, the open matches to join, and your matches. Everything you can tap reacts: pick a race, a length, a format. In C, tap the crystal and the “Join” button of the dock; in D, tap a gallery.</p>
+  </header>
+
+  <div class="phones">
+
+    <!-- ═════════ A ═════════ -->
+    <section class="option">
+      <div class="phone"><div class="screen a" data-phone>
+        <div class="topbar"><span class="chip">Guest g1jyeu…5lme</span><span class="chip"><img src="/art/gem.svg" alt="">1.71 GNOT</span></div>
+        <svg class="a-scene" viewBox="0 0 368 340" aria-hidden="true">
+          <defs>
+            <linearGradient id="a-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22183f"/><stop offset="0.55" stop-color="#5a3270"/><stop offset="1" stop-color="#e2875e"/></linearGradient>
+            <radialGradient id="a-glow" cx="0.5" cy="0.75" r="0.75"><stop offset="0" stop-color="#d9b8ff"/><stop offset="0.45" stop-color="#8f5bd6"/><stop offset="1" stop-color="#2a1c40"/></radialGradient>
+            <radialGradient id="a-lamp"><stop offset="0" stop-color="#ffd27a" stop-opacity="0.9"/><stop offset="1" stop-color="#ffd27a" stop-opacity="0"/></radialGradient>
+          </defs>
+          <rect width="368" height="340" fill="url(#a-sky)"/>
+          <g fill="#fff3c4"><circle cx="40" cy="96" r="1.6"/><circle cx="92" cy="74" r="1.2"/><circle cx="150" cy="104" r="1.4"/><circle cx="236" cy="84" r="1.2"/><circle cx="330" cy="112" r="1.5"/><circle cx="268" cy="130" r="1"/><circle cx="20" cy="140" r="1"/></g>
+          <circle cx="300" cy="96" r="15" fill="#ffe9b0"/>
+          <path d="M0 214 L42 160 L82 190 L132 128 L176 176 L222 136 L270 180 L320 146 L368 186 V340 H0 Z" fill="#3a2556"/>
+          <path d="M-10 344 L-10 236 C40 206 70 150 120 130 C150 118 176 104 200 108 C240 114 272 160 302 198 C330 232 360 240 380 244 V344 Z" fill="#241736" stroke="#160f24" stroke-width="4"/>
+          <path d="M-10 302 H380 V344 H-10 Z" fill="#2f2040"/>
+          <path d="M118 304 C118 232 150 198 186 198 C222 198 254 232 254 304 Z" fill="url(#a-glow)" stroke="#160f24" stroke-width="5"/>
+          <g stroke="#160f24" stroke-width="3" stroke-linejoin="round">
+            <polygon points="112,304 120,272 130,304" fill="#8f5bd6"/><polygon points="126,304 132,286 140,304" fill="#c3a3f2"/>
+            <polygon points="244,304 252,268 262,304" fill="#8f5bd6"/><polygon points="236,304 240,288 248,304" fill="#c3a3f2"/>
+          </g>
+          <g stroke="#3e2814" stroke-width="5" stroke-linecap="round"><path d="M160 304 L120 340"/><path d="M212 304 L252 340"/></g>
+          <g stroke="#6d4426" stroke-width="4" stroke-linecap="round"><path d="M154 312 H218"/><path d="M145 322 H227"/><path d="M134 333 H238"/></g>
+          <g transform="translate(186 160)">
+            <rect x="-6" y="18" width="12" height="26" fill="#4a2e17" stroke="#160f24" stroke-width="3"/>
+            <rect x="-96" y="-26" width="192" height="50" rx="9" fill="#8a5a35" stroke="#160f24" stroke-width="4"/>
+            <path d="M-92 -1 H92" stroke="#6d4426" stroke-width="2"/>
+            <text x="0" y="12" text-anchor="middle" font-family="Lilita One, Fredoka, sans-serif" font-size="30" fill="#ffd86b" stroke="#160f24" stroke-width="6" paint-order="stroke fill">Clicker Wars</text>
+          </g>
+          <g>
+            <circle cx="92" cy="262" r="34" fill="url(#a-lamp)"/><rect x="90" y="262" width="5" height="42" fill="#4a2e17"/><rect x="84" y="250" width="16" height="16" rx="3" fill="#ffd27a" stroke="#160f24" stroke-width="3"/>
+            <circle cx="282" cy="262" r="34" fill="url(#a-lamp)"/><rect x="280" y="262" width="5" height="42" fill="#4a2e17"/><rect x="274" y="250" width="16" height="16" rx="3" fill="#ffd27a" stroke="#160f24" stroke-width="3"/>
+          </g>
+          <image data-race-art href="/art/gnome-tinkerer.svg" x="158" y="250" width="56" height="56"/>
+          <g stroke="#160f24" stroke-width="4" stroke-linejoin="round">
+            <path d="M146 290 L226 290 L218 324 L154 324 Z" fill="#6d5a85"/>
+            <path d="M146 290 H226" stroke-width="6"/>
+            <circle cx="166" cy="328" r="9" fill="#3e3350"/><circle cx="206" cy="328" r="9" fill="#3e3350"/>
+          </g>
+          <g stroke="#160f24" stroke-width="2.5"><polygon points="150,290 158,278 166,290" fill="#c3a3f2"/><polygon points="208,290 216,276 224,290" fill="#8f5bd6"/></g>
+        </svg>
+        <div class="a-body">
+          <div>
+            <h3>Who goes down?</h3>
+            <div class="a-races" data-races></div>
+            <p class="a-caption"><b data-race-name>Gnome Tinkerers</b>, <span data-race-perk></span></p>
+          </div>
+          <div>
+            <h3>How long?</h3>
+            <div class="a-planks" data-seg>
+              <button class="a-plank on"><b>5 min</b><small>quick dig</small></button>
+              <button class="a-plank"><b>10 min</b><small>steady</small></button>
+              <button class="a-plank"><b>30 min</b><small>long haul</small></button>
+            </div>
+            <div class="a-format" data-seg><button class="on">1 vs 1</button><button>2 vs 2</button></div>
+          </div>
+          <div class="a-go">
+            <button class="a-play">Play vs bots</button>
+            <button class="a-create">Create a match for a friend</button>
+          </div>
+          <div>
+            <h3>Carts waiting</h3>
+            <div class="a-carts">
+              <div class="a-cart">
+                <svg viewBox="0 0 58 40" aria-hidden="true"><g stroke="#160f24" stroke-width="3" stroke-linejoin="round"><path d="M6 12 H52 L47 32 H11 Z" fill="#6d5a85"/><circle cx="18" cy="34" r="5" fill="#3e3350"/><circle cx="40" cy="34" r="5" fill="#3e3350"/></g><circle cx="21" cy="8" r="6" fill="#ffd86b" stroke="#160f24" stroke-width="2.5"/><circle cx="37" cy="8" r="6" fill="none" stroke="#fff4e0" stroke-width="2" stroke-dasharray="3 3"/></svg>
+                <span><b>Match 12, 1 vs 1, 5 min</b><small>1 seat left · leaves in <span class="live-left" data-left="42">0:42</span></small></span>
+                <button class="a-hop">Hop in</button>
+              </div>
+              <div class="a-cart">
+                <svg viewBox="0 0 58 40" aria-hidden="true"><g stroke="#160f24" stroke-width="3" stroke-linejoin="round"><path d="M6 12 H52 L47 32 H11 Z" fill="#6d5a85"/><circle cx="18" cy="34" r="5" fill="#3e3350"/><circle cx="40" cy="34" r="5" fill="#3e3350"/></g><circle cx="13" cy="8" r="5" fill="#ffd86b" stroke="#160f24" stroke-width="2"/><circle cx="24" cy="8" r="5" fill="#ffd86b" stroke="#160f24" stroke-width="2"/><circle cx="35" cy="8" r="5" fill="none" stroke="#fff4e0" stroke-width="2" stroke-dasharray="3 3"/><circle cx="46" cy="8" r="5" fill="none" stroke="#fff4e0" stroke-width="2" stroke-dasharray="3 3"/></svg>
+                <span><b>Match 13, 2 vs 2, 10 min</b><small>2 seats left · leaves in <span class="live-left" data-left="95">1:35</span></small></span>
+                <button class="a-hop">Hop in</button>
+              </div>
+            </div>
+          </div>
+          <div>
+            <h3>Your matches</h3>
+            <div class="a-mine"><span class="live">Match 5, playing</span><span class="won">Match 4, won</span><span class="lost">Match 3, lost</span></div>
+          </div>
+        </div>
+      </div></div>
+      <div class="about">
+        <h2>A · The way down</h2>
+        <p>The home is the outside of the mine at dusk: a carved sign, lanterns, a glowing cave mouth and a minecart with your miner, who changes with your race. Open matches are carts waiting to leave.</p>
+        <ul class="pc">
+          <li class="plus">A strong first image, and the dusk sky leads into the cave of the match.</li>
+          <li class="plus">Everything stays in one scrolling page, in the order you need it.</li>
+          <li class="minus">The scene takes the top half of the screen: open matches sit lower.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ═════════ B ═════════ -->
+    <section class="option">
+      <div class="phone"><div class="screen b" data-phone>
+        <div class="topbar"><span class="chip">Guest g1jyeu…5lme</span><span class="chip"><img src="/art/gem.svg" alt="">1.71 GNOT</span></div>
+        <svg class="b-sign" viewBox="0 0 368 170" aria-hidden="true">
+          <g stroke="#2b1a0f" stroke-width="4" fill="none"><path d="M96 0 V34"/><path d="M272 0 V34"/></g>
+          <g fill="#d4a64a" stroke="#2b1a0f" stroke-width="2.5"><circle cx="96" cy="12" r="5"/><circle cx="96" cy="26" r="5"/><circle cx="272" cy="12" r="5"/><circle cx="272" cy="26" r="5"/></g>
+          <path d="M40 46 Q184 22 328 46 L320 140 Q184 162 48 140 Z" fill="#8a5a35" stroke="#2b1a0f" stroke-width="5" stroke-linejoin="round"/>
+          <path d="M52 56 Q184 34 316 56 L309 132 Q184 152 59 132 Z" fill="none" stroke="#d4a64a" stroke-width="3"/>
+          <text x="184" y="76" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="700" font-size="15" fill="#f3d27a">The Gnome Tavern presents</text>
+          <text x="184" y="118" text-anchor="middle" font-family="Lilita One, Fredoka, sans-serif" font-size="38" fill="#ffd86b" stroke="#2b1a0f" stroke-width="7" paint-order="stroke fill">Clicker Wars</text>
+          <image href="/art/gem.svg" x="166" y="128" width="36" height="36"/>
+        </svg>
+        <div class="b-body">
+          <div>
+            <h3>The notice board</h3>
+            <div class="b-board">
+              <div class="b-posters">
+                <div class="b-poster">
+                  <b>Rival wanted</b>
+                  <div class="b-wanted"><img src="/art/goblin-raider.svg" alt=""><span>?</span></div>
+                  <small>1 vs 1, 5 min, 1 seat left</small>
+                  <small>Closes in <span class="live-left" data-left="42">0:42</span></small>
+                  <button class="b-seal">Join</button>
+                </div>
+                <div class="b-poster">
+                  <b>Team brawl</b>
+                  <div class="b-wanted"><img src="/art/dwarf-warden.svg" alt=""><span>?</span></div>
+                  <small>2 vs 2, 10 min, 2 seats left</small>
+                  <small>Closes in <span class="live-left" data-left="95">1:35</span></small>
+                  <button class="b-seal">Join</button>
+                </div>
+                <button class="b-poster blank"><span class="plus">+</span><b>Pin your own</b><small>A match for a friend: share its number</small></button>
+              </div>
+            </div>
+          </div>
+          <div>
+            <h3>Your crew</h3>
+            <div class="b-counter">
+              <div class="b-cards" data-races></div>
+              <p class="b-caption"><b data-race-name>Gnome Tinkerers</b><br><span data-race-perk></span></p>
+            </div>
+          </div>
+          <div>
+            <h3>How long? One candle, one match</h3>
+            <div class="b-candles" data-seg>
+              <button class="b-candle on"><span class="b-wax" style="height:34px"></span><span class="b-holder"></span><b>5 min</b><small>a quick one</small></button>
+              <button class="b-candle"><span class="b-wax" style="height:58px"></span><span class="b-holder"></span><b>10 min</b><small>a proper brawl</small></button>
+              <button class="b-candle"><span class="b-wax" style="height:88px"></span><span class="b-holder"></span><b>30 min</b><small>all night</small></button>
+            </div>
+            <div class="b-plaques" data-seg><button class="on">1 vs 1</button><button>2 vs 2</button></div>
+          </div>
+          <div class="b-go">
+            <button class="b-bell">Play vs bots</button>
+            <button class="b-pin">Pin a match</button>
+          </div>
+          <div class="b-tab">
+            <h4>Your tab</h4>
+            <div class="b-line"><span>Match 5</span><span class="live" style="color:#2f7a4a">playing now</span></div>
+            <div class="b-line"><span>Match 4</span><span class="won">won, 1,204 gems</span></div>
+            <div class="b-line"><span>Match 3</span><span class="lost">lost, 153 gems</span></div>
+          </div>
+        </div>
+      </div></div>
+      <div class="about">
+        <h2>B · The Gnome Tavern</h2>
+        <p>A nod to the hackathon. Open matches are notices pinned on a cork board, the races are cards on the counter, the length is a candle to light, and your past matches are the tavern tab.</p>
+        <ul class="pc">
+          <li class="plus">Open matches come first: joining someone is the main action.</li>
+          <li class="plus">Warm and funny; the heroes you hire in a match come from this tavern.</li>
+          <li class="minus">Warm wood here, a purple cave in the match: two worlds, linked by the story.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ═════════ C ═════════ -->
+    <section class="option">
+      <div class="phone"><div class="screen c" data-phone>
+        <svg class="c-roof" viewBox="0 0 400 90" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0 H400 V30 L372 78 L350 30 L322 90 L292 36 L262 70 L234 22 L204 84 L170 30 L140 72 L110 26 L80 88 L52 34 L26 66 L0 30 Z" fill="#120b1e"/></svg>
+        <svg class="c-floor" viewBox="0 0 400 170" preserveAspectRatio="none" aria-hidden="true"><path d="M0 50 Q100 10 200 34 T400 22 V170 H0 Z" fill="#1b1229"/><path d="M0 90 Q130 60 240 80 T400 74 V170 H0 Z" fill="#140d20"/><g fill="#8f5bd6" opacity="0.55"><path d="M40 48 l10 -26 l10 26 z"/><path d="M344 30 l8 -20 l8 20 z"/><path d="M318 50 l6 -14 l6 14 z"/></g></svg>
+        <div class="topbar"><span class="chip">Guest g1jyeu…5lme</span><span class="chip"><img src="/art/gem.svg" alt="">1.71 GNOT</span></div>
+        <div class="c-body">
+          <div class="c-logo"><img src="/art/gem.svg" alt="">Clicker Wars</div>
+          <div class="c-who">
+            <button class="c-arrow" data-race-step="-1" aria-label="Previous race">‹</button>
+            <div class="c-mascot"><img data-race-art src="/art/gnome-tinkerer.svg" alt=""><b data-race-name>Gnome Tinkerers</b><small data-race-perk></small></div>
+            <button class="c-arrow" data-race-step="1" aria-label="Next race">›</button>
+          </div>
+          <button class="c-crystal" aria-label="Play vs bots">
+            <svg viewBox="0 0 200 200" aria-hidden="true">
+              <g stroke="#160f24" stroke-width="5" stroke-linejoin="round">
+                <polygon points="58,92 80,114.96 75.6,174 58,174" fill="#5b2fa0"/><polygon points="58,92 36,114.96 40.4,174 58,174" fill="#8f5bd6"/>
+                <polygon points="146,98 166,119.28 162,174 146,174" fill="#5b2fa0"/><polygon points="146,98 126,119.28 130,174 146,174" fill="#8f5bd6"/>
+                <polygon points="100,18 134,61.68 127.2,174 100,174" fill="#5b2fa0"/><polygon points="100,18 66,61.68 72.8,174 100,174" fill="#8f5bd6"/>
+              </g>
+              <g fill="#b48cff" opacity="0.9"><polygon points="58,92 50.3,116.6 51.4,161.7"/><polygon points="146,98 139,120.8 140,162.6"/><polygon points="100,18 88.1,64.8 89.8,150.6"/></g>
+              <path d="M38 172 Q100 150 162 172 L150 192 L50 192 Z" fill="#2a1c40" stroke="#160f24" stroke-width="5" stroke-linejoin="round"/>
+              <g fill="#fff"><path d="M150 40 l4 10 l10 4 l-10 4 l-4 10 l-4 -10 l-10 -4 l10 -4 z"/><path d="M40 70 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 l7 -3 z" opacity="0.8"/></g>
+            </svg>
+          </button>
+          <div class="c-ribbon">Play vs bots</div>
+          <p class="c-hint">Tap the crystal to start</p>
+          <div class="c-picks">
+            <div class="c-gems" data-seg>
+              <button class="c-gem on"><img src="/art/gem.svg" alt="" width="22" height="22">5 min</button>
+              <button class="c-gem"><img src="/art/gem.svg" alt="" width="32" height="32">10 min</button>
+              <button class="c-gem"><img src="/art/gem.svg" alt="" width="44" height="44">30 min</button>
+            </div>
+            <div class="c-format" data-seg><button class="on">1 vs 1</button><button>2 vs 2</button></div>
+          </div>
+        </div>
+        <button class="c-resume"><img src="/art/raid.svg" alt=""><span>Back to match 5<small>You lead by 230 gems, 2:14 left</small></span></button>
+        <div class="c-toast">Finding bots…</div>
+        <section class="c-sheet" aria-label="Open matches">
+          <h4>Open matches</h4>
+          <div class="c-row"><img src="/art/raid.svg" alt=""><span><b>Match 12</b><small>1 vs 1, 5 min, 1 seat left, closes in <span class="live-left" data-left="42">0:42</span></small></span><button class="c-join">Join</button></div>
+          <div class="c-row"><img src="/art/rats.svg" alt=""><span><b>Match 13</b><small>2 vs 2, 10 min, 2 seats left, closes in <span class="live-left" data-left="95">1:35</span></small></span><button class="c-join">Join</button></div>
+        </section>
+        <nav class="c-dock">
+          <button><img src="/art/prospector.svg" alt="">Create</button>
+          <button data-sheet><img src="/art/raid.svg" alt="">Join<b class="n">2</b></button>
+          <button><img src="/art/strongbox.svg" alt="">My matches</button>
+          <button><img src="/art/hero-foreman.svg" alt="">Ranking</button>
+        </nav>
+      </div></div>
+      <div class="about">
+        <h2>C · The heart of the cave</h2>
+        <p>The home is already the cave of the match: you tap the giant crystal to play, as you tap it to mine. Arrows switch your race, gems of three sizes choose the length, and the dock opens the open matches.</p>
+        <ul class="pc">
+          <li class="plus">One world from the home to the end of the match, and a single obvious button.</li>
+          <li class="plus">Nothing to scroll: everything fits on one screen.</li>
+          <li class="minus">Open matches and your matches hide behind the dock.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ═════════ D ═════════ -->
+    <section class="option">
+      <div class="phone"><div class="screen d" data-phone>
+        <div class="d-world">
+          <div class="d-surface">
+            <svg class="d-surface-art" viewBox="0 0 368 190" aria-hidden="true">
+              <circle cx="320" cy="-10" r="34" fill="#ffe08a"/>
+              <g fill="#fff" stroke="#160f24" stroke-width="3"><path d="M230 26 q10 -16 26 -6 q12 -10 22 4 q14 0 12 12 h-66 q-6 -10 6 -10 z"/></g>
+              <path d="M-10 120 C60 84 140 96 200 108 C260 120 320 92 380 100 V190 H-10 Z" fill="#7fcf9c" stroke="#160f24" stroke-width="4"/>
+              <path d="M-10 150 C80 136 200 150 380 140 V190 H-10 Z" fill="#5fae7c"/>
+              <g stroke="#160f24" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+                <path d="M30 190 L44 70 M88 190 L74 70" fill="none" stroke="#6d4426" stroke-width="7"/>
+                <path d="M30 190 L44 70 M88 190 L74 70" fill="none"/>
+                <path d="M38 130 H80 M42 100 H76" stroke="#6d4426" stroke-width="5"/>
+                <circle cx="59" cy="64" r="16" fill="#d4a64a"/>
+                <circle cx="59" cy="64" r="5" fill="#160f24"/>
+              </g>
+            </svg>
+            <div class="topbar"><span class="chip">Guest g1jyeu…5lme</span><span class="chip"><img src="/art/gem.svg" alt="">1.71 GNOT</span></div>
+            <div class="d-title">Clicker<br>Wars</div>
+            <div class="d-fmt" data-seg><button class="on">1 vs 1</button><button>2 vs 2</button></div>
+            <div class="d-pick">
+              <div class="d-pick-row" data-races></div>
+              <div class="d-perk"><b data-race-name>Gnome Tinkerers</b>: <span data-race-perk></span></div>
+            </div>
+          </div>
+          <div class="d-shaft"></div>
+          <div class="d-cage"><img data-race-art src="/art/gnome-tinkerer.svg" alt=""></div>
+
+          <div class="d-level l1 on" data-level>
+            <div class="d-gallery">
+              <div class="d-head"><b>Quick dig</b><span>5 min</span></div>
+              <p class="d-sub">Short and wild: raids hurt, buildings barely pay back.</p>
+              <div class="d-doors">
+                <div class="d-door"><b>Match 12</b><span class="who"><i></i><i class="empty"></i></span><span class="live-left" data-left="42">0:42</span><button>Join</button></div>
+              </div>
+              <div class="d-acts"><button class="go">Play vs bots</button><button class="make">Create here</button></div>
+            </div>
+          </div>
+          <div class="d-level l2" data-level>
+            <div class="d-gallery">
+              <div class="d-head"><b>Long shift</b><span>10 min</span></div>
+              <p class="d-sub">Time to build a real mine before you strike.</p>
+              <div class="d-doors">
+                <div class="d-door"><b>Match 13</b><span class="who"><i></i><i></i><i class="empty"></i><i class="empty"></i></span><span class="live-left" data-left="95">1:35</span><button>Join</button></div>
+              </div>
+              <div class="d-acts"><button class="go">Play vs bots</button><button class="make">Create here</button></div>
+            </div>
+          </div>
+          <div class="d-level l3" data-level>
+            <div class="d-gallery">
+              <div class="d-head"><b>Deep forge</b><span>30 min</span></div>
+              <p class="d-sub">Crystal Forges, heroes at level 5, the long game.</p>
+              <p class="d-empty">Nobody digging this deep yet.</p>
+              <div class="d-acts"><button class="go">Play vs bots</button><button class="make">Create here</button></div>
+            </div>
+            <svg class="d-crystals" viewBox="0 0 90 54" aria-hidden="true"><g stroke="#160f24" stroke-width="3" stroke-linejoin="round"><polygon points="14,54 22,22 30,54" fill="#8f5bd6"/><polygon points="34,54 46,8 58,54" fill="#c3a3f2"/><polygon points="62,54 70,28 78,54" fill="#8f5bd6"/></g></svg>
+          </div>
+          <div class="d-bedrock">
+            <h4>Your matches</h4>
+            <ul>
+              <li><span>Match 5</span><span class="live">playing now</span></li>
+              <li><span>Match 4</span><span class="won">won</span></li>
+              <li><span>Match 3</span><span class="lost">lost</span></li>
+            </ul>
+          </div>
+        </div>
+      </div></div>
+      <div class="about">
+        <h2>D · The galleries</h2>
+        <p>A cut through the ground. The deeper the gallery, the longer the match: tap one and the lift takes your miner down. Each gallery shows its open matches as doors, and its own “Play vs bots”.</p>
+        <ul class="pc">
+          <li class="plus">The length becomes a place: easy to grasp, and open matches sit where they belong.</li>
+          <li class="plus">Fun to explore, and room for more later (ranked galleries, events).</li>
+          <li class="minus">The longest page: the 30-minute gallery is below the fold.</li>
+        </ul>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+<script>
+const races = [
+  { name: "Gnome Tinkerers", short: "Gnome", perk: "buildings mine 25 % more, attacks cost 25 % more.", art: "/art/gnome-tinkerer.svg" },
+  { name: "Goblin Raiders", short: "Goblin", perk: "raids steal 50 % more and land 30 % sooner, mining −15 %.", art: "/art/goblin-raider.svg" },
+  { name: "Dwarf Wardens", short: "Dwarf", perk: "strongboxes protect 20 % more, clicks −30 %.", art: "/art/dwarf-warden.svg" },
+  { name: "Sprite Swarm", short: "Sprite", perk: "clicks give 50 % more, buildings cost 20 % more.", art: "/art/sprite-swarm.svg" },
+];
+
+// Race pickers: each phone builds its own buttons in [data-races], and every
+// [data-race-name], [data-race-perk] and [data-race-art] of the phone follows.
+document.querySelectorAll("[data-phone]").forEach((phone) => {
+  let current = 0;
+  const holder = phone.querySelector("[data-races]");
+  const kind = phone.classList.contains("a") ? "a-race" : phone.classList.contains("b") ? "b-card" : "d-race";
+  const buttons = [];
+  if (holder) {
+    races.forEach((r, i) => {
+      const b = document.createElement("button");
+      b.className = kind;
+      b.setAttribute("aria-label", r.name);
+      b.innerHTML = `<img src="${r.art}" alt="">${kind === "b-card" ? `<small>${r.short}</small>` : ""}`;
+      b.addEventListener("click", () => choose(i));
+      holder.appendChild(b);
+      buttons.push(b);
+    });
+  }
+  const choose = (i) => {
+    current = (i + races.length) % races.length;
+    const r = races[current];
+    buttons.forEach((b, k) => b.classList.toggle("on", k === current));
+    phone.querySelectorAll("[data-race-name]").forEach((el) => (el.textContent = r.name));
+    phone.querySelectorAll("[data-race-perk]").forEach((el) => {
+      const text = phone.classList.contains("c") || phone.classList.contains("b") ? r.perk[0].toUpperCase() + r.perk.slice(1) : r.perk;
+      el.textContent = text;
+    });
+    phone.querySelectorAll("[data-race-art]").forEach((el) => (el.tagName === "image" ? el.setAttribute("href", r.art) : (el.src = r.art)));
+  };
+  phone.querySelectorAll("[data-race-step]").forEach((b) => b.addEventListener("click", () => choose(current + Number(b.dataset.raceStep))));
+  choose(0);
+});
+
+// Segmented choices: one "on" per group.
+document.querySelectorAll("[data-seg]").forEach((group) => {
+  const items = [...group.children];
+  items.forEach((b) => b.addEventListener("click", (e) => {
+    e.stopPropagation();
+    items.forEach((x) => x.classList.toggle("on", x === b));
+  }));
+});
+
+// Lobbies close: their countdowns run.
+setInterval(() => {
+  document.querySelectorAll("[data-left]").forEach((el) => {
+    let s = Number(el.dataset.left) - 1;
+    if (s < 0) s = 120;
+    el.dataset.left = s;
+    el.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  });
+}, 1000);
+
+// C: the crystal plays, the dock opens the open matches.
+const c = document.querySelector(".screen.c");
+const crystal = c.querySelector(".c-crystal");
+const toast = c.querySelector(".c-toast");
+crystal.addEventListener("pointerdown", () => {
+  crystal.classList.add("hit");
+  setTimeout(() => crystal.classList.remove("hit"), 90);
+  toast.classList.add("show");
+  setTimeout(() => toast.classList.remove("show"), 1200);
+});
+const sheetBtn = c.querySelector("[data-sheet]");
+sheetBtn.addEventListener("click", () => {
+  const open = c.querySelector(".c-sheet").classList.toggle("open");
+  sheetBtn.classList.toggle("on", open);
+});
+
+// D: tap a gallery, the lift goes down to it.
+const d = document.querySelector(".screen.d");
+const world = d.querySelector(".d-world");
+const levels = [...d.querySelectorAll("[data-level]")];
+const moveCage = (level) => {
+  levels.forEach((l) => l.classList.toggle("on", l === level));
+  world.style.setProperty("--cage-y", `${level.offsetTop + 22}px`);
+};
+levels.forEach((l) => l.addEventListener("click", () => moveCage(l)));
+moveCage(levels[0]);
+</script>
+</body>
+</html>

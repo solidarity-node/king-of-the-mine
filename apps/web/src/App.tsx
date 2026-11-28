@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { GemLogo } from "./Logo.tsx";
 import { Lobby } from "./Lobby.tsx";
 import { MatchScreen } from "./MatchScreen.tsx";
 import { gnot, shortAddress } from "./names.ts";
@@ -43,36 +42,39 @@ export function App() {
     history.replaceState(null, "", id ? `?match=${id}` : location.pathname);
   };
 
+  // On a laptop the app shows inside a phone frame, so it looks and plays
+  // the same everywhere (styles.css, "The phone frame").
   return (
-    <div className="app">
-      <header className="topbar">
-        <button className="brand" onClick={() => open(null)} aria-label="Back to the lobby">
-          <GemLogo />
-          <span>Clicker Wars</span>
-        </button>
-        {phase.kind === "ready" && (
-          <div className="account" title={phase.session.address}>
-            <span className="chip">Guest {shortAddress(phase.session.address)}</span>
-            <span className="chip">{balance === null ? "…" : `${gnot(balance)} GNOT`}</span>
-          </div>
+    <div className="phone">
+      <div className="app">
+        {/* The home page shows the big logo itself; a match keeps the whole screen for the arena. */}
+        {matchId === null && (
+          <header className="topbar bare">
+            {phase.kind === "ready" && (
+              <div className="account" title={phase.session.address}>
+                <span className="chip">Guest {shortAddress(phase.session.address)}</span>
+                <span className="chip">{balance === null ? "…" : `${gnot(balance)} GNOT`}</span>
+              </div>
+            )}
+          </header>
         )}
-      </header>
 
-      <main>
-        {phase.kind === "loading" && <p className="center">Opening your guest account…</p>}
-        {phase.kind === "error" && (
-          <div className="card error-card">
-            <h2>Cannot reach the chain</h2>
-            <p>{phase.message}</p>
-          </div>
-        )}
-        {phase.kind === "ready" &&
-          (matchId === null ? (
-            <Lobby session={phase.session} onOpen={open} />
-          ) : (
-            <MatchScreen session={phase.session} id={matchId} onLeave={() => open(null)} />
-          ))}
-      </main>
+        <main>
+          {phase.kind === "loading" && <p className="center">Opening your guest account…</p>}
+          {phase.kind === "error" && (
+            <div className="card error-card">
+              <h2>Cannot reach the chain</h2>
+              <p>{phase.message}</p>
+            </div>
+          )}
+          {phase.kind === "ready" &&
+            (matchId === null ? (
+              <Lobby session={phase.session} onOpen={open} />
+            ) : (
+              <MatchScreen session={phase.session} id={matchId} onLeave={() => open(null)} />
+            ))}
+        </main>
+      </div>
     </div>
   );
 }

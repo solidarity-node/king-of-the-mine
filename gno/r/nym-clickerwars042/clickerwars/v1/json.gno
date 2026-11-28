@@ -41,6 +41,7 @@ func GetMatchJSON(id uint64) string {
 		jField("raidShieldDuration", jInt(m.timings().RaidShield)),
 		jField("maxClicksPerSecond", jInt(rules.MaxClicksPerSecond)),
 		jField("mineWindow", jInt(rules.MineWindow)),
+		jField("mineGrace", jInt(rules.MineGrace)),
 		jField("maxHeroes", strconv.Itoa(rules.MaxHeroes)),
 		jField("maxHeroLevel", strconv.Itoa(rules.MaxHeroLevel)),
 	}
@@ -202,6 +203,7 @@ func (m *match) seatJSON(i int, s *seat, t int64, running bool) string {
 		jField("clickGain", jInt(clickGain)),
 		jField("clickGainAfter", jArr([]string{jInt(pickaxeNext), jInt(instinctNext)})),
 		jField("minedAt", jInt(s.minedAt)),
+		jField("mineBank", jInt(s.mineBank)),
 		jField("upgrades", jArr([]string{strconv.Itoa(s.upgrades[rules.Pickaxe]), strconv.Itoa(s.upgrades[rules.Instinct])})),
 		jField("upgradeCost", jArr([]string{
 			jInt(rules.UpgradeCost(rules.Pickaxe, s.upgrades[rules.Pickaxe])),

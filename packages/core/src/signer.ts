@@ -1,6 +1,6 @@
 import { GnoJSONRPCProvider, GnoWallet, MsgCall, decodeTxMessages } from "@gnolang/gno-js-client";
 import { TransactionEndpoint, type BroadcastTxCommitResult, type Tx } from "@gnolang/tm2-js-client";
-import { base64ToBytes, utf8 } from "./base64.ts";
+import { base64ToBytes, bytesToBase64, utf8 } from "./base64.ts";
 import { cleanError, ChainError } from "./chain.ts";
 import type { KeyValueStorage } from "./storage.ts";
 
@@ -57,6 +57,13 @@ export class KeySigner implements GameSigner {
 
   address(): Promise<string> {
     return this.wallet.getAddress();
+  }
+
+  /** Signs a text with the key, off-chain: base64 public key and signature (r ‖ s of secp256k1 over sha256). */
+  async signText(text: string): Promise<{ pubKey: string; signature: string }> {
+    const signer = this.wallet.getSigner();
+    const [pubKey, signature] = await Promise.all([signer.getPublicKey(), signer.signData(utf8.encode(text))]);
+    return { pubKey: bytesToBase64(pubKey), signature: bytesToBase64(signature) };
   }
 
   async balanceUgnot(): Promise<number> {

@@ -50,24 +50,41 @@ func Build(cur realm, id uint64, building int) {
 // Mine credits the gems the caller mined by hand since their previous save,
 // in milli-gems, and returns what was credited. The chain never sees the
 // clicks: the app counts them and sends only their gems, along with the
-// player's next move or at least once a minute. A save is credited with at
-// most what clicking 3 times per second since the previous one could have
-// mined, over 60 seconds at most, at the current value of a click. Mining is
-// not spending: a hidden player can mine.
+// player's next move or at least once a minute. Each player has a bank of
+// clicking time that fills in real time, up to a minute: a save is credited
+// with at most what clicking 3 times per second for that time mines, at the
+// current value of a click, and uses that time. Mining is not spending: a
+// hidden player can mine.
+//
+// The last save may land up to 10 seconds after the end, so that the clicks
+// of the last seconds count: it credits clicking until the end, not after.
 func Mine(cur realm, id uint64, gems int64) int64 {
-	m, s, t := beginAction(cur, id)
+	m := getMatch(id)
+	t := now()
+	switch st := m.status(t); {
+	case st == StatusRunning:
+	case st == StatusEnded && t < m.settleableAt(t):
+	default:
+		panic("clickerwars: the match is not running")
+	}
+	m.ensureStarted(t)
+	s := m.callerSeat(cur.Previous().Address())
+	m.resolveUntil(t)
 	if gems <= 0 {
 		panic("clickerwars: mine at least one milli-gem")
 	}
-	since := s.minedAt
+	at := t
+	if end := m.end(t); at > end {
+		at = end // clicks after the end mine nothing
+	}
+	since, bank := s.minedAt, s.mineBank
 	if start := m.start(t); since < start {
-		since = start
+		since, bank = start, 0
 	}
-	credited := rules.MineAllowance(m.clickGain(s, t), since, t)
-	if gems < credited {
-		credited = gems
-	}
-	s.minedAt = t
+	bank = rules.MineBank(bank, since, at)
+	credited, used := rules.MineCredit(gems, m.clickGain(s, at), bank)
+	s.mineBank = bank - used
+	s.minedAt = at
 	s.stock += credited
 	s.produced += credited
 	return credited

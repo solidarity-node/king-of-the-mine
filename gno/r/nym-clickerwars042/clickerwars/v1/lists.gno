@@ -62,15 +62,16 @@ func PlayerMatchesJSON(playerID uint64) string {
 	return jArr(rows)
 }
 
-// PendingSettlementsJSON lists the ids of matches that have ended and wait
-// for Settle, among the 100 latest matches. The server's sweep settles them
-// when no player did. Read without a transaction.
+// PendingSettlementsJSON lists the ids of matches that have ended and can be
+// settled (the 10 seconds left for the last mined gems are over), among the
+// 100 latest matches. The server's sweep settles them when no player did.
+// Read without a transaction.
 func PendingSettlementsJSON() string {
 	t := now()
 	var ids []string
 	matches.ReverseIterateByOffset(0, settleScan, func(_ string, v any) bool {
 		m := v.(*match)
-		if m.status(t) == StatusEnded {
+		if m.status(t) == StatusEnded && t >= m.settleableAt(t) {
 			ids = append(ids, jUint(m.id))
 		}
 		return false

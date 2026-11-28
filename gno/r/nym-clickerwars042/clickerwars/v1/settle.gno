@@ -20,6 +20,9 @@ func Settle(cur realm, id uint64) {
 	if m.status(t) != StatusEnded {
 		panic("clickerwars: the match has not ended")
 	}
+	if t < m.settleableAt(t) {
+		panic("clickerwars: the last mined gems may still arrive; settle in a few seconds")
+	}
 	m.ensureStarted(t)
 	m.resolveUntil(m.end(t))
 

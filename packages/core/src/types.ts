@@ -119,6 +119,8 @@ export interface SeatView {
   clickGainAfter: [number, number];
   /** Last time gems mined by hand were credited (Mine); the next save credits at most a minute of clicking since. */
   minedAt: number;
+  /** Milliseconds of clicking in hand at minedAt: the bank fills in real time, up to mineWindow seconds. */
+  mineBank: number;
   /** Levels of [Pickaxe, Instinct]. */
   upgrades: [number, number];
   /** Price of the next level of [Pickaxe, Instinct], in MG. */
@@ -186,6 +188,8 @@ export interface MatchView {
   maxClicksPerSecond: number;
   /** Seconds of clicking one save of mined gems can credit at most. */
   mineWindow: number;
+  /** Seconds after the end when the last mined gems can still be saved; Settle waits for them. */
+  mineGrace: number;
   maxHeroes: number;
   maxHeroLevel: number;
   // Before settlement:

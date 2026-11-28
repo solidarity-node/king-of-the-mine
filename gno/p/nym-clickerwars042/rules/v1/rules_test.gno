@@ -118,13 +118,23 @@ func TestUpgradeCost(t *testing.T) {
 	mustPanic(t, "unknown upgrade", func() { UpgradeCost(NumUpgrades, 0) })
 }
 
-func TestMineAllowance(t *testing.T) {
-	eq(t, "3 clicks of 1 gem per second", 15_000, MineAllowance(1_000, 100, 105))
-	eq(t, "a minute at most", 180_000, MineAllowance(1_000, 100, 400))
-	eq(t, "worth more with a better click", 270_000, MineAllowance(1_500, 100, 160))
-	eq(t, "no time, nothing", 0, MineAllowance(1_000, 100, 100))
-	eq(t, "time going backwards, nothing", 0, MineAllowance(1_000, 100, 99))
-	mustPanic(t, "negative gain", func() { MineAllowance(-1, 0, 10) })
+func TestMineBank(t *testing.T) {
+	eq(t, "fills in real time", 5_000, MineBank(0, 100, 105))
+	eq(t, "a minute at most", 60_000, MineBank(0, 100, 400))
+	eq(t, "keeps what is left", 7_000, MineBank(2_000, 100, 105))
+	eq(t, "time going backwards changes nothing", 2_000, MineBank(2_000, 100, 99))
+
+	credited, used := MineCredit(4_500, 1_500, 10_000)
+	eq(t, "3 clicks of 1.5 gems", 4_500, credited)
+	eq(t, "use one second", 1_000, used)
+	credited, used = MineCredit(1_000_000, 1_500, 9_000)
+	eq(t, "9 s of clicking at most", 40_500, credited)
+	eq(t, "the whole bank", 9_000, used)
+	credited, used = MineCredit(7_000, 700, 10_000)
+	eq(t, "10 clicks of 0.7 gem", 7_000, credited)
+	eq(t, "time rounded up", 3_334, used)
+	credited, _ = MineCredit(1_000, 1_000, 0)
+	eq(t, "an empty bank", 0, credited)
 }
 
 func TestAttackAndDefenseCost(t *testing.T) {

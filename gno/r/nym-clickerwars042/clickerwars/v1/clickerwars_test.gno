@@ -110,7 +110,6 @@ func TestFullMatch(cur realm, t *testing.T) {
 
 	// 70 s in: 30 gems mined by hand, sent in one save.
 	uassert.Equal(t, int64(30_000), mine(cur, alice, id, 30_000))
-	uassert.Equal(t, int64(0), mine(cur, alice, id, 1_000), "the allowance restarts at each save")
 	has(t, GetMatchJSON(id), `"stock":152500`)
 
 	stranger := testutils.TestAddress("flow_stranger")
@@ -122,6 +121,14 @@ func TestFullMatch(cur realm, t *testing.T) {
 	has(t, GetMatchJSON(id), `"status":"ended"`)
 	uassert.AbortsWithMessage(t, cur, "clickerwars: the match is not running", func() {
 		build(cur, alice, id, rules.Prospector)
+	})
+	// The last gems mined by hand may still arrive for 10 seconds.
+	uassert.AbortsWithMessage(t, cur, "clickerwars: the last mined gems may still arrive; settle in a few seconds", func() {
+		settle(cur, stranger, id)
+	})
+	wait(10)
+	uassert.AbortsWithMessage(t, cur, "clickerwars: the match is not running", func() {
+		mine(cur, alice, id, 1_000)
 	})
 
 	settle(cur, stranger, id)
@@ -251,7 +258,7 @@ func TestUnrankedMatchKeepsRatings(cur realm, t *testing.T) {
 	has(t, GetMatchJSON(id), `"ranked":false`)
 	reveal(cur, alice, id, 0, "a")
 	reveal(cur, bob, id, 0, "b")
-	wait(310)
+	wait(320)
 	settle(cur, alice, id)
 
 	aliceID, _ := players.PlayerIDOf(alice)
@@ -367,6 +374,8 @@ func TestPendingSettlements(cur realm, t *testing.T) {
 	id := duel(cur, alice, bob, rules.Gnome, rules.Gnome)
 	uassert.Equal(t, "[]", PendingSettlementsJSON())
 	wait(300)
+	uassert.Equal(t, "[]", PendingSettlementsJSON(), "the last mined gems may still arrive")
+	wait(10)
 	uassert.Equal(t, "[1]", PendingSettlementsJSON())
 	settle(cur, alice, id)
 	uassert.Equal(t, "[]", PendingSettlementsJSON())
@@ -381,31 +390,32 @@ func TestMineAndUpgrades(cur realm, t *testing.T) {
 	uassert.AbortsWithMessage(t, cur, "clickerwars: mine at least one milli-gem", func() {
 		mine(cur, alice, id, 0)
 	})
-	uassert.Equal(t, int64(0), mine(cur, alice, id, 3_000), "nothing to credit at the start")
+	uassert.Equal(t, int64(0), mine(cur, alice, id, 3_000), "no clicking time in hand at the start")
 
-	wait(10)                                                    // up to 30 clicks since the start
+	wait(10)                                                    // 10 s of clicking in hand
 	uassert.Equal(t, int64(4_500), mine(cur, alice, id, 4_500)) // 3 clicks of 1.5 gems (Sprite)
 	uassert.Equal(t, int64(7_000), mine(cur, bob, id, 7_000))   // 10 clicks of 0.7 gem (Dwarf)
 	js := GetMatchJSON(id)
 	has(t, js, `"stock":114500`) // alice: 100 + 10 s × 1 + 4.5
 	has(t, js, `"stock":117000`) // bob: 100 + 10 s × 1 + 7
 	has(t, js, `"clickGain":1500`)
-	has(t, js, `"maxClicksPerSecond":3,"mineWindow":60`)
-	has(t, js, `"minedAt":`+strconv.FormatInt(now(), 10))
+	has(t, js, `"maxClicksPerSecond":3,"mineWindow":60,"mineGrace":10`)
+	has(t, js, `"minedAt":`+strconv.FormatInt(now(), 10)+`,"mineBank":9000`) // alice used 1 s of 10
 	hasNot(t, js, "click"+"Tokens")
-	uassert.Equal(t, int64(0), mine(cur, alice, id, 1_000), "the allowance restarts at each save")
+	uassert.Equal(t, int64(40_500), mine(cur, alice, id, 1_000_000), "the 9 s left: 27 clicks of 1.5 gems")
+	uassert.Equal(t, int64(0), mine(cur, alice, id, 1_000), "nothing left in hand")
 
 	upgrade(cur, alice, id, rules.Pickaxe) // 50 gems
 	js = GetMatchJSON(id)
-	has(t, js, `"stock":64500`)
+	has(t, js, `"stock":105000`) // 114.5 + 40.5 − 50
 	has(t, js, `"upgrades":[1,0]`)
 	has(t, js, `"upgradeCost":[80000,300000]`)
 	has(t, js, `"clickGain":3000`)             // (1 + 1) × 1.5
 	has(t, js, `"clickGainAfter":[4500,3150]`) // one more Pickaxe, or a first Instinct
 
-	wait(5) // at most 15 clicks of 3 gems
+	wait(5) // 5 s in hand, a click now worth 3 gems
 	uassert.Equal(t, int64(45_000), mine(cur, alice, id, 100_000), "no more than clicking could mine")
-	has(t, GetMatchJSON(id), `"stock":114500`) // 64.5 + 5 s × 1 + 45
+	has(t, GetMatchJSON(id), `"stock":155000`) // 105 + 5 s × 1 + 45
 
 	testing.SetRealm(testing.NewUserRealm(alice))
 	Hide(cross(cur), id)
@@ -418,6 +428,26 @@ func TestMineAndUpgrades(cur realm, t *testing.T) {
 		upgrade(cur, alice, id, rules.NumUpgrades)
 	})
 
-	wait(100) // one save credits a minute of clicking at most
+	wait(100) // the bank holds a minute at most
 	uassert.Equal(t, int64(540_000), mine(cur, alice, id, 1_000_000))
+}
+
+func TestLastSaveAfterTheEnd(cur realm, t *testing.T) {
+	setup(cur)
+	alice := testutils.TestAddress("grace_alice")
+	bob := testutils.TestAddress("grace_bob")
+	id := duel(cur, alice, bob, rules.Gnome, rules.Gnome)
+	wait(270)
+	uassert.Equal(t, int64(30_000), mine(cur, alice, id, 30_000))
+	wait(30) // the match ends: 300 s
+	has(t, GetMatchJSON(id), `"status":"ended","now"`)
+	has(t, GetMatchJSON(id), `"mineGrace":10`)
+	wait(5) // 5 s after the end, the clicks until the end still count
+	// The bank kept 50 s after the first save, and filled for 30 s until the
+	// end (not after): a minute at most.
+	uassert.Equal(t, int64(180_000), mine(cur, alice, id, 1_000_000), "clicking until the end, not after")
+	uassert.Equal(t, int64(0), mine(cur, alice, id, 1_000), "nothing more to credit")
+	wait(5)
+	settle(cur, bob, id)
+	has(t, GetMatchJSON(id), `"score":610000`) // 100 + 300 s × 1 + 30 + 180
 }

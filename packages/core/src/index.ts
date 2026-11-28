@@ -9,4 +9,5 @@ export * from "./queue.ts";
 export * from "./signer.ts";
 export * from "./storage.ts";
 export * from "./art.ts";
+export { base64ToBytes, bytesToBase64, utf8 } from "./base64.ts";
 export * from "./heroes.ts";

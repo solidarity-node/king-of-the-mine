@@ -3,12 +3,17 @@ package rules
 // Clicks. A click mines gems by hand: 1 gem, plus what the player's click
 // upgrades add. The chain never sees the clicks: the app counts them and
 // sends only the gems they mined, along with the player's next move or at
-// least once a minute (Mine). The chain credits a save with at most what
-// clicking at MaxClicksPerSecond since the previous save could have mined,
-// over MineWindow seconds at most.
+// least once a minute (Mine). Each player has a bank of clicking time that
+// fills in real time, up to MineWindow seconds; a save is credited with at
+// most what clicking at MaxClicksPerSecond for that time mines, and uses the
+// time it needs. Clicks made while a save travels are not lost: their time
+// stays in the bank.
 const (
 	MaxClicksPerSecond int64 = 3
-	MineWindow         int64 = 60 // seconds of clicking one save can credit
+	MineWindow         int64 = 60 // seconds of clicking the bank holds at most
+	// MineGrace is how long after the end the last mined gems can still be
+	// saved, for clicks made before the end; Settle waits for it.
+	MineGrace int64 = 10
 
 	clickBase       int64 = 1 * MG // one gem per click
 	pickaxeStep     int64 = 1 * MG // each Pickaxe level adds one gem per click
@@ -75,20 +80,35 @@ func UpgradeCost(u Upgrade, level int) int64 {
 	return cost
 }
 
-// MineAllowance is the most gems, in MG, that a save at t can credit to a
-// player whose previous save was at `since`, one click being worth gain MG:
-// clicking at MaxClicksPerSecond the whole time, over MineWindow seconds at
-// most.
-func MineAllowance(gain, since, t int64) int64 {
-	if gain < 0 {
-		panic("rules: negative click gain")
+// MineBank is the clicking time, in milliseconds, in a player's bank at t,
+// given that it held `bank` at time `at`: it fills in real time, up to
+// MineWindow seconds.
+func MineBank(bank, at, t int64) int64 {
+	if t > at {
+		bank += (t - at) * 1000
 	}
-	d := t - since
-	if d <= 0 {
-		return 0
+	if limit := MineWindow * 1000; bank > limit {
+		return limit
 	}
-	if d > MineWindow {
-		d = MineWindow
+	return bank
+}
+
+// MineCredit is what a save of `gems` MG is credited from a bank of `bank`
+// milliseconds of clicking, one click being worth gain MG: at most clicking
+// at MaxClicksPerSecond for that time. It returns the gems credited and the
+// milliseconds of the bank they use, rounded up.
+func MineCredit(gems, gain, bank int64) (credited, used int64) {
+	if gain <= 0 || gems <= 0 || bank <= 0 {
+		return 0, 0
 	}
-	return d * MaxClicksPerSecond * gain
+	perSecond := MaxClicksPerSecond * gain
+	credited = bank * perSecond / 1000
+	if gems < credited {
+		credited = gems
+	}
+	used = (credited*1000 + perSecond - 1) / perSecond
+	if used > bank {
+		used = bank
+	}
+	return credited, used
 }

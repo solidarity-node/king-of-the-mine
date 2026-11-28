@@ -1,0 +1,522 @@
+import * as THREE from "three";
+
+// The 3D models of the arena (ArenaView), built from simple shapes in the
+// flat cartoon style of the game: flat shading, ink-dark outlines left to
+// the light, gem colours. UI decoration only: nothing here knows a rule of
+// the game. Option 1 of public/mockups/match-3d.html.
+
+export type CharacterKind = "gnome" | "goblin" | "dwarf" | "sprite" | "foreman" | "engineer" | "ratTamer" | "pilferer" | "sentinel" | "ferretBreeder";
+
+/** A character, with the parts that move. */
+export interface Character extends THREE.Group {
+  userData: { torso?: THREE.Object3D; armL?: THREE.Object3D; armR?: THREE.Object3D; flying?: boolean };
+}
+
+export interface Pedestal extends THREE.Group {
+  userData: { ring: THREE.Mesh; ringMat: THREE.MeshBasicMaterial; steps: number; state: string };
+}
+
+export interface Torch extends THREE.Group {
+  userData: { flame: THREE.Mesh; light: THREE.PointLight; seed: number };
+}
+
+export interface Hoard extends THREE.Group {
+  userData: { fill: (share: number) => void };
+}
+
+export function createKit(seedStart = 7) {
+  let seed = seedStart;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return (seed - 1) / 2147483646;
+  };
+  const mat = (color: THREE.ColorRepresentation, o: THREE.MeshStandardMaterialParameters = {}) =>
+    new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, flatShading: true, ...o });
+  const mesh = (geo: THREE.BufferGeometry, material: THREE.Material, { cast = true, receive = false } = {}) => {
+    const m = new THREE.Mesh(geo, material);
+    m.castShadow = cast;
+    m.receiveShadow = receive;
+    return m;
+  };
+  const at = <T extends THREE.Object3D>(obj: T, x: number, y: number, z: number): T => {
+    obj.position.set(x, y, z);
+    return obj;
+  };
+  /** Moves every vertex by a noise of its position, so shared vertices stay together. */
+  const roughen = (geo: THREE.BufferGeometry, amount: number, keep: (x: number, y: number, z: number) => boolean = () => false) => {
+    const p = geo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+      if (keep(x, y, z)) continue;
+      const n = (a: number) => (Math.sin(x * 12.9898 * a + y * 78.233 + z * 37.719 * a) * 43758.5453) % 1;
+      p.setXYZ(i, x + n(1.1) * amount, y + n(1.7) * amount, z + n(2.3) * amount);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  };
+  const crystalMat = new THREE.MeshStandardMaterial({ color: "#a47bff", emissive: "#6a2fd0", emissiveIntensity: 1.3, roughness: 0.12, metalness: 0.1, flatShading: true });
+  /** An invisible volume that takes the taps, larger than the model, so a thumb finds it easily. */
+  const hitArea = (radius: number, height: number) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, 10), new THREE.MeshBasicMaterial());
+    m.visible = false;
+    m.position.y = height / 2;
+    return m;
+  };
+  const gold = () => mat("#ffc94a", { metalness: 0.9, roughness: 0.28, emissive: "#6a4500", emissiveIntensity: 0.4 });
+  const steel = () => mat("#b8c4d2", { metalness: 0.85, roughness: 0.3 });
+
+  // ── Islands, crystals, hoards ──
+  function island(radius: number, top: string, trim: string) {
+    const g = new THREE.Group();
+    g.add(mesh(roughen(new THREE.CylinderGeometry(radius, radius * 0.95, 0.6, 12, 1), 0.06, (_x, y) => y > 0.29), mat(top, { roughness: 0.95 }), { receive: true }));
+    const ringMat = mat(trim, { emissive: trim, emissiveIntensity: 0.22, roughness: 0.4, metalness: 0.6 });
+    const ring = mesh(new THREE.TorusGeometry(radius * 0.93, 0.035, 6, 48), ringMat, { cast: false });
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.305;
+    g.add(ring);
+    const under = mesh(roughen(new THREE.ConeGeometry(radius * 0.96, radius * 1.45, 12, 5), 0.22, (_x, y) => y > radius * 0.72), mat("#2b2040"));
+    under.rotation.x = Math.PI;
+    under.position.y = -0.3 - radius * 0.725;
+    g.add(under);
+    for (let i = 0; i < 6; i++) {
+      const a = rand() * Math.PI * 2, r = radius * (0.4 + rand() * 0.5);
+      const stone = mesh(roughen(new THREE.DodecahedronGeometry(0.1 + rand() * 0.1, 0), 0.03), mat("#6d5f8f"));
+      stone.position.set(Math.cos(a) * r, 0.33, Math.sin(a) * r);
+      stone.scale.y = 0.5;
+      g.add(stone);
+    }
+    g.userData = { ringMat };
+    return g as THREE.Group & { userData: { ringMat: THREE.MeshStandardMaterial } };
+  }
+  function prism(h: number, r: number, material = crystalMat) {
+    const g = new THREE.Group();
+    g.add(at(mesh(new THREE.CylinderGeometry(r, r * 0.92, h, 6), material), 0, h / 2, 0));
+    g.add(at(mesh(new THREE.ConeGeometry(r, r * 1.7, 6), material), 0, h + r * 0.85, 0));
+    return g;
+  }
+  function crystalCluster(light = true) {
+    const g = new THREE.Group();
+    const parts: Array<[number, number, number, number, number, number]> = [
+      [0, 0, 1.7, 0.36, 0, 0],
+      [0.42, 0.12, 1.05, 0.25, 0, -0.35],
+      [-0.4, 0.1, 1.15, 0.26, 0, 0.32],
+      [0.12, -0.38, 0.9, 0.22, 0.3, 0],
+      [-0.2, 0.42, 0.75, 0.2, -0.35, 0.1],
+    ];
+    for (const [x, z, h, r, rx, rz] of parts) {
+      const p = prism(h, r);
+      p.position.set(x, 0, z);
+      p.rotation.set(rx, 0, rz);
+      g.add(p);
+    }
+    const base = mesh(roughen(new THREE.DodecahedronGeometry(0.55, 0), 0.06), mat("#3a2d57"), { receive: true });
+    base.scale.set(1.25, 0.45, 1.1);
+    g.add(base);
+    if (light) g.add(at(new THREE.PointLight("#b07cff", 7, 7, 1.6), 0, 1.2, 0));
+    g.add(hitArea(0.95, 2.6));
+    return g;
+  }
+  function hoard(radius: number, height: number, max: number): Hoard {
+    const g = new THREE.Group() as Hoard;
+    const gemsMesh = new THREE.InstancedMesh(
+      new THREE.OctahedronGeometry(0.13, 0),
+      new THREE.MeshStandardMaterial({ color: "#fff", roughness: 0.18, metalness: 0.25, flatShading: true, emissive: "#2a1250", emissiveIntensity: 0.5 }),
+      max,
+    );
+    const coinsMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.11, 0.11, 0.035, 14), gold(), max);
+    gemsMesh.castShadow = coinsMesh.castShadow = true;
+    const colors = ["#8f5bd6", "#c3a3f2", "#6d3db8", "#b48cff", "#e05a4f", "#3bb37f", "#8f5bd6"].map((c) => new THREE.Color(c));
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1);
+    let ng = 0, nc = 0;
+    // Most gems lie on the surface of the mound, so its shape reads.
+    for (let i = 0; i < max; i++) {
+      const r = radius * Math.sqrt(rand()), a = rand() * Math.PI * 2;
+      const top = height * Math.pow(1 - r / radius, 1.1);
+      const y = rand() < 0.75 ? top * (0.82 + rand() * 0.18) : rand() * top;
+      q.setFromEuler(new THREE.Euler(rand() * 3, rand() * 3, 0));
+      m4.compose(new THREE.Vector3(Math.cos(a) * r, y + 0.06, Math.sin(a) * r), q, one);
+      if (rand() < 0.3) coinsMesh.setMatrixAt(nc++, m4);
+      else {
+        gemsMesh.setMatrixAt(ng, m4);
+        gemsMesh.setColorAt(ng++, colors[Math.floor(rand() * colors.length)]!);
+      }
+    }
+    gemsMesh.count = ng;
+    coinsMesh.count = nc;
+    g.add(gemsMesh, coinsMesh);
+    // The whole mound grows with the stock: taller, and a little wider.
+    g.userData = {
+      fill: (share: number) => {
+        const k = Math.max(0.3, Math.min(1, share));
+        g.scale.set(Math.sqrt(k), k, Math.sqrt(k));
+      },
+    };
+    return g;
+  }
+
+  // ── Characters: a shared body, then each one's hat, face and props ──
+  function limb(len: number, r: number, material: THREE.Material) {
+    const pivot = new THREE.Group();
+    pivot.add(at(mesh(new THREE.CapsuleGeometry(r, len, 4, 8), material), 0, -len / 2, 0));
+    return pivot;
+  }
+  function pickaxe() {
+    const g = new THREE.Group();
+    g.add(at(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 6), mat("#8a5a35")), 0, 0.35, 0));
+    g.add(at(mesh(new THREE.TorusGeometry(0.22, 0.04, 6, 12, Math.PI * 0.9), steel()), 0, 0.62, 0));
+    return g;
+  }
+  function body({ skin, tunic, legs = "#6d4426", beard = true, beardColor = "#f4efe6" }: { skin: string; tunic: string; legs?: string; beard?: boolean; beardColor?: string }) {
+    const g = new THREE.Group() as Character;
+    const skinM = mat(skin, { roughness: 0.6 }), tunicM = mat(tunic, { roughness: 0.7 });
+    const torso = at(mesh(new THREE.CylinderGeometry(0.2, 0.28, 0.5, 10), tunicM), 0, 0.47, 0);
+    g.add(torso);
+    g.add(at(mesh(new THREE.CylinderGeometry(0.235, 0.25, 0.07, 10), mat("#7a4a28")), 0, 0.4, 0));
+    g.add(at(mesh(new THREE.BoxGeometry(0.09, 0.08, 0.04), gold()), 0, 0.4, 0.25));
+    for (const x of [-0.1, 0.1]) {
+      g.add(at(mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.24, 8), mat(legs)), x, 0.14, 0));
+      const boot = at(mesh(new THREE.SphereGeometry(0.09, 10, 8), mat("#4a2e17")), x, 0.04, 0.03);
+      boot.scale.set(1, 0.6, 1.4);
+      g.add(boot);
+    }
+    g.add(at(mesh(new THREE.SphereGeometry(0.21, 18, 14), skinM), 0, 0.88, 0));
+    if (beard) {
+      const b = at(mesh(new THREE.ConeGeometry(0.2, 0.42, 12), mat(beardColor, { roughness: 0.9 })), 0, 0.68, 0.09);
+      b.rotation.x = Math.PI;
+      g.add(b);
+      g.add(at(mesh(new THREE.SphereGeometry(0.065, 10, 8), mat("#e8a07a", { roughness: 0.6 })), 0, 0.85, 0.21));
+    }
+    const armL = limb(0.26, 0.06, tunicM), armR = limb(0.26, 0.06, tunicM);
+    armL.position.set(-0.26, 0.66, 0);
+    armL.rotation.z = -0.25;
+    armR.position.set(0.26, 0.66, 0);
+    g.add(armL, armR);
+    g.userData = { torso, armL, armR };
+    return { g, skinM, armL, armR };
+  }
+  const inHand = <T extends THREE.Object3D>(arm: THREE.Object3D, obj: T, y = -0.38): T => {
+    obj.position.y = y;
+    arm.add(obj);
+    return obj;
+  };
+  const eyes = (g: THREE.Group, color = "#231a2e", glow = false) => {
+    for (const s of [-1, 1]) {
+      g.add(at(mesh(new THREE.SphereGeometry(0.035, 8, 6), glow ? mat(color, { emissive: color, emissiveIntensity: 1.4 }) : mat(color)), s * 0.075, 0.92, 0.19));
+    }
+  };
+  const goggles = (g: THREE.Group, y = 1.0, z = 0.18) => {
+    for (const s of [-1, 1]) {
+      g.add(at(mesh(new THREE.TorusGeometry(0.06, 0.02, 6, 12), gold()), s * 0.085, y, z));
+      g.add(at(mesh(new THREE.SphereGeometry(0.05, 10, 8), mat("#8fe3ff", { emissive: "#2aa7d6", emissiveIntensity: 0.6, roughness: 0.1 })), s * 0.085, y, z));
+    }
+  };
+  const ears = (g: THREE.Group, skinM: THREE.Material, y = 0.9, size = 0.07) => {
+    for (const s of [-1, 1]) {
+      const ear = at(mesh(new THREE.ConeGeometry(size, size * 4.5, 6), skinM), s * 0.27, y, 0);
+      ear.rotation.z = s * Math.PI * 0.42;
+      g.add(ear);
+    }
+  };
+  const halfSphere = (r: number, color: THREE.Material, cut = Math.PI / 2) => mesh(new THREE.SphereGeometry(r, 16, 10, 0, Math.PI * 2, 0, cut), color);
+
+  const BUILD: Record<CharacterKind, () => Character> = {
+    gnome() {
+      const { g, armR } = body({ skin: "#f2c6a0", tunic: "#3f7fc4" });
+      const hat = at(mesh(new THREE.ConeGeometry(0.23, 0.62, 12), mat("#e05a4f", { roughness: 0.7 })), 0, 1.32, 0);
+      hat.rotation.z = 0.12;
+      const brim = at(mesh(new THREE.TorusGeometry(0.2, 0.04, 6, 16), mat("#7a4a28")), 0, 1.03, 0);
+      brim.rotation.x = Math.PI / 2;
+      g.add(hat, brim);
+      goggles(g);
+      inHand(armR, pickaxe()).rotation.x = Math.PI / 2;
+      return g as Character;
+    },
+    goblin() {
+      const { g, skinM, armR } = body({ skin: "#7cc47a", tunic: "#4a3a5c", legs: "#2f2540", beard: false });
+      const hood = at(halfSphere(0.25, mat("#3a2d4a"), Math.PI * 0.55), 0, 0.9, 0);
+      hood.rotation.x = -0.25;
+      g.add(hood);
+      ears(g, skinM);
+      eyes(g, "#ffd86b", true);
+      inHand(armR, pickaxe()).rotation.x = Math.PI / 2;
+      return g as Character;
+    },
+    dwarf() {
+      const { g, armR } = body({ skin: "#f2c6a0", tunic: "#8a9bb0", beard: true, beardColor: "#d9822b" });
+      g.add(at(halfSphere(0.25, steel()), 0, 0.98, 0));
+      const guard = at(mesh(new THREE.BoxGeometry(0.05, 0.2, 0.05), steel()), 0, 0.9, 0.22);
+      g.add(guard);
+      for (const s of [-1, 1]) {
+        const braid = at(mesh(new THREE.CapsuleGeometry(0.05, 0.2, 4, 8), mat("#d9822b")), s * 0.1, 0.55, 0.16);
+        g.add(braid);
+      }
+      eyes(g);
+      inHand(armR, pickaxe()).rotation.x = Math.PI / 2;
+      return g as Character;
+    },
+    sprite() {
+      // The Sprite Swarm flies: three glowing sprites above the island.
+      const g = new THREE.Group() as Character;
+      const glow = mat("#fff3b0", { emissive: "#ffe680", emissiveIntensity: 1.6, roughness: 0.4 });
+      const wing = new THREE.MeshStandardMaterial({ color: "#8fe3ff", emissive: "#2aa7d6", emissiveIntensity: 0.6, transparent: true, opacity: 0.75, side: THREE.DoubleSide });
+      const spots: Array<[number, number, number]> = [[-0.25, 0.9, 0], [0.25, 1.15, 0.05], [0, 0.6, 0.15]];
+      for (const [x, y, z] of spots) {
+        const one = new THREE.Group();
+        one.add(mesh(new THREE.SphereGeometry(0.13, 14, 10), glow));
+        for (const s of [-1, 1]) {
+          const w = at(mesh(new THREE.CircleGeometry(0.12, 12), wing, { cast: false }), s * 0.13, 0.08, -0.02);
+          w.scale.set(1, 0.6, 1);
+          w.rotation.set(0, s * 0.6, s * 0.5);
+          one.add(w);
+        }
+        for (const s of [-1, 1]) one.add(at(mesh(new THREE.SphereGeometry(0.025, 6, 4), mat("#231a2e")), s * 0.045, 0.02, 0.12));
+        one.position.set(x, y, z);
+        g.add(one);
+      }
+      g.add(at(new THREE.PointLight("#ffe680", 2, 3, 1.8), 0, 0.9, 0.2));
+      g.userData = { flying: true };
+      return g;
+    },
+    foreman() {
+      const { g, armR } = body({ skin: "#f2c6a0", tunic: "#f08a24" });
+      const stripe = at(mesh(new THREE.TorusGeometry(0.245, 0.025, 6, 20), mat("#fff3b0", { emissive: "#fff3b0", emissiveIntensity: 0.5 })), 0, 0.55, 0);
+      stripe.rotation.x = Math.PI / 2;
+      g.add(stripe);
+      g.add(at(halfSphere(0.25, mat("#f2c14e", { roughness: 0.4 })), 0, 1.0, 0));
+      g.add(at(mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 16), mat("#e0a83a", { roughness: 0.4 })), 0, 1.0, 0.03));
+      const lamp = at(mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.06, 10), mat("#fff3b0", { emissive: "#ffe9a0", emissiveIntensity: 0.9 })), 0, 1.13, 0.22);
+      lamp.rotation.x = Math.PI / 2;
+      g.add(lamp);
+      eyes(g);
+      inHand(armR, mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.5, 10), mat("#8fc6ff", { roughness: 0.6 })), -0.36).rotation.z = Math.PI / 2;
+      armR.rotation.x = -2.6;
+      return g as Character;
+    },
+    engineer() {
+      const { g, armR } = body({ skin: "#f2c6a0", tunic: "#4aa3df", beard: false });
+      g.add(at(halfSphere(0.225, mat("#7a4a28")), 0, 0.92, -0.02));
+      g.add(at(mesh(new THREE.SphereGeometry(0.1, 10, 8), mat("#7a4a28")), 0, 1.08, -0.16));
+      goggles(g, 1.06, 0.15);
+      eyes(g);
+      g.add(at(mesh(new THREE.TorusGeometry(0.06, 0.025, 6, 8), gold()), 0.12, 0.6, 0.24));
+      const wrench = inHand(armR, new THREE.Group(), -0.36);
+      wrench.add(at(mesh(new THREE.BoxGeometry(0.06, 0.5, 0.04), steel()), 0, 0.2, 0));
+      wrench.add(at(mesh(new THREE.TorusGeometry(0.08, 0.035, 6, 10, Math.PI * 1.5), steel()), 0, 0.5, 0));
+      armR.rotation.x = -1.2;
+      return g as Character;
+    },
+    ratTamer() {
+      const { g, skinM, armR } = body({ skin: "#7cc47a", tunic: "#5a4a3a", legs: "#2f2540", beard: false });
+      ears(g, skinM, 0.92, 0.06);
+      g.add(at(mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 16), mat("#231a2e")), 0, 1.06, 0));
+      const top = at(mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.36, 12), mat("#231a2e")), 0, 1.25, 0);
+      top.rotation.z = -0.15;
+      g.add(top, at(mesh(new THREE.CylinderGeometry(0.195, 0.195, 0.06, 12), mat("#e05a4f")), -0.02, 1.12, 0));
+      eyes(g, "#ffd86b", true);
+      const pipe = at(mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.36, 8), mat("#c98a4f")), 0.1, 0.8, 0.3);
+      pipe.rotation.x = Math.PI / 2.4;
+      g.add(pipe);
+      const rat = new THREE.Group();
+      const rb = mesh(new THREE.CapsuleGeometry(0.07, 0.12, 4, 8), mat("#9a8f84"));
+      rb.rotation.z = Math.PI / 2;
+      const rh = at(mesh(new THREE.ConeGeometry(0.06, 0.12, 8), mat("#9a8f84")), 0.15, 0.02, 0);
+      rh.rotation.z = -Math.PI / 2;
+      rat.add(rb, rh);
+      rat.position.set(-0.22, 0.78, 0);
+      g.add(rat);
+      armR.rotation.set(-1.4, 0, 0.3);
+      return g as Character;
+    },
+    pilferer() {
+      const { g, armR } = body({ skin: "#f2c6a0", tunic: "#3a2d4a", legs: "#231a2e" });
+      g.add(at(halfSphere(0.235, mat("#e05a4f"), Math.PI / 2.2), 0, 0.92, 0));
+      const mask = at(mesh(new THREE.TorusGeometry(0.205, 0.04, 6, 20), mat("#231a2e")), 0, 0.93, 0);
+      mask.rotation.x = Math.PI / 2;
+      g.add(mask);
+      eyes(g, "#ffffff");
+      const sack = at(mesh(new THREE.SphereGeometry(0.24, 12, 10), mat("#a8794a")), 0, 0.62, -0.3);
+      sack.scale.set(1, 1.1, 0.9);
+      g.add(sack, at(mesh(new THREE.OctahedronGeometry(0.08, 0), crystalMat), 0.05, 0.86, -0.3));
+      armR.rotation.x = -0.6;
+      return g as Character;
+    },
+    sentinel() {
+      const { g, armL, armR } = body({ skin: "#f2c6a0", tunic: "#6f7f92" });
+      g.add(at(halfSphere(0.25, steel()), 0, 0.98, 0));
+      g.add(at(mesh(new THREE.BoxGeometry(0.06, 0.18, 0.36), mat("#e05a4f")), 0, 1.3, -0.03));
+      eyes(g);
+      const shield = new THREE.Group();
+      shield.add(mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.06, 20), mat("#6f7f92", { metalness: 0.7, roughness: 0.35 })));
+      const arrow = at(mesh(new THREE.TorusGeometry(0.17, 0.035, 6, 16, Math.PI * 1.4), gold()), 0, 0.04, 0);
+      arrow.rotation.x = Math.PI / 2;
+      shield.add(arrow);
+      shield.rotation.x = Math.PI / 2;
+      shield.position.set(-0.06, -0.2, 0.2);
+      armL.add(shield);
+      armL.rotation.set(-0.9, 0, -0.1);
+      const spear = inHand(armR, new THREE.Group(), -0.36);
+      spear.add(at(mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.3, 6), mat("#8a5a35")), 0, 0.3, 0));
+      spear.add(at(mesh(new THREE.ConeGeometry(0.06, 0.22, 6), steel()), 0, 1.05, 0));
+      armR.rotation.x = -0.4;
+      return g as Character;
+    },
+    ferretBreeder() {
+      const { g, armL, armR } = body({ skin: "#f2c6a0", tunic: "#c98a4f" });
+      g.add(at(mesh(new THREE.BoxGeometry(0.3, 0.34, 0.05), mat("#e6dccb")), 0, 0.45, 0.25));
+      g.add(at(mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.04, 16), mat("#2f7a4a")), 0, 1.03, 0));
+      g.add(at(mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.22, 12), mat("#3bb37f")), 0, 1.15, 0));
+      const feather = at(mesh(new THREE.SphereGeometry(0.08, 8, 6), mat("#ffffff")), 0.18, 1.25, -0.05);
+      feather.scale.set(0.4, 1.8, 0.4);
+      feather.rotation.z = -0.5;
+      g.add(feather);
+      eyes(g);
+      const ferret = new THREE.Group();
+      const fb = mesh(new THREE.CapsuleGeometry(0.08, 0.3, 4, 8), mat("#f4efe6"));
+      fb.rotation.z = Math.PI / 2;
+      const mask = at(mesh(new THREE.SphereGeometry(0.075, 10, 8), mat("#8a5a35")), 0.24, 0.02, 0);
+      ferret.add(fb, mask);
+      ferret.position.set(0, 0.55, 0.3);
+      g.add(ferret);
+      armL.rotation.set(-1.1, 0, 0.5);
+      armR.rotation.set(-1.1, 0, -0.5);
+      return g as Character;
+    },
+  };
+
+  // ── Buildings and props ──
+  function prospector() {
+    const g = new THREE.Group();
+    const rock = at(mesh(roughen(new THREE.DodecahedronGeometry(0.3, 0), 0.05), mat("#8a85a0"), { receive: true }), 0, 0.16, 0);
+    rock.scale.set(1.2, 0.7, 1);
+    const tool = at(pickaxe(), -0.1, 0.18, 0);
+    tool.rotation.z = 0.6;
+    tool.scale.setScalar(0.8);
+    g.add(rock, at(mesh(new THREE.OctahedronGeometry(0.1, 0), crystalMat), 0.12, 0.3, 0.12), tool);
+    return g;
+  }
+  function mineShaft() {
+    const g = new THREE.Group();
+    const wood = mat("#8a5a35");
+    const legs: Array<[number, number, number, number]> = [[-0.35, -0.25, -0.18, 0.12], [0.35, -0.25, 0.18, 0.12], [-0.35, 0.25, -0.18, -0.12], [0.35, 0.25, 0.18, -0.12]];
+    for (const [x, z, rz, rx] of legs) {
+      const leg = at(mesh(new THREE.BoxGeometry(0.09, 1.2, 0.09), wood), x, 0.6, z);
+      leg.rotation.set(rx, 0, rz);
+      g.add(leg);
+    }
+    g.add(at(mesh(new THREE.BoxGeometry(0.6, 0.09, 0.09), wood), 0, 1.18, 0));
+    g.add(at(mesh(new THREE.TorusGeometry(0.2, 0.045, 8, 18), mat("#3a3346", { metalness: 0.6, roughness: 0.4 })), 0, 1.3, 0));
+    g.add(at(mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.04, 16), mat("#0d0814"), { cast: false }), 0, 0.02, 0));
+    g.add(at(mesh(new THREE.BoxGeometry(0.34, 0.2, 0.24), mat("#6d5a85", { metalness: 0.3 })), 0.55, 0.13, 0.25));
+    g.add(at(mesh(new THREE.OctahedronGeometry(0.1, 0), crystalMat), 0.55, 0.28, 0.25));
+    return g;
+  }
+  function crystalForge() {
+    const g = new THREE.Group();
+    const stone = mat("#5c5470");
+    g.add(at(mesh(roughen(new THREE.CylinderGeometry(0.42, 0.5, 0.7, 8), 0.03), stone, { receive: true }), 0, 0.35, 0));
+    g.add(at(mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.5, 8), mat("#3a3346")), 0.18, 0.9, -0.1));
+    const mouth = at(mesh(new THREE.CircleGeometry(0.17, 12), new THREE.MeshBasicMaterial({ color: "#c08cff" }), { cast: false }), 0, 0.32, 0.47);
+    g.add(mouth);
+    const core = prism(0.35, 0.12);
+    core.position.set(0, 0.7, 0);
+    g.add(core, at(new THREE.PointLight("#b07cff", 2.5, 3, 1.8), 0, 0.5, 0.6));
+    return g;
+  }
+  function strongbox() {
+    const g = new THREE.Group();
+    g.add(at(mesh(new THREE.BoxGeometry(0.56, 0.32, 0.38), mat("#a86b3c"), { receive: true }), 0, 0.16, 0));
+    const lid = at(mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.56, 12, 1, false, 0, Math.PI), mat("#c98a4f")), 0, 0.32, 0);
+    lid.rotation.z = Math.PI / 2;
+    g.add(lid);
+    for (const x of [-0.17, 0.17]) g.add(at(mesh(new THREE.BoxGeometry(0.06, 0.34, 0.4), mat("#6f7f92", { metalness: 0.8, roughness: 0.35 })), x, 0.17, 0));
+    g.add(at(mesh(new THREE.BoxGeometry(0.1, 0.12, 0.04), gold()), 0, 0.2, 0.2));
+    return g;
+  }
+  function torch(): Torch {
+    const g = new THREE.Group() as Torch;
+    g.add(at(mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.8, 6), mat("#5c4129")), 0, 0.4, 0));
+    g.add(at(mesh(new THREE.CylinderGeometry(0.09, 0.06, 0.1, 8), mat("#3a3346", { metalness: 0.6 })), 0, 0.82, 0));
+    const flame = at(mesh(new THREE.ConeGeometry(0.08, 0.26, 8), new THREE.MeshBasicMaterial({ color: "#ffb347" }), { cast: false }), 0, 0.98, 0);
+    const light = at(new THREE.PointLight("#ffa040", 3.2, 5, 1.8), 0, 1.05, 0);
+    g.add(flame, light);
+    g.userData = { flame, light, seed: rand() * 10 };
+    return g;
+  }
+  function crown() {
+    const g = new THREE.Group();
+    const m = mat("#ffc94a", { metalness: 0.95, roughness: 0.22, emissive: "#8a5a00", emissiveIntensity: 0.6, side: THREE.DoubleSide });
+    g.add(mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.12, 14, 1, true), m));
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      g.add(at(mesh(new THREE.ConeGeometry(0.06, 0.18, 6), m), Math.cos(a) * 0.19, 0.14, Math.sin(a) * 0.19));
+    }
+    g.add(at(mesh(new THREE.OctahedronGeometry(0.06, 0), mat("#e05a4f", { emissive: "#c02a1a", emissiveIntensity: 1 })), 0, 0.02, 0.2));
+    return g;
+  }
+  /** The stone base a hero stands on, with the ring of its power. */
+  function pedestal(): Pedestal {
+    const g = new THREE.Group() as Pedestal;
+    g.add(at(mesh(roughen(new THREE.CylinderGeometry(0.46, 0.52, 0.14, 14), 0.02), mat("#3a2d57"), { receive: true }), 0, 0.07, 0));
+    const track = at(mesh(new THREE.RingGeometry(0.5, 0.62, 48), new THREE.MeshBasicMaterial({ color: "#2a1f3d", side: THREE.DoubleSide }), { cast: false }), 0, 0.15, 0);
+    track.rotation.x = -Math.PI / 2;
+    const ringMat = new THREE.MeshBasicMaterial({ color: "#5be0a0", side: THREE.DoubleSide });
+    const ring = at(mesh(new THREE.RingGeometry(0.5, 0.62, 48), ringMat, { cast: false }), 0, 0.155, 0);
+    ring.rotation.x = -Math.PI / 2;
+    g.add(track, ring, hitArea(0.62, 1.9));
+    g.userData = { ring, ringMat, steps: -1, state: "" };
+    return g;
+  }
+  function rat() {
+    const g = new THREE.Group();
+    const grey = mat("#8a8698", { roughness: 0.7 });
+    const b = at(mesh(new THREE.CapsuleGeometry(0.11, 0.18, 4, 8), grey), 0, 0.12, 0);
+    b.rotation.x = Math.PI / 2;
+    const h = at(mesh(new THREE.ConeGeometry(0.09, 0.18, 8), grey), 0, 0.13, 0.25);
+    h.rotation.x = Math.PI / 2;
+    const t = at(mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.34, 5), mat("#e8a0b0")), 0, 0.16, -0.28);
+    t.rotation.x = Math.PI / 2.4;
+    g.add(b, h, t);
+    return g;
+  }
+  function raidSack() {
+    const g = new THREE.Group();
+    const s = at(mesh(new THREE.SphereGeometry(0.18, 10, 8), mat("#a8794a")), 0, 0.2, 0);
+    s.scale.set(1, 1.15, 1);
+    const tie = at(mesh(new THREE.TorusGeometry(0.07, 0.025, 6, 10), mat("#5c4129")), 0, 0.38, 0);
+    tie.rotation.x = Math.PI / 2;
+    g.add(s, tie);
+    return g;
+  }
+  function ferret() {
+    const g = new THREE.Group();
+    const fb = at(mesh(new THREE.CapsuleGeometry(0.09, 0.34, 4, 8), mat("#f4efe6")), 0, 0.12, 0);
+    fb.rotation.x = Math.PI / 2;
+    g.add(fb, at(mesh(new THREE.SphereGeometry(0.085, 10, 8), mat("#8a5a35")), 0, 0.14, 0.27));
+    return g;
+  }
+
+  return {
+    rand,
+    mat,
+    mesh,
+    at,
+    roughen,
+    crystalMat,
+    island,
+    crystalCluster,
+    hoard,
+    character: (kind: CharacterKind) => BUILD[kind](),
+    prospector,
+    mineShaft,
+    crystalForge,
+    strongbox,
+    torch,
+    crown,
+    pedestal,
+    rat,
+    raidSack,
+    ferret,
+  };
+}
+
+export type Kit = ReturnType<typeof createKit>;

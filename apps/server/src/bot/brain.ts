@@ -38,6 +38,8 @@ export function decide(view: MatchView, me: SeatView): BotAction {
     case "reveal":
       return me.revealed ? { kind: "wait" } : { kind: "reveal" };
     case "ended":
+      // The last mined gems can still be saved for a few seconds; then settle.
+      if (t < view.endAt + view.mineGrace) return mineNow(view, me, t, true) ?? { kind: "wait" };
       return { kind: "settle" };
     case "running":
       break;
@@ -68,11 +70,14 @@ export function decide(view: MatchView, me: SeatView): BotAction {
 }
 
 /** The bot mines by hand at the maximum rate, and saves the gems when the
- * minute a save can credit is nearly full, or just before the end. */
-function mineNow(view: MatchView, me: SeatView, t: number): BotAction | null {
-  const seconds = Math.min(view.mineWindow, t - Math.max(me.minedAt, view.startAt));
-  const nearEnd = view.endAt - t <= 12;
-  if (seconds < 45 && !(nearEnd && seconds >= 8)) return null;
+ * minute its bank of clicking time holds is nearly full, and a last time
+ * once time is up. */
+function mineNow(view: MatchView, me: SeatView, t: number, last = false): BotAction | null {
+  const until = Math.min(t, view.endAt);
+  const since = Math.max(me.minedAt, view.startAt);
+  const bank = me.minedAt < view.startAt ? 0 : me.mineBank / 1000;
+  const seconds = Math.floor(Math.min(view.mineWindow, bank + until - since));
+  if (seconds <= 0 || (!last && seconds < 45)) return null;
   return { kind: "mine", gems: seconds * view.maxClicksPerSecond * me.clickGain };
 }
 

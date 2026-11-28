@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicker Wars · Who leads? Three match screens</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #160f24; --gold: #f2c14e; --gold-hi: #ffd86b; --mint: #5be0a0; --red: #ff7a6b; --text: #f4ecff; --muted: #c9b7e6; }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+  .lil { font-family: "Lilita One", "Fredoka", sans-serif; font-weight: 400; }
+
+  .page { max-width: 1800px; margin: 0 auto; padding: 28px 20px 64px; }
+  .page-head h1 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2rem; color: var(--gold-hi); }
+  .page-head p { margin: 0; max-width: 72ch; color: var(--muted); line-height: 1.45; }
+  .phones { display: grid; grid-template-columns: repeat(auto-fill, minmax(410px, 1fr)); gap: 44px 24px; margin-top: 28px; }
+  .option { display: grid; gap: 16px; align-content: start; justify-items: center; }
+  .about { width: 390px; }
+  .about h2 { margin: 0 0 4px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.4rem; color: var(--gold-hi); }
+  .about p { margin: 0 0 8px; font-size: 0.95rem; line-height: 1.42; color: #e4d8f5; }
+  .pc { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 0.9rem; line-height: 1.35; }
+  .pc li { padding-left: 18px; text-indent: -18px; }
+  .pc .plus::before { content: "+"; display: inline-block; width: 18px; text-indent: 0; color: var(--mint); font-weight: 900; }
+  .pc .minus::before { content: "−"; display: inline-block; width: 18px; text-indent: 0; color: #ff8a7d; font-weight: 900; }
+
+  /* The phone, in the cave */
+  .phone { position: relative; width: 390px; height: 844px; border: 11px solid #0b0712; border-radius: 54px; overflow: clip; transform: translateZ(0); user-select: none; -webkit-user-select: none;
+    box-shadow: 0 0 0 2px #4a3668, 0 0 0 5px #0b0712, 0 26px 70px rgba(0, 0, 0, 0.55); }
+  .phone::before { content: ""; position: absolute; top: 9px; left: 50%; z-index: 50; width: 108px; height: 30px; margin-left: -54px; border-radius: 999px; background: #0b0712; pointer-events: none; }
+  .screen { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; padding: 44px 12px 0; background: radial-gradient(ellipse at 50% 55%, #5a3a85 0%, #2a1c40 46%, #160f24 100%); }
+  .roof { position: absolute; top: 0; left: 0; width: 100%; height: 80px; pointer-events: none; }
+  .screen > * { position: relative; z-index: 1; }
+  .screen > .roof { position: absolute; z-index: 0; }
+
+  /* The thin bar on top: back, timer, help */
+  .hud { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; height: 44px; }
+  .hud .round { width: 38px; height: 38px; padding: 0; border: 2px solid rgba(242, 193, 78, 0.75); border-radius: 50%; background: rgba(22, 15, 36, 0.7); font-family: "Lilita One", sans-serif; font-size: 1.2rem; color: var(--gold-hi); }
+  .timer { justify-self: center; display: flex; align-items: center; gap: 6px; padding: 2px 14px; border-radius: 999px; background: rgba(22, 15, 36, 0.72); border: 2px solid rgba(242, 193, 78, 0.6); font-family: "Lilita One", sans-serif; font-size: 1.55rem; color: var(--gold-hi); text-shadow: 0 2px 0 #000; font-variant-numeric: tabular-nums; }
+  .timer small { font-family: "Fredoka", sans-serif; font-weight: 700; font-size: 0.72rem; color: var(--muted); text-shadow: none; }
+
+  /* Shared lower half: alert, crystal, heroes, dock */
+  .threat { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 6px 9px; border: 2px solid #ffb4a8; border-radius: 14px; background: linear-gradient(#e2584c, #b63a30); box-shadow: 0 3px 0 #000; font-weight: 700; font-size: 0.86rem; animation: throb 0.9s ease-in-out infinite alternate; }
+  .threat img { width: 28px; height: 28px; }
+  .threat small { display: block; font-weight: 600; opacity: 0.9; font-size: 0.74rem; }
+  .threat button { margin-left: auto; padding: 5px 10px; border: 2px solid var(--ink); border-radius: 10px; background: #fff3c4; color: var(--ink); font-weight: 800; box-shadow: 0 2px 0 #000; white-space: nowrap; }
+  @keyframes throb { to { transform: scale(1.015); } }
+  .arena { position: relative; flex: 1; display: grid; place-items: center; min-height: 0; }
+  .arena .stock { position: absolute; top: 4px; left: 0; right: 0; text-align: center; font-family: "Lilita One", sans-serif; font-size: 2.3rem; color: var(--gold-hi); text-shadow: 0 3px 0 #000, 0 0 18px rgba(255, 210, 110, 0.5); font-variant-numeric: tabular-nums; }
+  .crystal { position: relative; width: var(--size, 230px); height: var(--size, 230px); padding: 0; border: 0; background: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .crystal::before { content: ""; position: absolute; inset: 8%; border-radius: 50%; background: radial-gradient(circle, rgba(200, 150, 255, 0.6), transparent 68%); animation: breathe 1.8s ease-in-out infinite alternate; }
+  @keyframes breathe { from { transform: scale(0.9); opacity: 0.7; } to { transform: scale(1.14); opacity: 1; } }
+  .crystal svg { position: relative; width: 100%; height: 100%; overflow: visible; transition: transform 0.07s; }
+  .crystal.hit svg { transform: scale(0.93) translateY(5px); }
+  .float { position: absolute; z-index: 6; pointer-events: none; font-family: "Lilita One", sans-serif; font-size: 1.5rem; color: var(--gold-hi); text-shadow: 0 3px 0 #000; animation: rise 0.8s ease-out forwards; }
+  @keyframes rise { to { transform: translateY(-60px); opacity: 0; } }
+  .heroes { display: flex; justify-content: center; gap: 18px; padding: 2px 0 8px; }
+  .hero { display: grid; justify-items: center; gap: 1px; border: 0; background: none; padding: 0; }
+  .hero .ring { width: 56px; height: 56px; display: grid; place-items: center; border-radius: 50%; background: conic-gradient(var(--c, #5be0a0) var(--s, 100%), rgba(255, 255, 255, 0.15) 0); }
+  .hero .ring img { width: 46px; height: 46px; border-radius: 50%; background: #2a1c40; border: 3px solid var(--gold); }
+  .hero b { font-size: 0.78rem; }
+  .hero small { font-size: 0.68rem; font-weight: 600; color: #9fe8c2; }
+  .dock { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 0 -12px; padding: 8px 8px 22px; background: linear-gradient(#3a2a52, #22172f); border-top: 2px solid var(--gold); }
+  .dock button { position: relative; display: grid; justify-items: center; gap: 2px; padding: 6px 2px 5px; border: 2px solid rgba(242, 193, 78, 0.6); border-radius: 16px; background: rgba(255, 255, 255, 0.07); font-weight: 700; font-size: 0.76rem; }
+  .dock img { width: 26px; height: 26px; }
+  .dock .n { position: absolute; top: -7px; right: 6px; min-width: 22px; height: 22px; border: 2px solid #000; border-radius: 999px; background: var(--mint); color: #0e2a1d; font-family: "Lilita One", sans-serif; font-size: 0.8rem; line-height: 18px; }
+  .flying { display: flex; justify-content: center; gap: 6px; margin-top: 6px; }
+  .flying span { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-weight: 700; font-size: 0.76rem; border: 2px solid; }
+  .flying img { width: 18px; height: 18px; }
+  .flying .out { border-color: var(--mint); color: #c8ffe3; background: rgba(14, 42, 29, 0.6); }
+  .flying .in { border-color: var(--red); color: #ffe1dc; background: rgba(60, 14, 10, 0.55); }
+
+  /* ═══ A · The tug of war ═══ */
+  .tug { margin-top: 6px; padding: 10px 10px 8px; border: 2px solid rgba(242, 193, 78, 0.7); border-radius: 18px; background: rgba(20, 12, 34, 0.8); box-shadow: 0 3px 0 #000; }
+  .tug-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; }
+  .tug-face { position: relative; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: #2a1c40; border: 3px solid rgba(255, 255, 255, 0.25); transition: border-color 0.3s, box-shadow 0.3s; }
+  .tug-face img { width: 42px; height: 42px; }
+  .tug-face.lead { border-color: var(--gold-hi); box-shadow: 0 0 16px rgba(255, 216, 107, 0.7); }
+  .tug-face .crown { position: absolute; top: -16px; width: 26px; height: 18px; opacity: 0; transition: opacity 0.3s; }
+  .tug-face.lead .crown { opacity: 1; }
+  .tug-scores { display: flex; justify-content: space-between; align-items: baseline; font-family: "Lilita One", sans-serif; font-size: 1.55rem; font-variant-numeric: tabular-nums; line-height: 1; }
+  .tug-scores .mine { color: var(--gold-hi); }
+  .tug-scores .theirs { color: #ffb0a6; }
+  .tug-scores small { font-family: "Fredoka", sans-serif; font-size: 0.72rem; font-weight: 700; color: var(--muted); }
+  .bar { position: relative; height: 20px; margin-top: 6px; border: 3px solid var(--ink); border-radius: 999px; background: linear-gradient(#ff8a7d, #c8423a); box-shadow: 0 2px 0 #000; overflow: visible; }
+  .bar .fill { position: absolute; left: 0; top: 0; bottom: 0; width: var(--share, 50%); border-radius: 999px 0 0 999px; background: linear-gradient(#ffe38f, #e0a83a); transition: width 0.25s; }
+  .bar .knot { position: absolute; top: 50%; left: var(--share, 50%); width: 30px; height: 30px; margin: -15px 0 0 -15px; transition: left 0.25s; }
+  .bar .mid { position: absolute; left: 50%; top: -6px; bottom: -6px; width: 2px; background: rgba(255, 255, 255, 0.6); }
+  .tug-foot { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; margin-top: 6px; font-weight: 700; font-size: 0.76rem; color: var(--muted); }
+  .tug-foot .lead-text { padding: 2px 10px; border-radius: 999px; font-family: "Lilita One", sans-serif; font-size: 0.95rem; }
+  .lead-text.up { background: rgba(255, 216, 107, 0.2); color: var(--gold-hi); }
+  .lead-text.down { background: rgba(255, 122, 107, 0.2); color: #ffb0a6; }
+  .tug-foot span:last-child { text-align: right; }
+
+  /* ═══ B · The two hoards ═══ */
+  .hoards { margin-top: 2px; }
+  .screen.hoards .arena .stock { display: none; }
+  .hoards svg { display: block; width: 100%; height: auto; }
+  .hoard-labels { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4px; margin-top: -4px; }
+  .hoard-labels div { display: grid; line-height: 1.05; }
+  .hoard-labels b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.45rem; font-variant-numeric: tabular-nums; }
+  .hoard-labels small { font-weight: 700; font-size: 0.74rem; color: var(--muted); }
+  .hoard-labels .me b { color: var(--gold-hi); }
+  .hoard-labels .them { text-align: right; }
+  .hoard-labels .them b { color: #ffb0a6; }
+
+  /* ═══ C · Face to face ═══ */
+  .c-them { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; margin-top: 4px; padding: 8px 10px; border: 2px solid rgba(255, 122, 107, 0.7); border-radius: 18px; background: rgba(60, 14, 30, 0.55); box-shadow: 0 3px 0 #000; }
+  .c-them img.face { width: 54px; height: 54px; }
+  .c-them b { display: block; font-size: 0.95rem; }
+  .c-them .big { font-family: "Lilita One", sans-serif; font-size: 1.9rem; line-height: 1; color: #ffb0a6; font-variant-numeric: tabular-nums; }
+  .c-them small { color: var(--muted); font-weight: 700; font-size: 0.74rem; }
+  .c-them .their-heroes { display: grid; gap: 4px; }
+  .c-them .their-heroes img { width: 30px; height: 30px; border-radius: 50%; background: #2a1c40; border: 2px solid #5be0a0; }
+  .c-them .their-heroes img.wait { border-color: #7d6b95; opacity: 0.7; }
+  .c-line { position: relative; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin: 10px 0 2px; }
+  .c-line::before, .c-line::after { content: ""; height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent, rgba(242, 193, 78, 0.8)); }
+  .c-line::after { order: 3; background: linear-gradient(90deg, rgba(242, 193, 78, 0.8), transparent); }
+  .c-badge { display: grid; justify-items: center; padding: 6px 16px 7px; border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 #000; transition: background 0.3s; }
+  .c-badge b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.7rem; line-height: 1; font-variant-numeric: tabular-nums; }
+  .c-badge small { font-weight: 800; font-size: 0.74rem; }
+  .c-badge.up { background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink); }
+  .c-badge.down { background: linear-gradient(#ff8a7d, #c8423a); color: #fff; }
+  .c-badge .arrow { font-size: 0.9rem; line-height: 1; }
+  .c-timer { position: absolute; right: 0; top: -12px; font-family: "Lilita One", sans-serif; font-size: 1.05rem; color: var(--gold-hi); text-shadow: 0 2px 0 #000; }
+  .c-me { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; padding: 2px 4px 0; }
+  .c-me img { width: 40px; height: 40px; }
+  .c-me b { font-size: 0.95rem; }
+  .c-me small { display: block; color: var(--muted); font-weight: 700; font-size: 0.74rem; }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="page-head">
+    <h1>Who leads? Three match screens</h1>
+    <p>The brand, the account and the match card are gone: a thin bar keeps the way back, the time left and the help. The space goes to the match: who leads, by how much, and how fast each side mines. Tap the crystal in any phone: your gems go up and the lead moves. Bob, the rival, mines a bit faster than you, so tap to stay ahead.</p>
+  </header>
+  <div class="phones" id="phones"></div>
+</div>
+
+<script>
+const INK = "#160f24";
+const CRYSTAL = `<svg viewBox="0 0 200 200" aria-hidden="true"><g stroke="#160f24" stroke-width="5" stroke-linejoin="round"><polygon points="58,92 80,114.96 75.6,174 58,174" fill="#5b2fa0"/><polygon points="58,92 36,114.96 40.4,174 58,174" fill="#8f5bd6"/><polygon points="146,98 166,119.28 162,174 146,174" fill="#5b2fa0"/><polygon points="146,98 126,119.28 130,174 146,174" fill="#8f5bd6"/><polygon points="100,18 134,61.68 127.2,174 100,174" fill="#5b2fa0"/><polygon points="100,18 66,61.68 72.8,174 100,174" fill="#8f5bd6"/></g><g fill="#b48cff" opacity="0.9"><polygon points="58,92 50.3,116.6 51.4,161.7"/><polygon points="146,98 139,120.8 140,162.6"/><polygon points="100,18 88.1,64.8 89.8,150.6"/></g><path d="M38 172 Q100 150 162 172 L150 192 L50 192 Z" fill="#2a1c40" stroke="#160f24" stroke-width="5" stroke-linejoin="round"/><g fill="#fff"><path d="M150 40 l4 10 l10 4 l-10 4 l-4 10 l-4 -10 l-10 -4 l10 -4 z"/><path d="M40 70 l3 7 l7 3 l-7 3 l-3 7 l-3 -7 l-7 -3 l7 -3 z" opacity="0.8"/></g></svg>`;
+const CROWN = `<svg class="crown" viewBox="0 0 26 18" aria-hidden="true"><path d="M2 16 L3 4 L9 10 L13 2 L17 10 L23 4 L24 16 Z" fill="#ffd86b" stroke="#160f24" stroke-width="2" stroke-linejoin="round"/></svg>`;
+const ROOF = `<svg class="roof" viewBox="0 0 400 80" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0 H400 V26 L372 70 L350 26 L322 80 L292 32 L262 62 L234 20 L204 76 L170 26 L140 64 L110 22 L80 78 L52 30 L26 58 L0 26 Z" fill="#120b1e"/></svg>`;
+
+const gems = (mg) => Math.floor(mg).toLocaleString("en-US");
+const rate = (r) => `${r.toFixed(2)} / s`;
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+// ── Drawing for B: gem piles and miners (as on the home page) ──
+function seeded(seed) { let a = seed; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function gem(x, y, s, fill = "#8f5bd6", rot = 0) { const k = s / 112; return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${k})"><polygon points="-32,-49 32,-49 56,-17 0,49 -56,-17" fill="${fill}" stroke="${INK}" stroke-width="15" stroke-linejoin="round"/><polygon points="-16,-17 0,-49 16,-17" fill="#fff" opacity="0.45"/></g>`; }
+function coin(x, y, r) { return `<circle cx="${x}" cy="${y}" r="${r}" fill="#f2c14e" stroke="${INK}" stroke-width="2.5"/>`; }
+function pile(cx, base, halfW, height, seed) {
+  const rnd = seeded(seed);
+  const colors = ["#8f5bd6", "#c3a3f2", "#5b2fa0", "#b48cff", "#e05a4f", "#3bb37f"];
+  let out = `<path d="M${cx - halfW} ${base} Q${cx} ${base - height * 2} ${cx + halfW} ${base} Z" fill="#3b2259" stroke="${INK}" stroke-width="4"/>`;
+  const rows = Math.max(2, Math.round(height / 15));
+  for (let r = rows - 1; r >= 0; r--) {
+    const y = base - (r + 0.45) * (height / rows) * 0.98;
+    const hw = halfW * Math.sqrt(Math.max(0.02, 1 - (base - y) / height)) * 0.9;
+    const n = Math.max(1, Math.round((2 * hw) / 16));
+    for (let j = 0; j < n; j++) {
+      const x = cx - hw + (j + 0.5) * ((2 * hw) / n) + (rnd() - 0.5) * 6;
+      const yy = y + (rnd() - 0.5) * 5;
+      const s = 14 + rnd() * 7;
+      out += rnd() < 0.3 ? coin(x, yy, s * 0.36) : gem(x, yy, s, colors[Math.floor(rnd() * colors.length)], (rnd() - 0.5) * 50);
+    }
+  }
+  return out;
+}
+const limb = (d, color) => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="15" stroke-linecap="round"/><path d="${d}" fill="none" stroke="${color}" stroke-width="8.5" stroke-linecap="round"/>`;
+function miner(art, tunic, skin, legs, x, y, s, mirror) {
+  return `<g transform="translate(${x} ${y}) scale(${mirror ? -s : s} ${s})">
+    ${limb("M-11 -30 V-8", legs)}${limb("M11 -30 V-8", legs)}
+    <ellipse cx="-13" cy="-4" rx="11" ry="6.5" fill="#4a2e17" stroke="${INK}" stroke-width="3"/><ellipse cx="13" cy="-4" rx="11" ry="6.5" fill="#4a2e17" stroke="${INK}" stroke-width="3"/>
+    <path d="M-25 -26 Q-31 -66 -16 -80 H16 Q31 -66 25 -26 Z" fill="${tunic}" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+    <rect x="-27" y="-44" width="54" height="9" rx="3" fill="#7a4a28" stroke="${INK}" stroke-width="3"/>
+    ${limb("M-20 -70 Q-34 -54 -30 -36", tunic)}<circle cx="-30" cy="-34" r="6.5" fill="${skin}" stroke="${INK}" stroke-width="3"/>
+    <image href="${art}" x="-46" y="-164" width="92" height="92"/>
+    <path d="M44 -114 L54 -164" stroke="${INK}" stroke-width="10" stroke-linecap="round"/><path d="M44 -114 L54 -164" stroke="#8a5a35" stroke-width="5" stroke-linecap="round"/>
+    <path d="M28 -160 Q54 -182 82 -154" fill="none" stroke="${INK}" stroke-width="13" stroke-linecap="round"/><path d="M28 -160 Q54 -182 82 -154" fill="none" stroke="#b8c4d2" stroke-width="7" stroke-linecap="round"/>
+    ${limb("M20 -70 Q42 -88 44 -112", tunic)}<circle cx="44" cy="-116" r="7" fill="${skin}" stroke="${INK}" stroke-width="3"/>
+  </g>`;
+}
+function crownAt(x, y) { return `<g transform="translate(${x - 18} ${y - 14}) scale(1.4)"><path d="M2 16 L3 4 L9 10 L13 2 L17 10 L23 4 L24 16 Z" fill="#ffd86b" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/></g>`; }
+function hoardScene(me, them) {
+  // The leader's pile is full height; the other one shrinks with the gap, so a small lead still shows.
+  const top = Math.max(me, them, 1);
+  const shrink = (v) => Math.round(78 - Math.min(48, (420 * (top - v)) / top));
+  const hMe = shrink(me);
+  const hThem = shrink(them);
+  const lead = me >= them ? "me" : "them";
+  const meY = 200 - hMe + 6, themY = 200 - hThem + 6;
+  const diff = Math.abs(me - them);
+  const toward = lead === "me" ? "‹" : "›";
+  return `<svg viewBox="0 0 320 206" aria-hidden="true">
+    <defs><radialGradient id="hg"><stop offset="0" stop-color="#ffd86b" stop-opacity="0.5"/><stop offset="1" stop-color="#ffd86b" stop-opacity="0"/></radialGradient></defs>
+    <circle cx="${lead === "me" ? 80 : 240}" cy="${lead === "me" ? meY - 40 : themY - 40}" r="90" fill="url(#hg)"/>
+    <path d="M-10 206 V196 Q160 186 330 196 V206 Z" fill="#1b1229"/>
+    ${pile(80, 202, 74, hMe, 3)}${pile(240, 202, 74, hThem, 11)}
+    ${miner("/art/gnome-tinkerer.svg", "#3f7fc4", "#f2c6a0", "#6d4426", 80, meY, 0.5, false)}
+    ${miner("/art/goblin-raider.svg", "#4a3a5c", "#7cc47a", "#2f2540", 240, themY, 0.5, true)}
+    ${crownAt(lead === "me" ? 80 : 240, (lead === "me" ? meY : themY) - 92)}
+    <g transform="translate(160 ${Math.min(meY, themY) + 30})">
+      <rect x="-40" y="-18" width="80" height="36" rx="18" fill="${lead === "me" ? "#ffd86b" : "#e05a4f"}" stroke="${INK}" stroke-width="3"/>
+      <text x="0" y="7" text-anchor="middle" font-family="Lilita One, sans-serif" font-size="20" fill="${lead === "me" ? INK : "#fff"}">${toward} +${gems(diff)}</text>
+    </g>
+  </svg>`;
+}
+
+// ── Shared lower half ──
+const LOWER = (size) => `
+  <div class="threat"><img src="/art/rats.svg" alt=""><span>Rats from Bob in 9 s<small>−1.04 / s for 30 s</small></span><button>Ferret · 84</button></div>
+  <div class="arena"><span class="stock" data-k="stock">0 💎</span><button class="crystal" style="--size:${size}px" aria-label="Mine gems">${CRYSTAL}</button></div>
+  <div class="heroes">
+    <button class="hero"><span class="ring"><img src="/art/hero-foreman.svg" alt=""></span><b>Overtime</b><small>Ready</small></button>
+    <button class="hero"><span class="ring" style="--c:#7d6b95; --s:40%"><img src="/art/hero-sentinel.svg" alt=""></span><b>Return</b><small style="color:#c9b7e6">54 s</small></button>
+  </div>
+  <nav class="dock">
+    <button><img src="/art/prospector.svg" alt="">Build<b class="n">2</b></button>
+    <button><img src="/art/hero-foreman.svg" alt="">Heroes 2/3</button>
+    <button><img src="/art/raid.svg" alt="">Attack<b class="n">1</b></button>
+    <button><img src="/art/gem.svg" alt="">Click<b class="n">1</b></button>
+  </nav>`;
+const HUD = `<div class="hud"><button class="round" aria-label="Back to the home page">‹</button><span class="timer">⏱ <span data-k="timer">4:12</span></span><button class="round" aria-label="How to play">?</button></div>`;
+
+const options = [
+  {
+    key: "tug",
+    title: "A · The tug of war",
+    text: "One bar shows the whole match: your gold side pushes against their red side, a gem marks the split, and the leader's portrait gets a crown. Under it, by how much and who leads, with each side's mining speed. The crystal keeps its size.",
+    plus: ["Readable at a glance, even in 2 vs 2 (team against team).", "Takes little room: the crystal and the heroes stay big."],
+    minus: ["A bar, not a picture: the least “game” of the three."],
+    top: `${HUD}
+      <section class="tug">
+        <div class="tug-row">
+          <span class="tug-face" data-k="faceMe">${CROWN}<img src="/art/gnome-tinkerer.svg" alt=""></span>
+          <div>
+            <div class="tug-scores"><span class="mine" data-k="me">0</span><small>vs</small><span class="theirs" data-k="them">0</span></div>
+            <div class="bar" data-k="bar"><span class="fill"></span><span class="mid"></span><img class="knot" src="/art/gem.svg" alt=""></div>
+          </div>
+          <span class="tug-face" data-k="faceThem">${CROWN}<img src="/art/goblin-raider.svg" alt=""></span>
+        </div>
+        <div class="tug-foot"><span data-k="rateMe"></span><span class="lead-text" data-k="leadText"></span><span data-k="rateThem"></span></div>
+      </section>
+      <div class="flying"><span class="out"><img src="/art/raid.svg" alt="">Your raid → 14 s</span><span class="in"><img src="/art/rats.svg" alt="">Their rats ← 9 s</span></div>`,
+    size: 220,
+  },
+  {
+    key: "hoards",
+    title: "B · The two hoards",
+    text: "Your miner and theirs, each on their own pile of gems. The piles grow with the stocks, the leader wears the crown, and a badge between them says by how much. The champion of the home page, now in a fight.",
+    plus: ["The most visual: you see the hoards grow while you tap.", "Same characters as the home page: one world."],
+    minus: ["Takes more height: the crystal gets a bit smaller."],
+    top: `${HUD}
+      <section class="hoards"><div data-k="scene"></div>
+        <div class="hoard-labels"><div class="me"><b data-k="me">0</b><small data-k="rateMe"></small></div><span></span><div class="them"><b data-k="them">0</b><small data-k="rateThem"></small></div></div>
+      </section>`,
+    size: 170,
+  },
+  {
+    key: "face",
+    title: "C · Face to face",
+    text: "Like a card game: the rival sits at the top, with their stock, speed and heroes; you sit at the bottom, with your crystal. In the middle, a big badge points to the leader with the gap.",
+    plus: ["The rival is always in sight, with their heroes ready or not.", "The gap is the biggest number on the screen."],
+    minus: ["Your own stock is lower down, above the crystal."],
+    top: `${HUD}
+      <section class="c-them">
+        <img class="face" src="/art/goblin-raider.svg" alt="">
+        <div><b>Bob</b><span class="big" data-k="them">0</span> <small data-k="rateThem"></small></div>
+        <div class="their-heroes"><img src="/art/hero-rat-tamer.svg" alt="Rat Tamer, ready"><img class="wait" src="/art/hero-pilferer.svg" alt="Pilferer, recharging"></div>
+      </section>
+      <div class="c-line"><div class="c-badge" data-k="badge"><span class="arrow" data-k="arrow">▲</span><b data-k="diff">0</b><small data-k="who">Bob leads</small></div></div>
+      <div class="c-me"><img src="/art/gnome-tinkerer.svg" alt=""><div><b>You</b><small data-k="rateMe"></small></div></div>`,
+    size: 210,
+  },
+];
+
+const root = document.getElementById("phones");
+options.forEach((o) => {
+  const section = document.createElement("section");
+  section.className = "option";
+  section.innerHTML = `<div class="phone"><div class="screen ${o.key}">${ROOF}${o.top}${LOWER(o.size)}</div></div>
+    <div class="about"><h2>${o.title}</h2><p>${o.text}</p><ul class="pc">${o.plus.map((p) => `<li class="plus">${p}</li>`).join("")}${o.minus.map((m) => `<li class="minus">${m}</li>`).join("")}</ul></div>`;
+  root.appendChild(section);
+  const k = (name) => section.querySelectorAll(`[data-k="${name}"]`);
+  const set = (name, fn) => k(name).forEach(fn);
+
+  // A small match: Bob mines a bit faster; your taps keep you in front.
+  const st = { me: 1180, them: 1238, rMe: 4.5, rThem: 5.2, left: 252, hoardKey: "" };
+  const render = () => {
+    const lead = st.me >= st.them;
+    const diff = Math.abs(st.me - st.them);
+    set("me", (e) => (e.textContent = gems(st.me)));
+    set("them", (e) => (e.textContent = gems(st.them)));
+    set("stock", (e) => (e.textContent = `${gems(st.me)} 💎`));
+    set("rateMe", (e) => (e.textContent = `+${rate(st.rMe)}`));
+    set("rateThem", (e) => (e.textContent = `+${rate(st.rThem)}`));
+    set("timer", (e) => (e.textContent = clock(st.left)));
+    set("bar", (e) => e.style.setProperty("--share", `${(100 * st.me) / (st.me + st.them)}%`));
+    set("faceMe", (e) => e.classList.toggle("lead", lead));
+    set("faceThem", (e) => e.classList.toggle("lead", !lead));
+    set("leadText", (e) => { e.textContent = diff < 1 ? "Tied" : lead ? `You lead by ${gems(diff)}` : `Bob leads by ${gems(diff)}`; e.className = `lead-text ${lead ? "up" : "down"}`; });
+    set("badge", (e) => (e.className = `c-badge ${lead ? "up" : "down"}`));
+    set("arrow", (e) => (e.textContent = lead ? "▼" : "▲"));
+    set("diff", (e) => (e.textContent = `+${gems(diff)}`));
+    set("who", (e) => (e.textContent = lead ? "You lead" : "Bob leads"));
+    const key = `${Math.round(st.me)}/${Math.round(st.them)}`;
+    if (key !== st.hoardKey) { st.hoardKey = key; set("scene", (e) => (e.innerHTML = hoardScene(st.me, st.them))); }
+  };
+  setInterval(() => {
+    st.me += st.rMe / 4;
+    st.them += st.rThem / 4;
+    st.left = st.left <= 0 ? 252 : st.left - 0.25;
+    render();
+  }, 250);
+  const crystal = section.querySelector(".crystal");
+  const screen = section.querySelector(".screen");
+  crystal.addEventListener("pointerdown", (ev) => {
+    st.me += 3;
+    crystal.classList.add("hit");
+    setTimeout(() => crystal.classList.remove("hit"), 80);
+    const r = screen.getBoundingClientRect();
+    const f = document.createElement("span");
+    f.className = "float";
+    f.textContent = "+3";
+    f.style.left = `${ev.clientX - r.left - 14}px`;
+    f.style.top = `${ev.clientY - r.top - 30}px`;
+    screen.appendChild(f);
+    setTimeout(() => f.remove(), 800);
+    render();
+  });
+  render();
+});
+</script>
+</body>
+</html>

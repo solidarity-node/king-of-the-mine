@@ -12,6 +12,13 @@
  * Until a read of the match includes them, mined gems show as `unseen`: the
  * app adds them to the stock it displays. Amounts are in milli-gems.
  */
+/** The text a player signs to report their clicks in a match to the server:
+ * the server checks the signature against the address, so nobody can report
+ * clicks for someone else. */
+export function clickReportMessage(matchId: number, address: string, clicks: number): string {
+  return `Clicker Wars click report: match ${matchId}, player ${address}, ${clicks} clicks`;
+}
+
 export interface MinedGems {
   /** Mined, not sent yet. */
   pending: number;
@@ -37,7 +44,8 @@ export class ClickBatcher {
   private confirmed: Array<{ at: number; gems: number }> = [];
   private listeners = new Set<Listener>();
   private clickCount = 0;
-  private lastSave: number;
+  /** When the oldest gems still pending were mined, or null when none are. */
+  private pendingSince: number | null = null;
 
   constructor(
     private readonly send: (gems: number) => Promise<number>,
@@ -46,7 +54,6 @@ export class ClickBatcher {
     /** Clicks already counted in this match on this device, before a reload. */
     initialClicks = 0,
   ) {
-    this.lastSave = clock();
     this.clickCount = initialClicks;
   }
 
@@ -56,6 +63,7 @@ export class ClickBatcher {
     this.recent = this.recent.filter((x) => t - x < 1000);
     if (this.recent.length >= this.maxPerSecond) return false;
     this.recent.push(t);
+    if (this.pending === 0) this.pendingSince = t;
     this.pending += gain;
     this.clickCount++;
     this.emit();
@@ -67,9 +75,9 @@ export class ClickBatcher {
     return this.clickCount;
   }
 
-  /** Milliseconds since mined gems were last sent, or taken by a move. */
-  get sinceLastSave(): number {
-    return this.clock() - this.lastSave;
+  /** Milliseconds since the oldest gems still pending were mined; 0 when none are. */
+  get pendingAge(): number {
+    return this.pendingSince === null ? 0 : this.clock() - this.pendingSince;
   }
 
   /** Sends the pending gems on their own; resolves with what the chain credited. */
@@ -91,9 +99,10 @@ export class ClickBatcher {
   /** Hands the pending gems to a move that sends them in its own transaction. */
   take(): TakenGems {
     const gems = this.pending;
+    const since = this.pendingSince;
     this.pending = 0;
+    this.pendingSince = null;
     this.inFlight += gems;
-    if (gems > 0) this.lastSave = this.clock();
     this.emit();
     let settled = false;
     return {
@@ -102,8 +111,13 @@ export class ClickBatcher {
         if (settled) return;
         settled = true;
         this.inFlight -= gems;
-        if (landed) this.confirmed.push({ at: this.clock(), gems });
-        else this.pending += gems;
+        if (landed) {
+          this.confirmed.push({ at: this.clock(), gems });
+        } else if (gems > 0) {
+          // Back to pending, still dated from when they were mined.
+          this.pending += gems;
+          this.pendingSince = since === null ? this.pendingSince : Math.min(since, this.pendingSince ?? since);
+        }
         this.emit();
       },
     };
