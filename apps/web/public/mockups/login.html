@@ -1,0 +1,436 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicker Wars · Four sign-in pages</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #160f24;
+    --gold: #f2c14e;
+    --gold-hi: #ffd86b;
+    --gem: #8f5bd6;
+    --mint: #5be0a0;
+    --text: #f4ecff;
+    --muted: #c9b7e6;
+  }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+  .lil { font-family: "Lilita One", "Fredoka", sans-serif; font-weight: 400; letter-spacing: 0.01em; }
+
+  .page { max-width: 1800px; margin: 0 auto; padding: 28px 20px 64px; }
+  .page-head h1 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2rem; color: var(--gold-hi); }
+  .page-head p { margin: 0; max-width: 76ch; color: var(--muted); line-height: 1.45; }
+  .phones { display: grid; grid-template-columns: repeat(auto-fill, minmax(410px, 1fr)); gap: 44px 24px; margin-top: 28px; }
+  .option { display: grid; gap: 16px; align-content: start; justify-items: center; }
+  .about { width: 390px; }
+  .about h2 { margin: 0 0 4px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.4rem; color: var(--gold-hi); }
+  .about p { margin: 0 0 8px; font-size: 0.95rem; line-height: 1.42; color: #e4d8f5; }
+  .pc { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 0.9rem; line-height: 1.35; }
+  .pc li { padding-left: 18px; text-indent: -18px; }
+  .pc .plus::before { content: "+"; display: inline-block; width: 18px; text-indent: 0; color: var(--mint); font-weight: 900; }
+  .pc .minus::before { content: "−"; display: inline-block; width: 18px; text-indent: 0; color: #ff8a7d; font-weight: 900; }
+
+  .phone { position: relative; width: 390px; height: 844px; border: 11px solid #0b0712; border-radius: 54px; overflow: clip; transform: translateZ(0);
+    box-shadow: 0 0 0 2px #4a3668, 0 0 0 5px #0b0712, 0 26px 70px rgba(0, 0, 0, 0.55); }
+  .screen { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }
+  .screen::-webkit-scrollbar { display: none; }
+  .sent { display: none; }
+  .is-sent .sent { display: block; }
+  .is-sent .unsent { display: none; }
+
+  /* ═════════ 1 · The tavern register: warm wood, parchment and wax ═════════ */
+  .t { display: flex; flex-direction: column; justify-content: center; background:
+      radial-gradient(ellipse at 50% -10%, rgba(255, 190, 90, 0.55), transparent 55%),
+      repeating-linear-gradient(90deg, #5a3820 0 46px, #4d2f1a 46px 48px, #61402a 48px 94px, #4d2f1a 94px 96px);
+    color: #2b1a0e; }
+  .t-sign { position: relative; margin: 46px auto 0; width: 250px; padding: 10px 0 12px; text-align: center; border: 4px solid #2b1a0e; border-radius: 12px;
+    background: linear-gradient(#a8743f, #8a5a35); box-shadow: 0 5px 0 #2b1a0e; color: #ffe7b3; font-size: 2rem; text-shadow: 0 3px 0 #2b1a0e; }
+  .t-sign::before, .t-sign::after { content: ""; position: absolute; top: -30px; width: 4px; height: 30px; background: repeating-linear-gradient(#c9b48a 0 6px, #7d6a45 6px 9px); }
+  .t-sign::before { left: 36px; } .t-sign::after { right: 36px; }
+  .t-sign small { display: block; margin-top: 2px; font-family: "Fredoka", sans-serif; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; color: #f8dba0; text-shadow: none; }
+  .t-book { position: relative; margin: 22px 16px 0; padding: 18px 20px 20px 30px; border-radius: 6px 14px 14px 6px;
+    background: linear-gradient(90deg, rgba(120, 80, 30, 0.25), transparent 12%),
+      repeating-linear-gradient(transparent 0 29px, rgba(110, 80, 50, 0.22) 29px 30px), #f3e3c3;
+    box-shadow: inset 10px 0 18px -12px rgba(60, 30, 10, 0.6), 0 6px 0 #2b1a0e, 0 0 0 4px #2b1a0e; }
+  .t-book h2, .t-book .t-lead { padding-right: 26px; }
+  .t-book::after { content: ""; position: absolute; top: -6px; right: 14px; width: 16px; height: 58px; background: #b8322a; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 82%, 0 100%); }
+  .t-book h2 { margin: 0 0 2px; font-size: 1.45rem; color: #4a2a12; }
+  .t-book .t-lead { margin: 0 0 10px; font-size: 0.86rem; line-height: 1.3; color: #6d4a28; }
+  .t-entries { margin: 0 0 6px; padding: 0; list-style: none; font-size: 0.92rem; line-height: 30px; color: #3c2a5a; font-weight: 600; }
+  .t-entries li { display: flex; justify-content: space-between; }
+  .t-entries span { color: #8a6a48; font-size: 0.8rem; }
+  .t-line { display: flex; align-items: center; gap: 8px; height: 40px; }
+  .t-line input { flex: 1; min-width: 0; height: 32px; padding: 0 2px; border: 0; border-bottom: 2px dashed #8a5a35; background: transparent; color: #2b1a0e; font-weight: 700; }
+  .t-line input::placeholder { color: #b08a62; }
+  .t-quill { flex: none; padding: 6px 12px; border: 3px solid #2b1a0e; border-radius: 10px; background: #3c2a5a; color: #f3e3c3; font-weight: 700; box-shadow: 0 3px 0 #2b1a0e; }
+  .t-sent-note { margin: 6px 0 0; font-size: 0.86rem; color: #4a2a12; }
+  .t-seal-row { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding-top: 12px; border-top: 2px dotted rgba(110, 80, 50, 0.4); }
+  .t-seal { flex: none; display: grid; place-items: center; width: 74px; height: 74px; padding: 0; border: 0; background: none; filter: drop-shadow(0 3px 0 #2b1a0e); transition: transform 0.15s; }
+  .t-seal:active { transform: scale(0.92) rotate(-6deg); }
+  .t-seal svg { width: 100%; height: 100%; }
+  .t-seal-row p { margin: 0; font-size: 0.84rem; line-height: 1.3; color: #6d4a28; }
+  .t-seal-row b { display: block; font-size: 1rem; color: #4a2a12; }
+  .t-door { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; margin: 22px 16px 28px; padding: 12px 14px; width: calc(100% - 32px); text-align: left;
+    border: 4px solid #2b1a0e; border-radius: 16px; background: linear-gradient(#ffe38f, #f2c14e); color: #2b1a0e; box-shadow: 0 5px 0 #2b1a0e; }
+  .t-door:active { transform: translateY(4px); box-shadow: 0 1px 0 #2b1a0e; }
+  .t-door svg { width: 44px; height: 44px; }
+  .t-door b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.35rem; }
+  .t-door small { font-weight: 600; font-size: 0.8rem; }
+
+  /* ═════════ 2 · The miner's card: one object, three kinds ═════════ */
+  .c { background:
+      repeating-linear-gradient(-28deg, transparent 0 38px, rgba(0, 0, 0, 0.16) 38px 40px, transparent 40px 92px, rgba(255, 255, 255, 0.03) 92px 94px),
+      radial-gradient(ellipse at 50% 30%, #3d3650 0%, #22202b 70%); }
+  .c-head { padding: 54px 20px 0; text-align: center; }
+  .c-head .lil { font-size: 1.6rem; color: var(--gold-hi); }
+  .c-head p { margin: 2px 0 0; color: #bfb6d1; font-size: 0.9rem; }
+  .c-kinds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 18px 18px 0; padding: 5px; border-radius: 16px; background: rgba(0, 0, 0, 0.35); }
+  .c-kinds button { padding: 8px 4px; border: 0; border-radius: 12px; background: transparent; color: #bfb6d1; font-weight: 700; font-size: 0.9rem; }
+  .c-kinds button.on { background: #f4ecff; color: var(--ink); }
+  .c-stage { position: relative; height: 300px; margin-top: 8px; perspective: 900px; }
+  .c-lanyard { position: absolute; left: 50%; top: -6px; width: 26px; height: 64px; margin-left: -13px; background: linear-gradient(90deg, #b8322a, #e05a4f, #b8322a); border-radius: 0 0 4px 4px; }
+  .c-clip { position: absolute; left: 50%; top: 52px; width: 44px; height: 20px; margin-left: -22px; border: 3px solid #0d0b12; border-radius: 8px; background: linear-gradient(#d8dde6, #8d94a3); z-index: 2; }
+  .c-card { position: absolute; left: 50%; top: 66px; width: 318px; height: 214px; margin-left: -159px; padding: 16px 18px; border: 4px solid #0d0b12; border-radius: 22px;
+    transform-origin: 50% -40px; animation: c-swing 4.5s ease-in-out infinite; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+    display: grid; grid-template-columns: 1fr 86px; grid-template-rows: auto 1fr auto; gap: 4px 10px; color: var(--ink); }
+  @keyframes c-swing { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+  @media (prefers-reduced-motion: reduce) { .c-card { animation: none; } }
+  .c-card .c-kind { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; font-size: 0.76rem; font-weight: 700; letter-spacing: 0.08em; }
+  .c-card .c-name { align-self: end; font-size: 1.5rem; line-height: 1; }
+  .c-card .c-face { grid-row: 2 / 4; grid-column: 2; align-self: center; width: 86px; height: 86px; border: 3px solid #0d0b12; border-radius: 18px; background: rgba(255, 255, 255, 0.55); padding: 4px; }
+  .c-card .c-line { font-size: 0.82rem; font-weight: 600; line-height: 1.25; }
+  .c-card input { width: 100%; height: 34px; margin-top: 4px; padding: 0 10px; border: 2px solid #0d0b12; border-radius: 10px; background: rgba(255, 255, 255, 0.85); color: var(--ink); font-weight: 700; }
+  .c-chip { width: 34px; height: 26px; border: 2px solid #0d0b12; border-radius: 6px; background: linear-gradient(135deg, #ffe38f, #c99a2e); }
+  .c-card.visitor { background: repeating-linear-gradient(0deg, transparent 0 22px, rgba(0, 0, 0, 0.05) 22px 23px), #f3ead8; }
+  .c-card.visitor .c-stamp { position: absolute; right: 112px; top: 44px; padding: 2px 8px; border: 3px solid #b8322a; border-radius: 6px; color: #b8322a; font-family: "Lilita One", sans-serif; font-size: 1.1rem; transform: rotate(-12deg); opacity: 0.85; }
+  .c-card.miner { background: linear-gradient(125deg, #b48cff 0%, #8f5bd6 40%, #6a3fb0 60%, #c3a3f2 100%); color: #fff; }
+  .c-card.miner .c-face { background: rgba(255, 255, 255, 0.25); }
+  .c-card.gold { background: linear-gradient(125deg, #fff0b8 0%, #f2c14e 35%, #c99a2e 55%, #ffe38f 75%, #d9a531 100%); }
+  .c-perks { margin: 4px 22px 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 0.92rem; }
+  .c-perks li { display: flex; gap: 8px; align-items: baseline; }
+  .c-perks .y::before { content: "✓"; color: var(--mint); font-weight: 900; }
+  .c-perks .n { color: #8f87a3; }
+  .c-perks .n::before { content: "✕"; color: #8f87a3; font-weight: 900; }
+  .c-go { display: block; width: calc(100% - 44px); margin: 18px 22px 28px; padding: 14px; border: 4px solid #0d0b12; border-radius: 18px; font-family: "Lilita One", sans-serif; font-size: 1.35rem; box-shadow: 0 5px 0 #0d0b12; }
+  .c-go:active { transform: translateY(4px); box-shadow: 0 1px 0 #0d0b12; }
+  .c-go.visitor { background: #f3ead8; color: var(--ink); }
+  .c-go.miner { background: #8f5bd6; color: #fff; }
+  .c-go.gold { background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink); }
+  .c-note { margin: -14px 22px 24px; text-align: center; color: #bfb6d1; font-size: 0.82rem; }
+
+  /* ═════════ 3 · The lantern: darkness, type, one light ═════════ */
+  .l { background: #050409; }
+  .l-light { position: absolute; left: 50%; top: 0; width: 760px; height: 760px; margin-left: -380px; pointer-events: none;
+    background: radial-gradient(circle at 50% 22%, rgba(255, 196, 92, 0.38) 0%, rgba(255, 160, 60, 0.12) 28%, transparent 52%); transition: top 0.5s ease; }
+  .l-lantern { position: absolute; left: 50%; top: 0; width: 70px; margin-left: -35px; transform-origin: 50% 0; animation: l-sway 5s ease-in-out infinite; }
+  @keyframes l-sway { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+  @media (prefers-reduced-motion: reduce) { .l-lantern { animation: none; } }
+  .l-body { position: relative; padding: 210px 26px 30px; }
+  .l-q { margin: 0 0 18px; color: #a89b80; font-size: 0.95rem; font-weight: 600; }
+  .l-q b { display: block; margin-bottom: 4px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.25rem; letter-spacing: 0.02em; color: #ffcf7a; }
+  .l-choice { display: block; width: 100%; padding: 0; border: 0; background: none; text-align: left; color: #3b3446; transition: color 0.3s; }
+  .l-choice .lil { display: block; font-size: 4.1rem; line-height: 0.92; }
+  .l-choice small { display: block; margin: 4px 0 14px; font-size: 0.86rem; font-weight: 600; color: #4a4258; transition: color 0.3s; }
+  .l-choice:hover .lil, .l-choice.on .lil { color: #ffd88a; text-shadow: 0 0 28px rgba(255, 180, 70, 0.55); }
+  .l-choice.on small { color: #c9b48a; }
+  .l-panel { display: none; margin: -6px 0 16px; }
+  .l-panel.on { display: grid; gap: 8px; }
+  .l-panel input { height: 46px; padding: 0 14px; border: 2px solid #6b5a3a; border-radius: 12px; background: #120f18; color: #ffe7b3; font-weight: 700; }
+  .l-panel button { height: 46px; border: 0; border-radius: 12px; background: #ffcf7a; color: #1a1208; font-weight: 700; }
+  .l-panel p { margin: 0; color: #c9b48a; font-size: 0.86rem; }
+
+  /* ═════════ 4 · Three tunnels: pick the way down ═════════ */
+  .w { background: #241a33; }
+  .w-head { position: absolute; left: 0; right: 0; top: 0; z-index: 2; padding: 50px 18px 0; text-align: center; }
+  .w-head .lil { font-size: 1.9rem; color: var(--gold-hi); text-shadow: 0 3px 0 var(--ink); }
+  .w-scene { display: block; width: 100%; height: auto; }
+  .w-tunnel { cursor: pointer; }
+  .w-tunnel .w-mouth { transition: fill 0.3s; }
+  .w-tunnel.on .w-mouth { fill: url(#w-glow); }
+  .w-tunnel.on .w-board { fill: #ffd86b; }
+  .w-cart { transition: transform 0.7s cubic-bezier(0.5, 0, 0.3, 1); }
+  .w-panel { position: relative; margin: -20px 14px 26px; padding: 16px; border: 3px solid var(--ink); border-radius: 20px; background: #f4ecff; color: var(--ink); box-shadow: 0 5px 0 var(--ink); }
+  .w-panel h3 { margin: 0 0 4px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.35rem; }
+  .w-panel p { margin: 0 0 10px; font-size: 0.88rem; line-height: 1.3; color: #4a3d5e; }
+  .w-panel input { width: 100%; height: 44px; margin-bottom: 8px; padding: 0 12px; border: 2px solid var(--ink); border-radius: 12px; font-weight: 700; color: var(--ink); }
+  .w-panel .w-go { width: 100%; padding: 12px; border: 3px solid var(--ink); border-radius: 14px; background: linear-gradient(#ffe38f, #f2c14e); font-family: "Lilita One", sans-serif; font-size: 1.25rem; box-shadow: 0 4px 0 var(--ink); }
+  .w-pane { display: none; }
+  .w-pane.on { display: block; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="page-head">
+    <h1>Four sign-in pages</h1>
+    <p>The first page a player sees. Each one offers the same three ways in: play as a guest, sign in by email (a magic link), or connect a wallet (Adena, GNOT). They try everything: type an email and send it, tap the wallet, pick a guest. Nothing is sent.</p>
+  </header>
+
+  <div class="phones">
+
+    <!-- ═════ 1 · The tavern register ═════ -->
+    <section class="option">
+      <div class="phone"><div class="screen t" id="t">
+        <div class="t-sign lil">Clicker Wars<small>THE MINERS' TAVERN</small></div>
+        <div class="t-book">
+          <h2 class="lil">The miners' register</h2>
+          <p class="t-lead">Sign it to keep your level and your rating, on every device.</p>
+          <ul class="t-entries">
+            <li>flint_digger <span>Lv 14 · Tunneler</span></li>
+            <li>gem_baroness <span>Lv 52 · Gem Baron</span></li>
+            <li>pebble <span>Lv 3</span></li>
+          </ul>
+          <form class="t-line unsent" onsubmit="event.preventDefault(); document.getElementById('t').classList.add('is-sent')">
+            <input type="email" required placeholder="your email" aria-label="Your email">
+            <button class="t-quill">Sign ✒</button>
+          </form>
+          <p class="t-sent-note sent">✉ A link is on its way. Open it on this phone or any other: no password.</p>
+          <div class="t-seal-row">
+            <button class="t-seal" aria-label="Seal with your wallet" onclick="this.style.transform='scale(0.9) rotate(-8deg)'; setTimeout(() => this.style.transform='', 300)">
+              <svg viewBox="0 0 100 100" aria-hidden="true">
+                <path d="M50 4 C62 2 66 12 76 12 C88 14 86 26 94 34 C100 44 92 52 96 62 C98 76 86 78 80 88 C72 98 62 92 50 96 C38 98 32 90 22 88 C10 84 12 72 6 62 C0 50 8 44 6 34 C6 22 18 20 26 12 C34 4 42 6 50 4 Z" fill="#b8322a" stroke="#2b1a0e" stroke-width="4"/>
+                <circle cx="50" cy="50" r="30" fill="none" stroke="#7a1d17" stroke-width="3"/>
+                <image href="/art/gem.svg" x="28" y="28" width="44" height="44"/>
+              </svg>
+            </button>
+            <p><b>Seal it with your wallet</b>Adena and a little GNOT: your level and rating belong to your wallet.</p>
+          </div>
+        </div>
+        <button class="t-door">
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 6 C14 6 11 15 11 24 V31 L7 37 H41 L37 31 V24 C37 15 34 6 24 6 Z" fill="#c98a2e" stroke="#2b1a0e" stroke-width="3" stroke-linejoin="round"/><circle cx="24" cy="41" r="4" fill="#c98a2e" stroke="#2b1a0e" stroke-width="3"/></svg>
+          <span><b>Just passing through</b><small>Play as a guest. Your level stays on this device.</small></span>
+        </button>
+      </div></div>
+      <div class="about">
+        <h2>1 · The tavern register</h2>
+        <p>The tavern of the hackathon's name: a wooden sign, an open register where the miners sign, a wax seal for the wallet, and the bell of the door for the guest. Warm wood and parchment, nothing of the cave.</p>
+        <ul class="pc">
+          <li class="plus">The most different from today, and the most "Gnome Tavern"</li>
+          <li class="plus">Signing a register says what an account is, without a word of crypto</li>
+          <li class="plus">The other names in the book show that levels and titles exist</li>
+          <li class="minus">The guest, the fastest way in, sits at the bottom: fine for a returning player, slower for a judge</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ═════ 2 · The miner's card ═════ -->
+    <section class="option">
+      <div class="phone"><div class="screen c" id="c">
+        <div class="c-head"><div class="lil">Clicker Wars</div><p>Take your card, and down you go.</p></div>
+        <div class="c-kinds" role="radiogroup" aria-label="Kind of card">
+          <button role="radio" aria-checked="true" class="on" data-kind="visitor">Visitor</button>
+          <button role="radio" aria-checked="false" data-kind="miner">Miner</button>
+          <button role="radio" aria-checked="false" data-kind="gold">Gold</button>
+        </div>
+        <div class="c-stage">
+          <div class="c-lanyard"></div><div class="c-clip"></div>
+          <div class="c-card visitor" id="c-card"></div>
+        </div>
+        <ul class="c-perks" id="c-perks"></ul>
+        <button class="c-go visitor" id="c-go"></button>
+        <p class="c-note" id="c-note"></p>
+      </div></div>
+      <div class="about">
+        <h2>2 · The miner's card</h2>
+        <p>One object fills the screen: a card on a red lanyard that sways. Three kinds of card for the three ways in: a paper visitor pass, a purple miner's card with your email, a gold card for the wallet. What each one gives is listed under it, ticked or crossed.</p>
+        <ul class="pc">
+          <li class="plus">The difference between guest, email and wallet is plain at a glance</li>
+          <li class="plus">The card can carry your race, level and title later: it becomes your profile</li>
+          <li class="plus">The visitor pass is picked by default: one tap to play</li>
+          <li class="minus">A card is a familiar idea; the cave theme is lighter here</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ═════ 3 · The lantern ═════ -->
+    <section class="option">
+      <div class="phone"><div class="screen l" id="l">
+        <div class="l-light" id="l-light"></div>
+        <svg class="l-lantern" viewBox="0 0 70 170" aria-hidden="true">
+          <line x1="35" y1="0" x2="35" y2="70" stroke="#3a3346" stroke-width="3"/>
+          <path d="M22 70 H48 L52 82 H18 Z" fill="#2a2433" stroke="#0a080e" stroke-width="3"/>
+          <path d="M20 82 H50 L46 136 H24 Z" fill="#ffcf7a" stroke="#0a080e" stroke-width="3" opacity="0.95"/>
+          <path d="M35 92 C42 104 42 114 35 122 C28 114 28 104 35 92 Z" fill="#fff3c4"/>
+          <path d="M16 136 H54 L50 148 H20 Z" fill="#2a2433" stroke="#0a080e" stroke-width="3"/>
+        </svg>
+        <div class="l-body">
+          <p class="l-q"><b>Clicker Wars</b>Who goes down the mine?</p>
+          <button class="l-choice on" data-l="guest"><span class="lil">A guest.</span><small>Play now. Your level stays on this device.</small></button>
+          <div class="l-panel on" data-panel="guest"><button>Go down</button></div>
+          <button class="l-choice" data-l="email"><span class="lil">A miner.</span><small>Sign in by email: a link, no password. Level and rating everywhere.</small></button>
+          <div class="l-panel" data-panel="email">
+            <form class="unsent" style="display:grid;gap:8px" onsubmit="event.preventDefault(); document.getElementById('l').classList.add('is-sent')">
+              <input type="email" required placeholder="you@example.com" aria-label="Your email"><button>Send me the link</button>
+            </form>
+            <p class="sent">The link is on its way. Open it on any device.</p>
+          </div>
+          <button class="l-choice" data-l="wallet"><span class="lil">A wallet.</span><small>Connect Adena: your level and rating belong to it.</small></button>
+          <div class="l-panel" data-panel="wallet"><button>Connect Adena</button><p>One approval, 0.3 GNOT for a game key on this device.</p></div>
+        </div>
+      </div></div>
+      <div class="about">
+        <h2>3 · The lantern</h2>
+        <p>Almost nothing: a black screen, a lantern that sways, and three words in big letters that light up when you pick them. "A guest." "A miner." "A wallet." The type is the whole design.</p>
+        <ul class="pc">
+          <li class="plus">Striking and quiet, quick to build, light on a phone</li>
+          <li class="plus">Three huge choices: impossible to miss</li>
+          <li class="minus">No drawing of the game: the gnomes and the gems only appear after</li>
+          <li class="minus">Very dark: it must stay readable in daylight</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ═════ 4 · Three tunnels ═════ -->
+    <section class="option">
+      <div class="phone"><div class="screen w" id="w">
+        <div class="w-head"><div class="lil">Clicker Wars</div></div>
+        <svg class="w-scene" viewBox="0 0 390 520" aria-label="Three tunnels: guest, email, wallet">
+          <defs>
+            <radialGradient id="w-glow" cx="50%" cy="70%" r="65%"><stop offset="0" stop-color="#ffd86b"/><stop offset="0.5" stop-color="#c47a1e"/><stop offset="1" stop-color="#1a1024"/></radialGradient>
+            <linearGradient id="w-rock" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2a52"/><stop offset="1" stop-color="#241a33"/></linearGradient>
+          </defs>
+          <rect width="390" height="520" fill="url(#w-rock)"/>
+          <path d="M0 150 L70 132 L140 146 L220 128 L300 144 L390 130" fill="none" stroke="#2a1d3b" stroke-width="6"/>
+          <path d="M0 96 L90 110 L180 92 L270 108 L390 94" fill="none" stroke="#2a1d3b" stroke-width="5"/>
+          <path d="M0 300 L390 300 V520 H0 Z" fill="#1c1428"/>
+          <!-- rails from the cart to each tunnel -->
+          <g fill="none" stroke="#9a92ad" stroke-width="4" stroke-linecap="round">
+            <path d="M180 520 C176 420 92 360 62 300"/><path d="M210 520 C206 420 120 360 86 300"/>
+            <path d="M183 520 L184 300"/><path d="M207 520 L206 300"/>
+            <path d="M180 520 C184 420 270 360 304 300"/><path d="M210 520 C214 420 298 360 328 300"/>
+          </g>
+          <g stroke="#6d4426" stroke-width="5" stroke-linecap="round">
+            <line x1="172" y1="490" x2="218" y2="490"/><line x1="174" y1="450" x2="216" y2="450"/><line x1="176" y1="410" x2="214" y2="410"/><line x1="178" y1="370" x2="212" y2="370"/><line x1="180" y1="335" x2="210" y2="335"/>
+          </g>
+          <!-- the three tunnels -->
+          <g class="w-tunnel on" data-w="guest" transform="translate(74 0)">
+            <path class="w-mouth" d="M-50 300 V230 A50 50 0 0 1 50 230 V300 Z" fill="#0d0816"/>
+            <path d="M-50 300 V230 A50 50 0 0 1 50 230 V300" fill="none" stroke="#6d4426" stroke-width="12"/>
+            <rect class="w-board" x="-46" y="150" width="92" height="32" rx="8" fill="#c98a52" stroke="#160f24" stroke-width="3"/>
+            <text x="0" y="172" text-anchor="middle" font-family="Lilita One" font-size="17" fill="#160f24">GUEST</text>
+          </g>
+          <g class="w-tunnel" data-w="email" transform="translate(195 -14)">
+            <path class="w-mouth" d="M-50 300 V230 A50 50 0 0 1 50 230 V300 Z" fill="#0d0816"/>
+            <path d="M-50 300 V230 A50 50 0 0 1 50 230 V300" fill="none" stroke="#6d4426" stroke-width="12"/>
+            <rect class="w-board" x="-46" y="150" width="92" height="32" rx="8" fill="#c98a52" stroke="#160f24" stroke-width="3"/>
+            <text x="0" y="172" text-anchor="middle" font-family="Lilita One" font-size="17" fill="#160f24">EMAIL</text>
+          </g>
+          <g class="w-tunnel" data-w="wallet" transform="translate(316 0)">
+            <path class="w-mouth" d="M-50 300 V230 A50 50 0 0 1 50 230 V300 Z" fill="#0d0816"/>
+            <path d="M-50 300 V230 A50 50 0 0 1 50 230 V300" fill="none" stroke="#6d4426" stroke-width="12"/>
+            <rect class="w-board" x="-46" y="150" width="92" height="32" rx="8" fill="#c98a52" stroke="#160f24" stroke-width="3"/>
+            <text x="0" y="172" text-anchor="middle" font-family="Lilita One" font-size="17" fill="#160f24">WALLET</text>
+            <image href="/art/gem.svg" x="-14" y="248" width="28" height="28"/>
+          </g>
+          <!-- the cart, with the gnome -->
+          <g class="w-cart" id="w-cart" style="transform: translate(0px, 0px)">
+            <image href="/art/gnome-tinkerer.svg" x="160" y="378" width="70" height="70"/>
+            <path d="M152 432 H238 L230 474 H160 Z" fill="#8a5a35" stroke="#160f24" stroke-width="4" stroke-linejoin="round"/>
+            <rect x="150" y="426" width="90" height="10" rx="3" fill="#6d4426" stroke="#160f24" stroke-width="3"/>
+            <circle cx="172" cy="478" r="9" fill="#4a3668" stroke="#160f24" stroke-width="4"/>
+            <circle cx="218" cy="478" r="9" fill="#4a3668" stroke="#160f24" stroke-width="4"/>
+          </g>
+        </svg>
+        <div class="w-panel">
+          <div class="w-pane on" data-pane="guest">
+            <h3>The guest tunnel</h3><p>Ride in now, no account. Your level stays on this device.</p><button class="w-go">Ride in</button>
+          </div>
+          <div class="w-pane" data-pane="email">
+            <h3>The miners' tunnel</h3>
+            <form class="unsent" onsubmit="event.preventDefault(); document.getElementById('w').classList.add('is-sent')"><p>We email you a link, no password. Your level and rating follow you everywhere.</p><input type="email" required placeholder="you@example.com" aria-label="Your email"><button class="w-go">Send the link</button></form>
+            <p class="sent">The link is on its way: open it on any device.</p>
+          </div>
+          <div class="w-pane" data-pane="wallet">
+            <h3>The wallet tunnel</h3><p>Connect Adena: one approval sends 0.3 GNOT to a game key. Your level and rating belong to your wallet.</p><button class="w-go">Connect Adena</button>
+          </div>
+        </div>
+      </div></div>
+      <div class="about">
+        <h2>4 · Three tunnels</h2>
+        <p>A rock face with three tunnels, each with its sign. Your gnome waits in a mine cart; tap a tunnel and the cart rolls toward it, while the panel below says what that way gives and asks what it needs.</p>
+        <ul class="pc">
+          <li class="plus">A real scene of the game world, playful, a small story in one tap</li>
+          <li class="plus">The three ways sit side by side, as equals</li>
+          <li class="minus">The most drawing to make and keep</li>
+          <li class="minus">Close in spirit to the cave of the home page</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+  // 2 · the card: three kinds
+  const kinds = {
+    visitor: {
+      card: `<div class="c-kind"><span>VISITOR PASS</span><span>Lv 1</span></div>
+             <div class="c-name lil">Guest</div><img class="c-face" src="/art/gnome-tinkerer.svg" alt="">
+             <div class="c-line">Valid on this device only</div><div class="c-stamp">GUEST</div>`,
+      perks: [["y", "Play right now"], ["n", "Ranked matches and rating"], ["n", "Your level on other devices"]],
+      go: "Enter as a visitor", note: "",
+    },
+    miner: {
+      card: `<div class="c-kind"><span>MINER'S CARD</span><span class="c-chip"></span></div>
+             <div><div class="c-name lil">Your email</div><input type="email" placeholder="you@example.com" aria-label="Your email"></div>
+             <img class="c-face" src="/art/dwarf-warden.svg" alt=""><div class="c-line">A link, no password</div>`,
+      perks: [["y", "Ranked matches and rating"], ["y", "Your level on every device"], ["y", "No password to remember"]],
+      go: "Send my card", note: "We email you a link. Your email never goes on the chain.",
+    },
+    gold: {
+      card: `<div class="c-kind"><span>GOLD CARD</span><span class="c-chip"></span></div>
+             <div class="c-name lil">Your wallet</div><img class="c-face" src="/art/goblin-raider.svg" alt="">
+             <div class="c-line">Adena · g1…</div>`,
+      perks: [["y", "Ranked matches and rating"], ["y", "Your level belongs to your wallet"], ["y", "Skins with GNOT, later"]],
+      go: "Connect Adena", note: "One approval, 0.3 GNOT for a game key on this device.",
+    },
+  };
+  function showKind(k) {
+    const d = kinds[k];
+    const card = document.getElementById("c-card");
+    card.className = `c-card ${k}`;
+    card.innerHTML = d.card;
+    document.getElementById("c-perks").innerHTML = d.perks.map(([c, t]) => `<li class="${c}">${t}</li>`).join("");
+    const go = document.getElementById("c-go");
+    go.className = `c-go ${k}`;
+    go.textContent = d.go;
+    document.getElementById("c-note").textContent = d.note;
+    document.querySelectorAll(".c-kinds button").forEach((b) => {
+      b.classList.toggle("on", b.dataset.kind === k);
+      b.setAttribute("aria-checked", String(b.dataset.kind === k));
+    });
+  }
+  document.querySelectorAll(".c-kinds button").forEach((b) => b.addEventListener("click", () => showKind(b.dataset.kind)));
+  showKind("visitor");
+
+  // 3 · the lantern: the light follows the choice
+  document.querySelectorAll(".l-choice").forEach((b) =>
+    b.addEventListener("click", () => {
+      document.querySelectorAll(".l-choice").forEach((x) => x.classList.toggle("on", x === b));
+      document.querySelectorAll(".l-panel").forEach((p) => p.classList.toggle("on", p.dataset.panel === b.dataset.l));
+      document.getElementById("l-light").style.top = `${b.offsetTop - 170}px`;
+    }),
+  );
+
+  // 4 · the tunnels: the cart rolls to the one you tap
+  const cartTo = { guest: "translate(-120px, -150px) scale(0.8)", email: "translate(0px, -170px) scale(0.8)", wallet: "translate(120px, -150px) scale(0.8)" };
+  document.querySelectorAll(".w-tunnel").forEach((t) =>
+    t.addEventListener("click", () => {
+      document.querySelectorAll(".w-tunnel").forEach((x) => x.classList.toggle("on", x === t));
+      document.querySelectorAll(".w-pane").forEach((p) => p.classList.toggle("on", p.dataset.pane === t.dataset.w));
+      const cart = document.getElementById("w-cart");
+      cart.style.transformOrigin = "195px 440px";
+      cart.style.transform = cartTo[t.dataset.w];
+    }),
+  );
+  // The gnome waits at the guest tunnel, picked by default.
+  document.querySelector('.w-tunnel[data-w="guest"]').dispatchEvent(new MouseEvent("click", { bubbles: true }));
+</script>
+</body>
+</html>

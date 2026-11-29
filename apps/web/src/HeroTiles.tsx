@@ -5,7 +5,7 @@ import { gems, perSecond, seconds } from "./names.ts";
 
 // The heroes: the rows of the Heroes sheet (your
 // heroes, then the tavern) and the quick buttons under the crystal that fire
-// their actives. Every number comes from the realm, in SeatView.heroes.
+// their actives. Every number comes from the server, in SeatView.heroes.
 
 const pct = (bp: number) => `${Math.round(bp / 100)} %`;
 
@@ -145,8 +145,15 @@ export function heroRows(props: ActionProps, cant: Cant): SheetItem[] {
         what: `${passiveText(h, v.passive)} · ${heroActive[h]}: ${activeText(h, v)}, every ${seconds(v.cooldown)}`,
         help:
           `${styleName[heroStyle[h]]} hero. Always on: ${passiveHelp(h, v.passive)}. Its button, ${heroActive[h]}: ${activeHelp(h, v)}, free every ${seconds(v.cooldown)}. ` +
-          `You can hire ${view.maxHeroes} heroes for the match, each one dearer than the last, and level them up with gems.`,
-        buttons: [{ label: `Hire · ${gems(me.hireCost)}`, why: cant(me.hireCost), run: () => client.hireHero(view.id, h) }],
+          `You can hire ${view.maxHeroes} heroes for the match, each one dearer than the last, and level them up with gems.` +
+          ((me.heroLocks[h] ?? 0) > 0 ? ` You unlock this hero at level ${me.heroLocks[h]}: play matches to gain experience.` : ""),
+        buttons: [
+          {
+            label: `Hire · ${gems(me.hireCost)}`,
+            why: (me.heroLocks[h] ?? 0) > 0 ? `🔒 Level ${me.heroLocks[h]}` : cant(me.hireCost),
+            run: () => client.hireHero(view.id, h),
+          },
+        ],
       });
     }
   }
@@ -163,7 +170,8 @@ export function heroActionsReady(props: ActionProps, cant: Cant): number {
     if (activeWhy(props, h, v) === null) n++;
     if (v.levelCost > 0 && cant(v.levelCost) === null) n++;
   }
-  if (hired.length < view.maxHeroes && cant(me.hireCost) === null) n++;
+  const hireable = heroes.some((h) => !hired.includes(h) && !((me.heroLocks[h] ?? 0) > 0));
+  if (hired.length < view.maxHeroes && hireable && cant(me.hireCost) === null) n++;
   return n;
 }
 

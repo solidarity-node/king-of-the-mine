@@ -1,42 +1,34 @@
-/**
- * Counts the clicks of a match on the device, and the gems they mine. Only
- * the gems go to the chain (Mine): along with the player's next move, in the
- * same transaction, or on their own when a minute is nearly up and right
- * before the end. The number of clicks never goes to the chain: the app
- * reports it to the server, for statistics.
- *
- * The chain credits a save with at most what clicking 3 times per second
- * since the previous save could mine, so the device holds the same limit:
- * at most `maxPerSecond` clicks in any second.
- *
- * Until a read of the match includes them, mined gems show as `unseen`: the
- * app adds them to the stock it displays. Amounts are in milli-gems.
- */
-/** The text a player signs to report their clicks in a match to the server:
- * the server checks the signature against the address, so nobody can report
- * clicks for someone else. */
-export function clickReportMessage(matchId: number, address: string, clicks: number): string {
-  return `Clicker Wars click report: match ${matchId}, player ${address}, ${clicks} clicks`;
-}
-
 export interface MinedGems {
   /** Mined, not sent yet. */
   pending: number;
-  /** Sent, waiting for the block. */
+  /** Sent, waiting for the server. */
   inFlight: number;
-  /** Credited by the chain, but not in the latest read yet. */
+  /** Credited by the server, but not in the latest read yet. */
   credited: number;
 }
 
 type Listener = (gems: MinedGems) => void;
 
-/** Gems handed to a move that sends them in its own transaction. */
+/** Gems handed to a move that sends them along with it. */
 export interface TakenGems {
   gems: number;
-  /** Call once the move's transaction is known: landed, or failed (the gems go back to pending). */
+  /** Call once the move's answer is known: landed, or failed (the gems go back to pending). */
   done(landed: boolean): void;
 }
 
+/**
+ * Counts the clicks of a match on the device, and the gems they mine. Only
+ * the gems go to the game server (a "mine" move): along with the player's
+ * next move, or on their own every second or two. The number of clicks goes
+ * to the server's statistics.
+ *
+ * The server credits a save with at most what clicking 3 times per second
+ * could mine, so the device holds the same limit: at most `maxPerSecond`
+ * clicks in any second.
+ *
+ * Until a read of the match includes them, mined gems show as `unseen`: the
+ * app adds them to the stock it displays. Amounts are in milli-gems.
+ */
 export class ClickBatcher {
   private pending = 0;
   private inFlight = 0;
@@ -80,7 +72,7 @@ export class ClickBatcher {
     return this.pendingSince === null ? 0 : this.clock() - this.pendingSince;
   }
 
-  /** Sends the pending gems on their own; resolves with what the chain credited. */
+  /** Sends the pending gems on their own; resolves with what the server credited. */
   async flush(): Promise<number> {
     if (this.pending === 0) return 0;
     const taken = this.take();
@@ -96,7 +88,7 @@ export class ClickBatcher {
     }
   }
 
-  /** Hands the pending gems to a move that sends them in its own transaction. */
+  /** Hands the pending gems to a move that sends them along with it. */
   take(): TakenGems {
     const gems = this.pending;
     const since = this.pendingSince;

@@ -2,12 +2,13 @@
   "name": "@clickerwars/server",
   "version": "0.1.0",
   "private": true,
-  "description": "Clicker Wars server: faucet and guest marking (bots and settlement sweeps come next)",
+  "description": "Clicker Wars game server: referees the matches, plays the bots, records the results on chain",
   "type": "module",
   "scripts": {
     "dev": "tsx src/main.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "sim": "tsx src/sim/simulate.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

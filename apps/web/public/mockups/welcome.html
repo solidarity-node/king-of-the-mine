@@ -1,0 +1,466 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicker Wars · Four first pages that explain the game</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #160f24;
+    --gold: #f2c14e;
+    --gold-hi: #ffd86b;
+    --gem: #8f5bd6;
+    --mint: #5be0a0;
+    --berry: #e05a4f;
+    --text: #f4ecff;
+    --muted: #c9b7e6;
+    --panel: rgba(20, 12, 34, 0.78);
+  }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+  .lil { font-family: "Lilita One", "Fredoka", sans-serif; font-weight: 400; letter-spacing: 0.01em; }
+  img { display: block; }
+
+  .page { max-width: 1800px; margin: 0 auto; padding: 28px 20px 64px; }
+  .page-head h1 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2rem; color: var(--gold-hi); }
+  .page-head p { margin: 0; max-width: 80ch; color: var(--muted); line-height: 1.45; }
+  .phones { display: grid; grid-template-columns: repeat(auto-fill, minmax(410px, 1fr)); gap: 44px 24px; margin-top: 28px; }
+  .option { display: grid; gap: 16px; align-content: start; justify-items: center; }
+  .about { width: 390px; }
+  .about h2 { margin: 0 0 4px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.4rem; color: var(--gold-hi); }
+  .about p { margin: 0 0 8px; font-size: 0.95rem; line-height: 1.42; color: #e4d8f5; }
+  .pc { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 0.9rem; line-height: 1.35; }
+  .pc li { padding-left: 18px; text-indent: -18px; }
+  .pc .plus::before { content: "+"; display: inline-block; width: 18px; text-indent: 0; color: var(--mint); font-weight: 900; }
+  .pc .minus::before { content: "−"; display: inline-block; width: 18px; text-indent: 0; color: #ff8a7d; font-weight: 900; }
+
+  .phone { position: relative; width: 390px; height: 844px; border: 11px solid #0b0712; border-radius: 54px; overflow: clip; transform: translateZ(0);
+    box-shadow: 0 0 0 2px #4a3668, 0 0 0 5px #0b0712, 0 26px 70px rgba(0, 0, 0, 0.55); }
+  .screen { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: none;
+    background: radial-gradient(ellipse at 50% 20%, #3b2759 0%, #241838 55%, #160f24 100%); }
+  .screen::-webkit-scrollbar { display: none; }
+
+  /* The ways in, the same on every page: play now, then keep your level. */
+  .ways { display: grid; gap: 8px; padding: 0 16px 22px; }
+  .play { padding: 14px; border: 4px solid var(--ink); border-radius: 18px; background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink);
+    font-family: "Lilita One", sans-serif; font-size: 1.45rem; box-shadow: 0 5px 0 var(--ink); }
+  .play small { display: block; font-family: "Fredoka", sans-serif; font-weight: 700; font-size: 0.8rem; }
+  .play:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+  .keep { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .keep p { grid-column: 1 / -1; margin: 4px 0 0; text-align: center; font-size: 0.8rem; color: var(--muted); }
+  .keep button { padding: 9px 6px; border: 2px solid rgba(255, 216, 107, 0.6); border-radius: 14px; background: var(--panel); font-weight: 700; font-size: 0.9rem; }
+  .brand { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.7rem; color: var(--gold-hi); text-shadow: 0 3px 0 #000; }
+  .brand img { width: 30px; height: 30px; }
+  .tag { margin: 2px 16px 0; text-align: center; font-size: 0.92rem; font-weight: 600; color: var(--muted); }
+
+  /* ═════════ A · Try it: a 30-second match on the page ═════════ */
+  .a-top { padding: 46px 16px 8px; }
+  .a-demo { position: relative; margin: 6px 14px 14px; padding: 10px 12px 12px; border: 3px solid var(--gold); border-radius: 22px; background: var(--panel); }
+  .a-row { display: flex; align-items: center; gap: 8px; }
+  .a-rival { justify-content: space-between; padding: 6px 8px; border-radius: 14px; background: rgba(224, 90, 79, 0.16); }
+  .a-who { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 0.9rem; }
+  .a-who img { width: 34px; height: 34px; }
+  .a-count { font-family: "Lilita One", sans-serif; font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+  .a-count small { font-family: "Fredoka", sans-serif; font-size: 0.72rem; font-weight: 700; color: var(--muted); }
+  .a-timer { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); padding: 2px 12px; border: 3px solid var(--ink); border-radius: 999px; background: var(--gold-hi); color: var(--ink); font-family: "Lilita One", sans-serif; font-variant-numeric: tabular-nums; }
+  .a-field { position: relative; height: 196px; display: grid; place-items: center; }
+  .a-crystal { position: relative; width: 132px; height: 132px; padding: 0; border: 0; border-radius: 50%; background: radial-gradient(circle, rgba(195, 163, 242, 0.55), transparent 68%); transition: transform 0.08s; touch-action: manipulation; }
+  .a-crystal:active { transform: scale(0.92); }
+  .a-crystal img { width: 100%; height: 100%; filter: drop-shadow(0 4px 0 #000); }
+  .a-pop { position: absolute; left: 50%; top: 40%; font-family: "Lilita One", sans-serif; font-size: 1.3rem; color: var(--gold-hi); text-shadow: 0 2px 0 #000; pointer-events: none; animation: a-pop 0.8s ease-out forwards; }
+  @keyframes a-pop { to { transform: translate(-50%, -60px); opacity: 0; } }
+  .a-raid { position: absolute; left: 50%; top: 0; width: 44px; height: 44px; margin-left: -22px; opacity: 0; transition: top 4s linear, opacity 0.3s; pointer-events: none; }
+  .a-raid.go { top: 150px; opacity: 1; }
+  .a-coach { min-height: 3.6em; margin: 0 0 8px; padding: 8px 10px; border-radius: 12px; background: rgba(255, 216, 107, 0.14); color: #ffe9b0; font-weight: 700; font-size: 0.9rem; line-height: 1.3; text-align: center; }
+  .a-coach.alert { background: rgba(224, 90, 79, 0.3); color: #ffd6d0; }
+  .a-me { justify-content: space-between; padding: 6px 8px; border-radius: 14px; background: rgba(91, 224, 160, 0.14); }
+  .a-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .a-acts button { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 6px; border: 3px solid var(--ink); border-radius: 14px; background: #f4ecff; color: var(--ink); font-weight: 700; font-size: 0.86rem; box-shadow: 0 3px 0 var(--ink); }
+  .a-acts button img { width: 26px; height: 26px; }
+  .a-acts button:disabled { opacity: 0.45; cursor: default; }
+  .a-acts button.hot { background: var(--gold-hi); animation: a-hot 0.9s ease-in-out infinite; }
+  @keyframes a-hot { 50% { transform: translateY(-3px); } }
+  .a-end { position: absolute; inset: 0; display: none; place-content: center; gap: 6px; padding: 20px; border-radius: 19px; background: rgba(22, 15, 36, 0.92); text-align: center; }
+  .a-end.on { display: grid; }
+  .a-end b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2.2rem; color: var(--gold-hi); }
+  .a-end button { margin-top: 6px; padding: 6px 12px; border: 2px solid var(--gold-hi); border-radius: 12px; background: none; font-weight: 700; }
+
+  /* ═════════ B · Four cards, one rule each ═════════ */
+  .b-top { padding: 48px 16px 0; }
+  .b-deck { position: relative; height: 500px; margin: 14px 0 0; overflow: hidden; }
+  .b-track { display: flex; height: 100%; transition: transform 0.45s cubic-bezier(0.3, 0, 0.2, 1); }
+  .b-slide { flex: 0 0 100%; display: grid; align-content: start; justify-items: center; gap: 12px; padding: 0 22px; text-align: center; }
+  .b-pic { position: relative; width: 300px; height: 300px; border: 3px solid var(--gold); border-radius: 30px; background: radial-gradient(circle at 50% 55%, #4a3070, #241838 75%); }
+  .b-slide h2 { margin: 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.7rem; line-height: 1.05; color: var(--gold-hi); }
+  .b-slide p { margin: 0; max-width: 30ch; font-size: 0.95rem; line-height: 1.35; color: #e4d8f5; }
+  .b-dots { display: flex; justify-content: center; gap: 8px; margin: 2px 0 14px; }
+  .b-dots button { width: 10px; height: 10px; padding: 0; border: 0; border-radius: 50%; background: #4a3668; }
+  .b-dots button.on { width: 28px; border-radius: 999px; background: var(--gold-hi); }
+  .b-pic .abs { position: absolute; }
+  .b-tap { animation: b-tap 1.2s ease-in-out infinite; }
+  @keyframes b-tap { 0%, 100% { transform: scale(1); } 15% { transform: scale(0.9); } 30% { transform: scale(1); } }
+  .b-plus { font-family: "Lilita One", sans-serif; font-size: 1.6rem; color: var(--gold-hi); text-shadow: 0 2px 0 #000; animation: b-rise 1.2s ease-out infinite; }
+  @keyframes b-rise { 0% { transform: translateY(10px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-34px); opacity: 0; } }
+  .b-lbl { padding: 2px 8px; border: 2px solid var(--ink); border-radius: 999px; background: var(--gold-hi); color: var(--ink); font-weight: 700; font-size: 0.8rem; white-space: nowrap; }
+  .b-fly { animation: b-fly 2.4s ease-in-out infinite; }
+  @keyframes b-fly { 0% { transform: translate(0, 0); } 60%, 100% { transform: translate(150px, -120px); } }
+  @media (prefers-reduced-motion: reduce) { .b-tap, .b-plus, .b-fly, .a-acts button.hot { animation: none; } }
+
+  /* ═════════ C · The match screen, explained ═════════ */
+  .c-top { padding: 46px 16px 0; }
+  .c-shot { position: relative; height: 430px; margin: 12px 14px 0; border: 3px solid var(--gold); border-radius: 26px; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 70%, #3b2759, #1a1228 80%); }
+  .c-timer { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); padding: 2px 12px; border: 2px solid var(--gold); border-radius: 999px; background: rgba(0, 0, 0, 0.45); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .c-isle { position: absolute; left: 50%; border-radius: 50%; background: radial-gradient(ellipse at 50% 35%, #6a4d90, #3a2856 70%); border: 3px solid #0d0816; }
+  .c-isle.them { top: 58px; width: 170px; height: 64px; margin-left: -85px; }
+  .c-isle.me { top: 250px; width: 300px; height: 120px; margin-left: -150px; }
+  .c-count { position: absolute; padding: 1px 9px; border: 2px solid var(--ink); border-radius: 999px; background: #f4ecff; color: var(--ink); font-family: "Lilita One", sans-serif; font-size: 0.95rem; }
+  .c-bridge { position: absolute; left: 50%; top: 112px; width: 6px; height: 150px; margin-left: -3px; background: repeating-linear-gradient(#8a5a35 0 8px, transparent 8px 13px); }
+  .c-pin { position: absolute; display: grid; place-items: center; width: 28px; height: 28px; border: 3px solid var(--ink); border-radius: 50%; background: var(--gold-hi); color: var(--ink); font-family: "Lilita One", sans-serif; font-size: 1rem; box-shadow: 0 0 0 4px rgba(255, 216, 107, 0.3); animation: c-pulse 1.8s ease-in-out infinite; }
+  @keyframes c-pulse { 50% { box-shadow: 0 0 0 9px rgba(255, 216, 107, 0); } }
+  @media (prefers-reduced-motion: reduce) { .c-pin { animation: none; } }
+  .c-legend { margin: 14px 16px 16px; padding: 0; list-style: none; display: grid; gap: 8px; }
+  .c-legend li { display: grid; grid-template-columns: 28px 1fr; gap: 10px; align-items: start; font-size: 0.92rem; line-height: 1.3; }
+  .c-legend li span:first-child { display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid var(--ink); border-radius: 50%; background: var(--gold-hi); color: var(--ink); font-family: "Lilita One", sans-serif; }
+  .c-legend b { color: var(--gold-hi); }
+
+  /* ═════════ D · One match, minute by minute ═════════ */
+  .d-top { padding: 46px 16px 4px; }
+  .d-line { position: relative; margin: 10px 16px 18px; padding-left: 64px; }
+  .d-line::before { content: ""; position: absolute; left: 25px; top: 10px; bottom: 30px; width: 4px; border-radius: 2px; background: linear-gradient(var(--gold-hi), var(--gem)); }
+  .d-step { position: relative; display: grid; grid-template-columns: 1fr 58px; gap: 10px; align-items: center; margin-bottom: 12px; padding: 10px 12px; border: 2px solid rgba(255, 216, 107, 0.35); border-radius: 16px; background: var(--panel); }
+  .d-time { position: absolute; left: -64px; top: 50%; width: 54px; margin-top: -14px; padding: 3px 0; border: 3px solid var(--ink); border-radius: 999px; background: var(--gold-hi); color: var(--ink); text-align: center; font-family: "Lilita One", sans-serif; font-size: 0.88rem; }
+  .d-step b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.08rem; color: var(--gold-hi); }
+  .d-step p { margin: 2px 0 0; font-size: 0.84rem; line-height: 1.28; color: #e4d8f5; }
+  .d-step img { width: 58px; height: 58px; }
+  .d-step.win { border-color: var(--gold-hi); background: linear-gradient(rgba(255, 216, 107, 0.2), var(--panel)); }
+  .d-pics { display: flex; }
+  .d-pics img { width: 34px; height: 34px; margin-left: -8px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="page-head">
+    <h1>Four first pages that explain the game</h1>
+    <p>Each one teaches the same four ideas, before anything else: tap the crystal to mine gems, build mines that dig for you, raid your rival and guard your hoard, and after 4 minutes the biggest hoard wins. Then the way in: one big button to play now, and below it, email or wallet to keep your level. Option A is a real little game: try it.</p>
+  </header>
+
+  <div class="phones">
+
+    <!-- ═════ A · Try it ═════ -->
+    <section class="option">
+      <div class="phone"><div class="screen">
+        <div class="a-top">
+          <p class="brand"><img src="/art/gem.svg" alt="">Clicker Wars</p>
+          <p class="tag">A 4-minute battle of gem mines. Try it, right here:</p>
+        </div>
+        <div class="a-demo" id="a-demo">
+          <span class="a-timer" id="a-timer">0:30</span>
+          <div class="a-row a-rival">
+            <span class="a-who"><img src="/art/goblin-raider.svg" alt="">Goblin rival</span>
+            <span class="a-count" id="a-them">40 <small>gems</small></span>
+          </div>
+          <div class="a-field" id="a-field">
+            <img class="a-raid" id="a-raid" src="/art/raid.svg" alt="">
+            <button class="a-crystal" id="a-crystal" aria-label="Tap the crystal to mine"><img src="/art/gem.svg" alt=""></button>
+          </div>
+          <p class="a-coach" id="a-coach">👆 Tap the crystal: every tap mines a gem.</p>
+          <div class="a-row a-me">
+            <span class="a-who"><img src="/art/gnome-tinkerer.svg" alt="">You</span>
+            <span class="a-count" id="a-me">40 <small>gems · +1/s</small></span>
+          </div>
+          <div class="a-acts">
+            <button id="a-build" disabled><img src="/art/prospector.svg" alt="">Build · 30</button>
+            <button id="a-hide" disabled><img src="/art/hide.svg" alt="">Hide</button>
+          </div>
+          <div class="a-end" id="a-end">
+            <b id="a-end-title">Victory!</b>
+            <span id="a-end-line">You hoarded the most gems.</span>
+            <span>A real match lasts 4 minutes, against a friend or a bot.</span>
+            <button id="a-again">Try again</button>
+          </div>
+        </div>
+        <div class="ways">
+          <button class="play">Play a real match<small>as a guest, right now</small></button>
+          <div class="keep">
+            <p>Keep your level and rating on every device:</p>
+            <button>✉ Email</button><button>◆ Wallet</button>
+          </div>
+        </div>
+      </div></div>
+      <div class="about">
+        <h2>A · Try it</h2>
+        <p>A 30-second match on the page itself, against a goblin. A coach line says what to do: tap the crystal, build a Prospector when you can afford it, hide when the raid comes. At the end, Victory or Defeat, and "a real match lasts 4 minutes".</p>
+        <ul class="pc">
+          <li class="plus">You understand by playing, in 20 seconds, with nothing to read</li>
+          <li class="plus">Shows the core: mining, building, a raid, the biggest hoard wins</li>
+          <li class="plus">A judge feels the game before the first real match</li>
+          <li class="minus">The most work: a small game to keep in step with the real rules</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ═════ B · Four cards ═════ -->
+    <section class="option">
+      <div class="phone"><div class="screen">
+        <div class="b-top"><p class="brand"><img src="/art/gem.svg" alt="">Clicker Wars</p></div>
+        <div class="b-deck">
+          <div class="b-track" id="b-track">
+            <div class="b-slide">
+              <div class="b-pic">
+                <img class="abs b-tap" src="/art/gem.svg" alt="" style="left:70px;top:60px;width:160px;height:160px">
+                <span class="abs b-plus" style="left:196px;top:56px">+1</span>
+                <span class="abs b-lbl" style="left:86px;top:240px">3 taps a second</span>
+              </div>
+              <h2>Tap the crystal<br>to mine gems</h2>
+              <p>Every tap is a gem in your hoard. You start with 100.</p>
+            </div>
+            <div class="b-slide">
+              <div class="b-pic">
+                <img class="abs" src="/art/prospector.svg" alt="" style="left:22px;top:84px;width:80px;height:80px">
+                <img class="abs" src="/art/mine-shaft.svg" alt="" style="left:110px;top:60px;width:84px;height:84px">
+                <img class="abs" src="/art/crystal-forge.svg" alt="" style="left:198px;top:84px;width:80px;height:80px">
+                <span class="abs b-lbl" style="left:30px;top:176px">+1/s</span>
+                <span class="abs b-lbl" style="left:126px;top:152px">+5/s</span>
+                <span class="abs b-lbl" style="left:204px;top:176px">+30/s</span>
+                <span class="abs b-lbl" style="left:62px;top:236px">They mine while you think</span>
+              </div>
+              <h2>Build mines<br>that dig for you</h2>
+              <p>Spend gems on buildings that mine every second. Each one must pay back before the end.</p>
+            </div>
+            <div class="b-slide">
+              <div class="b-pic">
+                <img class="abs" src="/art/gnome-tinkerer.svg" alt="" style="left:16px;top:170px;width:90px;height:90px">
+                <img class="abs" src="/art/goblin-raider.svg" alt="" style="left:196px;top:30px;width:90px;height:90px">
+                <img class="abs b-fly" src="/art/raid.svg" alt="" style="left:70px;top:150px;width:54px;height:54px">
+                <img class="abs" src="/art/strongbox.svg" alt="" style="left:206px;top:178px;width:62px;height:62px">
+                <span class="abs b-lbl" style="left:24px;top:130px">Raid: steal 25 %</span>
+                <span class="abs b-lbl" style="left:172px;top:250px">Guard your gems</span>
+              </div>
+              <h2>Raid your rival,<br>guard your hoard</h2>
+              <p>Send rats or a raid to slow them down. When they strike back: hide, a ferret, a strongbox.</p>
+            </div>
+            <div class="b-slide">
+              <div class="b-pic">
+                <span class="abs lil" style="left:0;right:0;top:44px;text-align:center;font-size:4.2rem;color:#ffd86b;text-shadow:0 4px 0 #000">4:00</span>
+                <img class="abs" src="/art/gem.svg" alt="" style="left:40px;top:150px;width:70px;height:70px">
+                <img class="abs" src="/art/gem.svg" alt="" style="left:115px;top:130px;width:90px;height:90px">
+                <img class="abs" src="/art/gem.svg" alt="" style="left:200px;top:150px;width:70px;height:70px">
+                <span class="abs b-lbl" style="left:70px;top:240px">The biggest hoard wins</span>
+              </div>
+              <h2>4 minutes.<br>The biggest hoard wins.</h2>
+              <p>Against a friend or a bot, 1 vs 1 or 2 vs 2. Win to level up and unlock races and heroes.</p>
+            </div>
+          </div>
+        </div>
+        <div class="b-dots" id="b-dots"><button class="on" aria-label="Card 1"></button><button aria-label="Card 2"></button><button aria-label="Card 3"></button><button aria-label="Card 4"></button></div>
+        <div class="ways">
+          <button class="play">Play now<small>as a guest, no account</small></button>
+          <div class="keep">
+            <p>Keep your level and rating on every device:</p>
+            <button>✉ Email</button><button>◆ Wallet</button>
+          </div>
+        </div>
+      </div></div>
+      <div class="about">
+        <h2>B · Four cards, one rule each</h2>
+        <p>Four big pictures that turn by themselves (or with the dots): mine, build, raid and guard, the biggest hoard wins. Each card has one title and one line. The way in stays fixed at the bottom.</p>
+        <ul class="pc">
+          <li class="plus">The classic first screen of mobile games: everybody knows how to read it</li>
+          <li class="plus">One idea at a time, with the game's own drawings</li>
+          <li class="plus">Simple to build and to change</li>
+          <li class="minus">You read, you don't play: less striking than A</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ═════ C · The match screen, explained ═════ -->
+    <section class="option">
+      <div class="phone"><div class="screen">
+        <div class="c-top">
+          <p class="brand"><img src="/art/gem.svg" alt="">Clicker Wars</p>
+          <p class="tag">Two gem mines, 4 minutes, one winner.</p>
+        </div>
+        <div class="c-shot">
+          <span class="c-timer">⏱ 2:41</span>
+          <div class="c-isle them"></div>
+          <img src="/art/goblin-raider.svg" alt="" style="position:absolute;left:150px;top:38px;width:58px;height:58px">
+          <span class="c-count" style="left:214px;top:60px">182</span>
+          <div class="c-bridge"></div>
+          <img src="/art/raid.svg" alt="" style="position:absolute;left:150px;top:150px;width:46px;height:46px">
+          <div class="c-isle me"></div>
+          <img src="/art/gem.svg" alt="" style="position:absolute;left:126px;top:210px;width:110px;height:110px;filter:drop-shadow(0 4px 0 #000)">
+          <img src="/art/gnome-tinkerer.svg" alt="" style="position:absolute;left:236px;top:258px;width:60px;height:60px">
+          <img src="/art/prospector.svg" alt="" style="position:absolute;left:44px;top:280px;width:46px;height:46px">
+          <img src="/art/mine-shaft.svg" alt="" style="position:absolute;left:86px;top:300px;width:46px;height:46px">
+          <span class="c-count" style="left:142px;top:384px">You · 240 gems</span>
+          <span class="c-pin" style="left:212px;top:208px">1</span>
+          <span class="c-pin" style="left:30px;top:262px">2</span>
+          <span class="c-pin" style="left:194px;top:140px">3</span>
+          <span class="c-pin" style="left:226px;top:6px">4</span>
+        </div>
+        <ol class="c-legend">
+          <li><span>1</span><span><b>Tap the crystal</b> to mine gems.</span></li>
+          <li><span>2</span><span><b>Build mines</b> that dig for you every second.</span></li>
+          <li><span>3</span><span><b>Raid your rival</b> across the bridge, and hide when they raid you.</span></li>
+          <li><span>4</span><span><b>When time is up</b>, the biggest hoard wins.</span></li>
+        </ol>
+        <div class="ways">
+          <button class="play">Play now<small>as a guest, no account</small></button>
+          <div class="keep">
+            <p>Keep your level and rating on every device:</p>
+            <button>✉ Email</button><button>◆ Wallet</button>
+          </div>
+        </div>
+      </div></div>
+      <div class="about">
+        <h2>C · The match screen, explained</h2>
+        <p>A drawing of the match as it will look, with four numbered pins: the crystal, the buildings, the raid on the bridge, the timer. The four lines under it say what each one does. You recognize the screen when the match opens.</p>
+        <ul class="pc">
+          <li class="plus">Everything on one screen, nothing to swipe or wait for</li>
+          <li class="plus">The player knows where to tap before the first match</li>
+          <li class="minus">Static: you read a picture</li>
+          <li class="minus">The drawing must follow the real match screen when it changes</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ═════ D · One match, minute by minute ═════ -->
+    <section class="option">
+      <div class="phone"><div class="screen">
+        <div class="d-top">
+          <p class="brand"><img src="/art/gem.svg" alt="">Clicker Wars</p>
+          <p class="tag">One match, in five moments:</p>
+        </div>
+        <div class="d-line">
+          <div class="d-step"><span class="d-time">0:00</span><div><b>Two mines, 100 gems each</b><p>You and your rival: a friend or a bot.</p></div><div class="d-pics"><img src="/art/gnome-tinkerer.svg" alt=""><img src="/art/goblin-raider.svg" alt=""></div></div>
+          <div class="d-step"><span class="d-time">0:20</span><div><b>Tap to mine</b><p>Every tap on the crystal is a gem in your hoard.</p></div><img src="/art/gem.svg" alt=""></div>
+          <div class="d-step"><span class="d-time">1:00</span><div><b>Build to mine faster</b><p>Buildings dig gems every second. Spend wisely: what you hold is your score.</p></div><img src="/art/prospector.svg" alt=""></div>
+          <div class="d-step"><span class="d-time">2:30</span><div><b>Raid, and guard</b><p>Steal their gems with a raid. When they strike back, hide or buy a ferret.</p></div><img src="/art/raid.svg" alt=""></div>
+          <div class="d-step win"><span class="d-time">4:00</span><div><b>The biggest hoard wins</b><p>Win to level up, and unlock new races and heroes.</p></div><img src="/art/strongbox.svg" alt=""></div>
+        </div>
+        <div class="ways">
+          <button class="play">Play now<small>as a guest, no account</small></button>
+          <div class="keep">
+            <p>Keep your level and rating on every device:</p>
+            <button>✉ Email</button><button>◆ Wallet</button>
+          </div>
+        </div>
+      </div></div>
+      <div class="about">
+        <h2>D · One match, minute by minute</h2>
+        <p>The story of one match on a timeline: 0:00 two mines, 0:20 tap, 1:00 build, 2:30 raid and guard, 4:00 the biggest hoard wins. Each moment with its drawing and one line.</p>
+        <ul class="pc">
+          <li class="plus">Tells how a match unfolds, not just the rules: what to do first, then next</li>
+          <li class="plus">Reads top to bottom in one go, nothing to tap</li>
+          <li class="minus">Longer to read than B or C</li>
+          <li class="minus">The times are an example: real players will not follow them</li>
+        </ul>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+  // ── A · a 30-second match on the page ──
+  (() => {
+    const $ = (id) => document.getElementById(id);
+    // Time runs faster than in a real match: the Prospector costs 30 here and
+    // mines 3 gems a second, so that it pays back within the 30 seconds.
+    const cost = 30, rivalRate = 1.5;
+    let me, them, rate, left, taps, built, hidden, raidAt, raided, timer, done, nudged;
+    const fmt = (s) => `0:${String(Math.max(0, Math.ceil(s))).padStart(2, "0")}`;
+    const coach = (text, alert = false) => { $("a-coach").textContent = text; $("a-coach").classList.toggle("alert", alert); };
+    const show = () => {
+      $("a-me").innerHTML = `${Math.floor(me)} <small>gems · +${rate}/s</small>`;
+      $("a-them").innerHTML = `${Math.floor(them)} <small>gems</small>`;
+      $("a-timer").textContent = fmt(left);
+      $("a-build").disabled = built || me < cost;
+      $("a-build").classList.toggle("hot", !built && me >= cost);
+      if (!built && !nudged && me >= cost && raidAt === null) {
+        nudged = true;
+        coach("🏗 You can build a Prospector: it mines gems every second for you.");
+      }
+      $("a-hide").disabled = hidden || raidAt === null || raided;
+      $("a-hide").classList.toggle("hot", !hidden && raidAt !== null && !raided);
+    };
+    function reset() {
+      me = 40; them = 40; rate = 1; left = 30; taps = 0; built = false; hidden = false; raidAt = null; raided = false; done = false; nudged = false;
+      $("a-end").classList.remove("on");
+      $("a-raid").classList.remove("go");
+      coach("👆 Tap the crystal: every tap mines a gem.");
+      clearInterval(timer);
+      timer = setInterval(tick, 250);
+      show();
+    }
+    function tick() {
+      if (done) return;
+      left -= 0.25;
+      me += rate * 0.25;
+      them += rivalRate * 0.25;
+      // The rival raids once, 12 s in; it lands 4 s later.
+      if (raidAt === null && left <= 18) {
+        raidAt = left - 4;
+        $("a-raid").classList.add("go");
+        coach("⚠ A raid is coming! Hide, and it steals nothing.", true);
+      }
+      if (raidAt !== null && !raided && left <= raidAt) {
+        raided = true;
+        $("a-raid").classList.remove("go");
+        if (hidden) coach("🛡 Blocked! Hidden gems cannot be stolen.");
+        else {
+          const loot = Math.floor(me * 0.25);
+          me -= loot; them += loot;
+          coach(`💥 The raid stole ${loot} gems. Next time, hide!`, true);
+        }
+      }
+      if (left <= 0) {
+        done = true;
+        clearInterval(timer);
+        const win = me >= them;
+        $("a-end-title").textContent = win ? "Victory!" : "Defeat";
+        $("a-end-line").textContent = win ? `${Math.floor(me)} gems against ${Math.floor(them)}: the biggest hoard wins.` : `${Math.floor(them)} gems against your ${Math.floor(me)}. Tap, build early, and hide from raids!`;
+        $("a-end").classList.add("on");
+      }
+      show();
+    }
+    $("a-crystal").addEventListener("click", () => {
+      if (done) return;
+      me += 1; taps += 1;
+      const pop = document.createElement("span");
+      pop.className = "a-pop"; pop.textContent = "+1";
+      pop.style.marginLeft = `${Math.round(Math.random() * 60 - 30)}px`;
+      $("a-field").appendChild(pop);
+      setTimeout(() => pop.remove(), 800);
+      show();
+    });
+    $("a-build").addEventListener("click", () => {
+      if (built || me < cost) return;
+      me -= cost; rate += 3; built = true;
+      if (raidAt === null) coach("⛏ Your mine digs faster now. What you hold at the end is your score.");
+      show();
+    });
+    $("a-hide").addEventListener("click", () => { hidden = true; coach("🛡 Hidden: the raid will find nothing."); show(); });
+    $("a-again").addEventListener("click", reset);
+    reset();
+  })();
+
+  // ── B · the cards turn by themselves ──
+  (() => {
+    const track = document.getElementById("b-track");
+    const dots = [...document.querySelectorAll("#b-dots button")];
+    let i = 0;
+    const go = (n) => { i = n; track.style.transform = `translateX(${-100 * i}%)`; dots.forEach((d, k) => d.classList.toggle("on", k === i)); };
+    dots.forEach((d, k) => d.addEventListener("click", () => go(k)));
+    setInterval(() => go((i + 1) % dots.length), 3500);
+  })();
+</script>
+</body>
+</html>

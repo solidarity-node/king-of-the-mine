@@ -5,10 +5,7 @@ import { useEffect } from "react";
 // purple glow. UI decoration only: it lives in the app, not on the chain.
 // While it is shown, the page switches to its dark colours.
 export function CaveScene() {
-  useEffect(() => {
-    document.documentElement.classList.add("in-cave");
-    return () => document.documentElement.classList.remove("in-cave");
-  }, []);
+  useCaveColors();
   return (
     <div className="cave-scene" aria-hidden="true">
       <svg className="cave-top" viewBox="0 0 400 120" preserveAspectRatio="none">
@@ -27,4 +24,12 @@ export function CaveScene() {
       <span className="torch right" />
     </div>
   );
+}
+
+/** Switches the page to the dark colours of the cave while the component shows. */
+export function useCaveColors() {
+  useEffect(() => {
+    document.documentElement.classList.add("in-cave");
+    return () => document.documentElement.classList.remove("in-cave");
+  }, []);
 }

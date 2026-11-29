@@ -1,0 +1,642 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicker Wars · Profile mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #160f24; --gold: #f2c14e; --gold-hi: #ffd86b; --text: #f4ecff; --muted: #c9b7e6; --red: #e05a4f; --mint: #5be0a0; --panel: rgba(20, 12, 34, 0.82); --line: rgba(255, 216, 107, 0.3); }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+  .lil { font-family: "Lilita One", "Fredoka", sans-serif; font-weight: 400; }
+
+  .page { max-width: 1400px; margin: 0 auto; padding: 28px 20px 80px; }
+  .page-head h1 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2rem; color: var(--gold-hi); }
+  .page-head p { margin: 0 0 8px; max-width: 88ch; color: var(--muted); line-height: 1.45; }
+  .page-head b { color: var(--text); }
+  .option { margin-top: 46px; }
+  .option > h2 { margin: 0 0 4px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.6rem; color: var(--gold-hi); }
+  .option > p { margin: 0 0 16px; max-width: 88ch; color: var(--muted); line-height: 1.45; }
+  .phones { display: flex; flex-wrap: wrap; gap: 36px; align-items: flex-start; }
+  .view { display: grid; gap: 10px; justify-items: center; }
+  .view figcaption { font-weight: 700; color: var(--muted); font-size: 0.92rem; }
+
+  .phone { position: relative; width: 390px; height: 844px; border: 11px solid #0b0712; border-radius: 54px; overflow: clip; transform: translateZ(0);
+    box-shadow: 0 0 0 2px #4a3668, 0 0 0 5px #0b0712, 0 26px 70px rgba(0, 0, 0, 0.55); background: #1a0f26; }
+  .screen { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; padding-bottom: 28px;
+    background: radial-gradient(ellipse at 50% 18%, rgba(143, 91, 214, 0.35), transparent 60%), #1a0f26; }
+  .screen::-webkit-scrollbar { display: none; }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 18px 16px 8px; }
+  .bar .back { width: 36px; height: 36px; border: 2px solid var(--gold); border-radius: 50%; background: var(--panel); font-size: 1.2rem; line-height: 1; }
+  .bar h3 { margin: 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.35rem; color: var(--gold-hi); }
+
+  /* Shared pieces: the avatar in its level frame, the avatar grid, the name field, the save button. */
+  .ring { display: inline-grid; place-items: center; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #4b2f7a, #241539); }
+  .ring img { width: 78%; height: 78%; }
+  .ring.bronze { box-shadow: 0 0 0 4px #c98a52, 0 0 0 8px #8a5a35, 0 8px 0 8px rgba(0, 0, 0, 0.35); }
+  .lvl { display: inline-block; padding: 0 7px; border-radius: 999px; background: #8a5a35; box-shadow: 0 0 0 2px #c98a52; color: #fff; font-family: "Lilita One", sans-serif; font-size: 0.8rem; }
+  .xp { height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+  .xp span { display: block; height: 100%; width: 32%; background: linear-gradient(90deg, #8f5bd6, #c3a3f2); }
+  img.tint-bronze { filter: sepia(0.85) saturate(1.6) hue-rotate(-12deg); }
+  img.tint-silver { filter: grayscale(1) brightness(1.25) contrast(1.05); }
+  img.tint-gold { filter: sepia(1) saturate(3.2) hue-rotate(8deg) brightness(1.08); }
+  img.tint-crystal { filter: hue-rotate(185deg) saturate(1.6) brightness(1.1); }
+
+  .avgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .av { position: relative; display: grid; justify-items: center; gap: 1px; padding: 5px 2px 4px; border: 2px solid rgba(255, 216, 107, 0.25); border-radius: 12px; background: rgba(20, 12, 34, 0.7); }
+  .av img { width: 44px; height: 44px; }
+  .av small { font-size: 0.62rem; font-weight: 700; color: var(--muted); line-height: 1.1; text-align: center; }
+  .av.on { border-color: var(--gold-hi); background: rgba(255, 216, 107, 0.16); box-shadow: 0 0 0 2px var(--gold-hi); }
+  .av.locked img { filter: grayscale(1) brightness(0.45); }
+  .av.locked { cursor: not-allowed; }
+  .av.shop .q { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 2px dashed rgba(255, 216, 107, 0.5); color: var(--gold); font-family: "Lilita One", sans-serif; font-size: 1.2rem; }
+
+  .field { display: grid; gap: 4px; }
+  .field label { font-weight: 700; font-size: 0.86rem; color: var(--muted); }
+  .field input { width: 100%; padding: 10px 12px; border: 2px solid var(--gold); border-radius: 12px; background: #0f0818; color: var(--text); font-weight: 700; font-size: 1.05rem; }
+  .field .check { min-height: 1.1em; font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+  .field .check.good { color: var(--mint); }
+  .field .check.bad { color: #ff8a80; }
+  .warn { margin: 0; padding: 8px 10px; border-radius: 10px; background: rgba(224, 90, 79, 0.14); font-size: 0.78rem; line-height: 1.3; color: #ffd4cf; }
+  .save { display: block; width: 100%; padding: 11px; border: 3px solid var(--ink); border-radius: 16px; background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink);
+    font-family: "Lilita One", sans-serif; font-size: 1.25rem; box-shadow: 0 4px 0 var(--ink); }
+  .save:disabled { opacity: 0.55; cursor: not-allowed; }
+  .save.busy { background: #c9b7e6; }
+  .save.done { background: linear-gradient(#a6f3cb, #5be0a0); }
+  .cost { margin: 6px 0 0; text-align: center; font-size: 0.74rem; font-weight: 600; color: var(--muted); }
+  .link { color: var(--gold-hi); font-weight: 700; text-decoration: underline; background: none; border: 0; padding: 0; }
+  .soon { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .soon span { display: grid; place-items: center; height: 64px; border: 2px dashed rgba(255, 216, 107, 0.35); border-radius: 12px; color: var(--muted); font-size: 0.72rem; font-weight: 700; text-align: center; }
+
+  /* ── A · Miner's card ── */
+  .a-wrap { padding: 4px 18px 0; }
+  .a-card { perspective: 1400px; }
+  .a-flip { display: grid; transition: transform 0.7s cubic-bezier(0.3, 1.2, 0.4, 1); transform-style: preserve-3d; }
+  .a-flip.flipped { transform: rotateY(180deg); }
+  .a-face { grid-area: 1 / 1; backface-visibility: hidden; padding: 16px; border: 4px solid var(--gold); border-radius: 24px;
+    background: linear-gradient(160deg, #4b2a7a, #24133d 55%, #1a0f26); box-shadow: 0 0 0 3px var(--ink), 0 12px 0 3px rgba(0, 0, 0, 0.4); }
+  .a-back { transform: rotateY(180deg); display: grid; gap: 12px; align-content: start; }
+  .a-front { display: grid; justify-items: center; gap: 6px; text-align: center; position: relative; overflow: hidden; }
+  .a-front::before { content: ""; position: absolute; inset: -40% -40% auto; height: 120%; background: repeating-conic-gradient(rgba(255, 216, 107, 0.09) 0 10deg, transparent 10deg 20deg); animation: spin 30s linear infinite; }
+  @keyframes spin { to { transform: rotate(1turn); } }
+  .a-front > * { position: relative; }
+  .a-front .ring { width: 148px; height: 148px; margin: 10px 0 8px; }
+  .a-name { margin: 0; padding: 4px 22px; border: 3px solid var(--ink); border-radius: 12px; background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink); font-family: "Lilita One", sans-serif; font-size: 1.6rem;
+    clip-path: polygon(0 0, 100% 0, 96% 50%, 100% 100%, 0 100%, 4% 50%); }
+  .a-title { font-weight: 700; color: var(--gold-hi); }
+  .a-front .xp { width: 70%; }
+  .a-xp { font-size: 0.74rem; color: var(--muted); font-weight: 600; }
+  .a-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; margin-top: 6px; }
+  .a-stats div { padding: 8px 4px; border-radius: 12px; background: rgba(0, 0, 0, 0.3); }
+  .a-stats b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.3rem; color: var(--gold-hi); }
+  .a-stats small { font-size: 0.72rem; font-weight: 700; color: var(--muted); }
+  .a-chain { margin: 8px 0 0; font-size: 0.74rem; font-weight: 600; color: var(--muted); }
+  .a-chain a { color: var(--gold-hi); }
+  .a-back h4 { margin: 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.1rem; color: var(--gold-hi); }
+  .a-under { display: grid; gap: 10px; padding: 16px 18px 0; }
+  .a-edit { display: block; width: 100%; padding: 11px; border: 3px solid var(--gold); border-radius: 16px; background: var(--panel); color: var(--gold-hi); font-family: "Lilita One", sans-serif; font-size: 1.2rem; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 14px; background: var(--panel); font-size: 0.9rem; }
+  .row small { display: block; color: var(--muted); font-weight: 600; font-size: 0.76rem; }
+  .signout { border: 0; background: none; color: #ff8a80; font-weight: 700; }
+  .sub { margin: 4px 0 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.05rem; color: var(--gold-hi); }
+
+  /* ── B · Settings ── */
+  .b-head { display: grid; grid-template-columns: 84px 1fr; gap: 14px; align-items: center; padding: 6px 18px 4px; }
+  .b-head .ring { width: 84px; height: 84px; }
+  .b-head b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.45rem; }
+  .b-head .xp { margin-top: 6px; }
+  .b-group { margin: 16px 16px 0; }
+  .b-group h4 { margin: 0 0 6px 6px; font-size: 0.82rem; font-weight: 700; color: var(--muted); }
+  .b-list { border: 2px solid var(--line); border-radius: 16px; background: var(--panel); overflow: hidden; }
+  .b-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; border: 0; border-bottom: 1px solid rgba(255, 255, 255, 0.07); background: none; text-align: left; font-size: 0.95rem; font-weight: 600; }
+  .b-row:last-child { border-bottom: 0; }
+  .b-row .val { margin-left: auto; color: var(--muted); font-weight: 600; }
+  .b-row .chev { color: var(--gold); font-size: 1.2rem; }
+  .b-row img { width: 30px; height: 30px; }
+  .b-row.danger { color: #ff8a80; }
+  .b-note { margin: 6px 8px 0; font-size: 0.74rem; color: var(--muted); }
+  .sheet-bg { position: absolute; inset: 0; z-index: 30; background: rgba(8, 4, 14, 0.6); opacity: 0; pointer-events: none; transition: opacity 0.25s; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 31; display: grid; gap: 12px; padding: 14px 16px 22px; border-top: 3px solid var(--gold); border-radius: 24px 24px 0 0;
+    background: #22143a; transform: translateY(105%); transition: transform 0.3s cubic-bezier(0.3, 1.1, 0.4, 1); }
+  .open .sheet-bg { opacity: 1; pointer-events: auto; }
+  .open .sheet.on { transform: none; }
+  .sheet-top { display: flex; justify-content: space-between; align-items: center; }
+  .sheet-top b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.2rem; color: var(--gold-hi); }
+  .sheet-top button { width: 32px; height: 32px; border: 2px solid var(--gold); border-radius: 50%; background: none; }
+
+  /* ── C · Wardrobe ── */
+  .c-stage { position: relative; height: 330px; display: grid; place-items: center;
+    background: radial-gradient(ellipse 40% 55% at 50% 30%, rgba(255, 216, 107, 0.35), transparent 70%); }
+  .c-stage::after { content: ""; position: absolute; bottom: 26px; left: 50%; width: 220px; height: 44px; margin-left: -110px; border-radius: 50%;
+    background: radial-gradient(#6a3fb0, #2a1748 70%); box-shadow: 0 6px 0 #120b1e, inset 0 -4px 0 rgba(0, 0, 0, 0.3); }
+  .c-hero { position: relative; z-index: 2; width: 210px; height: 210px; margin-top: -20px; filter: drop-shadow(0 10px 0 rgba(0, 0, 0, 0.45)); transition: transform 0.25s; }
+  .c-hero.pop { animation: pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  @keyframes pop { from { transform: translateY(26px) scale(0.85); } }
+  .c-lock { position: absolute; z-index: 3; top: 120px; left: 50%; transform: translateX(-50%); padding: 4px 12px; border: 2px solid var(--gold); border-radius: 999px; background: rgba(20, 12, 34, 0.92); font-weight: 700; font-size: 0.86rem; white-space: nowrap; }
+  .c-arrow { position: absolute; z-index: 4; top: 130px; width: 44px; height: 44px; border: 3px solid var(--ink); border-radius: 50%; background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink); font-family: "Lilita One", sans-serif; font-size: 1.5rem; box-shadow: 0 3px 0 var(--ink); }
+  .c-arrow.prev { left: 14px; } .c-arrow.next { right: 14px; }
+  .c-avname { position: absolute; z-index: 3; bottom: 0; left: 0; right: 0; text-align: center; font-weight: 700; color: var(--muted); font-size: 0.86rem; }
+  .c-sign { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 10px auto 0; width: max-content; max-width: 90%; padding: 6px 18px; border: 3px solid #3a2414; border-radius: 10px;
+    background: repeating-linear-gradient(0deg, #9a6a3d 0 9px, #8a5a35 9px 18px); box-shadow: 0 4px 0 #3a2414; color: #fff3dc; font-family: "Lilita One", sans-serif; font-size: 1.45rem; text-shadow: 0 2px 0 #3a2414; }
+  .c-sign input { width: 190px; padding: 2px 6px; border: 0; border-radius: 6px; background: #fff3dc; color: #3a2414; font-family: "Lilita One", sans-serif; font-size: 1.2rem; text-shadow: none; }
+  .c-sign .pen { font-size: 0.95rem; }
+  .c-check { min-height: 1.2em; margin: 6px 0 0; text-align: center; font-size: 0.8rem; font-weight: 700; }
+  .c-strip { display: flex; gap: 6px; margin: 10px 0 0; padding: 4px 16px 6px; overflow-x: auto; scrollbar-width: none; }
+  .c-strip .av { flex: 0 0 62px; }
+  .c-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 12px 16px 0; }
+  .c-chips span { padding: 4px 10px; border: 2px solid var(--line); border-radius: 999px; background: var(--panel); font-size: 0.8rem; font-weight: 700; }
+  .c-savebar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 20; padding: 18px 16px 16px; background: linear-gradient(transparent, rgba(14, 9, 24, 0.96) 30%);
+    transform: translateY(110%); transition: transform 0.3s cubic-bezier(0.3, 1.2, 0.4, 1); }
+  .c-savebar.show { transform: none; }
+  .c-under { display: grid; gap: 8px; margin: 14px 16px 0; padding-bottom: 120px; }
+
+  /* ── D · Passport ── */
+  .d-book { margin: 4px 14px 0; padding: 16px 16px 18px; border-radius: 10px 18px 18px 10px; color: #2b1d12; position: relative; overflow: hidden;
+    background: repeating-linear-gradient(0deg, transparent 0 27px, rgba(120, 80, 40, 0.12) 27px 28px), linear-gradient(135deg, #f6ead0, #ead7af);
+    box-shadow: -6px 0 0 #5b2fa0, -10px 0 0 #3a1f66, 0 12px 0 rgba(0, 0, 0, 0.35); }
+  .d-book::before { content: "GNO.LAND"; position: absolute; right: -36px; top: 100px; transform: rotate(90deg); font-family: "Lilita One", sans-serif; font-size: 2.2rem; color: rgba(91, 47, 160, 0.08); letter-spacing: 0.1em; }
+  .d-top { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid rgba(43, 29, 18, 0.25); padding-bottom: 6px; }
+  .d-top b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.25rem; color: #5b2fa0; }
+  .d-top small { font-weight: 700; font-size: 0.72rem; color: #7a5a3a; }
+  .d-id { display: grid; grid-template-columns: 112px 1fr; gap: 12px; margin-top: 12px; }
+  .d-photo { position: relative; display: grid; place-items: center; height: 136px; border: 3px solid #2b1d12; border-radius: 8px; background: linear-gradient(#cdb7ef, #8f5bd6); }
+  .d-photo img { width: 100px; height: 100px; }
+  .d-photo button { position: absolute; bottom: -10px; left: 50%; transform: translateX(-50%); padding: 2px 8px; border: 2px solid #2b1d12; border-radius: 999px; background: #fff3dc; color: #2b1d12; font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
+  .d-fields { display: grid; gap: 5px; align-content: start; }
+  .d-fields div small { display: block; font-size: 0.66rem; font-weight: 700; color: #7a5a3a; }
+  .d-fields div b { font-size: 0.98rem; }
+  .d-fields input { width: 100%; padding: 2px 6px; border: 2px solid #5b2fa0; border-radius: 6px; background: #fffaf0; color: #2b1d12; font-weight: 700; font-size: 0.98rem; }
+  .d-check { font-size: 0.7rem; font-weight: 700; }
+  .d-check.good { color: #1f8a55; } .d-check.bad { color: #b3261e; }
+  .d-stamps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 16px; padding-top: 10px; border-top: 2px dashed rgba(43, 29, 18, 0.25); }
+  .d-stamp { display: grid; place-items: center; aspect-ratio: 1; border: 3px solid currentColor; border-radius: 50%; font-family: "Lilita One", sans-serif; font-size: 0.62rem; line-height: 1.05; text-align: center; padding: 4px; }
+  .d-stamp.got { color: #b3261e; transform: rotate(-12deg); }
+  .d-stamp.not { color: rgba(43, 29, 18, 0.25); border-style: dashed; }
+  .d-seal { flex: 0 0 auto; display: grid; place-items: center; width: 92px; height: 92px; margin: -18px 0 -6px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #e0574d, #9c1f17);
+    box-shadow: 0 0 0 5px rgba(156, 31, 23, 0.35), 0 4px 0 rgba(0, 0, 0, 0.3); color: #ffe3d6; font-family: "Lilita One", sans-serif; font-size: 0.72rem; line-height: 1.15; text-align: center; transform: rotate(-14deg); }
+  .d-seal.stamp { animation: seal 0.55s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+  @keyframes seal { from { transform: scale(2.6) rotate(-40deg); opacity: 0; } }
+  .d-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; margin: 14px 0 0; font-size: 0.72rem; font-weight: 700; color: #7a5a3a; }
+  .d-foot a { color: #5b2fa0; }
+  .d-under { display: grid; gap: 10px; margin: 18px 16px 0; }
+  .d-grid { margin-top: 12px; }
+  .d-grid .av { background: #fffaf0; border-color: rgba(43, 29, 18, 0.25); }
+  .d-grid .av small { color: #7a5a3a; }
+  .d-grid .av.on { border-color: #5b2fa0; box-shadow: 0 0 0 2px #5b2fa0; background: #efe2ff; }
+
+  /* ── The states every option shares ── */
+  .states { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
+  .state { display: grid; gap: 10px; align-content: start; padding: 16px; border: 2px solid var(--line); border-radius: 20px; background: #1a0f26; }
+  .state h3 { margin: 0; font-size: 0.82rem; font-weight: 700; color: var(--muted); }
+  .state p { margin: 0; line-height: 1.35; font-size: 0.9rem; }
+  .tx { display: grid; grid-template-columns: 26px 1fr; gap: 8px; align-items: center; font-size: 0.86rem; font-weight: 600; }
+  .tx i { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(255, 255, 255, 0.1); font-style: normal; font-size: 0.8rem; }
+  .tx.ok i { background: var(--mint); color: var(--ink); }
+  .tx.now i { border: 3px solid var(--gold-hi); border-right-color: transparent; background: none; animation: spin 0.9s linear infinite; }
+  .tx.later { color: var(--muted); }
+  .btn2 { padding: 9px; border: 2px solid var(--gold); border-radius: 12px; background: var(--panel); color: var(--gold-hi); font-weight: 700; }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="page-head">
+    <h1>Your profile: avatar and name, saved on chain</h1>
+    <p>Four ways to show and edit a player's profile. What they share, as decided: <b>the name and the avatar are saved on Gno.land</b>, in one transaction <b>signed by the player's own key</b>, for players signed in by email or with a wallet; a guest is asked to sign in first. Avatars are the game's drawings, unlocked by level like the races and heroes; the shop will sell more later, as skins.</p>
+    <p>New ideas to judge in these mockups: <b>level avatars</b> (a bronze gnome at level 10, a silver dwarf at 25, a gold goblin at 50, crystal sprites at 100), so that levels keep giving something after level 5; and the skins row, empty until the shop opens. Every phone works: pick an avatar, type a name (try <b>flint</b>, which is taken), save.</p>
+  </header>
+
+  <section class="option">
+    <h2>A · The miner's card</h2>
+    <p>Your profile is a collectible card: avatar in its level frame, name on a gold ribbon, title, XP, ratings and wins. "Edit card" flips it over to the avatar grid and the name; "Save on chain" flips it back with the new face. The card is also what other players would see when they tap you in the ranking.</p>
+    <div class="phones">
+      <figure class="view"><div class="phone"><div class="screen" id="a1"></div></div><figcaption>The card</figcaption></figure>
+      <figure class="view"><div class="phone"><div class="screen" id="a2"></div></div><figcaption>Flipped over, to edit</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="option">
+    <h2>B · The settings page</h2>
+    <p>The plain, practical way: your avatar, name and level at the top, then rows grouped by subject (identity, rankings, account, on chain, skins). The avatar and the name each open a sheet from the bottom, with their own "Save on chain". Easiest to extend later with sound, language or notifications.</p>
+    <div class="phones">
+      <figure class="view"><div class="phone"><div class="screen" id="b1"></div></div><figcaption>The page</figcaption></figure>
+      <figure class="view"><div class="phone"><div class="screen" id="b2"></div></div><figcaption>The name sheet</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="option">
+    <h2>C · The wardrobe</h2>
+    <p>Like the home page: your miner stands on a pedestal in the spotlight, and the arrows or the strip below try on every avatar, locked ones included ("Reach level 50"). The name is a wooden sign you tap to rewrite. Nothing is saved until you press the gold bar that slides up with your changes.</p>
+    <div class="phones">
+      <figure class="view"><div class="phone"><div class="screen" id="c1"></div></div><figcaption>Trying on avatars</figcaption></figure>
+      <figure class="view"><div class="phone"><div class="screen" id="c2"></div></div><figcaption>Two changes, ready to save</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="option">
+    <h2>D · The miner's passport</h2>
+    <p>Makes "on chain" visible: a Gno.land passport with your photo, name, player number and the date you started, and a stamp for each title earned. "Edit passport" opens the fields; saving presses a wax seal with the block number, the proof that the chain holds it.</p>
+    <div class="phones">
+      <figure class="view"><div class="phone"><div class="screen" id="d1"></div></div><figcaption>The passport, sealed</figcaption></figure>
+      <figure class="view"><div class="phone"><div class="screen" id="d2"></div></div><figcaption>Editing, before the seal</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="option">
+    <h2>What every option shows around the save</h2>
+    <p>The same moments, whichever option you pick.</p>
+    <div class="states">
+      <div class="state">
+        <h3>A guest</h3>
+        <p>Your name and avatar are kept on Gno.land, with your level and rating. Sign in to choose them.</p>
+        <button class="save">Sign in</button>
+      </div>
+      <div class="state">
+        <h3>Saving: one transaction</h3>
+        <div class="tx ok"><i>✓</i>Signed by your game key</div>
+        <div class="tx now"><i></i>Waiting for the next block…</div>
+        <div class="tx later"><i>3</i>Saved on chain</div>
+        <p class="cost">About 0.03 GNOT. We send it to your game key: you pay nothing.</p>
+      </div>
+      <div class="state">
+        <h3>Saved</h3>
+        <div class="tx ok"><i>✓</i>Saved on chain, block 18,204</div>
+        <p>Anyone can see it on your public page.</p>
+        <button class="btn2">See it on chain ↗</button>
+      </div>
+      <div class="state">
+        <h3>A wallet with no GNOT left</h3>
+        <p>Your game key has 0.004 GNOT left; a save needs about 0.03. Add some from Adena, it takes one approval.</p>
+        <button class="save">Top up from Adena</button>
+      </div>
+      <div class="state">
+        <h3>The name rules</h3>
+        <p>3 to 16 characters: a–z, 0–9 and _. One player per name.</p>
+        <p class="warn">Everyone can read it, forever, even after you change it: don't use your real name.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  // The avatars: the drawings of the game, unlocked by level; then level avatars and the shop (ideas to judge).
+  const AV = [
+    { art: "gnome-tinkerer", name: "Gnome", lv: 1 },
+    { art: "goblin-raider", name: "Goblin", lv: 1 },
+    { art: "dwarf-warden", name: "Dwarf", lv: 3 },
+    { art: "sprite-swarm", name: "Sprites", lv: 5 },
+    { art: "hero-foreman", name: "Foreman", lv: 1 },
+    { art: "hero-engineer", name: "Engineer", lv: 2 },
+    { art: "hero-rat-tamer", name: "Rat Tamer", lv: 1 },
+    { art: "hero-pilferer", name: "Pilferer", lv: 4 },
+    { art: "hero-sentinel", name: "Sentinel", lv: 1 },
+    { art: "hero-ferret-breeder", name: "Ferret Breeder", lv: 5 },
+    { art: "gnome-tinkerer", name: "Bronze Gnome", lv: 10, tint: "bronze" },
+    { art: "dwarf-warden", name: "Silver Dwarf", lv: 25, tint: "silver" },
+    { art: "goblin-raider", name: "Gold Goblin", lv: 50, tint: "gold" },
+    { art: "sprite-swarm", name: "Crystal Sprites", lv: 100, tint: "crystal" },
+    { shop: true, name: "Shop, soon", lv: 0 },
+  ];
+  const LEVEL = 12;
+  const taken = new Set(["flint", "gem_baroness", "ozzy", "admin"]);
+  const locked = (a) => a.shop || a.lv > LEVEL;
+  const img = (a, cls = "") => `<img src="/art/${a.art}.svg" alt="" class="${a.tint ? "tint-" + a.tint : ""} ${cls}">`;
+
+  function checkName(v, current) {
+    if (v === current) return { ok: true, msg: "Your name now", cls: "" };
+    if (v.length < 3 || v.length > 16) return { ok: false, msg: "3 to 16 characters", cls: "bad" };
+    if (!/^[a-z0-9_]+$/.test(v)) return { ok: false, msg: "Only a–z, 0–9 and _", cls: "bad" };
+    if (taken.has(v)) return { ok: false, msg: "Taken by another player", cls: "bad" };
+    return { ok: true, msg: "✓ Available", cls: "good" };
+  }
+
+  function grid(sel, cls = "avgrid") {
+    return `<div class="${cls}">${AV.map((a, i) => `<button class="av ${locked(a) ? "locked" : ""} ${i === sel ? "on" : ""} ${a.shop ? "shop" : ""}" data-av="${i}" ${locked(a) ? 'aria-disabled="true"' : ""}>
+      ${a.shop ? '<span class="q">?</span>' : img(a)}<small>${a.shop ? "Shop, soon" : locked(a) ? "🔒 Lv " + a.lv : a.name}</small></button>`).join("")}</div>`;
+  }
+
+  // Signs and waits for the block, as the app would; then calls done.
+  function fakeSave(btn, done) {
+    btn.disabled = true;
+    btn.classList.add("busy");
+    btn.textContent = "Signing with your game key…";
+    setTimeout(() => (btn.textContent = "Waiting for the block…"), 1000);
+    setTimeout(() => {
+      btn.classList.remove("busy");
+      btn.classList.add("done");
+      btn.textContent = "Saved on chain ✓";
+      done?.();
+      setTimeout(() => { btn.classList.remove("done"); btn.disabled = false; btn.textContent = btn.dataset.label; }, 1600);
+    }, 1900);
+  }
+
+  function account() {
+    return `<div class="row"><span>Signed in by email<small>c***@example.com</small></span><button class="signout">Sign out</button></div>`;
+  }
+
+  // ── A · The miner's card ──
+  function renderA(root, flipped) {
+    const st = { name: "copper_kit", av: 10, draftName: "copper_kit", draftAv: 10 };
+    root.innerHTML = `
+      <div class="bar"><button class="back" aria-label="Back">‹</button><h3>Profile</h3></div>
+      <div class="a-wrap"><div class="a-card"><div class="a-flip ${flipped ? "flipped" : ""}">
+        <div class="a-face a-front">
+          <span class="ring bronze" data-face></span>
+          <p class="a-name" data-name></p>
+          <span class="a-title"><span class="lvl">Lv ${LEVEL}</span> Tunneler</span>
+          <div class="xp"><span></span></div>
+          <span class="a-xp">160 / 500 XP to level 13</span>
+          <div class="a-stats">
+            <div><b>1,088</b><small>1v1 · #4</small></div>
+            <div><b>1,012</b><small>2v2 · #9</small></div>
+            <div><b>26</b><small>wins of 47</small></div>
+          </div>
+          <p class="a-chain">Player #12 on Gno.land since Nov 28 · <a href="#">see it ↗</a></p>
+        </div>
+        <div class="a-face a-back">
+          <h4>Your avatar</h4>
+          ${grid(st.av)}
+          <div class="field"><label for="${root.id}-n">Your name</label><input id="${root.id}-n" value="${st.name}" maxlength="16" autocomplete="off" spellcheck="false"><span class="check"></span></div>
+          <p class="warn">Public and permanent on the chain: don't use your real name.</p>
+          <button class="save" data-label="Save on chain">Save on chain</button>
+          <p class="cost">One transaction, signed by your game key. About 0.03 GNOT, which we send you.</p>
+          <button class="link" data-cancel>Cancel</button>
+        </div>
+      </div></div></div>
+      <div class="a-under">
+        <button class="a-edit" data-edit>Edit card</button>
+        ${account()}
+        <p class="sub">Skins</p>
+        <div class="soon"><span>Mine looks<br>soon</span><span>Gem colours<br>soon</span><span>Emotes<br>soon</span></div>
+      </div>`;
+    const flip = root.querySelector(".a-flip");
+    const input = root.querySelector("input");
+    const check = root.querySelector(".check");
+    const save = root.querySelector(".save");
+    const paint = () => {
+      root.querySelector("[data-face]").innerHTML = img(AV[st.av]);
+      root.querySelector("[data-name]").textContent = st.name;
+    };
+    const validate = () => {
+      const c = checkName(input.value, st.name);
+      check.textContent = c.msg;
+      check.className = "check " + c.cls;
+      save.disabled = !c.ok;
+    };
+    paint();
+    validate();
+    root.querySelector("[data-edit]").onclick = () => flip.classList.add("flipped");
+    root.querySelector("[data-cancel]").onclick = () => flip.classList.remove("flipped");
+    input.oninput = () => { input.value = input.value.toLowerCase(); validate(); };
+    root.querySelector(".avgrid").onclick = (e) => {
+      const b = e.target.closest(".av");
+      if (!b || locked(AV[b.dataset.av])) return;
+      root.querySelectorAll(".av").forEach((x) => x.classList.toggle("on", x === b));
+      st.draftAv = Number(b.dataset.av);
+    };
+    save.onclick = () => fakeSave(save, () => {
+      st.name = input.value; st.av = st.draftAv; paint(); validate();
+      setTimeout(() => flip.classList.remove("flipped"), 700);
+    });
+  }
+
+  // ── B · The settings page ──
+  function renderB(root, sheet) {
+    const st = { name: "copper_kit", av: 10 };
+    root.innerHTML = `
+      <div class="bar"><button class="back" aria-label="Back">‹</button><h3>Profile</h3></div>
+      <div class="b-head"><span class="ring bronze" data-face></span><div><b data-name></b><span class="lvl">Lv ${LEVEL}</span> <span class="a-title">Tunneler</span><div class="xp"><span></span></div></div></div>
+      <div class="b-group"><h4>Identity</h4><div class="b-list">
+        <button class="b-row" data-open="avatar">Avatar <span class="val" data-thumb></span><span class="chev">›</span></button>
+        <button class="b-row" data-open="name">Name <span class="val" data-name></span><span class="chev">›</span></button>
+      </div><p class="b-note">Saved on Gno.land: anyone can see them.</p></div>
+      <div class="b-group"><h4>Rankings</h4><div class="b-list">
+        <div class="b-row">1v1 rating <span class="val">1,088 · #4</span></div>
+        <div class="b-row">2v2 rating <span class="val">1,012 · #9</span></div>
+        <div class="b-row">Level <span class="val">12 · 3,410 XP</span></div>
+      </div></div>
+      <div class="b-group"><h4>Account</h4><div class="b-list">
+        <div class="b-row">Email <span class="val">c***@example.com</span></div>
+        <button class="b-row">Your player on chain <span class="val">#12 ↗</span></button>
+        <button class="b-row danger">Sign out</button>
+      </div></div>
+      <div class="b-group"><h4>Skins</h4><div class="b-list"><div class="b-row">Coming with the shop <span class="val">0 owned</span></div></div></div>
+      <div class="sheet-bg" data-close></div>
+      <div class="sheet" data-sheet="avatar">
+        <div class="sheet-top"><b>Your avatar</b><button data-close aria-label="Close">✕</button></div>
+        ${grid(st.av)}
+        <button class="save" data-label="Save on chain" data-save="avatar">Save on chain</button>
+        <p class="cost">Signed by your game key · about 0.03 GNOT, which we send you</p>
+      </div>
+      <div class="sheet" data-sheet="name">
+        <div class="sheet-top"><b>Your name</b><button data-close aria-label="Close">✕</button></div>
+        <div class="field"><input value="copper_kit" maxlength="16" aria-label="Your name" autocomplete="off" spellcheck="false"><span class="check"></span></div>
+        <p class="warn">Everyone can read it, forever, even after you change it: don't use your real name.</p>
+        <button class="save" data-label="Save on chain" data-save="name">Save on chain</button>
+        <p class="cost">Signed by your game key · about 0.03 GNOT, which we send you</p>
+      </div>`;
+    const input = root.querySelector('[data-sheet="name"] input');
+    const check = root.querySelector(".check");
+    const saveName = root.querySelector('[data-save="name"]');
+    let draftAv = st.av;
+    const paint = () => {
+      root.querySelector("[data-face]").innerHTML = img(AV[st.av]);
+      root.querySelectorAll("[data-name]").forEach((n) => (n.textContent = st.name));
+      root.querySelector("[data-thumb]").innerHTML = img(AV[st.av]);
+    };
+    const validate = () => {
+      const c = checkName(input.value, st.name);
+      check.textContent = c.msg; check.className = "check " + c.cls;
+      saveName.disabled = !c.ok || input.value === st.name;
+    };
+    const open = (which) => {
+      root.classList.toggle("open", !!which);
+      root.querySelectorAll(".sheet").forEach((s) => s.classList.toggle("on", s.dataset.sheet === which));
+    };
+    paint(); validate();
+    root.onclick = (e) => {
+      const o = e.target.closest("[data-open]");
+      if (o) return open(o.dataset.open);
+      if (e.target.closest("[data-close]")) return open(null);
+      const b = e.target.closest(".av");
+      if (b && !locked(AV[b.dataset.av])) {
+        root.querySelectorAll(".av").forEach((x) => x.classList.toggle("on", x === b));
+        draftAv = Number(b.dataset.av);
+      }
+    };
+    input.oninput = () => { input.value = input.value.toLowerCase(); validate(); };
+    saveName.onclick = () => fakeSave(saveName, () => { st.name = input.value; paint(); validate(); setTimeout(() => open(null), 700); });
+    const saveAv = root.querySelector('[data-save="avatar"]');
+    saveAv.onclick = () => fakeSave(saveAv, () => { st.av = draftAv; paint(); setTimeout(() => open(null), 700); });
+    if (sheet) { input.value = "pebble_kid"; validate(); open(sheet); }
+  }
+
+  // ── C · The wardrobe ──
+  function renderC(root, preset) {
+    const st = { name: "copper_kit", av: 10, at: 10, draftName: "copper_kit", editing: false };
+    root.innerHTML = `
+      <div class="bar"><button class="back" aria-label="Back">‹</button><h3>Your miner</h3></div>
+      <div class="c-stage">
+        <button class="c-arrow prev" aria-label="Previous avatar">‹</button>
+        <span data-hero></span>
+        <button class="c-arrow next" aria-label="Next avatar">›</button>
+        <span class="c-avname" data-avname></span>
+      </div>
+      <div class="c-sign" data-sign></div>
+      <p class="c-check" data-check></p>
+      <div class="c-strip" data-strip></div>
+      <div class="c-chips"><span><span class="lvl">Lv ${LEVEL}</span> Tunneler</span><span>1v1 1,088 · #4</span><span>2v2 1,012 · #9</span><span>26 wins</span></div>
+      <div class="c-under">
+        <p class="warn">Your name and avatar are public on Gno.land, forever: don't use your real name.</p>
+        ${account()}
+      </div>
+      <div class="c-savebar" data-bar>
+        <button class="save" data-label="Save on chain">Save on chain</button>
+        <p class="cost">One transaction, signed by your game key · about 0.03 GNOT, which we send you</p>
+      </div>`;
+    const hero = root.querySelector("[data-hero]");
+    const sign = root.querySelector("[data-sign]");
+    const check = root.querySelector("[data-check]");
+    const bar = root.querySelector("[data-bar]");
+    const save = bar.querySelector(".save");
+    const strip = root.querySelector("[data-strip]");
+    const changes = () => (st.at !== st.av && !locked(AV[st.at]) ? 1 : 0) + (st.draftName !== st.name ? 1 : 0);
+    const valid = () => checkName(st.draftName, st.name);
+    const paintBar = () => {
+      const n = changes();
+      const ok = valid().ok;
+      bar.classList.toggle("show", n > 0);
+      save.dataset.label = `Save on chain · ${n} change${n > 1 ? "s" : ""}`;
+      if (!save.classList.contains("busy") && !save.classList.contains("done")) save.textContent = save.dataset.label;
+      save.disabled = !ok;
+    };
+    const paintHero = (anim) => {
+      const a = AV[st.at];
+      hero.innerHTML = a.shop ? "" : img(a, "c-hero" + (anim ? " pop" : ""));
+      root.querySelector(".c-lock")?.remove();
+      if (locked(a)) hero.insertAdjacentHTML("afterend", `<span class="c-lock">🔒 ${a.shop ? "In the shop, soon" : "Reach level " + a.lv}</span>`);
+      root.querySelector("[data-avname]").textContent = a.shop ? "" : a.name;
+      strip.querySelectorAll(".av").forEach((x) => x.classList.toggle("on", Number(x.dataset.av) === st.at));
+      paintBar();
+    };
+    const paintSign = () => {
+      if (st.editing) {
+        sign.innerHTML = `<input value="${st.draftName}" maxlength="16" aria-label="Your name" autocomplete="off" spellcheck="false">`;
+        const input = sign.querySelector("input");
+        input.focus();
+        input.oninput = () => { input.value = input.value.toLowerCase(); st.draftName = input.value; const c = valid(); check.textContent = c.msg; check.style.color = c.cls === "bad" ? "#ff8a80" : c.cls === "good" ? "var(--mint)" : "var(--muted)"; paintBar(); };
+        input.onblur = () => { st.editing = false; paintSign(); };
+      } else {
+        sign.innerHTML = `<span>${st.draftName}</span><span class="pen" aria-hidden="true">✎</span>`;
+      }
+    };
+    strip.innerHTML = grid(st.at, "c-strip-inner").replace('class="c-strip-inner"', 'style="display:contents"');
+    paintHero(false);
+    paintSign();
+    sign.onclick = () => { if (!st.editing) { st.editing = true; paintSign(); } };
+    root.querySelector(".prev").onclick = () => { st.at = (st.at + AV.length - 1) % AV.length; paintHero(true); };
+    root.querySelector(".next").onclick = () => { st.at = (st.at + 1) % AV.length; paintHero(true); };
+    strip.onclick = (e) => { const b = e.target.closest(".av"); if (b) { st.at = Number(b.dataset.av); paintHero(true); } };
+    save.onclick = () => fakeSave(save, () => { if (!locked(AV[st.at])) st.av = st.at; st.name = st.draftName; check.textContent = ""; setTimeout(paintBar, 1700); });
+    if (preset) {
+      st.at = 1; st.draftName = "copper_kid";
+      paintHero(false); paintSign();
+      const c = valid(); check.textContent = c.msg; check.style.color = "var(--mint)";
+      paintBar();
+    }
+  }
+
+  // ── D · The miner's passport ──
+  function renderD(root, editing) {
+    const st = { name: "copper_kit", av: 10, draftAv: 10, editing };
+    root.innerHTML = `
+      <div class="bar"><button class="back" aria-label="Back">‹</button><h3>Your passport</h3></div>
+      <div class="d-book">
+        <div class="d-top"><b>Miner's passport</b><small>Gno.land · Clicker Wars</small></div>
+        <div class="d-id">
+          <div class="d-photo"><span data-face></span><button data-pick hidden>Change photo</button></div>
+          <div class="d-fields">
+            <div><small>Name</small><b data-name></b></div>
+            <div><small>Player no.</small><b>12</b></div>
+            <div><small>Miner since</small><b>28 Nov 2026</b></div>
+            <div><small>Level</small><b>12 · Tunneler</b></div>
+            <div><small>Rating</small><b>1,088 (1v1 #4) · 1,012 (2v2)</b></div>
+          </div>
+        </div>
+        <div data-gridbox></div>
+        <div class="d-stamps">
+          <span class="d-stamp got">TUNNELER<br>Lv 10</span>
+          <span class="d-stamp not">GEM<br>HUNTER<br>Lv 25</span>
+          <span class="d-stamp not">GEM<br>BARON<br>Lv 50</span>
+          <span class="d-stamp not">MOUNTAIN<br>KING<br>Lv 100</span>
+        </div>
+        <div class="d-foot"><span data-foot></span><div class="d-seal" data-seal>SIGNED ON<br>GNO.LAND<br>block<br>18,204</div></div>
+      </div>
+      <div class="d-under" data-under></div>`;
+    const under = root.querySelector("[data-under]");
+    const seal = root.querySelector("[data-seal]");
+    const paint = () => {
+      root.querySelector("[data-face]").innerHTML = img(AV[st.editing ? st.draftAv : st.av]);
+      const nameBox = root.querySelector("[data-name]");
+      const pick = root.querySelector("[data-pick]");
+      pick.hidden = !st.editing;
+      seal.style.display = st.editing ? "none" : "";
+      root.querySelector("[data-foot]").innerHTML = st.editing ? "Changes are written when you save, in one transaction." : 'Held by the chain, not by us. <a href="#">See it ↗</a>';
+      if (st.editing) {
+        nameBox.outerHTML = `<span data-name><input value="${st.name}" maxlength="16" aria-label="Your name" autocomplete="off" spellcheck="false"><span class="d-check"></span></span>`;
+        under.innerHTML = `<p class="warn">Public and permanent: don't use your real name.</p><button class="save" data-label="Sign and seal">Sign and seal</button><p class="cost">Signed by your game key · about 0.03 GNOT, which we send you</p><button class="link" data-cancel>Cancel</button>`;
+        const input = root.querySelector("[data-name] input");
+        const check = root.querySelector(".d-check");
+        const save = under.querySelector(".save");
+        const validate = () => { const c = checkName(input.value, st.name); check.textContent = c.msg; check.className = "d-check " + c.cls; save.disabled = !c.ok; };
+        input.oninput = () => { input.value = input.value.toLowerCase(); validate(); };
+        validate();
+        under.querySelector("[data-cancel]").onclick = () => { st.editing = false; root.querySelector("[data-gridbox]").innerHTML = ""; paint(); };
+        save.onclick = () => fakeSave(save, () => {
+          st.name = input.value; st.av = st.draftAv; st.editing = false;
+          root.querySelector("[data-gridbox]").innerHTML = "";
+          paint(); seal.classList.remove("stamp"); void seal.offsetWidth; seal.classList.add("stamp");
+        });
+      } else {
+        const n = root.querySelector("[data-name]");
+        n.outerHTML = `<b data-name>${st.name}</b>`;
+        under.innerHTML = `<button class="a-edit" data-edit>Edit passport</button>${account()}`;
+        under.querySelector("[data-edit]").onclick = () => { st.editing = true; st.draftAv = st.av; paint(); };
+      }
+    };
+    root.onclick = (e) => {
+      if (e.target.closest("[data-pick]")) {
+        const box = root.querySelector("[data-gridbox]");
+        box.innerHTML = box.innerHTML ? "" : grid(st.draftAv, "avgrid d-grid");
+        return;
+      }
+      const b = e.target.closest(".av");
+      if (b && !locked(AV[b.dataset.av])) {
+        st.draftAv = Number(b.dataset.av);
+        root.querySelectorAll(".av").forEach((x) => x.classList.toggle("on", x === b));
+        root.querySelector("[data-face]").innerHTML = img(AV[st.draftAv]);
+      }
+    };
+    paint();
+    if (editing) root.querySelector("[data-gridbox]").innerHTML = grid(st.draftAv, "avgrid d-grid");
+  }
+
+  renderA(document.getElementById("a1"), false);
+  renderA(document.getElementById("a2"), true);
+  renderB(document.getElementById("b1"), null);
+  renderB(document.getElementById("b2"), "name");
+  renderC(document.getElementById("c1"), false);
+  renderC(document.getElementById("c2"), true);
+  renderD(document.getElementById("d1"), false);
+  renderD(document.getElementById("d2"), true);
+</script>
+</body>
+</html>

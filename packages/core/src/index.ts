@@ -2,7 +2,7 @@ export * from "./types.ts";
 export * from "./chain.ts";
 export * from "./client.ts";
 export * from "./clicks.ts";
-export * from "./commit.ts";
+export * from "./server.ts";
 export * from "./extrapolate.ts";
 export * from "./gnovalue.ts";
 export * from "./queue.ts";

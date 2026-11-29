@@ -487,6 +487,41 @@ export function createKit(seedStart = 7) {
     g.add(s, tie);
     return g;
   }
+  /** A boulder rolling over the bridge: a cave-in on its way. */
+  function boulder() {
+    const g = new THREE.Group();
+    g.add(at(mesh(roughen(new THREE.DodecahedronGeometry(0.2, 1), 0.04), mat("#6d6478", { roughness: 0.95 })), 0, 0.2, 0));
+    return g;
+  }
+  /** The tunnel troll: a big grey-green brute with a club. */
+  function troll() {
+    const g = new THREE.Group();
+    const hide = mat("#8fae86", { roughness: 0.85 });
+    const dark = mat("#6f8f6a", { roughness: 0.9 });
+    const body = at(mesh(new THREE.CapsuleGeometry(0.42, 0.5, 6, 12), hide), 0, 0.78, 0);
+    const belly = at(mesh(new THREE.SphereGeometry(0.36, 12, 10), dark), 0, 0.62, 0.16);
+    const head = at(mesh(new THREE.SphereGeometry(0.3, 14, 12), hide), 0, 1.46, 0.05);
+    const brow = at(mesh(new THREE.BoxGeometry(0.42, 0.08, 0.16), dark), 0, 1.56, 0.24);
+    const eyes = [-0.1, 0.1].map((x) => at(mesh(new THREE.SphereGeometry(0.04, 8, 6), mat("#f2c14e", { emissive: "#a07a10", emissiveIntensity: 0.8 })), x, 1.48, 0.3));
+    const tusks = [-0.08, 0.08].map((x) => at(mesh(new THREE.ConeGeometry(0.025, 0.12, 6), mat("#fffaf2")), x, 1.32, 0.3));
+    const armL = at(mesh(new THREE.CapsuleGeometry(0.1, 0.45, 4, 8), hide), -0.5, 0.95, 0);
+    armL.rotation.z = 0.5;
+    const armR = at(mesh(new THREE.CapsuleGeometry(0.1, 0.45, 4, 8), hide), 0.5, 1.0, 0.05);
+    armR.rotation.z = -0.9;
+    const club = at(mesh(new THREE.CylinderGeometry(0.06, 0.14, 0.9, 8), mat("#8a5a35", { roughness: 0.9 })), 0.78, 1.38, 0.05);
+    club.rotation.z = -0.6;
+    const legs = [-0.2, 0.2].map((x) => at(mesh(new THREE.CapsuleGeometry(0.13, 0.25, 4, 8), dark), x, 0.22, 0));
+    g.add(body, belly, head, brow, ...eyes, ...tusks, armL, armR, club, ...legs, hitArea(0.7, 2));
+    return g;
+  }
+  /** Fallen rocks over a building a cave-in disabled. */
+  function rubble() {
+    const g = new THREE.Group();
+    const stone = mat("#5a5266", { roughness: 0.95 });
+    const rocks: Array<[number, number, number, number]> = [[0, 0.35, 0, 0.32], [0.3, 0.2, 0.2, 0.22], [-0.28, 0.18, 0.15, 0.2], [0.05, 0.15, -0.3, 0.18]];
+    for (const [x, y, z, r] of rocks) g.add(at(mesh(roughen(new THREE.DodecahedronGeometry(r, 0), 0.03), stone), x, y, z));
+    return g;
+  }
   function ferret() {
     const g = new THREE.Group();
     const fb = at(mesh(new THREE.CapsuleGeometry(0.09, 0.34, 4, 8), mat("#f4efe6")), 0, 0.12, 0);
@@ -515,6 +550,9 @@ export function createKit(seedStart = 7) {
     pedestal,
     rat,
     raidSack,
+    boulder,
+    rubble,
+    troll,
     ferret,
   };
 }

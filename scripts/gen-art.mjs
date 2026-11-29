@@ -35,6 +35,8 @@ const art = names.map((file) => {
 });
 
 const camel = (name) => name.replace(/-([a-z0-9])/g, (_, c) => c.toUpperCase());
+// gnoweb shows an image at its own size: the art of Render pages is 96 px wide.
+const sized = (svg) => svg.replace("<svg ", '<svg width="96" height="96" ');
 // gno fmt aligns the = of a const block; match it so that --check stays stable.
 const width = Math.max(...art.map((a) => camel(a.name).length));
 
@@ -61,7 +63,7 @@ ${art.map((a) => `\tcase ${JSON.stringify(a.name)}:\n\t\treturn ${camel(a.name)}
 }
 
 const (
-${art.map((a) => `\t${camel(a.name).padEnd(width)} = "data:image/svg+xml;base64,${Buffer.from(a.svg).toString("base64")}"`).join("\n")}
+${art.map((a) => `\t${camel(a.name).padEnd(width)} = "data:image/svg+xml;base64,${Buffer.from(sized(a.svg)).toString("base64")}"`).join("\n")}
 )
 `;
 

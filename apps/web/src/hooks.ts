@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { ChainReader, MatchView, PendingTx, TxQueue } from "@clickerwars/core";
+import type { MatchReader, MatchView, PendingTx, TxQueue } from "@clickerwars/core";
 
 /** The local clock in Unix seconds, ticking at `hz`. */
 export function useNow(hz = 10): number {
@@ -13,7 +13,7 @@ export function useNow(hz = 10): number {
 
 export interface LiveMatch {
   view: MatchView | null;
-  /** Block time minus local time when the view was read. */
+  /** Server time minus local time when the view was read. */
   offset: number;
   /** Local time (ms) when the read of the current view started. */
   readAt: number;
@@ -22,7 +22,7 @@ export interface LiveMatch {
 }
 
 /** Reads a match every `everyMs`, and on demand. */
-export function useMatch(reader: ChainReader, id: number, everyMs = 2000): LiveMatch {
+export function useMatch(reader: MatchReader, id: number, everyMs = 1000): LiveMatch {
   const [view, setView] = useState<MatchView | null>(null);
   const [offset, setOffset] = useState(0);
   const [readAt, setReadAt] = useState(0);

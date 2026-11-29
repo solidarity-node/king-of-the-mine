@@ -1,0 +1,1075 @@
+// One match of Clicker Wars, played on the server:
+// lobby, start, actions, resolution of the attacks in arrival order,
+// settlement, and the view the app and the bots read. Ported from the Gno
+// realm clickerwars/v1 when the matches left the chain; only the result of a
+// match goes to the chain now (results.ts).
+//
+// A match is plain data (MatchState), so it can be copied, saved and read
+// back. Production is never written continuously: it is integrated on demand,
+// from a seat's last update to the time of the next action or read.
+
+import {
+  AttackKind,
+  Building,
+  Format,
+  Hero,
+  Length,
+  Race,
+  Upgrade,
+  emotes as emoteTexts,
+  type EmoteEntry,
+  type HeroView,
+  type IncomingAttack,
+  type LogEntry,
+  type MatchView,
+  type OpenMatch,
+  type SeatView,
+  type Status,
+  type SummaryPlayer,
+} from "@clickerwars/core";
+import { createHash } from "node:crypto";
+import * as R from "./rules.ts";
+
+/** What every player owns when a match starts, in MG. */
+export const StartingStock = 100 * R.MG;
+
+// The cooldowns of a seat, by action. Seats saved before cave-ins hold the first three.
+const ACTION_RATS = 0;
+const ACTION_RAID = 1;
+const ACTION_HIDE = 2;
+const ACTION_CAVEIN = 3;
+const ACTION_SEND = 4;
+const ACTION_MASKED = 5;
+const ACTION_INTERCEPT = 6;
+/** A masked attack costs half as much again as the attack it hides. */
+const maskedPriceBP = 15000;
+const attackAction = [ACTION_RATS, ACTION_RAID, ACTION_CAVEIN];
+const maxLog = 20;
+
+/** A move the rules refuse; its message is shown to the player. */
+export class GameError extends Error {}
+
+const fail = (message: string): never => {
+  throw new GameError(message);
+};
+
+export interface SeatState {
+  address: string;
+  playerId: number;
+  name: string;
+  team: number;
+  race: Race;
+  bot: boolean;
+  stock: number; // MG at lastUpdate
+  lastUpdate: number; // 0 until the first update after the start
+  produced: number; // MG produced during the match (tie-break)
+  buildings: number[];
+  effects: R.Effect[];
+  cooldowns: number[]; // time each action (rats, raid, hide, cave-in, send) is available again
+  ferrets: number;
+  /** Traps waiting for the next cave-in; absent in matches saved before cave-ins. */
+  traps?: number;
+  hideUntil: number;
+  raidShieldUntil: number;
+  inFlight: number;
+  surrendered: boolean;
+  upgrades: number[];
+  mineBank: number; // ms of clicking in hand at minedAt
+  minedAt: number;
+  heroes: number[]; // level of each hero, 0 if not hired
+  heroRank: number[]; // hiring order, 1 to 3: it prices the levels
+  heroReadyAt: number[];
+  heroUntil: number[];
+  wallwalk: boolean;
+  /** The level needed to hire each hero, 0 when unlocked; absent in matches saved before levels. */
+  heroLocks?: number[];
+}
+
+export interface EventState {
+  id: number;
+  kind: AttackKind;
+  from: number;
+  to: number;
+  cost: number;
+  launched: number;
+  arrive: number;
+  wallwalk: boolean;
+  /** A masked attack: what the sender paid at launch, the same whatever the kind; the rest of the price comes back at the arrival. */
+  masked?: { paid: number; price: number };
+  /** An interception: the convoy it goes for. A convoy carries its gems in `cost`. */
+  convoy?: number;
+}
+
+export interface MatchState {
+  id: number;
+  format: Format;
+  length: Length;
+  createdAt: number;
+  lobbyDeadline: number;
+  /** Set when the lobby fills: the countdown ends then. */
+  startAt: number;
+  ranked: boolean;
+  cancelled: boolean;
+  settled: boolean;
+  winner: number; // winning team after the settlement, -1 for a draw
+  endedAt: number; // set when a team surrenders
+  forfeitTeam: number;
+  seats: SeatState[];
+  events: EventState[]; // attacks in flight, sorted by (arrive, id)
+  nextEventId: number;
+  log: LogEntry[];
+  summary: SummaryPlayer[] | null;
+  /** The tunnel trolls; absent in matches made before them. */
+  trolls?: TrollState[];
+  /** What the players said, the last ones. */
+  emotes?: EmoteEntry[];
+  /** The moves applied, one line each (games.ts), and after the settlement their sha256. */
+  journal?: string[];
+  proof?: string;
+}
+
+/** A tunnel troll: it comes out `offset` seconds after the start, for `duration` seconds. */
+export interface TrollState {
+  offset: number;
+  duration: number;
+  /** Health left; -1 before it comes out. */
+  hp: number;
+  maxHp: number;
+  chest: number;
+  damage: number[];
+  over: boolean;
+}
+
+export interface Joiner {
+  address: string;
+  playerId: number;
+  name: string;
+  race: Race;
+  bot: boolean;
+  /** The level needed to hire each hero, 0 when unlocked. */
+  heroLocks?: number[];
+}
+
+function newSeat(j: Joiner, team: number): SeatState {
+  return {
+    address: j.address,
+    playerId: j.playerId,
+    name: j.name,
+    team,
+    race: j.race,
+    bot: j.bot,
+    stock: StartingStock,
+    lastUpdate: 0,
+    produced: 0,
+    buildings: [0, 0, 0, 0, 0],
+    effects: [],
+    cooldowns: [0, 0, 0, 0, 0],
+    ferrets: 0,
+    traps: 0,
+    hideUntil: 0,
+    raidShieldUntil: 0,
+    inFlight: 0,
+    surrendered: false,
+    upgrades: [0, 0],
+    mineBank: 0,
+    minedAt: 0,
+    heroes: [0, 0, 0, 0, 0, 0],
+    heroRank: [0, 0, 0, 0, 0, 0],
+    heroReadyAt: [0, 0, 0, 0, 0, 0],
+    heroUntil: [0, 0, 0, 0, 0, 0],
+    wallwalk: false,
+    heroLocks: j.heroLocks ?? [0, 0, 0, 0, 0, 0],
+  };
+}
+
+function checkRace(race: number): Race {
+  if (!Number.isInteger(race) || race < 0 || race >= R.NumRaces) fail("unknown race");
+  return race as Race;
+}
+
+export function newMatch(id: number, format: Format, length: Length, t: number, creator: Joiner): MatchState {
+  if (format !== Format.Duel && format !== Format.Teams) fail("unknown format");
+  if (length !== Length.Short && length !== Length.Medium && length !== Length.Long) fail("unknown length");
+  checkRace(creator.race);
+  return {
+    id,
+    format,
+    length,
+    createdAt: t,
+    lobbyDeadline: t + R.timingsFor(length).lobby,
+    startAt: 0,
+    ranked: false,
+    cancelled: false,
+    settled: false,
+    winner: -1,
+    endedAt: 0,
+    forfeitTeam: -1,
+    seats: [newSeat(creator, 0)],
+    events: [],
+    nextEventId: 0,
+    log: [],
+    summary: null,
+    trolls: R.trollOffsets(length).map((offset) => ({ offset, duration: R.trollDuration(length), hp: -1, maxHp: 0, chest: 0, damage: [], over: false })),
+  };
+}
+
+// ── Time and status ──
+
+const timings = (m: MatchState) => R.timingsFor(m.length);
+export const full = (m: MatchState) => m.seats.length === R.seatsOf(m.format);
+export const start = (m: MatchState) => m.startAt;
+
+export function end(m: MatchState): number {
+  if (m.endedAt !== 0) return m.endedAt;
+  return m.startAt === 0 ? 0 : m.startAt + R.secondsOf(m.length);
+}
+
+/** When the match may be settled: MineGrace seconds after the end, so the last gems mined by hand can still be saved. */
+export const settleableAt = (m: MatchState) => end(m) + R.MineGrace;
+
+export function status(m: MatchState, t: number): Status {
+  if (m.settled) return "settled";
+  if (m.cancelled) return "cancelled";
+  if (!full(m)) return t < m.lobbyDeadline ? "lobby" : "cancelled";
+  if (m.endedAt !== 0) return "ended";
+  if (t < m.startAt) return "starting";
+  if (t < m.startAt + R.secondsOf(m.length)) return "running";
+  return "ended";
+}
+
+export function seatOf(m: MatchState, address: string): SeatState | null {
+  return m.seats.find((s) => s.address === address) ?? null;
+}
+
+function callerSeat(m: MatchState, address: string): SeatState {
+  return seatOf(m, address) ?? fail("you do not play in this match");
+}
+
+const indexOf = (m: MatchState, s: SeatState) => m.seats.indexOf(s);
+const teamSize = (m: MatchState, team: number) => m.seats.filter((s) => s.team === team).length;
+
+/** Races are secret until the lobby is full. */
+const racePublic = (m: MatchState) => full(m);
+
+function record(m: MatchState, at: number, what: LogEntry["what"], from: number, to: number, amount: number) {
+  m.log.push({ at, what, from, to, amount });
+  if (m.log.length > maxLog) m.log = m.log.slice(m.log.length - maxLog);
+}
+
+// ── Lobby ──
+
+/** Seats a player; team 0, 1, or -1 for the first team with a free seat. When the lobby fills, the countdown starts. */
+export function join(m: MatchState, j: Joiner, team: number, t: number) {
+  if (status(m, t) !== "lobby") fail("this match is not open");
+  checkRace(j.race);
+  if (seatOf(m, j.address)) fail("already in this match");
+  const perTeam = R.seatsOf(m.format) / 2;
+  if (team === -1) team = teamSize(m, 0) >= perTeam ? 1 : 0;
+  if (team !== 0 && team !== 1) fail("team is 0, 1 or -1");
+  if (teamSize(m, team) >= perTeam) fail("this team is full");
+  m.seats.push(newSeat(j, team));
+  if (full(m)) m.startAt = t + timings(m).countdown;
+}
+
+/** Changes a player's race while the lobby is open. */
+export function changeRace(m: MatchState, address: string, race: number, t: number) {
+  if (status(m, t) !== "lobby") fail("races are locked once the lobby is full");
+  callerSeat(m, address).race = checkRace(race);
+}
+
+/** Removes a player from a lobby. An empty lobby is cancelled. */
+export function leave(m: MatchState, address: string, t: number) {
+  if (status(m, t) !== "lobby") fail("this match is not open");
+  const s = callerSeat(m, address);
+  m.seats.splice(indexOf(m, s), 1);
+  if (m.seats.length === 0) m.cancelled = true;
+}
+
+// ── Resolution ──
+
+function producedBy(m: MatchState, s: SeatState, t: number): { amount: number; until: number } {
+  const st = start(m);
+  if (st === 0) return { amount: 0, until: s.lastUpdate };
+  const e = end(m);
+  if (t > e) t = e;
+  const last = Math.max(s.lastUpdate, st);
+  if (t <= last) return { amount: 0, until: last };
+  return { amount: R.produced(R.baseRate(s.race, s.buildings, s.heroes), s.effects, last, t), until: t };
+}
+
+function update(m: MatchState, s: SeatState, t: number) {
+  const { amount, until } = producedBy(m, s, t);
+  s.stock += amount;
+  s.produced += amount;
+  s.lastUpdate = until;
+  s.effects = s.effects.filter((e) => e.end > until);
+}
+
+/** Brings the match up to t: every attack that arrived and every troll that came or went by t, in time order, then every seat up to t. */
+export function resolveUntil(m: MatchState, t: number) {
+  const e0 = end(m);
+  if (e0 !== 0 && t > e0) t = e0;
+  for (;;) {
+    const arrive = m.events[0]?.arrive ?? Infinity;
+    const troll = nextTroll(m);
+    if (Math.min(arrive, troll.at) > t) break;
+    if (troll.at <= arrive) {
+      trollTurn(m, troll.troll!, troll.at);
+      continue;
+    }
+    const e = m.events.shift()!;
+    update(m, m.seats[e.from]!, e.arrive);
+    update(m, m.seats[e.to]!, e.arrive);
+    apply(m, e);
+  }
+  for (const s of m.seats) update(m, s, t);
+}
+
+/** The next time a troll comes out or leaves. */
+function nextTroll(m: MatchState): { at: number; troll: TrollState | null } {
+  const st = start(m);
+  let best: { at: number; troll: TrollState | null } = { at: Infinity, troll: null };
+  if (st === 0) return best;
+  for (const tr of m.trolls ?? []) {
+    if (tr.over) continue;
+    const at = st + tr.offset + (tr.hp < 0 ? 0 : tr.duration);
+    if (at < best.at) best = { at, troll: tr };
+  }
+  return best;
+}
+
+/**
+ * A troll comes out: its health and its chest are set by the players of the
+ * match then. Or it leaves, still standing: it takes its share from the
+ * players who hit it least (hiding keeps their gems).
+ */
+function trollTurn(m: MatchState, tr: TrollState, t: number) {
+  for (const s of m.seats) update(m, s, t);
+  if (tr.hp < 0) {
+    const total = m.seats.reduce((sum, s) => sum + rate(m, s, t), 0);
+    tr.maxHp = tr.hp = R.trollHp(m.seats.length);
+    tr.chest = R.trollChest(total);
+    tr.damage = m.seats.map(() => 0);
+    record(m, t, "troll_up", -1, -1, tr.chest);
+    return;
+  }
+  tr.over = true;
+  const standing = m.seats.map((s, i) => ({ s, i })).filter(({ s }) => !s.surrendered);
+  const least = Math.min(...standing.map(({ i }) => tr.damage[i] ?? 0));
+  for (const { s, i } of standing) {
+    if ((tr.damage[i] ?? 0) !== least || t < s.hideUntil) continue;
+    const loot = R.trollLoot(s.stock, R.strongboxProtection(s.race, s.buildings[Building.Strongbox]!));
+    s.stock -= loot;
+    record(m, t, "troll_pillage", -1, i, loot);
+  }
+}
+
+/** Resolves an attack at its arrival. A target whose Return to Sender is open sends it back, once. */
+function apply(m: MatchState, e: EventState) {
+  const from = m.seats[e.from]!, to = m.seats[e.to]!;
+  const t = e.arrive;
+  if (e.kind === AttackKind.Convoy) {
+    to.stock += e.cost;
+    record(m, t, "convoy", e.from, e.to, e.cost);
+    return;
+  }
+  from.inFlight--;
+  if (e.kind === AttackKind.Intercept) {
+    const convoy = m.events.find((x) => x.id === e.convoy && x.kind === AttackKind.Convoy);
+    if (!convoy) return record(m, t, "intercept_missed", e.from, e.to, 0);
+    if ((to.traps ?? 0) > 0) {
+      to.traps = (to.traps ?? 0) - 1;
+      return record(m, t, "intercept_trapped", e.from, e.to, 0);
+    }
+    const stolen = R.applyBP(convoy.cost, R.interceptShareBP);
+    convoy.cost -= stolen;
+    from.stock += stolen;
+    return record(m, t, "intercept", e.from, e.to, stolen);
+  }
+  if (e.masked) {
+    // Revealed: the sender gets back what its kind does not cost, and its cooldown starts.
+    from.stock += Math.max(0, e.masked.paid - e.masked.price);
+    from.cooldowns[attackAction[e.kind]!] = Math.max(from.cooldowns[attackAction[e.kind]!] ?? 0, t + timings(m).attackCooldown);
+  }
+  if (t < to.heroUntil[Hero.Sentinel]!) {
+    to.heroUntil[Hero.Sentinel] = 0;
+    record(m, t, "returned", e.from, e.to, 0);
+    land(m, e, e.from, e.to);
+    return;
+  }
+  land(m, e, e.to, e.from);
+}
+
+/** Applies attack e to the seat `victim`, for the benefit of `winner`: the sender, or the Sentinel who sent it back. */
+function land(m: MatchState, e: EventState, victim: number, winner: number) {
+  const v = m.seats[victim]!, w = m.seats[winner]!, sender = m.seats[e.from]!;
+  const t = e.arrive;
+  if (e.kind === AttackKind.Rats) {
+    if (v.ferrets > 0) {
+      v.ferrets--;
+      record(m, t, "rats_blocked", winner, victim, 0);
+      return;
+    }
+    const x = R.ratsDiversion(rate(m, v, t), sender.heroes);
+    if (x > 0) {
+      const until = t + timings(m).ratsDuration;
+      v.effects.push({ start: t, end: until, delta: -x, source: e.id });
+      w.effects.push({ start: t, end: until, delta: x, source: e.id });
+    }
+    record(m, t, "rats", winner, victim, x);
+    return;
+  }
+  if (e.kind === AttackKind.CaveIn) {
+    if ((v.traps ?? 0) > 0) {
+      v.traps = (v.traps ?? 0) - 1;
+      const payback = Math.min(R.trapsPayback(e.cost, v.race), w.stock);
+      w.stock -= payback;
+      v.stock += payback;
+      record(m, t, "cave_in_trapped", winner, victim, payback);
+      return;
+    }
+    const { building, loss } = R.caveIn(v.race, v.buildings, disabled(v, t), v.heroes);
+    if (building < 0) {
+      const refund = R.caveInRefund(e.cost);
+      w.stock += refund;
+      record(m, t, "cave_in_empty", winner, victim, refund);
+      return;
+    }
+    v.effects.push({ start: t, end: t + timings(m).caveInDuration, delta: -loss, source: e.id, building });
+    record(m, t, "cave_in", winner, victim, loss);
+    return;
+  }
+  if (t < v.hideUntil || t < v.raidShieldUntil) {
+    record(m, t, "raid_blocked", winner, victim, 0);
+    return;
+  }
+  const protection = e.wallwalk ? 0 : R.strongboxProtection(v.race, v.buildings[Building.Strongbox]!);
+  const loot = R.raidLoot(v.stock, protection, sender.race, sender.heroes, e.cost);
+  v.stock -= loot;
+  w.stock += loot;
+  if (loot > 0) v.raidShieldUntil = t + timings(m).raidShield;
+  record(m, t, "raid", winner, victim, loot);
+}
+
+/** The copies of each building that cave-ins disable in seat s's mine at t. */
+function disabled(s: SeatState, t: number): number[] {
+  const out = [0, 0, 0, 0, 0];
+  for (const e of s.effects) if (e.building !== undefined && e.start <= t && t < e.end) out[e.building]!++;
+  return out;
+}
+
+/** Whether an effect is the work of Rats: a loss caused by an attack, not by a cave-in. */
+const isRats = (e: R.Effect) => e.delta < 0 && e.source !== 0 && e.building === undefined;
+
+/** Drives the Rats out of seat s's mine at t, and stops the gain of the players they feed; returns the production given back. */
+function hunt(m: MatchState, s: SeatState, t: number): number {
+  let back = 0;
+  for (const e of s.effects) {
+    if (!isRats(e) || e.start > t || e.end <= t) continue;
+    back -= e.delta;
+    e.end = t;
+    for (const other of m.seats) {
+      for (const o of other.effects) if (o.source === e.source && o.delta > 0 && o.end > t) o.end = t;
+    }
+  }
+  for (const other of m.seats) other.effects = other.effects.filter((e) => e.end > t);
+  return back;
+}
+
+/** The production that Rats divert from seat s at t: what a Hunt would give back. */
+function ratsOn(s: SeatState, t: number): number {
+  let x = 0;
+  for (const e of s.effects) if (isRats(e) && e.start <= t && t < e.end) x -= e.delta;
+  return x;
+}
+
+function insertEvent(m: MatchState, e: EventState) {
+  m.events.push(e);
+  m.events.sort((a, b) => a.arrive - b.arrive || a.id - b.id);
+}
+
+function rate(m: MatchState, s: SeatState, t: number): number {
+  return R.rateAt(R.baseRate(s.race, s.buildings, s.heroes), s.effects, t);
+}
+
+function clickGain(m: MatchState, s: SeatState, t: number): number {
+  return R.clickGain(s.race, s.upgrades[Upgrade.Pickaxe]!, s.upgrades[Upgrade.Instinct]!, rate(m, s, t));
+}
+
+// ── Actions ──
+
+/** Checks that the match is running, finds the player's seat and brings the match up to t. */
+function begin(m: MatchState, address: string, t: number): SeatState {
+  if (status(m, t) !== "running") fail("the match is not running");
+  const s = callerSeat(m, address);
+  resolveUntil(m, t);
+  return s;
+}
+
+function assertCanSpend(s: SeatState, t: number) {
+  if (t < s.hideUntil) fail("a hidden player cannot spend");
+}
+
+function pay(s: SeatState, cost: number) {
+  if (s.stock < cost) fail("not enough gems");
+  s.stock -= cost;
+}
+
+export function build(m: MatchState, address: string, building: number, t: number) {
+  const s = begin(m, address, t);
+  if (!Number.isInteger(building) || building <= Building.Burrow || building >= R.NumBuildings) fail("unknown building");
+  assertCanSpend(s, t);
+  pay(s, R.buildingCost(building, s.buildings[building]!, s.race, s.heroes));
+  s.buildings[building]!++;
+}
+
+/**
+ * Credits the gems the player mined by hand, in MG, and returns what was
+ * credited: at most what clicking 3 times per second for the clicking time
+ * in their bank mines. The last save may come up to MineGrace seconds after
+ * the end; it credits clicking until the end, not after.
+ */
+export function mine(m: MatchState, address: string, gems: number, t: number): number {
+  const st = status(m, t);
+  if (!(st === "running" || (st === "ended" && t < settleableAt(m) && !m.settled))) fail("the match is not running");
+  const s = callerSeat(m, address);
+  resolveUntil(m, t);
+  if (!(gems > 0)) fail("mine at least one milli-gem");
+  const at = Math.min(t, end(m));
+  const credited = useClicks(m, s, at, Math.floor(gems), clickGain(m, s, at));
+  s.stock += credited;
+  s.produced += credited;
+  return credited;
+}
+
+/** Spends taps from seat s's bank: up to `amount`, a tap being worth `gain`; returns what was credited. */
+function useClicks(m: MatchState, s: SeatState, at: number, amount: number, gain: number): number {
+  let since = s.minedAt, bank = s.mineBank;
+  if (since < start(m)) {
+    since = start(m);
+    bank = 0;
+  }
+  bank = R.mineBank(bank, since, at);
+  const { credited, used } = R.mineCredit(amount, gain, bank);
+  s.mineBank = bank - used;
+  s.minedAt = at;
+  return credited;
+}
+
+/**
+ * Hits the troll in the tunnel with taps from the same bank as mining,
+ * and returns the hits that counted. When it falls, its chest is shared by
+ * the hits of each player.
+ */
+export function hitTroll(m: MatchState, address: string, hits: number, t: number): number {
+  const s = begin(m, address, t);
+  const st = start(m);
+  const tr = (m.trolls ?? []).find((x) => !x.over && x.hp > 0 && st + x.offset <= t && t < st + x.offset + x.duration);
+  if (!tr) fail("there is no troll to hit");
+  if (!(hits > 0)) fail("hit at least once");
+  const counted = Math.floor(useClicks(m, s, t, Math.min(Math.floor(hits), tr!.hp) * 1000, 1000) / 1000);
+  const i = indexOf(m, s);
+  tr!.damage[i] = (tr!.damage[i] ?? 0) + counted;
+  tr!.hp -= counted;
+  if (tr!.hp <= 0) {
+    tr!.over = true;
+    const total = tr!.damage.reduce((a, b) => a + b, 0);
+    m.seats.forEach((o, j) => (o.stock += Math.floor((tr!.chest * (tr!.damage[j] ?? 0)) / Math.max(1, total))));
+    record(m, t, "troll_down", i, -1, tr!.chest);
+  }
+  return counted;
+}
+
+export function upgrade(m: MatchState, address: string, u: number, t: number) {
+  const s = begin(m, address, t);
+  if (!Number.isInteger(u) || u < 0 || u >= R.NumUpgrades) fail("unknown upgrade");
+  assertCanSpend(s, t);
+  pay(s, R.upgradeCost(u, s.upgrades[u]!));
+  s.upgrades[u]!++;
+}
+
+/**
+ * Sends an attack. A masked one keeps its kind secret from the
+ * target until it lands: it travels as long as a cave-in, and costs at
+ * launch half as much again as a cave-in, whatever its kind, so that the
+ * sender's stock says nothing; what it does not cost (half as much again as
+ * its own kind) comes back at the arrival. It has a cooldown of its own;
+ * the cooldown of its kind starts when it lands.
+ */
+export function attack(m: MatchState, address: string, target: number, kind: number, t: number, masked = false) {
+  const s = begin(m, address, t);
+  if (kind !== AttackKind.Rats && kind !== AttackKind.Raid && kind !== AttackKind.CaveIn) fail("unknown attack kind");
+  assertCanSpend(s, t);
+  const a = attackAction[kind]!;
+  if (t < (s.cooldowns[a] ?? 0)) fail("this attack is cooling down");
+  const current = rate(m, s, t);
+  const cost = R.attackCost(kind, s.race, current);
+  if (!masked) {
+    launch(m, s, target, kind, cost, t);
+    s.cooldowns[a] = t + timings(m).attackCooldown;
+    return;
+  }
+  if (t < (s.cooldowns[ACTION_MASKED] ?? 0)) fail("masked attacks are cooling down");
+  const paid = R.applyBP(R.attackCost(AttackKind.CaveIn, s.race, current), maskedPriceBP);
+  launch(m, s, target, kind, cost, t, { paid, price: R.applyBP(cost, maskedPriceBP) });
+  s.cooldowns[ACTION_MASKED] = t + timings(m).attackCooldown;
+}
+
+/** Sends an attack from seat s to the seat `target`. A raid carries the Pilferer's Wallwalk when it is armed. */
+function launch(m: MatchState, s: SeatState, target: number, kind: AttackKind, cost: number, t: number, masked?: { paid: number; price: number }) {
+  if (!Number.isInteger(target) || target < 0 || target >= m.seats.length) fail("unknown target");
+  if (m.seats[target]!.team === s.team) fail("attack an opponent");
+  if (s.inFlight >= R.MaxInFlight) fail("too many attacks in flight");
+  const arrive = t + R.travel(masked ? AttackKind.CaveIn : kind, s.race, m.length);
+  if (arrive >= end(m)) fail("the attack would arrive after the end");
+  pay(s, masked ? masked.paid : cost);
+  s.inFlight++;
+  m.nextEventId++;
+  const e: EventState = { id: m.nextEventId, kind, from: indexOf(m, s), to: target, cost, launched: t, arrive, wallwalk: false };
+  if (masked) e.masked = masked;
+  if (kind === AttackKind.Raid && s.wallwalk) {
+    e.wallwalk = true;
+    s.wallwalk = false;
+  }
+  insertEvent(m, e);
+}
+
+/** Buys a consumable defense: 0 for a Ferret, against the next Rats; 1 for Traps, against the next cave-in. */
+export function buyDefense(m: MatchState, address: string, kind: number, t: number) {
+  const s = begin(m, address, t);
+  if (kind !== R.Ferret && kind !== R.Traps) fail("unknown defense");
+  assertCanSpend(s, t);
+  pay(s, R.defenseCost(kind, rate(m, s, t), s.heroes));
+  if (kind === R.Ferret) s.ferrets++;
+  else s.traps = (s.traps ?? 0) + 1;
+}
+
+/**
+ * Sends gems, in MG, to a teammate at once (the express send of): the
+ * fee is destroyed, the teammate receives the rest. Returns what they
+ * received. A hidden player cannot send, and a send cools down.
+ */
+export function send(m: MatchState, address: string, to: number, gems: number, t: number, convoy = false): number {
+  const s = begin(m, address, t);
+  if (!Number.isInteger(to) || to < 0 || to >= m.seats.length) fail("unknown teammate");
+  const mate = m.seats[to]!;
+  if (mate === s || mate.team !== s.team) fail("send only to a teammate");
+  if (!Number.isInteger(gems) || gems < R.MG) fail("send 1 gem at least");
+  assertCanSpend(s, t);
+  if (t < (s.cooldowns[ACTION_SEND] ?? 0)) fail("sending is cooling down");
+  if (convoy) {
+    // A convoy: cheaper, but it travels, everyone sees it, and the other team can intercept it.
+    const arrive = t + R.travel(AttackKind.Convoy, s.race, m.length);
+    if (arrive >= end(m)) fail("the convoy would arrive after the end");
+    pay(s, gems);
+    const carried = R.convoyCarries(gems);
+    m.nextEventId++;
+    insertEvent(m, { id: m.nextEventId, kind: AttackKind.Convoy, from: indexOf(m, s), to, cost: carried, launched: t, arrive, wallwalk: false });
+    s.cooldowns[ACTION_SEND] = t + timings(m).sendCooldown;
+    return carried;
+  }
+  pay(s, gems);
+  const received = R.sendReceived(gems);
+  mate.stock += received;
+  s.cooldowns[ACTION_SEND] = t + timings(m).sendCooldown;
+  record(m, t, "send", indexOf(m, s), to, received);
+  return received;
+}
+
+/**
+ * Sends an interception at a convoy of the other team. It costs as
+ * much as a raid and travels half as long as a convoy: it must leave in
+ * time to get there first. It steals half of the convoy, unless the
+ * convoy's recipient has Traps.
+ */
+export function intercept(m: MatchState, address: string, convoyId: number, t: number) {
+  const s = begin(m, address, t);
+  const convoy = m.events.find((x) => x.id === convoyId && x.kind === AttackKind.Convoy);
+  if (!convoy) fail("no such convoy on its way");
+  if (m.seats[convoy!.to]!.team === s.team) fail("intercept the other team's convoys");
+  assertCanSpend(s, t);
+  if (t < (s.cooldowns[ACTION_INTERCEPT] ?? 0)) fail("interceptions are cooling down");
+  if (s.inFlight >= R.MaxInFlight) fail("too many attacks in flight");
+  const arrive = t + R.travel(AttackKind.Intercept, s.race, m.length);
+  if (arrive >= convoy!.arrive) fail("too late to catch this convoy");
+  const cost = R.attackCost(AttackKind.Intercept, s.race, rate(m, s, t));
+  pay(s, cost);
+  s.inFlight++;
+  m.nextEventId++;
+  insertEvent(m, { id: m.nextEventId, kind: AttackKind.Intercept, from: indexOf(m, s), to: convoy!.to, cost, launched: t, arrive, wallwalk: false, convoy: convoyId });
+  s.cooldowns[ACTION_INTERCEPT] = t + timings(m).attackCooldown;
+}
+
+export function hide(m: MatchState, address: string, t: number) {
+  const s = begin(m, address, t);
+  if (t < s.cooldowns[ACTION_HIDE]!) fail("hide is cooling down");
+  s.hideUntil = t + timings(m).hideDuration;
+  s.cooldowns[ACTION_HIDE] = t + R.hideCooldown(m.length, s.heroes);
+}
+
+function checkHero(hero: number): Hero {
+  if (!Number.isInteger(hero) || hero < 0 || hero >= R.NumHeroes) fail("unknown hero");
+  return hero as Hero;
+}
+
+export function hireHero(m: MatchState, address: string, hero: number, t: number) {
+  const s = begin(m, address, t);
+  const x = checkHero(hero);
+  const need = s.heroLocks?.[x] ?? 0;
+  if (need > 0) fail(`reach level ${need} to hire this hero`);
+  assertCanSpend(s, t);
+  if (s.heroes[x]! > 0) fail("this hero is already hired");
+  const hired = R.heroCount(s.heroes);
+  if (hired >= R.MaxHeroes) fail("no room left in the tavern");
+  pay(s, R.hireCost(hired));
+  s.heroes[x] = 1;
+  s.heroRank[x] = hired + 1;
+  s.heroReadyAt[x] = t;
+}
+
+export function levelUpHero(m: MatchState, address: string, hero: number, t: number) {
+  const s = begin(m, address, t);
+  const x = checkHero(hero);
+  assertCanSpend(s, t);
+  if (s.heroes[x] === 0) fail("hire this hero first");
+  if (s.heroes[x]! >= R.MaxHeroLevel) fail("this hero is at the last level");
+  pay(s, R.heroLevelCost(s.heroRank[x]!, s.heroes[x]!));
+  s.heroes[x]!++;
+}
+
+/** Fires the active of a hired hero. It is free, so a hidden player can use it; then it recharges. */
+export function useHero(m: MatchState, address: string, hero: number, target: number, t: number) {
+  const s = begin(m, address, t);
+  const x = checkHero(hero);
+  const level = s.heroes[x]!;
+  if (level === 0) fail("hire this hero first");
+  if (t < s.heroReadyAt[x]!) fail("this hero is recharging");
+  const d = R.heroDuration(x, level, m.length);
+  switch (x) {
+    case Hero.Foreman: {
+      const boost = R.buildingsRate(s.race, s.buildings, s.heroes);
+      if (boost === 0) fail("build something for the Foreman to boost");
+      s.effects.push({ start: t, end: t + d, delta: boost, source: 0 });
+      s.heroUntil[x] = t + d;
+      break;
+    }
+    case Hero.Engineer:
+      s.effects.push({ start: t, end: t + d, delta: R.MaxClicksPerSecond * clickGain(m, s, t), source: 0 });
+      s.heroUntil[x] = t + d;
+      break;
+    case Hero.RatTamer:
+      launch(m, s, target, AttackKind.Rats, 0, t);
+      break;
+    case Hero.Pilferer:
+      if (s.wallwalk) fail("Wallwalk is already armed");
+      s.wallwalk = true;
+      break;
+    case Hero.Sentinel:
+      s.heroUntil[x] = t + d;
+      break;
+    case Hero.FerretBreeder: {
+      const back = hunt(m, s, t);
+      if (back === 0) fail("there are no rats to hunt");
+      record(m, t, "hunt", indexOf(m, s), indexOf(m, s), back);
+      break;
+    }
+  }
+  s.heroReadyAt[x] = t + R.heroCooldown(x, level, m.length);
+}
+
+/** Says one of the fixed emotes, at most one every 3 seconds. */
+export function emote(m: MatchState, address: string, which: number, t: number) {
+  const st = status(m, t);
+  if (st === "settled" || st === "cancelled") fail("the match is over");
+  const s = callerSeat(m, address);
+  if (!Number.isInteger(which) || which < 0 || which >= emoteTexts.length) fail("unknown emote");
+  const seat = indexOf(m, s);
+  m.emotes ??= [];
+  if (m.emotes.some((e) => e.seat === seat && t - e.at < 3)) fail("one emote every 3 seconds");
+  m.emotes.push({ at: t, seat, emote: which });
+  if (m.emotes.length > 10) m.emotes = m.emotes.slice(-10);
+}
+
+/** Gives up the match. A team gives up when all its players have: the match ends at once, as a loss for that team. */
+export function surrender(m: MatchState, address: string, t: number) {
+  const st = status(m, t);
+  if (st !== "starting" && st !== "running") fail("nothing to surrender");
+  const s = callerSeat(m, address);
+  if (s.surrendered) fail("already surrendered");
+  resolveUntil(m, t);
+  s.surrendered = true;
+  record(m, t, "surrender", indexOf(m, s), indexOf(m, s), 0);
+  if (m.seats.some((o) => o.team === s.team && !o.surrendered)) return;
+  m.endedAt = t;
+  m.forfeitTeam = s.team;
+}
+
+// ── Settlement ──
+
+/** Freezes the scores of an ended match and picks the winner. The ratings change on chain, with the result (results.ts). */
+export function settle(m: MatchState, t: number) {
+  if (m.settled) return;
+  if (status(m, t) !== "ended") fail("the match has not ended");
+  if (t < settleableAt(m)) fail("the last mined gems may still arrive; settle in a few seconds");
+  resolveUntil(m, end(m));
+  const score = [0, 0], produced = [0, 0];
+  for (const s of m.seats) {
+    score[s.team]! += s.stock;
+    produced[s.team]! += s.produced;
+  }
+  m.winner = -1;
+  if (m.forfeitTeam >= 0) m.winner = 1 - m.forfeitTeam;
+  else if (score[0]! > score[1]!) m.winner = 0;
+  else if (score[1]! > score[0]!) m.winner = 1;
+  else if (produced[0]! > produced[1]!) m.winner = 0;
+  else if (produced[1]! > produced[0]!) m.winner = 1;
+  m.summary = m.seats.map((s) => ({
+    playerId: s.playerId,
+    name: s.name,
+    team: s.team,
+    race: s.race,
+    score: s.stock,
+    produced: s.produced,
+    eloDelta: 0,
+  }));
+  m.events = [];
+  m.settled = true;
+  m.proof = createHash("sha256").update((m.journal ?? []).join("\n")).digest("hex");
+}
+
+// ── Reads ──
+
+/** The match as it stands at t, every arrived attack applied, without changing the stored state; a masked attack shows its kind to its sender only. */
+export function view(m: MatchState, t: number, viewer?: string): MatchView {
+  const v: MatchState = structuredClone(m);
+  if (!v.settled && start(v) !== 0) resolveUntil(v, t);
+  const st = status(v, t);
+  const tm = timings(v);
+  const out: MatchView = {
+    id: v.id,
+    format: v.format,
+    length: v.length,
+    status: st,
+    now: t,
+    createdAt: v.createdAt,
+    lobbyDeadline: v.lobbyDeadline,
+    startAt: start(v),
+    endAt: end(v),
+    ranked: v.ranked,
+    forfeitTeam: v.forfeitTeam,
+    ratsDuration: tm.ratsDuration,
+    hideDuration: tm.hideDuration,
+    raidShieldDuration: tm.raidShield,
+    caveInDuration: tm.caveInDuration,
+    sendFeeBP: R.SendFeeBP,
+    trolls: (v.trolls ?? []).map((tr) => ({
+      at: start(v) + tr.offset,
+      until: start(v) + tr.offset + tr.duration,
+      hp: tr.hp,
+      maxHp: tr.maxHp,
+      chest: tr.chest,
+      damage: [...tr.damage],
+      over: tr.over,
+    })),
+    convoyFeeBP: R.ConvoyFeeBP,
+    convoyTravel: tm.travelConvoy,
+    maxClicksPerSecond: R.MaxClicksPerSecond,
+    mineWindow: R.MineWindow,
+    mineGrace: R.MineGrace,
+    maxHeroes: R.MaxHeroes,
+    maxHeroLevel: R.MaxHeroLevel,
+  };
+  out.emotes = (v.emotes ?? []).filter((e) => t - e.at < 15).map((e) => ({ ...e }));
+  if (v.settled) {
+    out.winner = v.winner;
+    out.summary = v.summary ?? [];
+    out.proof = v.proof;
+    return out;
+  }
+  const running = st === "running";
+  out.players = v.seats.map((s, i) => seatView(v, i, s, t, running));
+  out.incoming = v.events.map(
+    (e): IncomingAttack => ({
+      id: e.id,
+      kind: e.masked && v.seats[e.from]!.address !== viewer ? -1 : e.kind,
+      masked: !!e.masked,
+      ...(e.kind === AttackKind.Convoy ? { gems: e.cost } : {}),
+      ...(e.convoy !== undefined ? { convoy: e.convoy } : {}),
+      from: e.from,
+      to: e.to,
+      launchedAt: e.launched,
+      arriveAt: e.arrive,
+    }),
+  );
+  out.log = v.log.map((l) => ({ ...l }));
+  return out;
+}
+
+function seatView(m: MatchState, i: number, s: SeatState, t: number, running: boolean): SeatView {
+  const pub = racePublic(m);
+  const race = s.race;
+  const current = rate(m, s, t);
+  const buildings: number[] = [], costs: number[] = [], milestones: number[] = [], nextMilestones: number[] = [], gains: number[] = [];
+  for (let b = Building.Burrow; b < R.NumBuildings; b++) {
+    const n = b === Building.Burrow ? 1 : s.buildings[b]!;
+    buildings.push(n);
+    milestones.push(R.milestone(b, n));
+    nextMilestones.push(R.nextMilestone(b, n));
+    if (b === Building.Burrow || !pub) {
+      costs.push(0);
+      gains.push(0);
+    } else {
+      costs.push(R.buildingCost(b, s.buildings[b]!, race, s.heroes));
+      const more = [...s.buildings];
+      more[b]!++;
+      gains.push(R.baseRate(race, more, s.heroes) - R.baseRate(race, s.buildings, s.heroes));
+    }
+  }
+  let ratsCost = 0, raidCost = 0, caveInCost = 0, ferretCost = 0, trapsCost = 0, protection = 0, protectionNext = 0;
+  let ratsTravel = 0, raidTravel = 0, caveInTravel = 0;
+  let gain = 0, pickaxeNext = 0, instinctNext = 0;
+  if (pub) {
+    protection = R.strongboxProtection(race, s.buildings[Building.Strongbox]!);
+    protectionNext = R.strongboxProtection(race, s.buildings[Building.Strongbox]! + 1);
+    ratsTravel = R.travel(AttackKind.Rats, race, m.length);
+    raidTravel = R.travel(AttackKind.Raid, race, m.length);
+    caveInTravel = R.travel(AttackKind.CaveIn, race, m.length);
+    gain = clickGain(m, s, t);
+    pickaxeNext = R.clickGain(race, s.upgrades[Upgrade.Pickaxe]! + 1, s.upgrades[Upgrade.Instinct]!, current);
+    instinctNext = R.clickGain(race, s.upgrades[Upgrade.Pickaxe]!, s.upgrades[Upgrade.Instinct]! + 1, current);
+    ratsCost = R.attackCost(AttackKind.Rats, race, current);
+    raidCost = R.attackCost(AttackKind.Raid, race, current);
+    caveInCost = R.attackCost(AttackKind.CaveIn, race, current);
+    ferretCost = R.defenseCost(R.Ferret, current, s.heroes);
+    trapsCost = R.defenseCost(R.Traps, current, s.heroes);
+  }
+  const hired = R.heroCount(s.heroes);
+  return {
+    seat: i,
+    playerId: s.playerId,
+    name: s.name,
+    team: s.team,
+    race: pub ? race : -1,
+    revealed: pub,
+    surrendered: s.surrendered,
+    stock: s.stock,
+    produced: s.produced,
+    rate: running ? current : 0,
+    nextChangeAt: nextChange(m, s, t),
+    buildings,
+    nextCost: costs,
+    milestone: milestones,
+    nextMilestone: nextMilestones,
+    buildingGain: gains,
+    protection,
+    protectionNext,
+    ratsLoss: m.seats.map((target) => ratsEstimate(m, s, target, t)),
+    raidLoot: m.seats.map((target) => raidEstimate(m, s, target, t)),
+    attackTravel: [ratsTravel, raidTravel, caveInTravel],
+    caveInLoss: m.seats.map((target) => caveInEstimate(m, s, target, t)),
+    clickGain: gain,
+    clickGainAfter: [pickaxeNext, instinctNext],
+    minedAt: s.minedAt,
+    mineBank: s.mineBank,
+    upgrades: [s.upgrades[0]!, s.upgrades[1]!],
+    upgradeCost: [R.upgradeCost(Upgrade.Pickaxe, s.upgrades[0]!), R.upgradeCost(Upgrade.Instinct, s.upgrades[1]!)],
+    attackCost: [ratsCost, raidCost, caveInCost],
+    attackReadyAt: [s.cooldowns[ACTION_RATS]!, s.cooldowns[ACTION_RAID]!, s.cooldowns[ACTION_CAVEIN] ?? 0],
+    maskedCost: R.applyBP(caveInCost, maskedPriceBP),
+    maskedReadyAt: s.cooldowns[ACTION_MASKED] ?? 0,
+    trapsCost,
+    traps: s.traps ?? 0,
+    sendReadyAt: s.cooldowns[ACTION_SEND] ?? 0,
+    interceptCost: pub ? R.attackCost(AttackKind.Intercept, race, current) : 0,
+    interceptReadyAt: s.cooldowns[ACTION_INTERCEPT] ?? 0,
+    interceptTravel: pub ? R.travel(AttackKind.Intercept, race, m.length) : 0,
+    inFlight: s.inFlight,
+    ferretCost,
+    ferrets: s.ferrets,
+    hideUntil: s.hideUntil,
+    hideReadyAt: s.cooldowns[ACTION_HIDE]!,
+    raidShieldUntil: s.raidShieldUntil,
+    effects: s.effects.map((e) => ({ ...e })),
+    hireCost: pub && hired < R.MaxHeroes ? R.hireCost(hired) : 0,
+    wallwalk: s.wallwalk,
+    heroes: Array.from({ length: R.NumHeroes }, (_, x) => heroView(m, s, x as Hero, pub, t)),
+    heroLocks: [...(s.heroLocks ?? [0, 0, 0, 0, 0, 0])],
+  };
+}
+
+/** A hero of seat s: its level and timers, and its passive and active at its level (level 1 before it is hired), then at the next. */
+function heroView(m: MatchState, s: SeatState, x: Hero, pub: boolean, t: number): HeroView {
+  const level = s.heroes[x]!;
+  const shown = level === 0 ? 1 : level;
+  const next = Math.min(shown + 1, R.MaxHeroLevel);
+  let value = 0;
+  if (pub) {
+    if (x === Hero.Foreman) {
+      const h = [...s.heroes];
+      h[x] = shown;
+      value = R.buildingsRate(s.race, s.buildings, h);
+    } else if (x === Hero.Engineer) value = R.MaxClicksPerSecond * clickGain(m, s, t);
+    else if (x === Hero.FerretBreeder) value = ratsOn(s, t);
+  }
+  return {
+    level,
+    readyAt: s.heroReadyAt[x]!,
+    until: s.heroUntil[x]!,
+    levelCost: level > 0 && level < R.MaxHeroLevel ? R.heroLevelCost(s.heroRank[x]!, level) : 0,
+    passive: R.heroPassive(x, shown),
+    passiveNext: R.heroPassive(x, next),
+    duration: R.heroDuration(x, shown, m.length),
+    durationNext: R.heroDuration(x, next, m.length),
+    cooldown: R.heroCooldown(x, shown, m.length),
+    cooldownNext: R.heroCooldown(x, next, m.length),
+    value,
+  };
+}
+
+/** What a raid launched at t by `from` would steal from `to`: its stock projected to the arrival, defenses at their current state. */
+function raidEstimate(m: MatchState, from: SeatState, to: SeatState, t: number): number {
+  if (from.team === to.team || !racePublic(m)) return 0;
+  const more = producedBy(m, to, t + R.travel(AttackKind.Raid, from.race, m.length)).amount;
+  const cost = R.attackCost(AttackKind.Raid, from.race, rate(m, from, t));
+  const protection = from.wallwalk ? 0 : R.strongboxProtection(to.race, to.buildings[Building.Strongbox]!);
+  return R.raidLoot(to.stock + more, protection, from.race, from.heroes, cost);
+}
+
+/** The production a cave-in from `from` would disable in `to`'s mine if it landed now, Traps aside. */
+function caveInEstimate(m: MatchState, from: SeatState, to: SeatState, t: number): number {
+  if (from.team === to.team || !racePublic(m)) return 0;
+  return R.caveIn(to.race, to.buildings, disabled(to, t), to.heroes).loss;
+}
+
+/** The production a wave of Rats from `from` would divert from `to` if it landed now. */
+function ratsEstimate(m: MatchState, from: SeatState, to: SeatState, t: number): number {
+  if (from.team === to.team || !racePublic(m)) return 0;
+  return R.ratsDiversion(rate(m, to, t), from.heroes);
+}
+
+/** The next time the stock or production of seat s changes other than by its rate. */
+function nextChange(m: MatchState, s: SeatState, t: number): number {
+  let next = end(m);
+  const earlier = (x: number) => {
+    if (x > t && (next === 0 || x < next)) next = x;
+  };
+  for (const e of s.effects) {
+    earlier(e.start);
+    earlier(e.end);
+  }
+  if (m.events.length > 0) earlier(m.events[0]!.arrive);
+  return next;
+}
+
+export function openMatchView(m: MatchState): OpenMatch {
+  const perTeam = R.seatsOf(m.format) / 2;
+  return {
+    id: m.id,
+    format: m.format,
+    length: m.length,
+    taken: m.seats.length,
+    seats: R.seatsOf(m.format),
+    free: [perTeam - teamSize(m, 0), perTeam - teamSize(m, 1)],
+    lobbyDeadline: m.lobbyDeadline,
+  };
+}

@@ -1,4 +1,13 @@
-import { ChainReader, GameClient, KeySigner, clickReportMessage, loadOrCreateGuestKey, type KeyValueStorage } from "@clickerwars/core";
+import {
+  GameClient,
+  GameServer,
+  KeyIdentity,
+  KeySigner,
+  loadOrCreateGuestKey,
+  newPrivateKey,
+  type KeyValueStorage,
+  type MatchReader,
+} from "@clickerwars/core";
 import { config } from "./config.ts";
 
 /** localStorage, wrapped so that a blocked storage never breaks the app. */
@@ -26,72 +35,90 @@ export const browserStorage: KeyValueStorage = {
   },
 };
 
+/** How this device signed in, when it is not as a guest. */
+export interface Account {
+  kind: "email" | "wallet";
+  /** The email, or the wallet's address. */
+  label: string;
+}
+
 export interface Session {
   client: GameClient;
-  signer: KeySigner;
-  reader: ChainReader;
+  server: GameServer;
+  reader: MatchReader;
   address: string;
+  playerId: number;
+  /** null for a guest. */
+  account: Account | null;
+  /** The private key of this device, which signs the session and, for a signed-in player, their name and avatar. */
+  keyHex: string;
 }
 
-/** Opens the guest session of this device: its key, signer and client. */
-export async function openGuestSession(): Promise<Session> {
-  const reader = new ChainReader({ rpcUrl: config.rpcUrl, gamePath: config.gamePath, playersPath: config.playersPath });
-  const key = loadOrCreateGuestKey(browserStorage);
-  const signer = await KeySigner.create(key, config.rpcUrl, { defaultGasWanted: 30_000_000, feePerGas: config.feePerGas });
-  const client = new GameClient(reader, signer, browserStorage);
-  return { client, signer, reader, address: await signer.address() };
+// The keys of this device: the guest key, created on the first visit, and
+// the key of the account it signed in with, which the chain binds to the
+// account's player. Signing out drops both: a guest who signed up became
+// the account's player, so the device starts over with a new guest.
+const accountKeyName = "clickerwars.accountKey";
+const accountName = "clickerwars.account";
+const welcomedName = "clickerwars.welcomed";
+const guestKeyName = "clickerwars.guestKey"; // loadOrCreateGuestKey's
+
+export function savedAccount(): Account | null {
+  const raw = browserStorage.get(accountName);
+  return raw && browserStorage.get(accountKeyName) ? (JSON.parse(raw) as Account) : null;
 }
 
-let funding: Promise<number> | null = null;
+/** Whether this device went past the welcome page once. */
+export const welcomed = () => browserStorage.get(welcomedName) === "1" || savedAccount() !== null;
+export const markWelcomed = () => browserStorage.set(welcomedName, "1");
 
-/** Asks the server's faucet to fund the guest key when it runs low. Calls
- * made while a request is running share it. */
-export function fundIfNeeded(session: Session): Promise<number> {
-  funding ??= requestFunds(session).finally(() => {
-    funding = null;
-  });
-  return funding;
+/** Keeps the key of an account this device signed in with. */
+export function saveAccount(keyHex: string, account: Account) {
+  browserStorage.set(accountKeyName, keyHex);
+  browserStorage.set(accountName, JSON.stringify(account));
+  markWelcomed();
 }
 
-async function requestFunds(session: Session): Promise<number> {
-  const balance = await session.signer.balanceUgnot();
-  if (balance >= config.topUpBelow) return balance;
-  const res = await fetch(`${config.serverUrl}/faucet`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ address: session.address }),
-  });
-  const body = (await res.json()) as { balance?: number; error?: string };
-  if (!res.ok) throw new Error(body.error ?? `faucet answered ${res.status}`);
-  return body.balance ?? (await session.signer.balanceUgnot());
+export function signOut() {
+  browserStorage.remove(accountKeyName);
+  browserStorage.remove(accountName);
+  browserStorage.remove(guestKeyName);
+}
+
+/**
+ * Opens the session of this device: the key of its account, or else its
+ * guest key, proves its address to the game server once, by a signature.
+ * Playing costs nothing: no GNOT, no transaction.
+ */
+export async function openSession(): Promise<Session> {
+  const account = savedAccount();
+  const key = (account && browserStorage.get(accountKeyName)) || loadOrCreateGuestKey(browserStorage);
+  const server = new GameServer(config.serverUrl);
+  const { address, playerId } = await server.openSession(await KeyIdentity.create(key));
+  return { client: new GameClient(server, browserStorage), server, reader: server, address, playerId, account, keyHex: key };
+}
+
+/** The key of this device as a signer of transactions: only a signed-in player's name and avatar need one. */
+export function signerOf(session: Session): Promise<KeySigner> {
+  return KeySigner.create(session.keyHex, config.rpcUrl, { defaultGasWanted: 20_000_000, feePerGas: config.feePerGas }); // a save used 12.6 M at most
+}
+
+/**
+ * Finishes a sign-in by email, from the link: a new key of this device opens
+ * a session and joins the player of the email. The guest session that asked
+ * for the link keeps its key, for when the player signs out.
+ */
+export async function finishEmailSignIn(token: string): Promise<void> {
+  const keyHex = newPrivateKey();
+  const server = new GameServer(config.serverUrl);
+  await server.openSession(await KeyIdentity.create(keyHex));
+  const { email } = await server.finishEmailSignIn(token);
+  saveAccount(keyHex, { kind: "email", label: email });
 }
 
 /** Reports the clicks counted on this device in a match, for the server's
- * statistics, signed with the guest key so that nobody can report for someone
- * else. The count never goes to the chain, which only receives the gems the
- * clicks mined. Best effort: a lost report changes nothing in the game. */
+ * statistics. Best effort: a lost report changes nothing in the game. */
 export function reportClicks(session: Session, matchId: number, clicks: number): void {
   if (clicks <= 0) return;
-  session.signer
-    .signText(clickReportMessage(matchId, session.address, clicks))
-    .then(({ pubKey, signature }) =>
-      fetch(`${config.serverUrl}/stats/clicks`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ matchId, address: session.address, clicks, pubKey, signature }),
-      }),
-    )
-    .catch(() => undefined);
-}
-
-/** Asks the server to seat bots in every free seat of an open lobby. */
-export async function fillWithBots(matchId: number): Promise<number> {
-  const res = await fetch(`${config.serverUrl}/bots/fill`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ matchId }),
-  });
-  const body = (await res.json()) as { added?: number; error?: string };
-  if (!res.ok) throw new Error(body.error ?? `server answered ${res.status}`);
-  return body.added ?? 0;
+  session.server.reportClicks(matchId, clicks).catch(() => undefined);
 }

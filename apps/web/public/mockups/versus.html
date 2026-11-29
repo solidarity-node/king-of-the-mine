@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicker Wars · Versus, explained</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #160f24; --gold: #f2c14e; --gold-hi: #ffd86b; --gem: #8f5bd6; --text: #f4ecff; --muted: #c9b7e6; --red: #e05a4f; --mint: #5be0a0; --panel: rgba(20, 12, 34, 0.82); }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, a:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+  img { display: block; }
+  .lil { font-family: "Lilita One", "Fredoka", sans-serif; font-weight: 400; }
+
+  .page { max-width: 1400px; margin: 0 auto; padding: 28px 20px 64px; }
+  .page-head h1 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2rem; color: var(--gold-hi); }
+  .page-head p { margin: 0; max-width: 84ch; color: var(--muted); line-height: 1.45; }
+  .views { display: flex; flex-wrap: wrap; gap: 40px; margin-top: 26px; align-items: flex-start; }
+  .view { display: grid; gap: 12px; justify-items: center; }
+  .view h2 { margin: 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.2rem; color: var(--gold-hi); }
+
+  .phone { position: relative; width: 390px; height: 844px; border: 11px solid #0b0712; border-radius: 54px; overflow: clip; transform: translateZ(0);
+    box-shadow: 0 0 0 2px #4a3668, 0 0 0 5px #0b0712, 0 26px 70px rgba(0, 0, 0, 0.55); }
+  .phone .screen { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }
+  .phone .screen::-webkit-scrollbar { display: none; }
+  .tall { position: relative; width: 390px; border: 4px solid #4a3668; border-radius: 30px; overflow: hidden; transform: translateZ(0); }
+  .screen { background: #1a0f26; padding-bottom: 150px; }
+
+  /* The face-off */
+  .vs-hero { position: relative; height: 430px; overflow: hidden; }
+  .vs-top, .vs-bot { position: absolute; left: 0; right: 0; }
+  .vs-top { top: 0; height: 300px; background: linear-gradient(160deg, #3a0d12, #a3241c 60%, #e05a4f); clip-path: polygon(0 0, 100% 0, 100% 72%, 0 100%); }
+  .vs-bot { bottom: 0; height: 290px; background: linear-gradient(200deg, #c3a3f2, #6a3fb0 40%, #1a0f26 92%); clip-path: polygon(0 26%, 100% 0, 100% 100%, 0 100%); }
+  .vs-logo { position: absolute; left: 0; right: 0; top: 44px; z-index: 6; display: flex; justify-content: center; align-items: center; gap: 8px; font-family: "Lilita One", sans-serif; font-size: 1.5rem; color: var(--gold-hi); text-shadow: 0 3px 0 #000; }
+  .vs-logo img { width: 28px; height: 28px; }
+  .vs-goblin { position: absolute; right: 10px; top: 86px; width: 170px; height: 170px; filter: drop-shadow(0 8px 0 rgba(0,0,0,0.5)); animation: in-right 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+  .vs-gnome { position: absolute; left: 10px; top: 250px; width: 170px; height: 170px; filter: drop-shadow(0 8px 0 rgba(0,0,0,0.5)); animation: in-left 0.7s 0.15s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+  @keyframes in-right { from { transform: translateX(240px); } }
+  @keyframes in-left { from { transform: translateX(-240px); } }
+  .vs-name { position: absolute; z-index: 5; font-family: "Lilita One", sans-serif; font-size: 1.35rem; text-shadow: 0 3px 0 #000; }
+  .vs-name small { display: block; font-family: "Fredoka", sans-serif; font-weight: 700; font-size: 0.8rem; opacity: 0.85; text-shadow: none; }
+  .vs-pile { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 1px 8px; border: 2px solid var(--ink); border-radius: 999px; background: #f4ecff; color: var(--ink); font-size: 0.95rem; text-shadow: none; font-variant-numeric: tabular-nums; }
+  .vs-pile img { width: 16px; height: 16px; }
+  .vs-vs { position: absolute; left: 50%; top: 186px; z-index: 6; width: 150px; margin-left: -75px; text-align: center; font-family: "Lilita One", sans-serif; font-size: 5.6rem; line-height: 1; color: var(--gold-hi);
+    -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; text-shadow: 0 8px 0 var(--ink); animation: slam 0.5s 0.7s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+  @keyframes slam { from { transform: scale(3.2) rotate(-14deg); opacity: 0; } }
+  .vs-bolt { position: absolute; left: 0; top: 168px; z-index: 4; width: 100%; height: 140px; animation: flash 2.2s 1.2s infinite; }
+  @keyframes flash { 0%, 6%, 12%, 100% { opacity: 1; } 3%, 9% { opacity: 0.2; } }
+  .vs-clock { position: absolute; left: 50%; top: 288px; z-index: 6; transform: translateX(-50%); padding: 2px 12px; border: 3px solid var(--ink); border-radius: 999px; background: var(--gold-hi); color: var(--ink); font-family: "Lilita One", sans-serif; font-size: 1.1rem; }
+  .vs-line { position: relative; z-index: 6; margin: 4px 20px 0; text-align: center; font-family: "Lilita One", sans-serif; font-size: 1.45rem; line-height: 1.12; text-shadow: 0 3px 0 #000; }
+  .vs-line small { display: block; margin-top: 4px; font-family: "Fredoka", sans-serif; font-weight: 700; font-size: 0.88rem; color: var(--muted); text-shadow: none; }
+
+  /* Sections below the face-off */
+  .sec { margin: 22px 16px 0; }
+  .sec h3 { margin: 0 0 10px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.35rem; color: var(--gold-hi); }
+  .sec h3 small { display: block; font-family: "Fredoka", sans-serif; font-size: 0.86rem; font-weight: 600; color: var(--muted); }
+
+  .steps { display: grid; gap: 8px; }
+  .step { display: grid; grid-template-columns: 52px 1fr; gap: 12px; align-items: center; padding: 10px 12px; border: 2px solid rgba(255, 216, 107, 0.35); border-radius: 16px; background: var(--panel); }
+  .step img { width: 52px; height: 52px; }
+  .step b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.1rem; }
+  .step span { font-size: 0.86rem; line-height: 1.28; color: #e4d8f5; }
+  .step.win { border-color: var(--gold-hi); background: linear-gradient(rgba(255, 216, 107, 0.18), var(--panel)); }
+
+  .board { border: 3px solid var(--gold); border-radius: 20px; background: var(--panel); overflow: hidden; }
+  .board-tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 2px solid rgba(255, 216, 107, 0.3); }
+  .board-tabs button { padding: 9px; border: 0; background: none; font-weight: 700; color: var(--muted); }
+  .board-tabs button.on { background: rgba(255, 216, 107, 0.16); color: var(--gold-hi); }
+  .board ol { margin: 0; padding: 6px 10px; list-style: none; }
+  .board li { display: grid; grid-template-columns: 30px 36px 1fr auto; gap: 8px; align-items: center; padding: 6px 2px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); }
+  .board li:last-child { border-bottom: 0; }
+  .rank { font-family: "Lilita One", sans-serif; font-size: 1.15rem; text-align: center; }
+  .rank.r1 { color: #ffd86b; } .rank.r2 { color: #d8dde6; } .rank.r3 { color: #e0a070; }
+  .board li img { width: 36px; height: 36px; }
+  .who b { display: block; font-size: 0.95rem; }
+  .who small { color: var(--muted); font-weight: 600; font-size: 0.76rem; }
+  .score { font-family: "Lilita One", sans-serif; font-size: 1.1rem; color: var(--gold-hi); text-align: right; }
+  .score small { display: block; font-family: "Fredoka", sans-serif; font-size: 0.7rem; font-weight: 700; color: var(--muted); }
+  .board .you { background: rgba(91, 224, 160, 0.1); }
+  .board .you .rank { color: var(--mint); font-size: 0.95rem; }
+  .board-foot { margin: 0; padding: 8px 12px 12px; font-size: 0.78rem; color: var(--muted); text-align: center; }
+  .frame { display: inline-block; padding: 0 6px; border-radius: 999px; font-family: "Lilita One", sans-serif; font-size: 0.78rem; color: #fff; }
+  .frame.gold { background: #a87a12; box-shadow: 0 0 0 2px #ffd66b; }
+  .frame.silver { background: #6f7685; box-shadow: 0 0 0 2px #d8dde6; }
+  .frame.bronze { background: #8a5a35; box-shadow: 0 0 0 2px #c98a52; }
+
+  .unlocks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .unlock { position: relative; display: grid; justify-items: center; gap: 2px; padding: 8px 4px; border: 2px solid rgba(255, 216, 107, 0.3); border-radius: 14px; background: var(--panel); font-size: 0.76rem; font-weight: 700; text-align: center; }
+  .unlock img { width: 46px; height: 46px; }
+  .unlock.locked img { filter: grayscale(1) brightness(0.6); }
+  .unlock.locked::after { content: "🔒"; position: absolute; top: 4px; right: 6px; font-size: 0.8rem; }
+  .unlock small { color: var(--muted); }
+  .titles { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: var(--panel); font-size: 0.76rem; font-weight: 700; text-align: center; }
+  .titles span small { display: block; color: var(--muted); font-weight: 600; }
+  .titles i { color: var(--muted); font-style: normal; }
+
+  .ways-note { margin: 18px 16px 0; padding: 12px; border: 2px dashed rgba(255, 216, 107, 0.45); border-radius: 16px; font-size: 0.86rem; line-height: 1.35; color: #e4d8f5; text-align: center; }
+  .ways-note b { color: var(--gold-hi); }
+
+  /* The button stays at the bottom while you scroll. */
+  .dock { position: absolute; left: 0; right: 0; bottom: 0; z-index: 20; padding: 14px 18px 18px; background: linear-gradient(transparent, rgba(14, 9, 24, 0.94) 32%); }
+  .tall .dock { position: absolute; }
+  .go { display: block; width: 100%; padding: 14px; border: 4px solid var(--ink); border-radius: 22px; background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink);
+    font-family: "Lilita One", sans-serif; font-size: 1.7rem; box-shadow: 0 6px 0 var(--ink), 0 0 40px rgba(255, 216, 107, 0.45); animation: glow 1.6s ease-in-out infinite; }
+  .go small { display: block; font-family: "Fredoka", sans-serif; font-weight: 700; font-size: 0.78rem; }
+  @keyframes glow { 50% { box-shadow: 0 6px 0 var(--ink), 0 0 70px rgba(255, 216, 107, 0.8); } }
+  .signin { margin: 10px 0 0; text-align: center; font-size: 0.84rem; font-weight: 600; color: rgba(244, 236, 255, 0.78); }
+  .signin a { color: var(--gold-hi); }
+  .more { margin: 10px 0 0; text-align: center; font-size: 0.8rem; font-weight: 700; color: var(--muted); animation: bob 1.4s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(4px); } }
+  @media (prefers-reduced-motion: reduce) { .vs-goblin, .vs-gnome, .vs-vs, .vs-bolt, .go, .more { animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="page-head">
+    <h1>Versus, explained</h1>
+    <p>Option E with what a newcomer needs: the face-off first, then, as you scroll, how a match goes, the ranking, and what levels unlock. "Dig in!" stays at the bottom the whole time. On the left, the page as it fits on a phone (scroll inside it); on the right, the whole page at once. The names and numbers of the ranking are examples: they would come from the chain.</p>
+  </header>
+  <div class="views">
+    <div class="view"><h2>On a phone</h2><div class="phone"><div class="screen" id="page-src"></div></div></div>
+    <div class="view"><h2>The whole page</h2><div class="tall"><div class="screen" id="page-tall"></div></div></div>
+  </div>
+</div>
+
+<template id="page">
+  <section class="vs-hero">
+    <div class="vs-top"></div><div class="vs-bot"></div>
+    <div class="vs-logo"><img src="/art/gem.svg" alt="">Clicker Wars</div>
+    <svg class="vs-bolt" viewBox="0 0 390 140" aria-hidden="true"><path d="M0 112 L120 64 L105 88 L250 34 L232 62 L390 6" fill="none" stroke="#ffd86b" stroke-width="7" stroke-linejoin="round"/><path d="M0 112 L120 64 L105 88 L250 34 L232 62 L390 6" fill="none" stroke="#fff" stroke-width="2"/></svg>
+    <img class="vs-goblin" src="/art/goblin-raider.svg" alt="">
+    <img class="vs-gnome" src="/art/gnome-tinkerer.svg" alt="">
+    <div class="vs-name" style="left:20px;top:96px">RIVAL<small>a player, or a bot</small><span class="vs-pile"><img src="/art/gem.svg" alt="">100</span></div>
+    <div class="vs-name" style="right:20px;top:324px;text-align:right">YOU<small>pick your race</small><span class="vs-pile"><img src="/art/gem.svg" alt="">100</span></div>
+    <div class="vs-vs">VS</div>
+    <div class="vs-clock">⏱ 4:00</div>
+  </section>
+  <p class="vs-line">Two gem mines. 4 minutes.<br>The biggest hoard wins.<small>Duels of 1 vs 1 or 2 vs 2, against friends or bots. Free, no wallet needed.</small></p>
+  <div class="more">▼ How it works, the ranking</div>
+
+  <section class="sec">
+    <h3>How a match goes<small>Three things to do, all at once.</small></h3>
+    <div class="steps">
+      <div class="step"><img src="/art/gem.svg" alt=""><div><b>Mine</b><span>Tap the crystal: every tap is a gem.</span></div></div>
+      <div class="step"><img src="/art/prospector.svg" alt=""><div><b>Build</b><span>Buy mines that dig gems every second. Spend wisely: what you hold is your score.</span></div></div>
+      <div class="step"><img src="/art/raid.svg" alt=""><div><b>Raid and guard</b><span>Steal their gems, send rats into their mine. Hide or buy a ferret when they strike back.</span></div></div>
+      <div class="step win"><img src="/art/strongbox.svg" alt=""><div><b>Win</b><span>When the clock hits 0:00, the biggest hoard wins.</span></div></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h3>Climb the ranking<small>Every win counts. The best miners of the mountain:</small></h3>
+    <div class="board">
+      <div class="board-tabs" role="tablist"><button class="on" role="tab" aria-selected="true">Rating</button><button role="tab" aria-selected="false">Level</button></div>
+      <ol>
+        <li><span class="rank r1">1</span><img src="/art/goblin-raider.svg" alt=""><span class="who"><b>gem_baroness</b><small><span class="frame gold">52</span> Gem Baron</small></span><span class="score">1 412<small>rating</small></span></li>
+        <li><span class="rank r2">2</span><img src="/art/dwarf-warden.svg" alt=""><span class="who"><b>flint_digger</b><small><span class="frame silver">31</span> Gem Hunter</small></span><span class="score">1 288<small>rating</small></span></li>
+        <li><span class="rank r3">3</span><img src="/art/sprite-swarm.svg" alt=""><span class="who"><b>ozzy</b><small><span class="frame bronze">14</span> Tunneler</small></span><span class="score">1 175<small>rating</small></span></li>
+        <li class="you"><span class="rank">You</span><img src="/art/gnome-tinkerer.svg" alt=""><span class="who"><b>Your name here</b><small>Win matches to enter</small></span><span class="score">1 000<small>to start</small></span></li>
+      </ol>
+      <p class="board-foot">Ratings and levels are kept on the Gno.land chain: nobody can fake them.</p>
+    </div>
+  </section>
+
+  <section class="sec">
+    <h3>Level up, unlock more<small>Every match gives experience. Levels never stop.</small></h3>
+    <div class="unlocks">
+      <div class="unlock"><img src="/art/gnome-tinkerer.svg" alt="">Gnomes<small>from the start</small></div>
+      <div class="unlock"><img src="/art/goblin-raider.svg" alt="">Goblins<small>from the start</small></div>
+      <div class="unlock locked"><img src="/art/dwarf-warden.svg" alt="">Dwarves<small>level 3</small></div>
+      <div class="unlock locked"><img src="/art/sprite-swarm.svg" alt="">Sprites<small>level 5</small></div>
+    </div>
+    <div class="titles">
+      <span>Tunneler<small>Lv 10</small></span><i>→</i><span>Gem Hunter<small>Lv 25</small></span><i>→</i><span>Gem Baron<small>Lv 50</small></span><i>→</i><span>Mountain King<small>Lv 100</small></span>
+    </div>
+  </section>
+
+  <p class="ways-note">Play as a guest right now. <b>Sign in with an email or a wallet</b> to enter the ranking and keep your level on every device.</p>
+
+  <div class="dock">
+    <button class="go">Dig in!<small>a match against a bot, right now</small></button>
+    <p class="signin">Want to be ranked? <a href="#">Sign in</a></p>
+  </div>
+</template>
+
+<script>
+  const tpl = document.getElementById("page");
+  document.getElementById("page-src").appendChild(tpl.content.cloneNode(true));
+  document.getElementById("page-tall").appendChild(tpl.content.cloneNode(true));
+  // In the phone the dock floats over the page; in the whole page it sits at the end.
+  document.querySelectorAll(".board-tabs button").forEach((b) =>
+    b.addEventListener("click", () => b.parentElement.querySelectorAll("button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", String(x === b)); })),
+  );
+  const phoneScreen = document.getElementById("page-src");
+  phoneScreen.addEventListener("scroll", () => {
+    const more = phoneScreen.querySelector(".more");
+    more.style.opacity = phoneScreen.scrollTop > 40 ? "0" : "1";
+  });
+  // The dock stays on the phone's screen: it is fixed to the phone, not to the page.
+  const phoneDock = phoneScreen.querySelector(".dock");
+  phoneScreen.parentElement.appendChild(phoneDock);
+</script>
+</body>
+</html>

@@ -1,0 +1,205 @@
+import type { BotLevel, Format, Length, MatchView, NameCheck, OpenMatch, PlayerCard, PlayerMatch, PlayerProfile, QueueStatus, Race, Ranking, RankingBoard } from "./types.ts";
+
+/**
+ * The text a device signs with its key to open a session on the game server.
+ * The server checks the signature against the address and the time, then
+ * hands back a token: every move after that carries the token, not a
+ * signature, so a move costs one HTTP request.
+ */
+export function sessionMessage(address: string, at: number): string {
+  return `Clicker Wars session: player ${address}, at ${at}`;
+}
+
+/** A key that can prove which address it holds. */
+export interface Identity {
+  address(): Promise<string>;
+  signText(text: string): Promise<{ pubKey: string; signature: string }>;
+}
+
+/** One move of a player: what the server applies, all or none when several go together. */
+export type Move =
+  | { kind: "mine"; gems: number }
+  | { kind: "build"; building: number }
+  | { kind: "upgrade"; upgrade: number }
+  | { kind: "attack"; target: number; attack: number; masked?: boolean }
+  | { kind: "ferret" }
+  | { kind: "traps" }
+  | { kind: "send"; to: number; gems: number; convoy?: boolean }
+  | { kind: "intercept"; convoy: number }
+  | { kind: "troll"; hits: number }
+  | { kind: "emote"; emote: number }
+  | { kind: "hide" }
+  | { kind: "hire"; hero: number }
+  | { kind: "levelUp"; hero: number }
+  | { kind: "useHero"; hero: number; target: number }
+  | { kind: "surrender" };
+
+/** A refusal from the game server: a move the rules refuse, or a bad request. Its message is for the player. */
+export class ServerError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+/** The reads the app and the bots need, whoever serves them. */
+export interface MatchReader {
+  match(id: number): Promise<MatchView>;
+  openMatches(): Promise<OpenMatch[]>;
+  playerMatches(playerId: number): Promise<PlayerMatch[]>;
+  playerIdOf(address: string): Promise<number | null>;
+}
+
+/**
+ * The game server, which referees the matches: it
+ * reads them and takes the moves. Only fetch is needed, so it works in
+ * browsers, Node and React Native.
+ */
+export class GameServer implements MatchReader {
+  private token: string | null = null;
+  private playerId: number | null = null;
+
+  constructor(
+    readonly baseUrl: string,
+    private readonly fetchFn: typeof fetch = (...a) => fetch(...a),
+  ) {}
+
+  /** Opens a session for the key: signs the session text, and keeps the token. */
+  async openSession(identity: Identity): Promise<{ playerId: number; address: string }> {
+    const address = await identity.address();
+    const at = Math.floor(Date.now() / 1000);
+    const { pubKey, signature } = await identity.signText(sessionMessage(address, at));
+    const out = await this.request<{ token: string; playerId: number }>("POST", "/session", { address, at, pubKey, signature });
+    this.token = out.token;
+    this.playerId = out.playerId;
+    return { playerId: out.playerId, address };
+  }
+
+  /** The player of the open session. */
+  get me(): number | null {
+    return this.playerId;
+  }
+
+  /** Asks for a sign-in link by email; in development without an email service, the server returns the link. */
+  startEmailSignIn(email: string): Promise<{ sent: boolean; devLink?: string }> {
+    return this.request("POST", "/auth/email/start", { email });
+  }
+
+  /** Finishes a sign-in by email with the token of the link: the key of this session joins the player of the email. */
+  finishEmailSignIn(token: string): Promise<{ email: string }> {
+    return this.request("POST", "/auth/email/finish", { token });
+  }
+
+  /** The player of the session: level, experience, and what each level unlocks. */
+  profile(): Promise<PlayerProfile> {
+    return this.request("GET", "/me");
+  }
+
+  /**
+   * A player's card, by their number on the chain; without one, the card of
+   * the session's player, or null when the chain does not know them yet.
+   * fresh skips the server's copy, after a change.
+   */
+  async card(chainPlayerId?: number, fresh = false): Promise<PlayerCard | null> {
+    const path = chainPlayerId === undefined ? "/card" : `/cards/${chainPlayerId}`;
+    const out = await this.request<{ card: PlayerCard | null }>("GET", fresh ? `${path}?fresh=1` : path);
+    return out.card;
+  }
+
+  /** Asks for a match against players who want the same format and length; bots fill the seats after a while. */
+  findPlayer(format: Format, length: Length, race: Race): Promise<QueueStatus> {
+    return this.request("POST", "/queue", { format, length, race });
+  }
+
+  /** Where the session's player stands in the queue. */
+  queueStatus(): Promise<QueueStatus> {
+    return this.request("GET", "/queue");
+  }
+
+  leaveQueue(): Promise<unknown> {
+    return this.request("POST", "/queue/leave", {});
+  }
+
+  /** Whether the session's player can take a name. */
+  checkName(name: string): Promise<NameCheck> {
+    return this.request("GET", `/names/check?name=${encodeURIComponent(name)}`);
+  }
+
+  /** Asks the server for the GNOT the session's key needs to save its name and avatar; it sends some only when the key is low. */
+  fundCard(): Promise<{ sent: number; balance: number }> {
+    return this.request("POST", "/card/gas", {});
+  }
+
+  /** The best players of a ranking, and where the player of the session stands. */
+  ranking(board: RankingBoard): Promise<Ranking> {
+    return this.request("GET", `/ranking?board=${board}`);
+  }
+
+  match(id: number): Promise<MatchView> {
+    return this.request("GET", `/matches/${id}`);
+  }
+
+  openMatches(): Promise<OpenMatch[]> {
+    return this.request("GET", "/matches/open");
+  }
+
+  playerMatches(playerId: number): Promise<PlayerMatch[]> {
+    return this.request("GET", `/players/${playerId}/matches`);
+  }
+
+  async playerIdOf(address: string): Promise<number | null> {
+    const out = await this.request<{ playerId: number | null }>("GET", `/players/of/${encodeURIComponent(address)}`);
+    return out.playerId;
+  }
+
+  async createMatch(format: number, length: number, race: number): Promise<number> {
+    const out = await this.request<{ id: number }>("POST", "/matches", { format, length, race });
+    return out.id;
+  }
+
+  joinMatch(id: number, race: number, team: number): Promise<unknown> {
+    return this.request("POST", `/matches/${id}/join`, { race, team });
+  }
+
+  changeRace(id: number, race: number): Promise<unknown> {
+    return this.request("POST", `/matches/${id}/race`, { race });
+  }
+
+  leaveMatch(id: number): Promise<unknown> {
+    return this.request("POST", `/matches/${id}/leave`, {});
+  }
+
+  /** Sends moves, applied in order, all or none; returns what each gave (the gems credited for a "mine"). */
+  async play(id: number, moves: Move[]): Promise<number[]> {
+    const out = await this.request<{ results: number[] }>("POST", `/matches/${id}/moves`, { moves });
+    return out.results;
+  }
+
+  /** Seats bots in every free seat of an open lobby; returns how many. */
+  async fillWithBots(id: number, level?: BotLevel): Promise<number> {
+    const out = await this.request<{ added: number }>("POST", "/bots/fill", { matchId: id, level });
+    return out.added;
+  }
+
+  /** Reports the clicks counted on this device in a match, for statistics. */
+  reportClicks(id: number, clicks: number): Promise<unknown> {
+    return this.request("POST", "/stats/clicks", { matchId: id, clicks });
+  }
+
+  private async request<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
+    const headers: Record<string, string> = {};
+    if (body !== undefined) headers["content-type"] = "application/json";
+    if (this.token) headers.authorization = `Bearer ${this.token}`;
+    let res: Response;
+    try {
+      res = await this.fetchFn(`${this.baseUrl}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    } catch {
+      throw new ServerError("The game server cannot be reached. Check your connection.", 0);
+    }
+    const json = (await res.json().catch(() => ({}))) as T & { error?: string };
+    if (!res.ok) throw new ServerError(json.error ?? `the server answered ${res.status}`, res.status);
+    return json;
+  }
+}

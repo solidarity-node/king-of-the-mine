@@ -1,0 +1,148 @@
+import { beforeEach, describe, expect, test } from "vitest";
+import { Building, Format, Hero, Length, Race } from "@clickerwars/core";
+import { Games, NotFound, type GameStore } from "./games.ts";
+
+let now = 0;
+let saved: string | null = null;
+const store: GameStore = { load: () => saved, save: (json) => (saved = json) };
+const newGames = () => new Games(store, () => now);
+
+beforeEach(() => {
+  now = 1_000_000;
+  saved = null;
+});
+
+describe("games", () => {
+  test("the journal of the moves, and its proof once settled", async () => {
+    const { createHash } = await import("node:crypto");
+    const g = newGames();
+    const id = g.create("alice", Format.Duel, Length.Short, Race.Gnome);
+    g.join(id, "bob", Race.Goblin);
+    now += 10;
+    g.play(id, "alice", [{ kind: "build", building: Building.Prospector }]);
+    g.play(id, "bob", [{ kind: "emote", emote: 1 }]); // emotes stay out of the journal
+    expect(g.view(id).emotes).toEqual([{ at: now, seat: 1, emote: 1 }]);
+    expect(() => g.play(id, "bob", [{ kind: "emote", emote: 2 }])).toThrow("one emote every 3 seconds");
+    expect(() => g.play(id, "bob", [{ kind: "emote", emote: 9 }])).toThrow("unknown emote");
+    expect(g.journal(id)).toBeNull(); // secret while the match is on
+    g.play(id, "bob", [{ kind: "surrender" }]);
+    now += 11;
+    g.sweep();
+    const lines = [`${now - 11} 0 {"kind":"build","building":1}`, `${now - 11} 1 {"kind":"surrender"}`];
+    const proof = createHash("sha256").update(lines.join("\n")).digest("hex");
+    expect(g.journal(id)).toEqual({ proof, lines });
+    expect(g.view(id).proof).toBe(proof);
+  });
+
+  test("players get an id on their first visit", () => {
+    const g = newGames();
+    expect(g.playerOf("alice")).toBeNull();
+    const alice = g.player("alice");
+    expect(g.player("alice")).toBe(alice);
+    expect(g.player("bob").id).toBe(alice.id + 1);
+  });
+
+  test("open lobbies and a player's matches", () => {
+    const g = newGames();
+    expect(g.openMatches()).toEqual([]);
+    const first = g.create("alice", Format.Duel, Length.Short, Race.Gnome);
+    const second = g.create("alice", Format.Duel, Length.Short, Race.Gnome);
+    expect(g.openMatches()).toEqual([
+      { id: first, format: 0, length: 0, taken: 1, seats: 2, free: [0, 1], lobbyDeadline: now + 300 },
+      expect.objectContaining({ id: second }),
+    ]);
+    g.join(first, "bob", Race.Goblin);
+    expect(g.openMatches().map((m) => m.id)).toEqual([second]); // a full match is no longer open
+    expect(g.playerMatches(g.player("alice").id)).toEqual([
+      { id: second, format: 0, length: 0, status: "lobby" },
+      { id: first, format: 0, length: 0, status: "starting" },
+    ]);
+    expect(g.playerMatches(999)).toEqual([]);
+    expect(() => g.view(42)).toThrow(NotFound);
+  });
+
+  test("moves sent together apply all or none", () => {
+    const g = newGames();
+    const id = g.create("alice", Format.Duel, Length.Short, Race.Gnome);
+    g.join(id, "bob", Race.Gnome);
+    now += 20; // 10 s into the match: 110 gems, 10 s of clicking in hand
+    expect(() =>
+      g.play(id, "alice", [{ kind: "mine", gems: 3_000 }, { kind: "build", building: Building.CrystalForge }]),
+    ).toThrow("not enough gems");
+    expect(g.view(id).players![0]!.stock).toBe(110_000); // the mined gems did not stay either
+    expect(g.play(id, "alice", [{ kind: "mine", gems: 3_000 }, { kind: "build", building: Building.Prospector }])).toEqual([3_000, 0]);
+    expect(g.view(id).players![0]!.stock).toBe(53_000); // 110 + 3 − 60
+    expect(() => g.play(id, "alice", [])).toThrow("send 1 to 8 moves");
+    expect(() => g.play(id, "alice", [{ kind: "dance" } as never])).toThrow("unknown move");
+    expect(() => g.play(id, "alice", [{ kind: "build", building: "1" } as never])).toThrow("unknown building");
+  });
+
+  test("the sweep settles once the last mined gems can no longer arrive", () => {
+    const g = newGames();
+    const id = g.create("alice", Format.Duel, Length.Short, Race.Gnome);
+    g.join(id, "bob", Race.Gnome);
+    now += 10 + 240;
+    expect(g.sweep()).toEqual([]);
+    now += 10;
+    expect(g.sweep()).toEqual([id]);
+    expect(g.sweep()).toEqual([]);
+    expect(g.view(id)).toMatchObject({ status: "settled", winner: -1, recorded: false });
+    expect(g.toRecord().map((m) => m.id)).toEqual([id]);
+
+    g.recorded(id, { ranked: true, eloDeltas: [16, -16], xp: [160, 40] });
+    expect(g.toRecord()).toEqual([]);
+    expect(g.view(id)).toMatchObject({ ranked: true, recorded: true });
+    expect(g.view(id).summary!.map((p) => p.eloDelta)).toEqual([16, -16]);
+    expect(g.view(id).summary!.map((p) => p.xp)).toEqual([160, 40]);
+  });
+
+  test("a restart keeps everything", () => {
+    const g = newGames();
+    const id = g.create("alice", Format.Duel, Length.Short, Race.Sprite);
+    g.join(id, "bob", Race.Dwarf);
+    now += 30;
+    g.play(id, "alice", [{ kind: "build", building: Building.Prospector }]);
+    g.flush();
+    const again = newGames();
+    expect(again.view(id)).toEqual(g.view(id));
+    expect(again.player("carol").id).toBe(3);
+    expect(again.create("carol", Format.Duel, Length.Short, Race.Gnome)).toBe(id + 1);
+  });
+
+  test("old matches are forgotten once their result is on chain", () => {
+    const g = newGames();
+    const id = g.create("alice", Format.Duel, Length.Short, Race.Gnome);
+    g.join(id, "bob", Race.Gnome);
+    now += 400;
+    g.sweep();
+    now += 8 * 24 * 3600;
+    g.sweep();
+    expect(g.view(id).status).toBe("settled"); // kept: not recorded yet
+    g.recorded(id, { ranked: false, eloDeltas: [0, 0], xp: [0, 0] });
+    g.sweep();
+    expect(() => g.view(id)).toThrow("unknown match");
+  });
+});
+
+describe("levels", () => {
+  test("races and heroes unlock with the level; bots play everything", () => {
+    const levels: Record<string, number> = { newbie: 1, veteran: 5 };
+    const g = new Games(store, () => now, (address) => levels[address] ?? 1);
+    expect(() => g.create("newbie", Format.Duel, Length.Short, Race.Dwarf)).toThrow("reach level 3 to play the Dwarf Wardens");
+    const id = g.create("newbie", Format.Duel, Length.Short, Race.Goblin);
+    expect(() => g.changeRace(id, "newbie", Race.Sprite)).toThrow("reach level 5 to play the Sprite Swarm");
+    g.player("flint", true, "Flint (bot)");
+    g.join(id, "flint", Race.Sprite); // a bot: no level needed
+    expect(g.view(id).players!.map((p) => p.heroLocks)).toEqual([
+      [0, 2, 0, 4, 0, 5],
+      [0, 0, 0, 0, 0, 0],
+    ]);
+    now += 10;
+    g.match(id).seats[0]!.stock = 10_000_000;
+    expect(() => g.play(id, "newbie", [{ kind: "hire", hero: Hero.Pilferer }])).toThrow("reach level 4 to hire this hero");
+    g.play(id, "newbie", [{ kind: "hire", hero: Hero.RatTamer }]);
+
+    const other = g.create("veteran", Format.Duel, Length.Short, Race.Sprite);
+    expect(g.view(other).players![0]!.heroLocks).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+});

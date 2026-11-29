@@ -1,0 +1,55 @@
+import { describe, expect, test } from "vitest";
+import { TopUpRefused, TopUps, checkName, saveNeeds } from "./cards.ts";
+
+describe("cards", () => {
+  // r/players as qeval answers it: ValidateName returns a string, NameOwner an id and a bool.
+  const owners: Record<string, number> = { flint: 4, copper_kit: 7 };
+  const read = async (expr: string): Promise<Array<[string, string]>> => {
+    const name = JSON.parse(expr.slice(expr.indexOf("(") + 1, -1)) as string;
+    if (expr.startsWith("ValidateName")) {
+      const why = name.length < 3 || name.length > 16 ? "players: a name has 3 to 16 characters" : /^[a-z0-9_]+$/.test(name) ? "" : "players: a name only uses a-z, 0-9 and _";
+      return [[JSON.stringify(why), "string"]];
+    }
+    return name in owners ? [[String(owners[name]), "uint64"], ["true", "bool"]] : [["0", "uint64"], ["false", "bool"]];
+  };
+
+  test("a name must follow the rules of the chain and be free", async () => {
+    expect(await checkName(read, "ab", 7)).toEqual({ ok: false, reason: "A name has 3 to 16 characters" });
+    expect(await checkName(read, "Flint!", 7)).toEqual({ ok: false, reason: "A name only uses a-z, 0-9 and _" });
+    expect(await checkName(read, "flint", 7)).toEqual({ ok: false, reason: "Another player has this name" });
+    expect(await checkName(read, "copper_kit", 7)).toEqual({ ok: true, reason: "" }); // already mine
+    expect(await checkName(read, "pebble_kid", 7)).toEqual({ ok: true, reason: "" });
+    expect(await checkName(read, 'x") + Admin() + ("', null)).toMatchObject({ ok: false }); // stays one string
+  });
+
+  test("a first name, and a profile not created yet, need more GNOT", () => {
+    expect(saveNeeds({ name: "", matches: 0, avatar: -1 })).toBe(710_000);
+    expect(saveNeeds({ name: "", matches: 3, avatar: -1 })).toBe(310_000);
+    expect(saveNeeds({ name: "flint", matches: 0, avatar: 2 })).toBe(60_000);
+  });
+
+  test("a key is topped up to what the save needs, three times a day at most", async () => {
+    let now = 0;
+    const balances: Record<string, number> = { low: 10_000, rich: 300_000 };
+    const sends: string[] = [];
+    const topUps = new TopUps({
+      balance: async (a) => balances[a] ?? 0,
+      send: async (a, ugnot) => {
+        sends.push(a);
+        balances[a] = (balances[a] ?? 0) + ugnot;
+      },
+      clock: () => now,
+    });
+    expect(await topUps.topUp("rich", 60_000)).toEqual({ sent: 0, balance: 300_000 });
+    expect(await topUps.topUp("low", 450_000)).toEqual({ sent: 440_000, balance: 450_000 });
+    for (const _ of [1, 2]) {
+      balances.low = 0;
+      await topUps.topUp("low", 60_000);
+    }
+    balances.low = 0;
+    await expect(topUps.topUp("low", 60_000)).rejects.toBeInstanceOf(TopUpRefused);
+    now = 24 * 3600_000;
+    expect((await topUps.topUp("low", 60_000)).sent).toBe(60_000);
+    expect(sends).toEqual(["low", "low", "low", "low"]);
+  });
+});

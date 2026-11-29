@@ -5,224 +5,168 @@ import (
 	"strings"
 
 	"gno.land/p/nt/markdown/sanitize/v0"
-	rules "gno.land/p/nym-clickerwars042/rules/v1"
+	"gno.land/r/nym-clickerwars042/players"
 )
 
 const (
-	openOnHome   = 20
-	recentOnHome = 10
+	recentOnHome    = 20
+	recentForPlayer = 20
+	mg              = 1000 // milli-gems in a gem
 )
 
-// Render shows the game in gnoweb: "" for the home page and "match/{id}" for
-// a match. Richer pages (columns, alerts, SVG, rules, leaderboard) come with
-// the polished Render milestone.
+// Render shows the results in gnoweb: "" for the latest matches,
+// "match/{id}" for one match, "player/{id}" for one player and "ranking"
+// for the best players.
 func Render(path string) string {
-	if strings.HasPrefix(path, "match/") {
+	switch {
+	case path == "ranking":
+		return renderRanking()
+	case strings.HasPrefix(path, "match/"):
 		id, err := strconv.ParseUint(strings.TrimPrefix(path, "match/"), 10, 64)
-		if err != nil || matches.Get(idKey(id)) == nil {
-			return "# Match not found\n"
+		if r, ok := getResult(id); err == nil && ok {
+			return renderResult(r)
 		}
-		return renderMatch(getMatch(id))
+		return "# Match not found\n"
+	case strings.HasPrefix(path, "player/"):
+		id, err := strconv.ParseUint(strings.TrimPrefix(path, "player/"), 10, 64)
+		if _, ok := players.Player(id); err == nil && ok {
+			return renderPlayer(id)
+		}
+		return "# Player not found\n"
 	}
 	return renderHome()
 }
 
 func renderHome() string {
-	t := now()
 	var b strings.Builder
 	b.WriteString("# Clicker Wars\n\n")
-	b.WriteString("A competitive economy game of gnomes and gem mines, fully on-chain. Dig your mine, raid your rivals, guard your gems: the biggest hoard at the end wins.\n\n")
-
-	b.WriteString("## Open lobbies\n\n")
-	open := 0
-	openMatches.IterateByOffset(0, openOnHome, func(key string, _ any) bool {
-		m := matches.Get(key).(*match)
-		if m.status(t) == StatusLobby {
-			b.WriteString("- " + matchLink(m) + " — " + strconv.Itoa(len(m.seats)) + "/" + strconv.Itoa(m.format.Players()) + " players, closes in " + seconds(m.lobbyDeadline-t) + "\n")
-			open++
-		}
-		return false
-	})
-	if open == 0 {
-		b.WriteString("No open lobby.\n")
+	b.WriteString(columns([]string{
+		picture("goblin-raider") + "\n\n" + picture("gnome-tinkerer"),
+		"**Two gem mines. 4 minutes. The biggest hoard wins.**\n\n" +
+			"A competitive economy game of gnomes and gem mines: dig your mine, raid your rivals, send rats and cave-ins, guard your gems. " +
+			"The game server referees each match, so playing costs nothing; the result, the ratings and the levels are kept here, on chain.\n\n" +
+			count(results.Size(), "match", "matches") + " on record · " + count(boards[levelBoard].Size(), "ranked player", "ranked players") + "\n\n" +
+			button(gamePath+":ranking", "See the ranking"),
+	}))
+	if top := podium(0); top != "" {
+		b.WriteString("## Best duellists\n\n" + top)
 	}
-
-	b.WriteString("\n## Recent matches\n\n")
-	if matches.Size() == 0 {
-		b.WriteString("No match yet.\n")
-		return b.String()
+	b.WriteString("## Latest matches\n\n")
+	if results.Size() == 0 {
+		b.WriteString("No match yet.\n\n")
+	} else {
+		results.ReverseIterateByOffset(0, recentOnHome, func(_ string, v any) bool {
+			r := v.(*result)
+			b.WriteString("- " + matchLink(r) + " — " + outcome(r) + "\n")
+			return false
+		})
+		b.WriteString("\n")
 	}
-	matches.ReverseIterateByOffset(0, recentOnHome, func(_ string, v any) bool {
-		m := v.(*match)
-		b.WriteString("- " + matchLink(m) + " — " + m.status(t).String() + "\n")
-		return false
-	})
+	b.WriteString(profileLinks())
 	return b.String()
 }
 
-func renderMatch(stored *match) string {
-	t := now()
-	m := stored.view(t)
-	st := m.status(t)
+func renderResult(r *result) string {
 	var b strings.Builder
-	b.WriteString("# Match #" + strconv.FormatUint(m.id, 10) + "\n\n")
-	b.WriteString(formatName(m.format) + " · " + lengthName(m.length) + " · " + st.String())
-	if m.ranked {
+	b.WriteString("# Match #" + strconv.FormatUint(r.id, 10) + "\n\n")
+	b.WriteString(formatName(r.format) + " · " + lengthName(r.length))
+	if r.ranked {
 		b.WriteString(" · ranked")
 	}
-	b.WriteString("\n\n")
-
-	switch st {
-	case StatusLobby:
-		b.WriteString("Waiting for players, closes in " + seconds(m.lobbyDeadline-t) + ".\n\n")
-	case StatusReveal:
-		b.WriteString("Players are revealing their race, deadline in " + seconds(m.revealDeadline-t) + ".\n\n")
-	case StatusStarting:
-		b.WriteString("Starts in " + seconds(m.start(t)-t) + ".\n\n")
-	case StatusRunning:
-		b.WriteString("Ends in " + seconds(m.end(t)-t) + ".\n\n")
-	}
-
-	if m.settled {
-		switch {
-		case m.winner < 0:
-			b.WriteString("**Draw.**\n\n")
-		case m.forfeitTeam >= 0:
-			b.WriteString("**Team " + strconv.Itoa(m.winner+1) + " wins: team " + strconv.Itoa(m.forfeitTeam+1) + " surrendered.**\n\n")
-		default:
-			b.WriteString("**Team " + strconv.Itoa(m.winner+1) + " wins.**\n\n")
+	b.WriteString("\n\n**" + outcome(r) + "**\n\n")
+	var teams []string
+	for team := 0; team < 2; team++ {
+		var cell strings.Builder
+		cell.WriteString("**Team " + strconv.Itoa(team+1))
+		if r.winner == team {
+			cell.WriteString(" · winner")
 		}
-		b.WriteString("| Player | Team | Race | Score | Produced | Rating |\n|---|---|---|---|---|---|\n")
-		for _, p := range m.summary {
-			b.WriteString("| " + displayName(p.playerID) + " | " + strconv.Itoa(p.team+1) + " | " + raceName(p.race) + " | " +
-				gems(p.score) + " | " + gems(p.produced) + " | " + signed(p.eloDelta) + " |\n")
+		cell.WriteString("**\n\n")
+		for _, p := range r.players {
+			if p.team == team {
+				cell.WriteString(picture(raceArt[p.race]) + "\n\n" + playerLink(p.playerID) + " — " + gems(p.score) + " gems\n\n")
+			}
 		}
-		return b.String()
+		teams = append(teams, cell.String())
 	}
-
-	if st == StatusEnded && m.forfeitTeam >= 0 {
-		b.WriteString("Team " + strconv.Itoa(m.forfeitTeam+1) + " surrendered.\n\n")
-	}
-
-	for _, e := range m.events {
-		b.WriteString("> [!WARNING] " + attackName(e.kind) + " incoming\n")
-		b.WriteString("> From " + displayName(m.seats[e.from].playerID) + " to " + displayName(m.seats[e.to].playerID) +
-			", arrives in " + seconds(e.arrive-t) + ".\n\n")
-	}
-
-	b.WriteString("| Player | Team | Race | Gems | Per second | Buildings | Heroes | Defenses |\n|---|---|---|---|---|---|---|---|\n")
-	for _, s := range m.seats {
-		race, public := m.effectiveRace(s, t)
-		name := "hidden"
-		if public {
-			name = raceName(race)
+	b.WriteString(columns(teams))
+	b.WriteString("| Player | Team | Race | Gems | Produced | Rating | XP |\n|---|---|---|---|---|---|---|\n")
+	for _, p := range r.players {
+		rating := "—"
+		if r.ranked {
+			rating = signed(p.eloDelta)
 		}
-		var rate int64
-		if st == StatusRunning {
-			rate = m.rate(s, t)
-		}
-		b.WriteString("| " + displayName(s.playerID) + " | " + strconv.Itoa(s.team+1) + " | " + name + " | " +
-			gems(s.stock) + " | " + gems(rate) + " | " + buildingList(s) + " | " + heroList(s) + " | " + defenseList(s, t) + " |\n")
+		b.WriteString("| " + playerLink(p.playerID) + " | " + strconv.Itoa(p.team+1) + " | " + raceName(p.race) + " | " +
+			gems(p.score) + " | " + gems(p.produced) + " | " + rating + " | +" + strconv.FormatInt(p.xp, 10) + " |\n")
 	}
-
-	if len(m.log) > 0 {
-		b.WriteString("\n## Journal\n\n")
-		for i := len(m.log) - 1; i >= 0 && i >= len(m.log)-5; i-- {
-			b.WriteString("- " + m.describe(m.log[i]) + "\n")
-		}
+	if r.proof != "" {
+		b.WriteString("\nProof: `" + r.proof + "`, the sha256 of the game server's journal of this match's moves. Fetch the journal from the server, hash it, and replay it with the open referee to check this result.\n")
 	}
 	return b.String()
 }
 
-func (m *match) describe(l logEntry) string {
-	from, to := displayName(m.seats[l.from].playerID), displayName(m.seats[l.to].playerID)
-	switch l.what {
-	case "rats":
-		return "Rats from " + from + " divert " + gems(l.amount) + " gems per second from " + to + "."
-	case "rats_blocked":
-		return "A ferret of " + to + " stopped the rats of " + from + "."
-	case "raid":
-		return from + " raided " + to + " for " + gems(l.amount) + " gems."
-	case "raid_blocked":
-		return to + " was protected from the raid of " + from + "."
-	case "returned":
-		return "The Sentinel of " + to + " sent the attack of " + from + " back."
-	case "hunt":
-		return "The ferrets of " + from + " drove out " + gems(l.amount) + " gems per second of rats."
-	case "surrender":
-		return from + " surrendered."
+func renderPlayer(id uint64) string {
+	var b strings.Builder
+	b.WriteString("# " + displayName(id) + "\n\n")
+	p := profileOf(id)
+	_, into, next := progress(p.xp)
+	var card strings.Builder
+	card.WriteString("**" + levelText(id) + "** — " + strconv.FormatInt(into, 10) + " / " + strconv.FormatInt(next, 10) + " XP to the next level\n\n")
+	card.WriteString(xpBar(into, next) + "\n\n")
+	if a := avatarOf(p); a >= 0 {
+		card.WriteString("Avatar: " + avatarNames[a] + "\n\n")
 	}
-	return l.what
+	card.WriteString("Matches: " + strconv.FormatInt(p.matches, 10) + ", wins: " + strconv.FormatInt(p.wins, 10) + "\n\n")
+	card.WriteString("Rating: " + strconv.FormatInt(players.Elo(id, 0), 10) + " in 1v1, " + strconv.FormatInt(players.Elo(id, 1), 10) + " in 2v2")
+	if !players.IsRanked(id) {
+		card.WriteString(" (guests and bots are not ranked)")
+	}
+	b.WriteString(columns([]string{picture(faceOf(id)), card.String()}))
+	b.WriteString("## Latest matches\n\n")
+	prefix := idKey(id) + "/"
+	n := 0
+	playerResults.ReverseIterate(prefix, prefix+"~", func(key string, _ any) bool {
+		mid, _ := strconv.ParseUint(strings.TrimPrefix(key, prefix), 10, 64)
+		r, _ := getResult(mid)
+		b.WriteString("- " + matchLink(r) + " — " + outcome(r) + "\n")
+		n++
+		return n >= recentForPlayer
+	})
+	if n == 0 {
+		b.WriteString("No match yet.\n")
+	}
+	return b.String()
 }
 
-func heroList(s *seat) string {
-	var parts []string
-	for x := rules.Hero(0); x < rules.NumHeroes; x++ {
-		if n := s.heroes[x]; n > 0 {
-			parts = append(parts, heroName(x)+" "+strconv.Itoa(n))
+// outcome says who won: by name in 1v1, by team in 2v2.
+func outcome(r *result) string {
+	if r.winner < 0 {
+		return "Draw"
+	}
+	var winners []string
+	for _, p := range r.players {
+		if p.team == r.winner {
+			winners = append(winners, displayName(p.playerID))
 		}
 	}
-	if len(parts) == 0 {
-		return "—"
+	text := strings.Join(winners, " and ") + " won"
+	if r.forfeitTeam >= 0 {
+		text += ": team " + strconv.Itoa(r.forfeitTeam+1) + " surrendered"
 	}
-	return strings.Join(parts, ", ")
+	return text
 }
 
-func heroName(x rules.Hero) string {
-	switch x {
-	case rules.Foreman:
-		return "Foreman"
-	case rules.Engineer:
-		return "Engineer"
-	case rules.RatTamer:
-		return "Rat Tamer"
-	case rules.Pilferer:
-		return "Pilferer"
-	case rules.Sentinel:
-		return "Sentinel"
-	case rules.FerretBreeder:
-		return "Ferret Breeder"
-	}
-	return "unknown"
+func matchLink(r *result) string {
+	id := strconv.FormatUint(r.id, 10)
+	return "[Match #" + id + "](:match/" + id + ") " + formatName(r.format) + " · " + lengthName(r.length)
 }
 
-func defenseList(s *seat, t int64) string {
-	var parts []string
-	if s.ferrets > 0 {
-		parts = append(parts, strconv.Itoa(s.ferrets)+" Ferret")
-	}
-	if t < s.hideUntil {
-		parts = append(parts, "hidden")
-	}
-	if t < s.raidShieldUntil {
-		parts = append(parts, "raid shield")
-	}
-	if s.surrendered {
-		parts = append(parts, "surrendered")
-	}
-	if len(parts) == 0 {
-		return "—"
-	}
-	return strings.Join(parts, ", ")
+func playerLink(id uint64) string {
+	s := strconv.FormatUint(id, 10)
+	return "[" + displayName(id) + "](:player/" + s + ")"
 }
 
-func attackName(k rules.AttackKind) string {
-	switch k {
-	case rules.Rats:
-		return "Rats"
-	case rules.Raid:
-		return "Raid"
-	case rules.CaveIn:
-		return "Cave-in"
-	}
-	return "Attack"
-}
-
-func matchLink(m *match) string {
-	id := strconv.FormatUint(m.id, 10)
-	return "[Match #" + id + "](:match/" + id + ") " + formatName(m.format) + " · " + lengthName(m.length)
-}
-
+// displayName is a player's pseudonym, escaped: players choose it.
 func displayName(id uint64) string {
 	if name := playerName(id); name != "" {
 		return sanitize.TableCell(name)
@@ -230,26 +174,19 @@ func displayName(id uint64) string {
 	return "Player #" + strconv.FormatUint(id, 10)
 }
 
-func buildingList(s *seat) string {
-	var parts []string
-	for b := rules.Prospector; b < rules.NumBuildings; b++ {
-		if n := s.buildings[b]; n > 0 {
-			parts = append(parts, strconv.Itoa(n)+" "+buildingName(b))
-		}
-	}
-	if len(parts) == 0 {
-		return "—"
-	}
-	return strings.Join(parts, ", ")
-}
-
-// gems formats milli-gems with one decimal.
 func gems(mc int64) string {
 	sign := ""
 	if mc < 0 {
 		sign, mc = "-", -mc
 	}
-	return sign + strconv.FormatInt(mc/rules.MG, 10) + "." + strconv.FormatInt(mc%rules.MG/100, 10)
+	return sign + strconv.FormatInt(mc/mg, 10) + "." + strconv.FormatInt(mc%mg/100, 10)
+}
+
+func count(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return strconv.Itoa(n) + " " + many
 }
 
 func signed(v int64) string {
@@ -259,50 +196,33 @@ func signed(v int64) string {
 	return strconv.FormatInt(v, 10)
 }
 
-func seconds(s int64) string {
-	if s < 0 {
-		s = 0
-	}
-	return strconv.FormatInt(s, 10) + " s"
-}
-
-func formatName(f rules.Format) string {
-	if f == rules.Format2v2 {
+func formatName(f int) string {
+	if f == 1 {
 		return "2v2"
 	}
 	return "1v1"
 }
 
-func lengthName(l rules.Length) string {
-	return strconv.FormatInt(l.Seconds()/60, 10) + " min"
-}
-
-func raceName(r rules.Race) string {
-	switch r {
-	case rules.Gnome:
-		return "Gnome Tinkerers"
-	case rules.Goblin:
-		return "Goblin Raiders"
-	case rules.Dwarf:
-		return "Dwarf Wardens"
-	case rules.Sprite:
-		return "Sprite Swarm"
+func lengthName(l int) string {
+	switch l {
+	case 1:
+		return "8 min"
+	case 2:
+		return "15 min"
 	}
-	return "unknown"
+	return "4 min"
 }
 
-func buildingName(b rules.Building) string {
-	switch b {
-	case rules.Burrow:
-		return "Burrow"
-	case rules.Prospector:
-		return "Prospector"
-	case rules.MineShaft:
-		return "Mine Shaft"
-	case rules.CrystalForge:
-		return "Crystal Forge"
-	case rules.Strongbox:
-		return "Strongbox"
+func raceName(r int) string {
+	switch r {
+	case 0:
+		return "Gnome Tinkerers"
+	case 1:
+		return "Goblin Raiders"
+	case 2:
+		return "Dwarf Wardens"
+	case 3:
+		return "Sprite Swarm"
 	}
 	return "unknown"
 }

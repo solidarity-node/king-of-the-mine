@@ -1,28 +1,30 @@
-import { useState } from "react";
-import { Format, Length, Race, raceArt, type ArtName, type PlayerMatch, type Status } from "@clickerwars/core";
+import { useEffect, useState } from "react";
+import { BotLevel, Format, Length, Race, raceArt, type ArtName, type PlayerMatch, type QueueStatus, type Status } from "@clickerwars/core";
 import { Art } from "./Art.tsx";
 import { CaveScene } from "./CaveScene.tsx";
 import { ChampionScene } from "./ChampionScene.tsx";
 import { usePending, usePolling, useNow } from "./hooks.ts";
 import { GemLogo } from "./Logo.tsx";
 import { formatName, lengthName, races, seconds } from "./names.ts";
-import { fillWithBots, type Session } from "./session.ts";
+import { raceLock, useProfile } from "./Progress.tsx";
+import { RankingBoardView } from "./Ranking.tsx";
+import type { Session } from "./session.ts";
 
 // The home page (option C of the mockups, public/mockups/home.html): the
 // cave of the match already. In the middle, your miner stands on a hoard of
 // gems (ChampionScene, option 1 of public/mockups/home-art.html); the arrows
 // on its sides pick the race. Below: "Play vs bots", the length as gems of
 // three sizes, and the format. The dock opens the rest: a match for a
-// friend, the open matches to join, your matches, and how to play.
+// friend, the open matches to join, your matches, the ranking, and how to
+// play.
 
-type Sheet = "create" | "join" | "mine" | "help";
+type Sheet = "create" | "join" | "mine" | "ranking" | "help";
 
 const lengths = [Length.Short, Length.Medium, Length.Long];
 const gemSizes = [22, 32, 44];
 
 const statusText: Record<Status, string> = {
   lobby: "waiting for players",
-  reveal: "revealing races",
   starting: "about to start",
   running: "running",
   ended: "counting the gems",
@@ -32,9 +34,21 @@ const statusText: Record<Status, string> = {
 
 const unfinished = (m: PlayerMatch) => m.status !== "settled" && m.status !== "cancelled";
 
-export function Lobby({ session, onOpen }: { session: Session; onOpen: (id: number) => void }) {
+export function Lobby({
+  session,
+  onOpen,
+  onSignIn,
+  onPlayer,
+}: {
+  session: Session;
+  onOpen: (id: number) => void;
+  onSignIn?: () => void;
+  /** Opens the card of a player of the chain, from the ranking. */
+  onPlayer?: (playerId: number) => void;
+}) {
   const { client, reader } = session;
   const [format, setFormat] = useState(Format.Duel);
+  const [level, setLevel] = useState(BotLevel.Normal);
   const [length, setLength] = useState(Length.Short);
   const [race, setRace] = useState(Race.Gnome);
   const [sheet, setSheet] = useState<Sheet | null>(null);
@@ -44,14 +58,8 @@ export function Lobby({ session, onOpen }: { session: Session; onOpen: (id: numb
   const now = useNow(1);
 
   const open = usePolling(() => reader.openMatches(), 3000, [reader]);
-  const mine = usePolling(
-    async () => {
-      const id = await reader.playerIdOf(session.address);
-      return id === null ? [] : reader.playerMatches(id);
-    },
-    5000,
-    [reader, session.address],
-  );
+  const profile = useProfile(session);
+  const mine = usePolling(() => reader.playerMatches(session.playerId), 5000, [reader, session.playerId]);
   // The newest match still going on, to get back to it.
   const current = [...(mine ?? [])].filter(unfinished).sort((a, b) => b.id - a.id)[0] ?? null;
 
@@ -64,10 +72,30 @@ export function Lobby({ session, onOpen }: { session: Session; onOpen: (id: numb
       setError(e instanceof Error ? e.message : String(e));
     }
   };
+  // "Find a player": the server pairs players who want the same match; bots fill the seats after a while.
+  const [finding, setFinding] = useState<Extract<QueueStatus, { status: "waiting" }> | null>(null);
+  const follow = (s: QueueStatus) => {
+    if (s.status === "found") {
+      setFinding(null);
+      onOpen(s.matchId);
+    } else setFinding(s.status === "waiting" ? s : null);
+  };
+  useEffect(() => {
+    if (!finding) return;
+    const timer = setInterval(() => session.server.queueStatus().then(follow).catch(() => undefined), 1500);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finding !== null, session]);
+  const findPlayer = () => run(async () => follow(await session.server.findPlayer(format, length, race)));
+  const stopFinding = () => {
+    setFinding(null);
+    void session.server.leaveQueue().catch(() => undefined);
+  };
+
   const playVsBots = () =>
     run(async () => {
       const id = await client.createMatch(format, length, race);
-      await fillWithBots(id);
+      await session.server.fillWithBots(id, level);
       return id;
     }, onOpen);
 
@@ -75,18 +103,21 @@ export function Lobby({ session, onOpen }: { session: Session; onOpen: (id: numb
   const r = races[index]!;
   const step = (d: number) => setRace(races[(index + d + races.length) % races.length]!.race);
   const short = r.name.split(" ")[0];
+  const lock = raceLock(profile, race);
   const choice = `${formatName(format)}, ${lengthName(length)}, as ${r.name}`;
 
   const dock: Array<{ key: Sheet; label: string; art: ArtName; count?: number }> = [
     { key: "create", label: "Create", art: "prospector" },
     { key: "join", label: "Join", art: "raid", count: open?.length ?? 0 },
     { key: "mine", label: "My matches", art: "strongbox" },
+    { key: "ranking", label: "Ranking", art: "crystal-forge" },
     { key: "help", label: "How to play", art: "gem" },
   ];
   const titles: Record<Sheet, string> = {
     create: "A match for a friend",
     join: "Open matches",
     mine: "Your matches",
+    ranking: "Ranking",
     help: "How to play",
   };
 
@@ -103,18 +134,39 @@ export function Lobby({ session, onOpen }: { session: Session; onOpen: (id: numb
           ‹
         </button>
         <ChampionScene race={race} />
+        {lock > 0 && (
+          <div className="home-lock" aria-hidden="true">
+            🔒 Level {lock}
+          </div>
+        )}
         <button className="home-arrow next" onClick={() => step(1)} aria-label="Next race">
           ›
         </button>
       </div>
       <div className="home-who" aria-live="polite">
         <b>{r.name}</b>
-        <small>{r.perks}</small>
+        <small>{lock ? `Unlocks at level ${lock}: play matches to gain experience.` : r.perks}</small>
       </div>
 
-      <button className="home-play" disabled={busy} onClick={playVsBots} aria-label={`Play vs bots: ${choice}`}>
-        {busy ? "Finding bots…" : "Play vs bots"}
+      <button className="home-play" disabled={busy || lock > 0} onClick={playVsBots} aria-label={`Play vs bots: ${choice}`}>
+        {busy ? "Finding bots…" : lock ? `Unlocks at level ${lock}` : "Play vs bots"}
       </button>
+      {finding ? (
+        <div className="home-finding" aria-live="polite">
+          <b>Looking for a player… {seconds(Math.max(0, now - finding.since))}</b>
+          <small>
+            {finding.botsAt > now ? `Bots fill the empty seats in ${seconds(finding.botsAt - now)}.` : "Bots are taking the empty seats."} Signed-in players at level 5 meet
+            each other first, for a ranked match.
+          </small>
+          <button className="btn ghost small" onClick={stopFinding}>
+            Cancel
+          </button>
+        </div>
+      ) : (
+        <button className="home-find" disabled={busy || lock > 0} onClick={findPlayer}>
+          Find a player
+        </button>
+      )}
 
       <div className="home-picks">
         <div className="home-gems" role="radiogroup" aria-label="Length">
@@ -132,6 +184,13 @@ export function Lobby({ session, onOpen }: { session: Session; onOpen: (id: numb
             </button>
           ))}
         </div>
+      </div>
+      <div className="home-format home-levels" role="radiogroup" aria-label="How well the bots play">
+        {[BotLevel.Easy, BotLevel.Normal, BotLevel.Hard].map((l) => (
+          <button key={l} role="radio" aria-checked={level === l} className={level === l ? "on" : ""} onClick={() => setLevel(l)}>
+            {["Easy", "Normal", "Hard"][l]} bots
+          </button>
+        ))}
       </div>
 
       {current && (
@@ -174,7 +233,7 @@ export function Lobby({ session, onOpen }: { session: Session; onOpen: (id: numb
                 </div>
                 <button
                   className="btn primary big"
-                  disabled={busy}
+                  disabled={busy || lock > 0}
                   onClick={() =>
                     run(async () => {
                       const id = await client.createMatch(format, length, race);
@@ -205,7 +264,7 @@ export function Lobby({ session, onOpen }: { session: Session; onOpen: (id: numb
                     <span className="arow-buttons">
                       <button
                         className="buy"
-                        disabled={busy}
+                        disabled={busy || lock > 0}
                         onClick={() =>
                           run(async () => {
                             await client.joinMatch(m.id, race);
@@ -214,7 +273,7 @@ export function Lobby({ session, onOpen }: { session: Session; onOpen: (id: numb
                           }, onOpen)
                         }
                       >
-                        Join as {short}
+                        {lock ? `🔒 ${short}: level ${lock}` : `Join as ${short}`}
                       </button>
                     </span>
                   </div>
@@ -252,6 +311,12 @@ export function Lobby({ session, onOpen }: { session: Session; onOpen: (id: numb
               </div>
             )}
 
+            {sheet === "ranking" && (
+              <div className="home-sheet">
+                <RankingBoardView session={session} onSignIn={session.account ? undefined : onSignIn} onPlayer={onPlayer} />
+              </div>
+            )}
+
             {sheet === "help" && (
               <div className="home-sheet">
                 <ol className="home-steps">
@@ -265,7 +330,7 @@ export function Lobby({ session, onOpen }: { session: Session; onOpen: (id: numb
                     <b>Hire up to 3 heroes</b>: each one helps all the time, and has a power you fire.
                   </li>
                   <li>
-                    <b>Attack</b> with rats and raids; when they attack you, hide or buy a ferret.
+                    <b>Attack</b> with rats, raids and cave-ins; when they attack you, hide, buy a ferret or set traps. In 2 vs 2, send gems to your teammate.
                   </li>
                   <li>
                     When time runs out, <b>the player holding the most gems wins</b>. Spent gems do not count.

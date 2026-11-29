@@ -40,13 +40,15 @@ export interface SideState {
   automaton: boolean;
   hidden: boolean;
   ratsIn: boolean;
+  /** The building a cave-in disabled, or null. */
+  caveIn: "prospector" | "shaft" | "forge" | null;
   ferret: boolean;
   leads: boolean;
 }
 
 export interface FlyingAttack {
   id: number;
-  rats: boolean;
+  kind: "rats" | "raid" | "caveIn" | "masked";
   /** Sent by me (it climbs to the opponent), or coming at me. */
   mine: boolean;
   /** From 0 at launch to 1 at arrival. */
@@ -58,6 +60,8 @@ export interface ArenaState {
   me: SideState;
   them: SideState | null;
   attacks: FlyingAttack[];
+  /** The troll in the tunnel, while it stands: its health and the tag above it. */
+  troll: { hp: number; maxHp: number; label: string } | null;
   /** Whether tapping the crystal mines now. */
   open: boolean;
 }
@@ -67,6 +71,8 @@ export interface ArenaCallbacks {
   onMine(): string | null;
   /** A tap on one of my heroes; returns the text to float (the power, or why not). */
   onHero(hero: number): string;
+  /** A tap on the troll; returns the text to float. */
+  onTroll(): string;
 }
 
 // The staging, in world units.
@@ -147,6 +153,7 @@ class Side {
   readonly sparkles: THREE.Points;
   readonly cover: THREE.Mesh;
   readonly rats: THREE.Group[] = [];
+  readonly rubble: THREE.Group;
   readonly ferret: THREE.Group;
   miner: Character | null = null;
   minerKind: CharacterKind | null = null;
@@ -200,6 +207,8 @@ class Side {
       this.rats.push(r);
     }
     this.ferret = this.place(kit.ferret(), layout.ferret, 1.2);
+    this.rubble = this.place(kit.rubble(), [0, 0]);
+    this.rubble.visible = false;
   }
 
   place<T extends THREE.Object3D>(obj: T, [x, z, ry = 0]: Spot, s = 1): T {
@@ -256,6 +265,9 @@ export class Arena {
   private readonly curve: THREE.CatmullRomCurve3;
   private readonly dust: THREE.Points;
   private readonly attacks = new Map<number, { obj: THREE.Group; tag: HTMLElement }>();
+  private readonly trollModel: THREE.Group;
+  private readonly trollTag: HTMLElement;
+  private trollHit = 0;
   private readonly bursts: Array<THREE.Mesh & { userData: { v: THREE.Vector3; life: number } }> = [];
   private readonly raycaster = new THREE.Raycaster();
   private readonly clock = new THREE.Clock();
@@ -305,6 +317,11 @@ export class Arena {
     scene.add(this.me.island, this.them.island);
     this.crown = this.kit.crown();
     scene.add(this.crown);
+    this.trollModel = this.kit.troll();
+    this.trollModel.visible = false;
+    scene.add(this.trollModel);
+    this.trollTag = document.createElement("span");
+    this.trollTag.className = "arena-tag troll";
 
     // The rope bridge.
     const [from, to] = BRIDGE;
@@ -394,6 +411,11 @@ export class Arena {
     const r = this.renderer.domElement.getBoundingClientRect();
     const px = ev.clientX - r.left, py = ev.clientY - r.top;
     this.raycaster.setFromCamera(new THREE.Vector2((px / r.width) * 2 - 1, -(py / r.height) * 2 + 1), this.camera);
+    if (this.trollModel.visible && this.raycaster.intersectObject(this.trollModel, true).length > 0) {
+      this.trollHit = 1;
+      this.float(px, py, this.callbacks.onTroll(), "power");
+      return;
+    }
     for (const h of this.me.heroes) {
       if (this.raycaster.intersectObject(h.base, true).length === 0) continue;
       const text = this.callbacks.onHero(h.spot.hero);
@@ -470,6 +492,9 @@ export class Arena {
       p.needsUpdate = true;
     }
     side.ferret.visible = s.ferret;
+    const fallen = s.caveIn ? side.layout[s.caveIn][0] : undefined;
+    side.rubble.visible = !!fallen;
+    if (fallen) side.rubble.position.set(fallen[0], 0.3 + (this.reduced ? 0 : Math.abs(Math.sin(time * 9)) * 0.01), fallen[1]);
     side.rats.forEach((r, i) => {
       r.visible = s.ratsIn;
       if (!s.ratsIn) return;
@@ -571,13 +596,27 @@ export class Arena {
       }
     }
 
+    // The troll stands in the middle of the bridge while it is out; a hit makes it reel.
+    const troll = st.troll;
+    this.trollModel.visible = !!troll;
+    if (troll) {
+      if (!this.trollTag.isConnected) this.overlay.appendChild(this.trollTag);
+      const p = this.curve.getPointAt(0.5);
+      this.trollModel.position.set(p.x, p.y + 0.05, p.z);
+      this.trollModel.scale.setScalar(1.15);
+      this.trollHit = Math.max(0, this.trollHit - dt * 4);
+      this.trollModel.rotation.z = this.reduced ? 0 : Math.sin(time * 1.6) * 0.04 + this.trollHit * 0.25;
+      this.trollTag.textContent = troll.label;
+      this.project(this.trollModel, 2.1, this.trollTag);
+    } else if (this.trollTag.isConnected) this.trollTag.remove();
+
     // Attacks in flight walk the bridge; their tags follow them.
     const seen = new Set<number>();
     for (const a of st.attacks) {
       seen.add(a.id);
       let model = this.attacks.get(a.id);
       if (!model) {
-        const obj = a.rats ? this.kit.rat() : this.kit.raidSack();
+        const obj = a.kind === "rats" ? this.kit.rat() : a.kind === "caveIn" ? this.kit.boulder() : this.kit.raidSack(); // a masked attack looks like a sack
         const tag = document.createElement("span");
         tag.className = `arena-tag ${a.mine ? "out" : "in"}`;
         this.overlay.appendChild(tag);

@@ -1,10 +1,10 @@
 import { AttackKind, Building, Format, Length, Race, Upgrade } from "@clickerwars/core";
 
 export const races: Array<{ race: Race; name: string; style: string; perks: string; color: string }> = [
-  { race: Race.Gnome, name: "Gnome Tinkerers", style: "Economy", perks: "Buildings mine 25 % more. Attacks cost 25 % more.", color: "var(--sun)" },
-  { race: Race.Goblin, name: "Goblin Raiders", style: "Attack", perks: "Raids steal 50 % more and attacks land 30 % sooner. Mining −15 %.", color: "var(--berry)" },
-  { race: Race.Dwarf, name: "Dwarf Wardens", style: "Defense", perks: "Strongboxes protect 20 % more. Clicks −30 %.", color: "var(--sky)" },
-  { race: Race.Sprite, name: "Sprite Swarm", style: "Clicks", perks: "Clicks give 50 % more. Buildings cost 20 % more.", color: "var(--mint)" },
+  { race: Race.Gnome, name: "Gnome Tinkerers", style: "Economy", perks: "Buildings mine 3 % more. Attacks cost 25 % more.", color: "var(--sun)" },
+  { race: Race.Goblin, name: "Goblin Raiders", style: "Attack", perks: "Raids steal 50 % more and attacks land 30 % sooner.", color: "var(--berry)" },
+  { race: Race.Dwarf, name: "Dwarf Wardens", style: "Defense", perks: "Strongboxes protect 20 % more. Traps take the whole cost of a cave-in.", color: "var(--sky)" },
+  { race: Race.Sprite, name: "Sprite Swarm", style: "Clicks", perks: "Clicks give 8 % more. Buildings cost 8 % more.", color: "var(--mint)" },
 ];
 
 export function raceName(race: number): string {
@@ -25,6 +25,9 @@ export const upgrades: Array<{ upgrade: Upgrade; name: string; about: string }> 
 export const attackNames: Record<AttackKind, string> = {
   [AttackKind.Rats]: "Rats",
   [AttackKind.Raid]: "Raid",
+  [AttackKind.CaveIn]: "Cave-in",
+  [AttackKind.Intercept]: "Interception",
+  [AttackKind.Convoy]: "Convoy",
 };
 
 export function formatName(f: Format): string {
@@ -32,18 +35,13 @@ export function formatName(f: Format): string {
 }
 
 export function lengthName(l: Length): string {
-  return ["5 min", "10 min", "30 min"][l] ?? "?";
+  return ["4 min", "8 min", "15 min"][l] ?? "?";
 }
 
 /** Milli-gems to a short gem count. */
 export function gems(mc: number, decimals = 0): string {
   const value = mc / 1000;
   return value.toLocaleString("en-US", { maximumFractionDigits: decimals, minimumFractionDigits: decimals });
-}
-
-/** ugnot to GNOT. */
-export function gnot(ugnot: number): string {
-  return (ugnot / 1_000_000).toLocaleString("en-US", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
 }
 
 export function perSecond(mc: number): string {

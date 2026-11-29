@@ -1,105 +1,49 @@
-import { ChainReader } from "./chain.ts";
 import { ClickBatcher } from "./clicks.ts";
-import { randomSalt, raceCommitment } from "./commit.ts";
-import { qevalValues } from "./gnovalue.ts";
-import { TxQueue } from "./queue.ts";
-import type { CallResult, GameSigner, RealmCall } from "./signer.ts";
-import type { KeyValueStorage } from "./storage.ts";
 import { heroActive } from "./heroes.ts";
+import { TxQueue } from "./queue.ts";
+import type { GameServer, Move } from "./server.ts";
+import type { KeyValueStorage } from "./storage.ts";
 import { AttackKind, Building, Format, Hero, Length, Race, Upgrade } from "./types.ts";
 
 /**
- * Gas requested per realm function. A call pays gasWanted × the gas price
- * whatever it uses, so light calls ask for less. Measured on gnodev:
- * CreateMatch 12 M, JoinMatch 15 M, RevealRace 8–9 M; the others are
- * estimates with a margin. Functions not listed get the signer's default.
- */
-export const gasFor: Record<string, number> = {
-  Mine: 15_000_000,
-  RevealRace: 15_000_000,
-  CommitRace: 15_000_000,
-  Hide: 15_000_000,
-  Build: 20_000_000,
-  Upgrade: 20_000_000,
-  BuyDefense: 20_000_000,
-  HireHero: 20_000_000,
-  LevelUpHero: 20_000_000,
-  CreateMatch: 20_000_000,
-  JoinMatch: 25_000_000,
-};
-
-/** Gas asked for a move not listed in gasFor (Attack, UseHero). */
-const defaultMoveGas = 30_000_000;
-/** Extra gas asked when a move also carries mined gems (Mine in the same
- * transaction): measured on gnodev, Mine + Build used 13.5 M gas in all. */
-const mineAlongGas = 4_000_000;
-
-interface Secret {
-  race: Race;
-  salt: string;
-}
-
-/**
- * The game as one player sees it: every action goes through the transaction
- * queue, and the race secret of each match is kept on the device until it is
- * revealed.
+ * The game as one player sees it. Moves go to the game server, which
+ * referees the match: they cost no GNOT. They go one at a time, through the
+ * queue, so that the app can show what is on its way.
  */
 export class GameClient {
   readonly queue = new TxQueue();
   private readonly batchers = new Map<number, ClickBatcher>();
 
   constructor(
-    readonly reader: ChainReader,
-    private readonly signer: GameSigner,
+    readonly server: GameServer,
     private readonly storage: KeyValueStorage,
   ) {}
 
-  address(): Promise<string> {
-    return this.signer.address();
-  }
-
   async createMatch(format: Format, length: Length, race: Race): Promise<number> {
-    const secret = { race, salt: randomSalt() };
-    const hash = raceCommitment(race, secret.salt, await this.address());
-    const res = await this.send("Create match", "CreateMatch", [String(format), String(length), hash]);
-    const id = Number(qevalValues(res.data)[0]?.[0]);
-    if (!Number.isFinite(id) || id <= 0) throw new Error(`unexpected CreateMatch result: ${res.data}`);
-    this.saveSecret(id, secret);
+    const id = await this.queue.enqueue("Create match", () => this.server.createMatch(format, length, race));
+    this.saveRace(id, race);
     return id;
   }
 
   async joinMatch(id: number, race: Race, team = -1): Promise<void> {
-    const secret = { race, salt: randomSalt() };
-    const hash = raceCommitment(race, secret.salt, await this.address());
-    this.saveSecret(id, secret);
-    await this.send("Join match", "JoinMatch", [String(id), String(team), hash]);
+    await this.queue.enqueue("Join match", () => this.server.joinMatch(id, race, team));
+    this.saveRace(id, race);
   }
 
-  /**
-   * Changes the race while the lobby is open. The new secret is kept only if
-   * the chain accepts it; races lock when the lobby fills.
-   */
+  /** Changes the race while the lobby is open; races lock when it fills. */
   async changeRace(id: number, race: Race): Promise<void> {
-    const secret = { race, salt: randomSalt() };
-    const hash = raceCommitment(race, secret.salt, await this.address());
-    await this.send("Change race", "CommitRace", [String(id), hash]);
-    this.saveSecret(id, secret);
+    await this.queue.enqueue("Change race", () => this.server.changeRace(id, race));
+    this.saveRace(id, race);
   }
 
-  /** Reveals the race chosen for a match on this device. */
-  async revealRace(id: number): Promise<void> {
-    const secret = this.secret(id);
-    if (!secret) throw new Error("the race of this match was chosen on another device");
-    await this.send("Reveal race", "RevealRace", [String(id), String(secret.race), secret.salt]);
-  }
-
-  /** The race chosen for a match on this device, if any. */
+  /** The race chosen for a match on this device, if any: the others see it only once the lobby is full. */
   chosenRace(id: number): Race | null {
-    return this.secret(id)?.race ?? null;
+    const raw = this.storage.get(`clickerwars.race.${id}`);
+    return raw === null ? null : (Number(raw) as Race);
   }
 
   leaveMatch(id: number) {
-    return this.send("Leave", "LeaveMatch", [String(id)]);
+    return this.queue.enqueue("Leave", () => this.server.leaveMatch(id));
   }
 
   /** The click counter of a match: click(gain) on each tap; the gems leave with the next move, or flush(). */
@@ -121,25 +65,20 @@ export class GameClient {
     return b;
   }
 
-  /** Saves gems mined by hand, in milli-gems, on their own; returns what the chain credited. */
+  /** Saves gems mined by hand, in milli-gems, on their own; returns what the server credited. */
   async mine(id: number, gems: number): Promise<number> {
-    const res = await this.send("Save mined gems", "Mine", [String(id), String(Math.floor(gems))]);
-    return Number(qevalValues(res.data)[0]?.[0] ?? 0);
+    const [credited] = await this.queue.enqueue("Save mined gems", () => this.server.play(id, [{ kind: "mine", gems: Math.floor(gems) }]));
+    return credited ?? 0;
   }
 
-  // Every move of a match carries the gems mined by hand since the last save,
-  // in the same transaction and before the move: they are in the stock when
-  // it lands, and they cost no transaction of their own.
-  private async spend(id: number, label: string, func: string, args: string[]) {
+  // Every move carries the gems mined by hand since the last save, before
+  // the move: they are in the stock when it lands.
+  private async spend(id: number, label: string, move: Move) {
     const taken = this.batchers.get(id)?.take();
-    const calls: RealmCall[] = [{ func, args }];
-    let gasWanted = gasFor[func] ?? defaultMoveGas;
-    if (taken && taken.gems > 0) {
-      calls.unshift({ func: "Mine", args: [String(id), String(Math.floor(taken.gems))] });
-      gasWanted += mineAlongGas;
-    }
+    const moves: Move[] = [move];
+    if (taken && taken.gems > 0) moves.unshift({ kind: "mine", gems: Math.floor(taken.gems) });
     try {
-      const res = await this.queue.enqueue(label, () => this.signer.callMany(this.reader.config.gamePath, calls, { gasWanted }));
+      const res = await this.queue.enqueue(label, () => this.server.play(id, moves));
       taken?.done(true);
       return res;
     } catch (err) {
@@ -149,49 +88,55 @@ export class GameClient {
   }
 
   build(id: number, building: Building) {
-    return this.spend(id, `Build ${Building[building]}`, "Build", [String(id), String(building)]);
+    return this.spend(id, `Build ${Building[building]}`, { kind: "build", building });
   }
   upgrade(id: number, upgrade: Upgrade) {
-    return this.spend(id, Upgrade[upgrade], "Upgrade", [String(id), String(upgrade)]);
+    return this.spend(id, Upgrade[upgrade], { kind: "upgrade", upgrade });
   }
-  attack(id: number, targetSeat: number, kind: AttackKind) {
-    return this.spend(id, AttackKind[kind], "Attack", [String(id), String(targetSeat), String(kind)]);
+  /** Sends an attack; a masked one keeps its kind secret until it lands, for a higher price. */
+  attack(id: number, targetSeat: number, kind: AttackKind, masked = false) {
+    return this.spend(id, masked ? "Masked attack" : AttackKind[kind], { kind: "attack", target: targetSeat, attack: kind, masked });
   }
   buyFerret(id: number) {
-    return this.spend(id, "Ferret", "BuyDefense", [String(id), "0"]);
+    return this.spend(id, "Ferret", { kind: "ferret" });
+  }
+  buyTraps(id: number) {
+    return this.spend(id, "Traps", { kind: "traps" });
+  }
+  /** Sends gems, in MG, to a teammate's seat, at once or by convoy: the fee is destroyed, the teammate receives the rest. */
+  send(id: number, toSeat: number, gems: number, convoy = false) {
+    return this.spend(id, convoy ? "Convoy" : "Send", { kind: "send", to: toSeat, gems, convoy });
+  }
+  /** Says one of the fixed emotes to the other players. */
+  emote(id: number, emote: number) {
+    return this.server.play(id, [{ kind: "emote", emote }]);
+  }
+  /** Hits the tunnel troll: taps taken from the same reserve as mining. */
+  hitTroll(id: number, hits: number) {
+    return this.queue.enqueue("Troll", () => this.server.play(id, [{ kind: "troll", hits }]));
+  }
+  /** Sends an interception at a convoy of the other team. */
+  intercept(id: number, convoy: number) {
+    return this.spend(id, "Intercept", { kind: "intercept", convoy });
   }
   hide(id: number) {
-    return this.spend(id, "Hide", "Hide", [String(id)]);
+    return this.spend(id, "Hide", { kind: "hide" });
   }
   hireHero(id: number, hero: Hero) {
-    return this.spend(id, `Hire ${Hero[hero]}`, "HireHero", [String(id), String(hero)]);
+    return this.spend(id, `Hire ${Hero[hero]}`, { kind: "hire", hero });
   }
   levelUpHero(id: number, hero: Hero) {
-    return this.spend(id, `Level up ${Hero[hero]}`, "LevelUpHero", [String(id), String(hero)]);
+    return this.spend(id, `Level up ${Hero[hero]}`, { kind: "levelUp", hero });
   }
   /** Fires a hero's active; targetSeat is where the Rat Tamer's Pack goes. */
   useHero(id: number, hero: Hero, targetSeat = -1) {
-    return this.spend(id, heroActive[hero], "UseHero", [String(id), String(hero), String(targetSeat)]);
+    return this.spend(id, heroActive[hero], { kind: "useHero", hero, target: targetSeat });
   }
   surrender(id: number) {
-    return this.send("Surrender", "Surrender", [String(id)]);
-  }
-  settle(id: number) {
-    return this.send("Settle", "Settle", [String(id)]);
+    return this.queue.enqueue("Surrender", () => this.server.play(id, [{ kind: "surrender" }]));
   }
 
-  private send(label: string, func: string, args: string[]): Promise<CallResult> {
-    return this.queue.enqueue(label, () =>
-      this.signer.call(this.reader.config.gamePath, func, args, { gasWanted: gasFor[func] }),
-    );
-  }
-
-  private saveSecret(id: number, secret: Secret) {
-    this.storage.set(`clickerwars.race.${id}`, JSON.stringify(secret));
-  }
-
-  private secret(id: number): Secret | null {
-    const raw = this.storage.get(`clickerwars.race.${id}`);
-    return raw ? (JSON.parse(raw) as Secret) : null;
+  private saveRace(id: number, race: Race) {
+    this.storage.set(`clickerwars.race.${id}`, String(race));
   }
 }

@@ -1,0 +1,538 @@
+// The pure rules of Clicker Wars: units, tables, costs and production. Ported
+// from the Gno package p/nym-clickerwars042/rules/v1 when the matches moved
+// from the chain to the server. It keeps no state.
+//
+// Units: gems are counted in milli-gems (MG) and production rates in
+// milli-gems per second. Percentages are basis points (BP), where 10000 BP is
+// 100 %. Times and durations are Unix seconds. Every computation is in
+// integers, rounded towards zero as in Go, so the results are the ones the
+// realm gave.
+
+import { AttackKind, Building, Format, Hero, Length, Race, Upgrade } from "@clickerwars/core";
+
+export const MG = 1000;
+export const BP = 10000;
+
+export const NumBuildings = 5;
+export const NumUpgrades = 2;
+export const NumHeroes = 6;
+export const NumRaces = 4;
+export const NumLengths = 3;
+export const NumFormats = 2;
+
+export const CaveIn = 2;
+export const Ferret = 0;
+export const Traps = 1;
+
+export class RuleError extends Error {}
+
+const fail = (message: string): never => {
+  throw new RuleError(`rules: ${message}`);
+};
+
+/** Integer division rounded towards zero, as in Go. */
+export const div = (a: number, b: number): number => Math.trunc(a / b);
+
+/** a × b / c, rounded towards zero, exact even when a × b is beyond what a double holds exactly. */
+export function mulDiv(a: number, b: number, c: number): number {
+  const p = a * b;
+  if (Math.abs(p) < 2 ** 40) return Math.trunc(p / c);
+  return Number((BigInt(Math.trunc(a)) * BigInt(Math.trunc(b))) / BigInt(c));
+}
+
+/** v × bp / BP without losing precision on any stock a match can reach. */
+export function applyBP(v: number, bp: number): number {
+  return div(v, BP) * bp + div((v % BP) * bp, BP);
+}
+
+export function seatsOf(f: Format): number {
+  if (f === Format.Duel) return 2;
+  if (f === Format.Teams) return 4;
+  return fail("unknown format");
+}
+
+export function secondsOf(l: Length): number {
+  if (l === Length.Short) return 240;
+  if (l === Length.Medium) return 480;
+  if (l === Length.Long) return 900;
+  return fail("unknown length");
+}
+
+// ── Tables ──
+
+interface BuildingSpec {
+  baseCost: number; // MG, price of the first copy
+  growth: number; // BP, price multiplier per copy already owned
+  rate: number; // MG per second, production of one copy
+}
+
+const buildingSpecs: BuildingSpec[] = [
+  { baseCost: 0, growth: 0, rate: 1 * MG }, // Burrow
+  { baseCost: 60 * MG, growth: 11500, rate: 1 * MG }, // Prospector
+  { baseCost: 400 * MG, growth: 11500, rate: 5 * MG }, // Mine Shaft
+  { baseCost: 3000 * MG, growth: 11500, rate: 30 * MG }, // Crystal Forge
+  { baseCost: 100 * MG, growth: 15000, rate: 0 }, // Strongbox
+];
+
+interface CostSpec {
+  base: number; // MG
+  seconds: number; // seconds of the buyer's production rate
+}
+
+const attackCosts: CostSpec[] = [
+  { base: 40 * MG, seconds: 15 }, // Rats
+  { base: 60 * MG, seconds: 25 }, // Raid
+  { base: 80 * MG, seconds: 20 }, // Cave-in
+  { base: 60 * MG, seconds: 25 }, // Interception: as a Raid
+];
+
+const defenseCosts: CostSpec[] = [
+  { base: 30 * MG, seconds: 10 }, // Ferret
+  { base: 40 * MG, seconds: 15 }, // Traps
+];
+
+// Race modifiers, in BP.
+const gnomeBuildingRateBP = 10300; // +3 % production from buildings, Burrow excluded
+const gnomeAttackCostBP = 12500; // attacks cost 25 % more
+const goblinRateBP = 10000; // total production unchanged
+const dwarfStrongboxBP = 12000; // Strongboxes protect 20 % more
+const spriteBuildingCostBP = 10800; // buildings cost 8 % more
+
+const strongboxFirstBP = 3000;
+const strongboxCapBP = 6000;
+const strongboxDwarfCapBP = 7500;
+
+/** Bounds every price, far beyond what any player can afford. */
+export const MaxCost = 1_000_000_000 * MG;
+
+// ── Timings ──
+
+export interface Timings {
+  lobby: number;
+  countdown: number;
+  travelRats: number;
+  travelRaid: number;
+  travelCaveIn: number;
+  ratsDuration: number;
+  caveInDuration: number;
+  attackCooldown: number;
+  raidShield: number;
+  hideDuration: number;
+  hideCooldown: number;
+  sendCooldown: number;
+  travelConvoy: number;
+}
+
+// 4, 8 and 15 minutes since 28 November: each value is the one of the old
+// 5, 10 and 30-minute matches scaled to the new length (×0.8, ×0.8, ×0.5),
+// so that a match keeps its rhythm.
+const timings: Timings[] = [
+  {
+    lobby: 300, countdown: 10,
+    travelRats: 16, travelRaid: 20, travelCaveIn: 24,
+    ratsDuration: 36, caveInDuration: 32, attackCooldown: 24,
+    raidShield: 24, hideDuration: 16, hideCooldown: 48, sendCooldown: 24, travelConvoy: 20,
+  },
+  {
+    lobby: 300, countdown: 10,
+    travelRats: 24, travelRaid: 32, travelCaveIn: 40,
+    ratsDuration: 72, caveInDuration: 60, attackCooldown: 36,
+    raidShield: 48, hideDuration: 24, hideCooldown: 72, sendCooldown: 48, travelConvoy: 32,
+  },
+  {
+    lobby: 600, countdown: 10,
+    travelRats: 30, travelRaid: 45, travelCaveIn: 60,
+    ratsDuration: 90, caveInDuration: 75, attackCooldown: 45,
+    raidShield: 75, hideDuration: 30, hideCooldown: 90, sendCooldown: 60, travelConvoy: 45,
+  },
+];
+
+export function timingsFor(l: Length): Timings {
+  return timings[l] ?? fail("unknown length");
+}
+
+// ── Milestones: ×2 at 10 copies, ×4 at 25, ×8 at 50 ──
+
+const milestoneCounts = [10, 25, 50];
+const hasMilestones = (b: Building) => b >= Building.Prospector && b <= Building.CrystalForge;
+
+export function milestone(b: Building, n: number): number {
+  if (n < 0) fail("negative building count");
+  let m = 1;
+  if (!hasMilestones(b)) return m;
+  for (const c of milestoneCounts) if (n >= c) m *= 2;
+  return m;
+}
+
+export function nextMilestone(b: Building, n: number): number {
+  if (!hasMilestones(b)) return 0;
+  for (const c of milestoneCounts) if (n < c) return c;
+  return 0;
+}
+
+// ── Heroes ──
+
+/** The level of each hero of a player, 0 for a hero not hired. */
+export type Heroes = number[];
+
+export const MaxHeroes = 3;
+export const MaxHeroLevel = 5;
+
+interface HeroSpec {
+  passiveBase: number;
+  passiveStep: number;
+  duration: number; // seconds at level 1 at the reference scale (lengthScaleBP = BP); 0 for an instant active
+  cooldown: number;
+}
+
+const heroSpecs: HeroSpec[] = [
+  { passiveBase: 1000, passiveStep: 500, duration: 15, cooldown: 90 }, // Foreman
+  { passiveBase: 1000, passiveStep: 250, duration: 20, cooldown: 90 }, // Engineer
+  { passiveBase: 3000, passiveStep: 200, duration: 0, cooldown: 90 }, // Rat Tamer
+  { passiveBase: 5000, passiveStep: 1000, duration: 0, cooldown: 120 }, // Pilferer
+  { passiveBase: 5000, passiveStep: 500, duration: 15, cooldown: 120 }, // Sentinel
+  { passiveBase: 5000, passiveStep: 500, duration: 0, cooldown: 90 }, // Ferret Breeder
+];
+
+const hireCosts = [150 * MG, 600 * MG, 2400 * MG];
+const heroDurationStepBP = 2000;
+const heroCooldownStepBP = 1000;
+/** Hero timings per length: ×0.8 in 4 minutes, ×1.2 in 8, ×1.5 in 15. */
+const lengthScaleBP = [8000, 12000, 15000];
+
+export const heroCount = (h: Heroes) => h.filter((level) => level > 0).length;
+
+export function hireCost(hired: number): number {
+  if (hired < 0 || hired >= MaxHeroes) fail("no hero left to hire");
+  return hireCosts[hired]!;
+}
+
+export function heroLevelCost(rank: number, level: number): number {
+  if (rank < 1 || rank > MaxHeroes) fail("unknown hero rank");
+  if (level < 1 || level >= MaxHeroLevel) fail("no level to buy");
+  return hireCosts[rank - 1]! * 2 ** (level - 1);
+}
+
+export function heroPassive(x: Hero, level: number): number {
+  const s = heroSpecs[x] ?? fail("unknown hero");
+  if (level < 0 || level > MaxHeroLevel) fail("unknown hero level");
+  if (level === 0) return 0;
+  return s.passiveBase + (level - 1) * s.passiveStep;
+}
+
+function checkedHeroSpec(x: Hero, level: number, l: Length): HeroSpec {
+  const s = heroSpecs[x] ?? fail("unknown hero");
+  if (level < 1 || level > MaxHeroLevel) fail("unknown hero level");
+  if (l < 0 || l >= NumLengths) fail("unknown length");
+  return s;
+}
+
+/** v × a × b, a and b in BP, rounded to the nearest unit. */
+const scaled = (v: number, a: number, b: number) => div(v * a * b + (BP * BP) / 2, BP * BP);
+
+export function heroDuration(x: Hero, level: number, l: Length): number {
+  const s = checkedHeroSpec(x, level, l);
+  if (s.duration === 0) return 0;
+  return scaled(s.duration, lengthScaleBP[l]!, BP + (level - 1) * heroDurationStepBP);
+}
+
+export function heroCooldown(x: Hero, level: number, l: Length): number {
+  const s = checkedHeroSpec(x, level, l);
+  const step = s.duration === 0 ? heroCooldownStepBP : 0;
+  return scaled(s.cooldown, lengthScaleBP[l]!, BP - (level - 1) * step);
+}
+
+export function hideCooldown(l: Length, heroes: Heroes): number {
+  let c = timingsFor(l).hideCooldown;
+  const d = heroPassive(Hero.Sentinel, heroes[Hero.Sentinel] ?? 0);
+  if (d > 0) c = div(c * (BP - d), BP);
+  return c;
+}
+
+// ── Production ──
+
+/** Changes a player's production by Delta MG/s during [start, end). Frozen when it begins. */
+export interface Effect {
+  start: number;
+  end: number;
+  delta: number;
+  /** The attack that caused it, 0 for a hero's active. */
+  source: number;
+  /** For a cave-in: the building it disabled one copy of. */
+  building?: number;
+}
+
+export function baseRate(race: Race, buildings: number[], heroes: Heroes): number {
+  let fromBuildings = 0;
+  for (let b = Building.Prospector; b <= Building.CrystalForge; b++) {
+    const n = buildings[b] ?? 0;
+    if (n < 0) fail("negative building count");
+    fromBuildings += n * buildingSpecs[b]!.rate * milestone(b, n);
+  }
+  return rateFrom(race, fromBuildings, heroes);
+}
+
+/** The production of a player whose buildings produce fromBuildings MG/s before any modifier. */
+function rateFrom(race: Race, fromBuildings: number, heroes: Heroes): number {
+  if (race === Race.Gnome) fromBuildings = mulDiv(fromBuildings, gnomeBuildingRateBP, BP);
+  const f = heroPassive(Hero.Foreman, heroes[Hero.Foreman] ?? 0);
+  if (f > 0) fromBuildings = mulDiv(fromBuildings, BP + f, BP);
+  let total = buildingSpecs[Building.Burrow]!.rate + fromBuildings;
+  if (race === Race.Goblin) total = mulDiv(total, goblinRateBP, BP);
+  return total;
+}
+
+/**
+ * What a cave-in does to a mine: it disables one copy of the
+ * building whose copy is worth the most, counting the active copies only
+ * (those `disabled` already, by building, are left out), so that losing a
+ * copy can drop the others below a milestone. It takes that production,
+ * modifiers included. building is -1, and loss 0, for a mine without a
+ * building left to disable.
+ */
+export function caveIn(race: Race, buildings: number[], disabled: number[], heroes: Heroes): { building: number; loss: number } {
+  const active = (b: number) => Math.max(0, (buildings[b] ?? 0) - (disabled[b] ?? 0));
+  const output = (b: number, n: number) => n * buildingSpecs[b]!.rate * milestone(b, n);
+  let raw = 0;
+  for (let b = Building.Prospector; b <= Building.CrystalForge; b++) raw += output(b, active(b));
+  let best = -1, bestDrop = 0;
+  for (let b = Building.Prospector; b <= Building.CrystalForge; b++) {
+    const n = active(b);
+    if (n === 0) continue;
+    const drop = output(b, n) - output(b, n - 1);
+    if (drop >= bestDrop) {
+      best = b;
+      bestDrop = drop;
+    }
+  }
+  if (best < 0) return { building: -1, loss: 0 };
+  return { building: best, loss: rateFrom(race, raw, heroes) - rateFrom(race, raw - bestDrop, heroes) };
+}
+
+/** What a cave-in that finds no building gives back to its sender: half its cost. */
+export const caveInRefund = (cost: number) => applyBP(cost, caveInRefundBP);
+
+/** What Traps take from a cave-in's sender and give to the trapped player: half its cost, all of it for a Dwarf. */
+export const trapsPayback = (cost: number, defender: Race) => applyBP(cost, defender === Race.Dwarf ? BP : trapsPaybackBP);
+
+// ── Sending to a teammate ──
+
+/** The share of an express send that is destroyed. */
+export const SendFeeBP = 2000;
+
+/** What a teammate receives from an express send of `gems` MG. */
+export const sendReceived = (gems: number) => applyBP(gems, BP - SendFeeBP);
+
+/** The share of a convoy that is destroyed: it is cheaper, but slow and open to interception. */
+export const ConvoyFeeBP = 800;
+
+/** What a convoy of `gems` MG carries. */
+export const convoyCarries = (gems: number) => applyBP(gems, BP - ConvoyFeeBP);
+
+/** The share of a convoy an interception steals. */
+export const interceptShareBP = 5000;
+
+/** The part of baseRate that comes from buildings, the Burrow excluded: what Overtime doubles. */
+export function buildingsRate(race: Race, buildings: number[], heroes: Heroes): number {
+  return baseRate(race, buildings, heroes) - baseRate(race, [0, 0, 0, 0, 0], heroes);
+}
+
+export function rateAt(base: number, effects: Effect[], t: number): number {
+  let rate = base;
+  for (const e of effects) if (e.start <= t && t < e.end) rate += e.delta;
+  return rate < 0 ? 0 : rate;
+}
+
+/** The total production in MG between t0 and t1, segment by segment. */
+export function produced(base: number, effects: Effect[], t0: number, t1: number): number {
+  if (t1 <= t0) return 0;
+  const cuts = [t0, t1];
+  for (const e of effects) {
+    if (e.start > t0 && e.start < t1) cuts.push(e.start);
+    if (e.end > t0 && e.end < t1) cuts.push(e.end);
+  }
+  cuts.sort((a, b) => a - b);
+  let total = 0;
+  for (let i = 0; i + 1 < cuts.length; i++) {
+    const a = cuts[i]!, b = cuts[i + 1]!;
+    if (a === b) continue;
+    total += rateAt(base, effects, a) * (b - a);
+  }
+  return total;
+}
+
+// ── Costs ──
+
+const capCost = (cost: number) => (cost > MaxCost ? MaxCost : cost);
+
+function priced(c: CostSpec, rate: number): number {
+  if (rate < 0) fail("negative production rate");
+  if (rate > div(MaxCost, c.seconds)) return MaxCost;
+  return c.base + c.seconds * rate;
+}
+
+export function buildingCost(b: Building, owned: number, race: Race, heroes: Heroes): number {
+  if (b === Building.Burrow) fail("the Burrow cannot be built");
+  if (b < 0 || b >= NumBuildings) fail("unknown building");
+  if (owned < 0) fail("negative building count");
+  const s = buildingSpecs[b]!;
+  let cost = s.baseCost;
+  for (let i = 0; i < owned; i++) {
+    cost = mulDiv(cost, s.growth, BP);
+    if (cost >= MaxCost) return MaxCost;
+  }
+  if (race === Race.Sprite) cost = mulDiv(cost, spriteBuildingCostBP, BP);
+  const d = heroPassive(Hero.Engineer, heroes[Hero.Engineer] ?? 0);
+  if (d > 0) cost = mulDiv(cost, BP - d, BP);
+  return capCost(cost);
+}
+
+export function attackCost(k: AttackKind | number, race: Race, rate: number): number {
+  const spec = attackCosts[k] ?? fail("unknown attack kind");
+  let cost = priced(spec, rate);
+  if (race === Race.Gnome) cost = mulDiv(cost, gnomeAttackCostBP, BP);
+  return capCost(cost);
+}
+
+export function defenseCost(k: number, rate: number, heroes: Heroes): number {
+  const spec = defenseCosts[k] ?? fail("unknown defense kind");
+  let cost = priced(spec, rate);
+  const d = heroPassive(Hero.FerretBreeder, heroes[Hero.FerretBreeder] ?? 0);
+  if (k === Ferret && d > 0) cost = applyBP(cost, BP - d);
+  return capCost(cost);
+}
+
+export function strongboxProtection(race: Race, strongboxes: number): number {
+  if (strongboxes < 0) fail("negative strongbox count");
+  let protection = 0;
+  let step = strongboxFirstBP;
+  for (let i = 0; i < strongboxes && step > 0; i++) {
+    protection += step;
+    step = div(step, 2);
+  }
+  let limit = strongboxCapBP;
+  if (race === Race.Dwarf) {
+    protection = div(protection * dwarfStrongboxBP, BP);
+    limit = strongboxDwarfCapBP;
+  }
+  return protection > limit ? limit : protection;
+}
+
+// ── Combat ──
+
+export const MaxInFlight = 2;
+const caveInRefundBP = 5000;
+const trapsPaybackBP = 5000;
+const ratsShareBP = 2000;
+const raidShareBP = 2500;
+const raidCapMultiple = 3;
+const goblinRaidLootBP = 15000;
+const goblinTravelBP = 7000;
+
+export function travel(k: AttackKind | number, race: Race, l: Length): number {
+  const t = timingsFor(l);
+  let d: number;
+  if (k === AttackKind.Rats) d = t.travelRats;
+  else if (k === AttackKind.Raid) d = t.travelRaid;
+  else if (k === CaveIn) d = t.travelCaveIn;
+  else if (k === AttackKind.Intercept) d = div(t.travelConvoy, 2); // half a convoy's: launched early enough, it gets there first
+  else if (k === AttackKind.Convoy) return t.travelConvoy;
+  else return fail("unknown attack kind");
+  if (race === Race.Goblin) d = div(d * goblinTravelBP, BP);
+  return d;
+}
+
+export function ratsDiversion(targetRate: number, attacker: Heroes): number {
+  if (targetRate < 0) fail("negative production rate");
+  let share = ratsShareBP;
+  const s = heroPassive(Hero.RatTamer, attacker[Hero.RatTamer] ?? 0);
+  if (s > 0) share = s;
+  return mulDiv(targetRate, share, BP);
+}
+
+export function raidLoot(stock: number, protectionBP: number, attacker: Race, heroes: Heroes, cost: number): number {
+  if (stock <= 0 || protectionBP >= BP) return 0;
+  if (protectionBP < 0) fail("negative protection");
+  let loot = applyBP(applyBP(stock, BP - protectionBP), raidShareBP);
+  if (attacker === Race.Goblin) loot = applyBP(loot, goblinRaidLootBP);
+  const p = heroPassive(Hero.Pilferer, heroes[Hero.Pilferer] ?? 0);
+  if (p > 0) loot = applyBP(loot, BP + p);
+  const limit = raidCapMultiple * cost;
+  return loot > limit ? limit : loot;
+}
+
+// ── The tunnel troll ──
+
+/** When the trolls come out, in seconds after the start: at a quarter and three quarters of the match. */
+export const trollOffsets = (l: Length) => [div(secondsOf(l), 4), div(secondsOf(l) * 3, 4)];
+
+const trollDurations = [40, 48, 60];
+
+/** How long a troll stays in the tunnel, in seconds. */
+export const trollDuration = (l: Length) => trollDurations[l] ?? fail("unknown length");
+
+/** Its health: 45 hits per player, 15 s of tapping each. */
+export const trollHp = (players: number) => 45 * players;
+
+/** Its chest, shared by the hits when it falls: 100 gems and 30 s of everyone's production. */
+export const trollChest = (totalRate: number) => 100 * MG + 30 * totalRate;
+
+/** What a troll that survives takes from the player who hit it least: 15 % of what Strongboxes do not protect. */
+export const trollLoot = (stock: number, protectionBP: number) => (stock <= 0 ? 0 : applyBP(applyBP(stock, BP - protectionBP), 1500));
+
+// ── Clicks ──
+
+export const MaxClicksPerSecond = 3;
+/** Seconds of clicking the bank holds at most. */
+export const MineWindow = 60;
+/** How long after the end the last mined gems can still be saved, for clicks made before the end. */
+export const MineGrace = 10;
+
+const clickBase = 1 * MG;
+const pickaxeStep = 1 * MG;
+const instinctShareBP = 1000;
+const spriteClickBP = 10800;
+const dwarfClickBP = 10000;
+
+const upgradeSpecs = [
+  { baseCost: 50 * MG, growth: 16000 }, // Pickaxe
+  { baseCost: 300 * MG, growth: 20000 }, // Instinct
+];
+
+export function clickGain(race: Race, pickaxe: number, instinct: number, rate: number): number {
+  if (pickaxe < 0 || instinct < 0) fail("negative upgrade level");
+  if (rate < 0) fail("negative production rate");
+  let gain = clickBase + pickaxe * pickaxeStep + applyBP(rate, instinct * instinctShareBP);
+  if (race === Race.Sprite) gain = applyBP(gain, spriteClickBP);
+  else if (race === Race.Dwarf) gain = applyBP(gain, dwarfClickBP);
+  return gain;
+}
+
+export function upgradeCost(u: Upgrade, level: number): number {
+  const s = upgradeSpecs[u] ?? fail("unknown upgrade");
+  if (level < 0) fail("negative upgrade level");
+  let cost = s.baseCost;
+  for (let i = 0; i < level; i++) {
+    cost = mulDiv(cost, s.growth, BP);
+    if (cost >= MaxCost) return MaxCost;
+  }
+  return cost;
+}
+
+/** The clicking time in the bank at t, in ms, given that it held `bank` at `at`: it fills in real time, up to MineWindow. */
+export function mineBank(bank: number, at: number, t: number): number {
+  if (t > at) bank += (t - at) * 1000;
+  const limit = MineWindow * 1000;
+  return bank > limit ? limit : bank;
+}
+
+/** What a save of `gems` MG is credited from a bank of `bank` ms, a click being worth `gain` MG, and the ms it uses. */
+export function mineCredit(gems: number, gain: number, bank: number): { credited: number; used: number } {
+  if (gain <= 0 || gems <= 0 || bank <= 0) return { credited: 0, used: 0 };
+  const perSecond = MaxClicksPerSecond * gain;
+  let credited = mulDiv(bank, perSecond, 1000);
+  if (gems < credited) credited = gems;
+  let used = div(credited * 1000 + perSecond - 1, perSecond);
+  if (used > bank) used = bank;
+  return { credited, used };
+}

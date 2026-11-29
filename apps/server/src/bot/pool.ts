@@ -1,160 +1,148 @@
-// The bots: a pool of keys the server owns, marked as bots on chain, funded
-// by the server, that fill empty seats and play with the brain.
+// The bots: players the server owns, which fill empty seats and play with
+// the brain. They play inside the server, as any player does, through the
+// moves of the referee (game/games.ts): no transaction, no GNOT. Each has a
+// key of its own, kept in the store, so that its address stays the same
+// across restarts; the chain sees it only in the results, marked as a bot.
 
 import { randomBytes } from "node:crypto";
-import { ChainReader, GameClient, KeySigner, Race, qevalValues, type MatchView } from "@clickerwars/core";
+import { BotLevel, KeyIdentity, Race, type KeyValueStorage } from "@clickerwars/core";
+import type { Games, Move } from "../game/games.ts";
 import { decide, type BotAction } from "./brain.ts";
-import { PrefixedStorage, type FileStorage } from "../storage.ts";
 
-export interface PoolDeps {
-  reader: ChainReader;
-  rpcUrl: string;
-  feePerGas: number;
-  storage: FileStorage;
-  size: number;
-  /** Calls a players-realm function with the server key. */
-  markBot: (address: string) => Promise<unknown>;
-  /** Sends ugnot from the server key. */
-  fund: (address: string, ugnot: number) => Promise<unknown>;
-}
+const names = ["Flint", "Pebble", "Quartz", "Cobble", "Garnet", "Slate", "Ember", "Basalt", "Mica", "Jasper", "Onyx", "Shale"];
 
 interface Bot {
   address: string;
-  signer: KeySigner;
-  client: GameClient;
-  playerId: number | null;
-  matchId: number | null;
-  acting: boolean;
+  name: string;
 }
-
-const fundBelow = 2_000_000; // 2 GNOT
-const fundAmount = 5_000_000; // 5 GNOT
 
 export class BotPool {
   private bots: Bot[] = [];
 
-  constructor(private readonly deps: PoolDeps) {}
+  constructor(
+    private readonly games: Games,
+    private readonly storage: KeyValueStorage,
+    /** How many bots may play at once. */
+    private readonly max: number,
+  ) {}
 
   async init(): Promise<void> {
-    const { storage } = this.deps;
-    const keys: string[] = JSON.parse(storage.get("bots.keys") ?? "[]") as string[];
-    while (keys.length < this.deps.size) keys.push(randomBytes(32).toString("hex"));
-    storage.set("bots.keys", JSON.stringify(keys));
-    for (const key of keys) {
-      const signer = await KeySigner.create(key, this.deps.rpcUrl, { defaultGasWanted: 30_000_000, feePerGas: this.deps.feePerGas });
-      const address = await signer.address();
-      const client = new GameClient(this.deps.reader, signer, new PrefixedStorage(storage, `bot.${address}.`));
-      const matchId = Number(storage.get(`bot.${address}.match`)) || null;
-      this.bots.push({ address, signer, client, playerId: null, matchId, acting: false });
-    }
+    const keys = JSON.parse(this.storage.get("bots.keys") ?? "[]") as string[];
+    for (const key of keys) await this.add(key);
   }
 
-  get busy(): number {
-    return this.bots.filter((b) => b.matchId !== null).length;
+  private async add(key: string): Promise<Bot> {
+    const address = await (await KeyIdentity.create(key)).address();
+    const name = `${names[this.bots.length % names.length]} (bot)`;
+    const bot = { address, name };
+    this.games.player(address, true, name);
+    this.bots.push(bot);
+    return bot;
+  }
+
+  /** A bot that plays no match, made when all are busy. */
+  private async idle(taken: Set<string>): Promise<Bot> {
+    const free = this.bots.find((b) => !taken.has(b.address) && this.games.activeMatchesOf(b.address).length === 0);
+    if (free) return free;
+    if (this.bots.length >= this.max) throw new Error("all the bots are playing; try again in a few minutes");
+    const key = randomBytes(32).toString("hex");
+    const keys = JSON.parse(this.storage.get("bots.keys") ?? "[]") as string[];
+    this.storage.set("bots.keys", JSON.stringify([...keys, key]));
+    return this.add(key);
   }
 
   get size(): number {
     return this.bots.length;
   }
 
-  /** Seats bots in every free seat of an open lobby; returns how many. */
-  async fill(matchId: number): Promise<number> {
-    const view = await this.deps.reader.match(matchId);
+  get busy(): number {
+    return this.bots.filter((b) => this.games.activeMatchesOf(b.address).length > 0).length;
+  }
+
+  /** The level of the bots of each match, kept in the store: a restart keeps it. */
+  private levelOf(matchId: number): BotLevel {
+    const levels = JSON.parse(this.storage.get("bots.levels") ?? "{}") as Record<string, BotLevel>;
+    return levels[matchId] ?? BotLevel.Normal;
+  }
+
+  private setLevel(matchId: number, level: BotLevel) {
+    const levels = JSON.parse(this.storage.get("bots.levels") ?? "{}") as Record<string, BotLevel>;
+    levels[matchId] = level;
+    // Only the matches still going on matter.
+    for (const id of Object.keys(levels)) if (Number(id) < matchId - 500) delete levels[id];
+    this.storage.set("bots.levels", JSON.stringify(levels));
+  }
+
+  /** Seats a bot of `level` in every free seat of an open lobby; returns how many. */
+  async fill(matchId: number, level: BotLevel = BotLevel.Normal): Promise<number> {
+    const view = this.games.view(matchId);
     if (view.status !== "lobby") throw new Error("this match is not an open lobby");
+    this.setLevel(matchId, level);
     const perTeam = view.format === 1 ? 2 : 1;
     const seats = view.players ?? [];
-    const free: number[] = [];
-    for (const team of [0, 1]) {
-      const taken = seats.filter((s) => s.team === team).length;
-      for (let i = taken; i < perTeam; i++) free.push(team);
-    }
-    const idle = this.bots.filter((b) => b.matchId === null);
-    if (idle.length < free.length) throw new Error("not enough idle bots, try again later");
+    const taken = new Set<string>();
     let added = 0;
-    for (const team of free) {
-      const bot = idle[added]!;
-      await this.prepare(bot);
-      const race = Math.floor(Math.random() * 4) as Race;
-      await bot.client.joinMatch(matchId, race, team);
-      this.assign(bot, matchId);
-      bot.playerId = await this.deps.reader.playerIdOf(bot.address);
-      added++;
+    for (const team of [0, 1]) {
+      for (let i = seats.filter((s) => s.team === team).length; i < perTeam; i++) {
+        const bot = await this.idle(taken);
+        taken.add(bot.address);
+        this.games.join(matchId, bot.address, Math.floor(Math.random() * 4) as Race, team);
+        added++;
+      }
     }
     return added;
   }
 
-  /** Marks a bot key on chain before its first action, and keeps it funded. */
-  private async prepare(bot: Bot) {
-    // Read the mark on chain every time: a local flag would go stale when a
-    // development chain restarts from scratch.
-    const { reader } = this.deps;
-    const mark = qevalValues(await reader.qeval(reader.config.playersPath, `MarkOf("${bot.address}")`))[0]?.[0];
-    if (mark !== "2") await this.deps.markBot(bot.address);
-    if ((await bot.signer.balanceUgnot()) < fundBelow) await this.deps.fund(bot.address, fundAmount);
-  }
-
-  private assign(bot: Bot, matchId: number | null) {
-    bot.matchId = matchId;
-    if (matchId === null) this.deps.storage.remove(`bot.${bot.address}.match`);
-    else this.deps.storage.set(`bot.${bot.address}.match`, String(matchId));
-  }
-
-  /** Plays one turn for every bot in a match. */
-  async tick(): Promise<void> {
-    await Promise.all(this.bots.filter((b) => b.matchId !== null && !b.acting).map((b) => this.turn(b)));
-  }
-
-  private async turn(bot: Bot) {
-    bot.acting = true;
-    try {
-      const view = await this.deps.reader.match(bot.matchId!);
-      if (view.status === "settled" || view.status === "cancelled") {
-        this.assign(bot, null);
-        return;
+  /** Plays one action for every bot in a match. */
+  tick(): void {
+    for (const bot of this.bots) {
+      for (const id of this.games.activeMatchesOf(bot.address)) {
+        try {
+          const view = this.games.view(id, bot.address);
+          const me = view.players?.find((p) => p.playerId === this.games.playerOf(bot.address)?.id);
+          if (!me) continue;
+          const move = toMove(decide(view, me, this.levelOf(id)));
+          if (move) this.games.play(id, bot.address, [move]);
+        } catch (err) {
+          // A move the rules refuse: the bot tries something else next turn.
+          console.warn(`bot ${bot.name} in match ${id}: ${err instanceof Error ? err.message : err}`);
+        }
       }
-      bot.playerId ??= await this.deps.reader.playerIdOf(bot.address);
-      const me = view.players?.find((p) => p.playerId === bot.playerId);
-      if (!me) {
-        this.assign(bot, null); // left or never seated
-        return;
-      }
-      await this.play(bot, view, decide(view, me));
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      if (message.includes("unknown match")) this.assign(bot, null); // e.g. a chain restarted from scratch
-      else console.warn(`bot ${bot.address.slice(0, 10)}: ${message}`);
-    } finally {
-      bot.acting = false;
     }
   }
+}
 
-  private async play(bot: Bot, view: MatchView, action: BotAction) {
-    const c = bot.client;
-    switch (action.kind) {
-      case "reveal":
-        return c.revealRace(view.id);
-      case "settle":
-        return c.settle(view.id);
-      case "mine":
-        return c.mine(view.id, action.gems);
-      case "build":
-        return c.build(view.id, action.building);
-      case "upgrade":
-        return c.upgrade(view.id, action.upgrade);
-      case "attack":
-        return c.attack(view.id, action.target, action.attack);
-      case "ferret":
-        return c.buyFerret(view.id);
-      case "hide":
-        return c.hide(view.id);
-      case "hire":
-        return c.hireHero(view.id, action.hero);
-      case "levelUp":
-        return c.levelUpHero(view.id, action.hero);
-      case "useHero":
-        return c.useHero(view.id, action.hero, action.target);
-      case "wait":
-        return;
-    }
+export function toMove(a: BotAction): Move | null {
+  switch (a.kind) {
+    case "mine":
+      return { kind: "mine", gems: a.gems };
+    case "build":
+      return { kind: "build", building: a.building };
+    case "upgrade":
+      return { kind: "upgrade", upgrade: a.upgrade };
+    case "attack":
+      return { kind: "attack", target: a.target, attack: a.attack, masked: a.masked };
+    case "ferret":
+      return { kind: "ferret" };
+    case "traps":
+      return { kind: "traps" };
+    case "send":
+      return { kind: "send", to: a.to, gems: a.gems };
+    case "intercept":
+      return { kind: "intercept", convoy: a.convoy };
+    case "troll":
+      return { kind: "troll", hits: a.hits };
+    case "emote":
+      return { kind: "emote", emote: a.emote };
+    case "hide":
+      return { kind: "hide" };
+    case "hire":
+      return { kind: "hire", hero: a.hero };
+    case "levelUp":
+      return { kind: "levelUp", hero: a.hero };
+    case "useHero":
+      return { kind: "useHero", hero: a.hero, target: a.target };
+    case "wait":
+      return null;
   }
 }

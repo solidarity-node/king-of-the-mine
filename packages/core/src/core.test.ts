@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { base64ToBytes, bytesToBase64, utf8 } from "./base64.ts";
 import { cleanError } from "./chain.ts";
-import { raceCommitment, randomSalt } from "./commit.ts";
+import { GameServer, sessionMessage } from "./server.ts";
 import { secondsUntil, stockAt, needsRefresh } from "./extrapolate.ts";
 import { qevalString, qevalValues, unquoteGo } from "./gnovalue.ts";
 import { TxQueue } from "./queue.ts";
@@ -9,19 +9,27 @@ import { loadOrCreateGuestKey } from "./signer.ts";
 import { MemoryStorage } from "./storage.ts";
 import type { MatchView, SeatView } from "./types.ts";
 
-describe("raceCommitment", () => {
-  // Values computed by RaceCommitment in the realm, on a local chain.
-  it("matches the realm", () => {
-    expect(raceCommitment(0, "salt-one", "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5")).toBe(
-      "88696685a67596557019db86be178dee42f3d55e7317febfbf30a5800bb6aa2c",
-    );
-    expect(raceCommitment(1, "salt-two", "g1s8rxncrppufxygwpvl7f9utmxfrqw5csqhay8g")).toBe(
-      "684ec2f7933bcd2255e67aec7f73f8ea7c312ec9e7f335cd8d262c2b83517fe2",
-    );
+describe("GameServer", () => {
+  it("opens a session, then sends the token with each move", async () => {
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    const fake = (async (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      const body = url.endsWith("/session") ? { token: "t0k", playerId: 7 } : url.endsWith("/moves") ? { results: [3000, 0] } : {};
+      return new Response(JSON.stringify(body), { status: 200 });
+    }) as typeof fetch;
+    const server = new GameServer("/api", fake);
+    const identity = { address: async () => "g1me", signText: async (text: string) => ({ pubKey: "pk", signature: text }) };
+    expect(await server.openSession(identity)).toEqual({ playerId: 7, address: "g1me" });
+    const sent = JSON.parse(String(calls[0]!.init.body));
+    expect(sent.signature).toBe(sessionMessage("g1me", sent.at));
+    expect(await server.play(1, [{ kind: "mine", gems: 3000 }, { kind: "build", building: 1 }])).toEqual([3000, 0]);
+    expect(calls[1]!.url).toBe("/api/matches/1/moves");
+    expect((calls[1]!.init.headers as Record<string, string>).authorization).toBe("Bearer t0k");
   });
-  it("makes fresh salts", () => {
-    expect(randomSalt()).toMatch(/^[0-9a-f]{32}$/);
-    expect(randomSalt()).not.toBe(randomSalt());
+
+  it("turns a refusal into a ServerError with the server's message", async () => {
+    const fake = (async () => new Response(JSON.stringify({ error: "not enough gems" }), { status: 409 })) as unknown as typeof fetch;
+    await expect(new GameServer("", fake).play(1, [{ kind: "hide" }])).rejects.toMatchObject({ message: "not enough gems", status: 409 });
   });
 });
 

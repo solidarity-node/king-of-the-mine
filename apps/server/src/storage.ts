@@ -3,7 +3,8 @@ import { dirname } from "node:path";
 import type { KeyValueStorage } from "@clickerwars/core";
 
 /** A key-value store kept in one JSON file, written atomically. It holds the
- * bot keys and their race secrets, so that a restart loses nothing. */
+ * bot keys, the sessions and the click statistics, so that a restart loses
+ * nothing. */
 export class FileStorage implements KeyValueStorage {
   private values: Record<string, string> = {};
 
@@ -37,20 +38,22 @@ export class FileStorage implements KeyValueStorage {
   }
 }
 
-/** A view of a store where every key gets a prefix: one per bot, so that two
- * bots in the same match keep separate race secrets. */
-export class PrefixedStorage implements KeyValueStorage {
-  constructor(
-    private readonly base: KeyValueStorage,
-    private readonly prefix: string,
-  ) {}
-  get(key: string) {
-    return this.base.get(this.prefix + key);
+/** One JSON document in a file, written atomically: the matches the server referees. */
+export class JsonFile {
+  constructor(private readonly path: string) {}
+
+  load(): string | null {
+    try {
+      return readFileSync(this.path, "utf8");
+    } catch {
+      return null;
+    }
   }
-  set(key: string, value: string) {
-    this.base.set(this.prefix + key, value);
-  }
-  remove(key: string) {
-    this.base.remove(this.prefix + key);
+
+  save(json: string): void {
+    mkdirSync(dirname(this.path), { recursive: true });
+    const tmp = `${this.path}.tmp`;
+    writeFileSync(tmp, json, { mode: 0o600 });
+    renameSync(tmp, this.path);
   }
 }

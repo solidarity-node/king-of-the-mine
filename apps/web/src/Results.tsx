@@ -1,17 +1,37 @@
 import { useState } from "react";
-import { artDataUrl, raceArt, type MatchView, type SummaryPlayer } from "@clickerwars/core";
+import { artDataUrl, raceArt, type MatchView, type PlayerProfile, type SummaryPlayer } from "@clickerwars/core";
 import { Art } from "./Art.tsx";
+import { config } from "./config.ts";
 import { gems, raceName } from "./names.ts";
+import { XpGained, useProfile } from "./Progress.tsx";
+import type { Session } from "./session.ts";
 
 // The end of a match: a big Victory or Defeat (or Draw) first, with the two
 // scores side by side and the rating won or lost, then the detail in 2v2.
-// Everything comes from the settled match (summary, winner, forfeitTeam).
+// Everything comes from the settled match (summary, winner, forfeitTeam). The
+// server then writes the result on chain, with the ratings, and the screen
+// links to it.
 
 type Outcome = "victory" | "defeat" | "draw" | "over";
 
 const playerName = (p: SummaryPlayer) => p.name || `Player #${p.playerId}`;
 
-export function Results({ view, myId, onLeave }: { view: MatchView; myId: number | null; onLeave: () => void }) {
+export function Results({
+  view,
+  myId,
+  onLeave,
+  session,
+  before,
+}: {
+  view: MatchView;
+  myId: number | null;
+  onLeave: () => void;
+  session: Session;
+  /** The player's level when the match opened. */
+  before: PlayerProfile | null;
+}) {
+  // Read the level often until the result, and the experience it gave, are on chain.
+  const profile = useProfile(session, view.recorded ? 3_000 : 60_000);
   const summary = view.summary ?? [];
   const mine = summary.find((p) => p.playerId === myId);
   const outcome: Outcome = view.winner === -1 ? "draw" : !mine ? "over" : view.winner === mine.team ? "victory" : "defeat";
@@ -65,6 +85,16 @@ export function Results({ view, myId, onLeave }: { view: MatchView; myId: number
             {rating > 0 ? `+${rating}` : rating} rating
           </p>
         )}
+        {view.recorded && mine?.xp !== undefined && <XpGained gained={mine.xp} profile={profile} before={before} />}
+        <p className="result-chain">
+          {view.recorded ? (
+            <a href={`${config.gnowebUrl}${config.gamePath.replace(/^gno\.land/, "")}:match/${view.id}`} target="_blank" rel="noreferrer">
+              Result saved on chain ↗
+            </a>
+          ) : (
+            "Saving the result on chain…"
+          )}
+        </p>
         <button className="btn primary big" onClick={onLeave}>
           {outcome === "defeat" ? "Try again" : "Play again"}
         </button>

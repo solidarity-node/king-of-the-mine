@@ -1,0 +1,349 @@
+// Every match the server referees, and the players who play them. The server is the referee: a move is applied here, in
+// memory, and costs no transaction. Only the result of a match goes to the
+// chain, once it is settled (results.ts).
+//
+// The state is saved to a JSON file a moment after each change, so that a
+// restart loses at most the last second of play.
+
+import type { Format, Length, MatchView, OpenMatch, PlayerMatch, Race } from "@clickerwars/core";
+import { heroLocks, raceLocked } from "../progression.ts";
+import * as M from "./match.ts";
+import { RuleError } from "./rules.ts";
+
+export interface PlayerRecord {
+  id: number;
+  address: string;
+  name: string;
+  bot: boolean;
+}
+
+/** One move of a player, as the app and the bots send it. Several moves sent together apply all or none. */
+export type Move =
+  | { kind: "mine"; gems: number }
+  | { kind: "build"; building: number }
+  | { kind: "upgrade"; upgrade: number }
+  | { kind: "attack"; target: number; attack: number; masked?: boolean }
+  | { kind: "ferret" }
+  | { kind: "traps" }
+  | { kind: "send"; to: number; gems: number; convoy?: boolean }
+  | { kind: "intercept"; convoy: number }
+  | { kind: "troll"; hits: number }
+  | { kind: "emote"; emote: number }
+  | { kind: "hide" }
+  | { kind: "hire"; hero: number }
+  | { kind: "levelUp"; hero: number }
+  | { kind: "useHero"; hero: number; target: number }
+  | { kind: "surrender" };
+
+/** What the chain said about a recorded match: whether it was ranked, and the rating change and experience of each seat. */
+export interface Recorded {
+  ranked: boolean;
+  eloDeltas: number[];
+  xp: number[];
+}
+
+interface Saved {
+  nextMatchId: number;
+  nextPlayerId: number;
+  players: PlayerRecord[];
+  matches: M.MatchState[];
+  /** Settled matches whose result is not on chain yet, oldest first. */
+  unrecorded: number[];
+}
+
+export interface GameStore {
+  load(): string | null;
+  save(json: string): void;
+}
+
+export class NotFound extends Error {}
+
+/** A move the rules refuse, or a malformed one: its message is for the player. */
+export const isGameError = (err: unknown) => err instanceof M.GameError || err instanceof RuleError;
+
+const maxOpenListed = 20;
+const maxPlayerListed = 10;
+const maxMoves = 8;
+/** Moves the journal of a match keeps at most: far more than a 15-minute match plays. */
+const maxJournal = 100_000;
+/** Settled and cancelled matches are forgotten after a week; their results stay on chain. */
+const keepFor = 7 * 24 * 3600;
+
+export class Games {
+  private nextMatchId = 0;
+  private nextPlayerId = 0;
+  private players = new Map<string, PlayerRecord>(); // by address
+  private matches = new Map<number, M.MatchState>();
+  private unrecorded: number[] = [];
+  private saveTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(
+    private readonly store: GameStore,
+    readonly clock: () => number = () => Math.floor(Date.now() / 1000),
+    /** A player's level, which unlocks races and heroes; every level is open without it. */
+    private readonly levelOf: (address: string) => number = () => Number.MAX_SAFE_INTEGER,
+  ) {
+    const raw = store.load();
+    if (!raw) return;
+    const saved = JSON.parse(raw) as Saved;
+    this.nextMatchId = saved.nextMatchId;
+    this.nextPlayerId = saved.nextPlayerId;
+    for (const p of saved.players) this.players.set(p.address, p);
+    for (const m of saved.matches) this.matches.set(m.id, m);
+    this.unrecorded = saved.unrecorded;
+  }
+
+  // ── Players ──
+
+  /** The player of an address, created on its first visit. */
+  player(address: string, bot = false, name = ""): PlayerRecord {
+    let p = this.players.get(address);
+    if (!p) {
+      p = { id: ++this.nextPlayerId, address, name, bot };
+      this.players.set(address, p);
+      this.changed();
+    }
+    return p;
+  }
+
+  playerOf(address: string): PlayerRecord | null {
+    return this.players.get(address) ?? null;
+  }
+
+  // ── Lobby ──
+
+  /** A player about to take a seat. Bots play every race and hero; players what their level unlocked. */
+  private joiner(address: string, race: Race): M.Joiner {
+    const p = this.player(address);
+    const level = p.bot ? Number.MAX_SAFE_INTEGER : this.levelOf(address);
+    const locked = raceLocked(level, race);
+    if (locked) throw new M.GameError(locked);
+    return { address, playerId: p.id, name: p.name, race, bot: p.bot, heroLocks: heroLocks(level) };
+  }
+
+  create(address: string, format: Format, length: Length, race: Race): number {
+    const m = M.newMatch(this.nextMatchId + 1, format, length, this.clock(), this.joiner(address, race));
+    this.nextMatchId = m.id;
+    this.matches.set(m.id, m);
+    this.changed();
+    return m.id;
+  }
+
+  join(id: number, address: string, race: Race, team = -1) {
+    M.join(this.match(id), this.joiner(address, race), team, this.clock());
+    this.changed();
+  }
+
+  changeRace(id: number, address: string, race: Race) {
+    const locked = this.player(address).bot ? null : raceLocked(this.levelOf(address), race);
+    if (locked) throw new M.GameError(locked);
+    M.changeRace(this.match(id), address, race, this.clock());
+    this.changed();
+  }
+
+  leave(id: number, address: string) {
+    M.leave(this.match(id), address, this.clock());
+    this.changed();
+  }
+
+  // ── Play ──
+
+  /**
+   * Applies a player's moves in order, all or none, like the transaction
+   * that carried them on chain. Returns what each move gave: the gems
+   * credited for a "mine", 0 for the others.
+   */
+  play(id: number, address: string, moves: Move[]): number[] {
+    if (!Array.isArray(moves) || moves.length === 0 || moves.length > maxMoves) {
+      throw new M.GameError(`send 1 to ${maxMoves} moves`);
+    }
+    const m = this.match(id);
+    const backup = structuredClone(m);
+    const t = this.clock();
+    try {
+      const out = moves.map((move) => apply(m, address, move, t));
+      // The journal of the match: every move applied, in order; its sha256 goes to the chain with the result.
+      const seat = m.seats.findIndex((s) => s.address === address);
+      m.journal ??= [];
+      for (const move of moves) if (move.kind !== "emote" && m.journal.length < maxJournal) m.journal.push(`${t} ${seat} ${JSON.stringify(move)}`);
+      this.changed();
+      return out;
+    } catch (err) {
+      this.matches.set(id, backup);
+      throw err;
+    }
+  }
+
+  // ── Reads ──
+
+  match(id: number): M.MatchState {
+    const m = this.matches.get(id);
+    if (!m) throw new NotFound("unknown match");
+    return m;
+  }
+
+  /** The journal of a settled match, to check its proof; null before the settlement, while it would tell secrets. */
+  journal(id: number): { proof: string; lines: string[] } | null {
+    const m = this.match(id);
+    if (!m.settled) return null;
+    return { proof: m.proof ?? "", lines: [...(m.journal ?? [])] };
+  }
+
+  /** The match as `viewer` sees it: a masked attack keeps its kind from everyone but its sender. */
+  view(id: number, viewer?: string): MatchView {
+    const v = M.view(this.match(id), this.clock(), viewer);
+    if (v.summary) v.recorded = !this.unrecorded.includes(id);
+    return v;
+  }
+
+  /** Open lobbies, oldest first. */
+  openMatches(): OpenMatch[] {
+    const t = this.clock();
+    const out: OpenMatch[] = [];
+    for (const m of this.matches.values()) {
+      if (M.status(m, t) !== "lobby") continue;
+      out.push(M.openMatchView(m));
+      if (out.length >= maxOpenListed) break;
+    }
+    return out;
+  }
+
+  /** The latest matches of a player, newest first. */
+  playerMatches(playerId: number): PlayerMatch[] {
+    const t = this.clock();
+    const out: PlayerMatch[] = [];
+    const ids = [...this.matches.keys()].sort((a, b) => b - a);
+    for (const id of ids) {
+      const m = this.matches.get(id)!;
+      if (!m.seats.some((s) => s.playerId === playerId)) continue;
+      out.push({ id, format: m.format, length: m.length, status: M.status(m, t) });
+      if (out.length >= maxPlayerListed) break;
+    }
+    return out;
+  }
+
+  /** The matches a player is seated in that are not over: what the bots play. */
+  activeMatchesOf(address: string): number[] {
+    const t = this.clock();
+    const out: number[] = [];
+    for (const m of this.matches.values()) {
+      const st = M.status(m, t);
+      if (st === "settled" || st === "cancelled") continue;
+      if (M.seatOf(m, address)) out.push(m.id);
+    }
+    return out;
+  }
+
+  // ── Settlement and results ──
+
+  /** Settles every match whose last mined gems can no longer arrive, and forgets old ones. Returns the ids settled. */
+  sweep(): number[] {
+    const t = this.clock();
+    const settled: number[] = [];
+    for (const m of this.matches.values()) {
+      const st = M.status(m, t);
+      if (st === "ended" && t >= M.settleableAt(m)) {
+        M.settle(m, t);
+        this.unrecorded.push(m.id);
+        settled.push(m.id);
+      }
+      const over = st === "settled" || st === "cancelled";
+      const since = m.settled ? M.end(m) : m.lobbyDeadline;
+      if (over && t - since > keepFor && !this.unrecorded.includes(m.id)) this.matches.delete(m.id);
+    }
+    if (settled.length > 0) this.changed();
+    return settled;
+  }
+
+  /** The settled matches whose result is not on chain yet, oldest first. */
+  toRecord(): M.MatchState[] {
+    return this.unrecorded.map((id) => this.matches.get(id)).filter((m): m is M.MatchState => !!m);
+  }
+
+  /** Notes that a match's result is on chain, with the ratings the chain computed. */
+  recorded(id: number, result: Recorded) {
+    this.unrecorded = this.unrecorded.filter((x) => x !== id);
+    const m = this.matches.get(id);
+    if (m) {
+      m.ranked = result.ranked;
+      m.summary?.forEach((p, i) => {
+        p.eloDelta = result.eloDeltas[i] ?? 0;
+        p.xp = result.xp[i] ?? 0;
+      });
+    }
+    this.changed();
+  }
+
+  // ── Saving ──
+
+  private changed() {
+    if (this.saveTimer) return;
+    this.saveTimer = setTimeout(() => this.flush(), 500);
+    this.saveTimer.unref?.();
+  }
+
+  /** Writes the state now. */
+  flush() {
+    if (this.saveTimer) clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    const saved: Saved = {
+      nextMatchId: this.nextMatchId,
+      nextPlayerId: this.nextPlayerId,
+      players: [...this.players.values()],
+      matches: [...this.matches.values()],
+      unrecorded: this.unrecorded,
+    };
+    this.store.save(JSON.stringify(saved));
+  }
+}
+
+const int = (x: unknown) => (typeof x === "number" ? x : Number.NaN);
+
+function apply(m: M.MatchState, address: string, move: Move, t: number): number {
+  switch (move?.kind) {
+    case "mine":
+      return M.mine(m, address, int(move.gems), t);
+    case "build":
+      M.build(m, address, int(move.building), t);
+      return 0;
+    case "upgrade":
+      M.upgrade(m, address, int(move.upgrade), t);
+      return 0;
+    case "attack":
+      M.attack(m, address, int(move.target), int(move.attack), t, move.masked === true);
+      return 0;
+    case "ferret":
+      M.buyDefense(m, address, 0, t);
+      return 0;
+    case "traps":
+      M.buyDefense(m, address, 1, t);
+      return 0;
+    case "send":
+      return M.send(m, address, int(move.to), int(move.gems), t, move.convoy === true);
+    case "intercept":
+      M.intercept(m, address, int(move.convoy), t);
+      return 0;
+    case "troll":
+      return M.hitTroll(m, address, int(move.hits), t);
+    case "emote":
+      M.emote(m, address, int(move.emote), t);
+      return 0;
+    case "hide":
+      M.hide(m, address, t);
+      return 0;
+    case "hire":
+      M.hireHero(m, address, int(move.hero), t);
+      return 0;
+    case "levelUp":
+      M.levelUpHero(m, address, int(move.hero), t);
+      return 0;
+    case "useHero":
+      M.useHero(m, address, int(move.hero), int(move.target ?? -1), t);
+      return 0;
+    case "surrender":
+      M.surrender(m, address, t);
+      return 0;
+    default:
+      throw new M.GameError("unknown move");
+  }
+}

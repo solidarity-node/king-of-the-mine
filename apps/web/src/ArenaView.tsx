@@ -8,7 +8,7 @@ import { gems, seconds } from "./names.ts";
 
 // The arena of the match screen: the 3D scene (arena/Arena.ts), loaded only
 // when a match opens, with the HTML on top of it (the bar, the lead, the
-// tags of the heroes and attacks). This file turns the match, as the realm
+// tags of the heroes and attacks). This file turns the match, as the server
 // computed it, into what the scene draws, and the taps on the scene into
 // moves. On a device without 3D, `fallback` shows instead of the scene.
 
@@ -68,11 +68,30 @@ function side(seat: SeatView, hoard: number, leads: boolean, t: number, why: ((h
     automaton: running(seat, Hero.Engineer, t),
     shielded: running(seat, Hero.Sentinel, t),
     hidden: t < seat.hideUntil,
-    ratsIn: seat.effects.some((e) => e.delta < 0 && e.start <= t && t < e.end),
+    ratsIn: seat.effects.some((e) => e.delta < 0 && e.building === undefined && e.start <= t && t < e.end),
+    caveIn: caveInOf(seat, t),
     ferret: seat.ferrets > 0,
     leads,
   };
 }
+
+const attackWord: Record<AttackKind, string> = {
+  [AttackKind.Rats]: "rats",
+  [AttackKind.Raid]: "raid",
+  [AttackKind.CaveIn]: "cave-in",
+  [AttackKind.Intercept]: "interception",
+  [AttackKind.Convoy]: "convoy",
+};
+
+/** The building a cave-in disables in a seat's mine at t, as the arena names it. */
+function caveInOf(seat: SeatView, t: number): "prospector" | "shaft" | "forge" | null {
+  const e = seat.effects.find((x) => x.building !== undefined && x.start <= t && t < x.end);
+  if (!e) return null;
+  return e.building === Building.CrystalForge ? "forge" : e.building === Building.MineShaft ? "shaft" : "prospector";
+}
+
+/** The troll standing in the tunnel at t, if any. */
+export const trollUp = (view: MatchView, t: number) => view.trolls?.find((x) => !x.over && x.hp > 0 && x.at <= t && t < x.until) ?? null;
 
 export interface ArenaInput {
   props: ActionProps;
@@ -90,15 +109,19 @@ function arenaState({ props, theirStock, weLead }: ArenaInput): ArenaState {
   const top = Math.max(stock, theirStock, 1);
   const hoard = (x: number) => 1 - Math.min(0.6, (6 * (top - x)) / top);
   const attacks = (view.incoming ?? [])
+    // The bridge carries the attacks between me and the opponent shown; convoys and interceptions go between teammates' mines.
+    .filter((a) => a.kind !== AttackKind.Convoy && a.kind !== AttackKind.Intercept)
     .filter((a) => a.arriveAt > t && (a.to === me.seat || (target && a.from === me.seat && a.to === target.seat)))
     .map((a) => ({
       id: a.id,
-      rats: a.kind === AttackKind.Rats,
+      kind: a.kind === AttackKind.Rats ? ("rats" as const) : a.kind === AttackKind.Raid ? ("raid" as const) : a.kind === AttackKind.CaveIn ? ("caveIn" as const) : ("masked" as const),
       mine: a.from === me.seat,
       progress: Math.max(0, Math.min(1, (t - a.launchedAt) / Math.max(1, a.arriveAt - a.launchedAt))),
-      label: `${a.from === me.seat ? "Your" : "Their"} ${a.kind === AttackKind.Rats ? "rats" : "raid"} ${seconds(a.arriveAt - t)}`,
+      label: `${a.from === me.seat ? "Your" : "Their"} ${a.kind === -1 ? "masked attack" : `${a.masked ? "masked " : ""}${attackWord[a.kind]}`} ${seconds(a.arriveAt - t)}`,
     }));
+  const tr = trollUp(view, t);
   return {
+    troll: tr ? { hp: tr.hp, maxHp: tr.maxHp, label: `Troll ${tr.hp}/${tr.maxHp} · ${seconds(tr.until - t)}` } : null,
     me: side(me, hoard(stock), weLead, t, (h) => activeWhy(props, h, me.heroes[h]!)),
     them: target ? side(target, hoard(theirStock), !weLead, t, null) : null,
     attacks,
@@ -113,6 +136,18 @@ export function ArenaView(input: ArenaInput & { children: ReactNode; fallback: R
   const latest = useRef(input);
   latest.current = input;
   const [mode, setMode] = useState<"loading" | "scene" | "flat">("loading");
+  // Taps on the troll go to the server together, a few times a second.
+  const trollHits = useRef(0);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const hits = trollHits.current;
+      if (hits === 0) return;
+      trollHits.current = 0;
+      const { props } = latest.current;
+      props.session.client.hitTroll(props.view.id, hits).catch(() => undefined);
+    }, 700);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -125,6 +160,12 @@ export function ArenaView(input: ArenaInput & { children: ReactNode; fallback: R
             const { mine, props } = latest.current;
             if (!mine || !mine()) return null;
             return `+${gems(props.me.clickGain, 1)}`;
+          },
+          onTroll: () => {
+            const { props } = latest.current;
+            if (!trollUp(props.view, props.t)) return "Gone";
+            trollHits.current++;
+            return "Hit!";
           },
           onHero: (h: Hero) => {
             const { props } = latest.current;

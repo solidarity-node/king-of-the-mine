@@ -25,7 +25,7 @@ interface Floater {
 
 export function Crystal(props: {
   view: MatchView;
-  /** Estimated block time. */
+  /** Estimated server time. */
   t: number;
   mySeat: number;
   /** My stock as displayed, including clicks not read back yet. */
@@ -113,7 +113,7 @@ export function Crystal(props: {
             if (!onMine) return;
             setHits((n) => n + 1);
             const r = zone.current?.getBoundingClientRect();
-            // Clicks above the chain's rate limit are simply not counted.
+            // Clicks above the rate limit are simply not counted.
             if (onMine() && r) {
               float(((e.clientX - r.left) / r.width) * 100, ((e.clientY - r.top) / r.height) * 100, `+${gems(gain, 1)}`, "gain");
               burst(e.clientX - r.left, e.clientY - r.top);

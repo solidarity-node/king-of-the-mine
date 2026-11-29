@@ -10,9 +10,9 @@ export enum Format {
 }
 
 export enum Length {
-  Short = 0, // 5 minutes
-  Medium = 1, // 10 minutes
-  Long = 2, // 30 minutes
+  Short = 0, // 4 minutes
+  Medium = 1, // 8 minutes
+  Long = 2, // 15 minutes
 }
 
 export enum Race {
@@ -35,9 +35,15 @@ export enum Upgrade {
   Instinct = 1, // each click also yields 10 % of the production per second, per level
 }
 
+/** What crosses the tunnels: the attacks, and the convoys between teammates. */
 export enum AttackKind {
   Rats = 0,
   Raid = 1,
+  CaveIn = 2,
+  /** An attack on a convoy: it steals half of it. */
+  Intercept = 3,
+  /** Gems on their way to a teammate: not an attack. */
+  Convoy = 4,
 }
 
 /** The heroes of the tavern. */
@@ -73,7 +79,8 @@ export interface HeroView {
   value: number;
 }
 
-export type Status = "lobby" | "reveal" | "starting" | "running" | "ended" | "settled" | "cancelled";
+/** Deduced from the time; only the settlement is written. The countdown starts when the lobby is full. */
+export type Status = "lobby" | "starting" | "running" | "ended" | "settled" | "cancelled";
 
 export interface Effect {
   start: number;
@@ -81,6 +88,8 @@ export interface Effect {
   delta: number;
   /** The attack that caused it, 0 for a hero's active. */
   source: number;
+  /** For a cave-in: the building it disabled one copy of. Absent for Rats and actives. */
+  building?: number;
 }
 
 export interface SeatView {
@@ -88,7 +97,7 @@ export interface SeatView {
   playerId: number;
   name: string;
   team: number;
-  race: number; // -1 while hidden
+  race: number; // -1 while the lobby is open: races are secret until it is full
   revealed: boolean;
   surrendered: boolean;
   stock: number;
@@ -112,7 +121,10 @@ export interface SeatView {
   /** What a raid launched now by this player would steal from each seat, in MG (0 for teammates). */
   raidLoot: number[];
   /** Travel time of this player's attacks, in seconds: [Rats, Raid]. */
-  attackTravel: [number, number];
+  /** Travel time of each attack, by AttackKind, in seconds. */
+  attackTravel: [number, number, number];
+  /** For each seat: the production a Cave-in from this player would disable there if it landed now; 0 for a teammate. */
+  caveInLoss: number[];
   /** What one click yields now, in MG. */
   clickGain: number;
   /** What one click would yield after one more level of [Pickaxe, Instinct]. */
@@ -125,8 +137,21 @@ export interface SeatView {
   upgrades: [number, number];
   /** Price of the next level of [Pickaxe, Instinct], in MG. */
   upgradeCost: [number, number];
-  attackCost: [number, number];
-  attackReadyAt: [number, number];
+  /** By AttackKind. */
+  attackCost: [number, number, number];
+  attackReadyAt: [number, number, number];
+  /** A masked attack: what it costs at launch, whatever its kind, and when the next one can leave. */
+  maskedCost: number;
+  maskedReadyAt: number;
+  /** Traps: their price, and how many wait for the next cave-in. */
+  trapsCost: number;
+  traps: number;
+  /** When the player can send gems to a teammate again. */
+  sendReadyAt: number;
+  /** An interception: its price, when the next can leave, and how long it travels. */
+  interceptCost: number;
+  interceptReadyAt: number;
+  interceptTravel: number;
   inFlight: number;
   ferretCost: number;
   ferrets: number;
@@ -140,20 +165,71 @@ export interface SeatView {
   wallwalk: boolean;
   /** One entry per hero, in the order of the Hero enum. */
   heroes: HeroView[];
+  /** The level needed to hire each hero, 0 when unlocked; fixed when the player joined. */
+  heroLocks: number[];
 }
 
 export interface IncomingAttack {
   id: number;
-  kind: AttackKind;
+  /** The attack; -1 for a masked attack, to anyone but its sender, until it lands. */
+  kind: AttackKind | -1;
+  /** A masked attack: its kind stays secret until it lands. */
+  masked: boolean;
+  /** For a convoy, the gems it carries; for an interception, the convoy it goes for. */
+  gems?: number;
+  convoy?: number;
   from: number;
   to: number;
   launchedAt: number;
   arriveAt: number;
 }
 
+/** What a player can say in a match: a fixed list, so nobody can write anything hurtful. */
+export const emotes = ["Good game!", "Nice one!", "Oops!", "Watch out!", "Help me!", "Thanks!"] as const;
+
+export interface EmoteEntry {
+  at: number;
+  seat: number;
+  /** Its number in `emotes`. */
+  emote: number;
+}
+
+/** A tunnel troll: announced from the start, it stays from `at` to `until`. */
+export interface TrollView {
+  at: number;
+  until: number;
+  /** Health left; -1 before it comes out. */
+  hp: number;
+  maxHp: number;
+  /** What it drops when it falls, in MG: shared by the hits. */
+  chest: number;
+  /** The hits of each seat. */
+  damage: number[];
+  /** Whether it is gone: fallen, or left. */
+  over: boolean;
+}
+
 export interface LogEntry {
   at: number;
-  what: "rats" | "rats_blocked" | "raid" | "raid_blocked" | "returned" | "hunt" | "surrender";
+  what:
+    | "rats"
+    | "rats_blocked"
+    | "raid"
+    | "raid_blocked"
+    | "cave_in"
+    | "cave_in_trapped"
+    | "cave_in_empty"
+    | "send"
+    | "convoy"
+    | "intercept"
+    | "intercept_trapped"
+    | "intercept_missed"
+    | "troll_up"
+    | "troll_down"
+    | "troll_pillage"
+    | "returned"
+    | "hunt"
+    | "surrender";
   from: number;
   to: number;
   amount: number;
@@ -167,6 +243,105 @@ export interface SummaryPlayer {
   score: number;
   produced: number;
   eloDelta: number;
+  /** Experience the match gave, once the result is on chain. */
+  xp?: number;
+}
+
+/** A player's experience and level, as the chain keeps them. */
+export interface Profile {
+  xp: number;
+  level: number;
+  /** Experience gained within the current level. */
+  levelXp: number;
+  /** Experience the next level costs. */
+  nextLevelXp: number;
+  /** Earned from level 10: "Tunneler", "Gem Hunter", "Gem Baron", "Mountain King"; "" before. */
+  title: string;
+  /** The frame around the level: "bronze", "silver", "gold", "crystal", or "". */
+  frame: string;
+}
+
+/** How well a bot plays. */
+export enum BotLevel {
+  Easy = 0,
+  Normal = 1,
+  Hard = 2,
+}
+
+/** The rankings of the chain: the rating of each format, then the level. */
+export enum RankingBoard {
+  Duel = 0, // 1v1 rating
+  Teams = 1, // 2v2 rating
+  Level = 2,
+}
+
+/** A player as the rankings show them. */
+export interface RankedPlayer {
+  playerId: number;
+  /** The pseudonym, "" when the player has none. */
+  name: string;
+  /** The rating in each format, by Format. */
+  ratings: number[];
+  xp: number;
+  level: number;
+  /** Experience gained within the level, and what the next level costs. */
+  levelXp: number;
+  nextLevelXp: number;
+  title: string;
+  frame: string;
+  /** The avatar the player chose (avatarArt), -1 before any. */
+  avatar: number;
+  /** The race of the player's last match, -1 before any. */
+  race: number;
+  matches: number;
+  wins: number;
+}
+
+export interface RankingRow extends RankedPlayer {
+  rank: number;
+}
+
+/** A player's card: who they are, and their place in every ranking. */
+export interface PlayerCard extends RankedPlayer {
+  /** The rank in each board, by RankingBoard; 0 outside it. */
+  ranks: number[];
+  /** Whether the player can enter the rankings, and choose a name and an avatar: signed in by email or with a wallet. */
+  ranked: boolean;
+  /** When the chain first saw the player, in Unix seconds. */
+  since: number;
+}
+
+/** Where the player of a session stands in the "Find a player" queue. */
+export type QueueStatus =
+  | { status: "none" }
+  | { status: "waiting"; since: number; botsAt: number; format: Format; length: Length }
+  | { status: "found"; matchId: number };
+
+/** Whether a name can be chosen; reason says why not. */
+export interface NameCheck {
+  ok: boolean;
+  reason: string;
+}
+
+/** The top of a ranking, and the player of the session when the chain knows them. */
+export interface Ranking {
+  board: RankingBoard;
+  /** The number of players in the ranking. */
+  total: number;
+  players: RankingRow[];
+  you: PlayerCard | null;
+}
+
+/** The player of a session: who they are, their level, and what each level unlocks. */
+export interface PlayerProfile extends Profile {
+  playerId: number;
+  address: string;
+  /** The level that unlocks each race, by Race. */
+  raceLevels: number[];
+  /** The level that unlocks each hero, by Hero. */
+  heroLevels: number[];
+  /** The level that unlocks each avatar, by its number in avatarArt. */
+  avatarLevels: number[];
 }
 
 export interface MatchView {
@@ -177,7 +352,6 @@ export interface MatchView {
   now: number;
   createdAt: number;
   lobbyDeadline: number;
-  revealDeadline: number;
   startAt: number;
   endAt: number;
   ranked: boolean;
@@ -185,6 +359,19 @@ export interface MatchView {
   ratsDuration: number;
   hideDuration: number;
   raidShieldDuration: number;
+  /** How long a cave-in disables a building, in seconds. */
+  caveInDuration: number;
+  /** The share of an express send that is destroyed, in basis points: the teammate receives the rest. */
+  sendFeeBP: number;
+  /** What the players said in the last seconds. */
+  emotes?: EmoteEntry[];
+  /** After the settlement: the sha256 of the match's journal of moves, kept on chain with the result. */
+  proof?: string;
+  /** The trolls of the match, announced from the start. */
+  trolls?: TrollView[];
+  /** The share of a convoy that is destroyed, and how long it travels. */
+  convoyFeeBP: number;
+  convoyTravel: number;
   maxClicksPerSecond: number;
   /** Seconds of clicking one save of mined gems can credit at most. */
   mineWindow: number;
@@ -199,6 +386,8 @@ export interface MatchView {
   // After settlement:
   winner?: number;
   summary?: SummaryPlayer[];
+  /** Whether the result is on chain yet: the server records it a few seconds after the settlement. */
+  recorded?: boolean;
 }
 
 export interface OpenMatch {

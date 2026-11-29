@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicker Wars · Four first pages that make you want to play</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #160f24; --gold: #f2c14e; --gold-hi: #ffd86b; --gem: #8f5bd6; --text: #f4ecff; --muted: #c9b7e6; --red: #e05a4f; }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, a:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+  img { display: block; }
+  .lil { font-family: "Lilita One", "Fredoka", sans-serif; font-weight: 400; }
+
+  .page { max-width: 1800px; margin: 0 auto; padding: 28px 20px 64px; }
+  .page-head h1 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2rem; color: var(--gold-hi); }
+  .page-head p { margin: 0; max-width: 80ch; color: var(--muted); line-height: 1.45; }
+  .phones { display: grid; grid-template-columns: repeat(auto-fill, minmax(410px, 1fr)); gap: 44px 24px; margin-top: 28px; }
+  .option { display: grid; gap: 16px; align-content: start; justify-items: center; }
+  .about { width: 390px; }
+  .about h2 { margin: 0 0 4px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.4rem; color: var(--gold-hi); }
+  .about p { margin: 0; font-size: 0.95rem; line-height: 1.42; color: #e4d8f5; }
+
+  .phone { position: relative; width: 390px; height: 844px; border: 11px solid #0b0712; border-radius: 54px; overflow: clip; transform: translateZ(0);
+    box-shadow: 0 0 0 2px #4a3668, 0 0 0 5px #0b0712, 0 26px 70px rgba(0, 0, 0, 0.55); }
+  .screen { position: absolute; inset: 0; overflow: hidden; }
+
+  /* The one button, and the discreet way to sign in. */
+  .go { position: absolute; left: 22px; right: 22px; bottom: 58px; z-index: 10; padding: 16px; border: 4px solid var(--ink); border-radius: 22px;
+    background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink); font-family: "Lilita One", sans-serif; font-size: 1.8rem; letter-spacing: 0.02em;
+    box-shadow: 0 6px 0 var(--ink), 0 0 40px rgba(255, 216, 107, 0.45); animation: go-glow 1.6s ease-in-out infinite; }
+  .go:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--ink); }
+  @keyframes go-glow { 50% { box-shadow: 0 6px 0 var(--ink), 0 0 70px rgba(255, 216, 107, 0.8); } }
+  .signin { position: absolute; left: 0; right: 0; bottom: 22px; z-index: 10; text-align: center; font-size: 0.86rem; font-weight: 600; color: rgba(244, 236, 255, 0.7); }
+  .signin a { color: var(--gold-hi); }
+  .logo { position: absolute; left: 0; right: 0; top: 44px; z-index: 10; display: flex; justify-content: center; align-items: center; gap: 8px;
+    font-family: "Lilita One", sans-serif; font-size: 1.5rem; color: var(--gold-hi); text-shadow: 0 3px 0 #000; }
+  .logo img { width: 28px; height: 28px; }
+  .line { position: absolute; left: 20px; right: 20px; z-index: 10; text-align: center; font-family: "Lilita One", sans-serif; text-shadow: 0 3px 0 #000; }
+
+  /* ═════════ E · Versus ═════════ */
+  .e { background: #1a0f26; }
+  .e-top, .e-bot { position: absolute; left: 0; right: 0; }
+  .e-top { top: 0; height: 470px; background: linear-gradient(160deg, #3a0d12, #a3241c 60%, #e05a4f); clip-path: polygon(0 0, 100% 0, 100% 78%, 0 100%); }
+  .e-bot { bottom: 0; height: 520px; background: linear-gradient(200deg, #c3a3f2, #6a3fb0 40%, #1d1430); clip-path: polygon(0 22%, 100% 0, 100% 100%, 0 100%); }
+  .e-goblin { position: absolute; right: 8px; top: 96px; width: 200px; height: 200px; filter: drop-shadow(0 8px 0 rgba(0,0,0,0.5)); animation: e-in-right 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+  .e-gnome { position: absolute; left: 8px; top: 372px; width: 200px; height: 200px; filter: drop-shadow(0 8px 0 rgba(0,0,0,0.5)); animation: e-in-left 0.7s 0.15s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+  @keyframes e-in-right { from { transform: translateX(260px); } }
+  @keyframes e-in-left { from { transform: translateX(-260px); } }
+  .e-name { position: absolute; z-index: 5; font-family: "Lilita One", sans-serif; font-size: 1.5rem; text-shadow: 0 3px 0 #000; }
+  .e-name small { display: block; font-family: "Fredoka", sans-serif; font-weight: 700; font-size: 0.82rem; opacity: 0.85; text-shadow: none; }
+  .e-vs { position: absolute; left: 50%; top: 262px; z-index: 6; width: 150px; margin-left: -75px; text-align: center; font-family: "Lilita One", sans-serif; font-size: 6.5rem; line-height: 1; color: var(--gold-hi);
+    -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; text-shadow: 0 8px 0 var(--ink); animation: e-slam 0.5s 0.7s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+  @keyframes e-slam { from { transform: scale(3.2) rotate(-14deg); opacity: 0; } }
+  .e-bolt { position: absolute; left: 0; top: 238px; z-index: 4; width: 100%; height: 160px; animation: e-flash 2.2s 1.2s infinite; }
+  @keyframes e-flash { 0%, 6%, 12%, 100% { opacity: 1; } 3%, 9% { opacity: 0.2; } }
+  .e-spark { position: absolute; z-index: 5; width: 34px; height: 34px; animation: e-float 3s ease-in-out infinite; }
+  @keyframes e-float { 50% { transform: translateY(-14px) rotate(12deg); } }
+  .e .line { bottom: 146px; font-size: 1.5rem; line-height: 1.15; }
+
+  /* ═════════ F · Tap the crystal ═════════ */
+  .f { background: radial-gradient(circle at 50% 46%, #5a3a8a 0%, #2a1b40 45%, #120b1e 100%); }
+  .f-count { position: absolute; left: 0; right: 0; top: 96px; text-align: center; font-family: "Lilita One", sans-serif; font-size: 4rem; line-height: 1; color: var(--text); text-shadow: 0 4px 0 #000; font-variant-numeric: tabular-nums; transition: transform 0.08s; }
+  .f-count small { display: block; font-family: "Fredoka", sans-serif; font-size: 1rem; font-weight: 700; color: var(--muted); text-shadow: none; }
+  .f-count.bump { transform: scale(1.12); }
+  .f-crystal { position: absolute; left: 50%; top: 250px; width: 230px; height: 230px; margin-left: -115px; padding: 0; border: 0; border-radius: 50%; background: radial-gradient(circle, rgba(195, 163, 242, 0.7), transparent 66%); touch-action: manipulation; }
+  .f-crystal img { width: 100%; height: 100%; filter: drop-shadow(0 8px 0 #000); transition: transform 0.07s; }
+  .f-crystal:active img { transform: scale(0.9); }
+  .f-ring { position: absolute; inset: 0; border: 4px solid rgba(255, 216, 107, 0.7); border-radius: 50%; animation: f-ring 1.6s ease-out infinite; pointer-events: none; }
+  @keyframes f-ring { from { transform: scale(0.7); opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
+  .f-tap { position: absolute; left: 0; right: 0; top: 494px; text-align: center; font-family: "Lilita One", sans-serif; font-size: 2.2rem; color: var(--gold-hi); text-shadow: 0 3px 0 #000; animation: f-bob 0.9s ease-in-out infinite; }
+  @keyframes f-bob { 50% { transform: translateY(-8px); } }
+  .f-bit { position: absolute; width: 26px; height: 26px; pointer-events: none; animation: f-fly 0.9s cubic-bezier(0.2, 0.7, 0.4, 1) forwards; }
+  @keyframes f-fly { to { transform: translate(var(--dx), var(--dy)) rotate(var(--r)); opacity: 0; } }
+  .f-pile { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background:
+      radial-gradient(circle at 20% 30%, #c3a3f2 0 6px, transparent 7px), radial-gradient(circle at 60% 50%, #ffd86b 0 5px, transparent 6px),
+      radial-gradient(circle at 80% 20%, #8f5bd6 0 7px, transparent 8px), radial-gradient(circle at 40% 70%, #5be0a0 0 5px, transparent 6px), #3a2856;
+    background-size: 46px 30px; border-top: 4px solid var(--ink); border-radius: 50% 50% 0 0 / 30px 30px 0 0; transition: height 0.3s; }
+  .f-msg { position: absolute; left: 20px; right: 20px; top: 500px; z-index: 9; text-align: center; font-family: "Lilita One", sans-serif; font-size: 1.6rem; line-height: 1.15; color: var(--text); text-shadow: 0 3px 0 #000; opacity: 0; transform: translateY(20px); transition: 0.4s; }
+  .f.ready .f-msg { opacity: 1; transform: none; }
+  .f.ready .f-tap { display: none; }
+  .f .go { transform: translateY(160px); transition: transform 0.5s cubic-bezier(0.3, 1.5, 0.5, 1); animation: none; }
+  .f.ready .go { transform: none; animation: go-glow 1.6s ease-in-out infinite; }
+  .f-skip { position: absolute; right: 18px; top: 50px; z-index: 11; padding: 4px 10px; border: 0; border-radius: 999px; background: rgba(0, 0, 0, 0.35); font-size: 0.8rem; font-weight: 700; color: rgba(244, 236, 255, 0.75); }
+
+  /* ═════════ G · The trailer ═════════ */
+  .g { background: #0e0918; }
+  .g-bars { position: absolute; left: 16px; right: 16px; top: 18px; z-index: 11; display: flex; gap: 5px; }
+  .g-bars span { flex: 1; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.22); overflow: hidden; }
+  .g-bars i { display: block; height: 100%; width: 0; background: var(--gold-hi); }
+  .g-shot { position: absolute; inset: 0; opacity: 0; transition: opacity 0.25s; }
+  .g-shot.on { opacity: 1; }
+  .g-word { position: absolute; left: 0; right: 0; top: 116px; z-index: 5; text-align: center; font-family: "Lilita One", sans-serif; font-size: 5.6rem; line-height: 1; color: var(--gold-hi);
+    -webkit-text-stroke: 4px var(--ink); paint-order: stroke fill; text-shadow: 0 7px 0 var(--ink); }
+  .g-shot.on .g-word { animation: g-punch 0.45s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  @keyframes g-punch { from { transform: scale(2.4); opacity: 0; } }
+  .g-sub { position: absolute; left: 0; right: 0; top: 214px; z-index: 5; text-align: center; font-weight: 700; font-size: 1.05rem; color: var(--text); text-shadow: 0 2px 0 #000; }
+  .g-art { position: absolute; left: 0; right: 0; top: 270px; height: 360px; }
+  .g-art img, .g-art span { position: absolute; }
+  .g-shot.on .pop { animation: g-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+  @keyframes g-pop { from { transform: scale(0); } }
+  .g-shot.on .rise { animation: g-rise 1s ease-out infinite; }
+  @keyframes g-rise { from { transform: translateY(20px); opacity: 0; } 30% { opacity: 1; } to { transform: translateY(-50px); opacity: 0; } }
+  .g-shot.on .fly { animation: g-fly 1.6s ease-in both; }
+  @keyframes g-fly { from { transform: translate(-200px, 160px) rotate(-30deg); } to { transform: translate(0, 0) rotate(0); } }
+  .g-shot.on .burst { animation: g-burst 1s 0.9s ease-out both; }
+  @keyframes g-burst { from { transform: translate(0, 0); opacity: 1; } to { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
+  .g-rays { position: absolute; left: 50%; top: 50%; width: 600px; height: 600px; margin: -300px 0 0 -300px; background: repeating-conic-gradient(rgba(255, 216, 107, 0.22) 0 10deg, transparent 10deg 20deg); border-radius: 50%; animation: g-turn 14s linear infinite; }
+  @keyframes g-turn { to { transform: rotate(360deg); } }
+  .g-stamp { left: 50%; top: 40px; width: 300px; margin-left: -150px; padding: 6px 0; border: 5px solid var(--gold-hi); border-radius: 16px; text-align: center; font-family: "Lilita One", sans-serif; font-size: 3rem; color: var(--gold-hi); transform: rotate(-8deg); background: rgba(14, 9, 24, 0.6); }
+  .g-shot.on .g-stamp { animation: g-stamp 0.5s 0.3s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+  @keyframes g-stamp { from { transform: scale(3) rotate(-8deg); opacity: 0; } to { transform: rotate(-8deg); } }
+
+  /* ═════════ H · Live right now ═════════ */
+  .h { background: radial-gradient(ellipse at 50% 38%, #4a2f70, #1d1430 60%, #0e0918); }
+  .h-live { position: absolute; left: 50%; top: 92px; z-index: 6; transform: translateX(-50%); display: flex; white-space: nowrap; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: #e05a4f; color: #fff; font-weight: 700; font-size: 0.86rem; }
+  .h-live::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: h-blink 1s infinite; }
+  @keyframes h-blink { 50% { opacity: 0.2; } }
+  .h-arena { position: absolute; left: 0; right: 0; top: 132px; height: 380px; }
+  .h-isle { position: absolute; left: 50%; border: 3px solid #0d0816; border-radius: 50%; background: radial-gradient(ellipse at 50% 35%, #6a4d90, #3a2856 70%); }
+  .h-pile { position: absolute; display: flex; align-items: center; gap: 6px; padding: 3px 10px; border: 3px solid var(--ink); border-radius: 999px; background: #f4ecff; color: var(--ink); font-family: "Lilita One", sans-serif; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+  .h-pile img { width: 22px; height: 22px; }
+  .h-raid { position: absolute; left: 172px; top: 150px; width: 48px; height: 48px; animation: h-raid 3.2s ease-in-out infinite; }
+  @keyframes h-raid { 0% { transform: translate(0, 130px); opacity: 0; } 15% { opacity: 1; } 70% { transform: translate(0, -60px); opacity: 1; } 80%, 100% { transform: translate(0, -60px) scale(1.6); opacity: 0; } }
+  .h-feed { position: absolute; left: 18px; right: 18px; top: 520px; height: 120px; overflow: hidden; }
+  .h-feed ul { margin: 0; padding: 0; list-style: none; transition: transform 0.5s; }
+  .h-feed li { display: flex; align-items: center; gap: 8px; height: 40px; font-weight: 600; font-size: 0.92rem; }
+  .h-feed li b { color: var(--gold-hi); }
+  .h-online { position: absolute; left: 0; right: 0; top: 650px; text-align: center; font-weight: 700; font-size: 0.9rem; color: var(--muted); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .go, .e-goblin, .e-gnome, .e-vs, .e-bolt, .e-spark, .f-ring, .f-tap, .g-rays, .h-raid, .h-live::before { animation: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="page-head">
+    <h1>Four first pages that make you want to play</h1>
+    <p>Nothing to read, nothing to choose: a strong picture, one line, and one big button that starts a match at once. Signing in is a small link at the bottom, for later. Each one moves: watch them, and tap the crystal in F.</p>
+  </header>
+
+  <div class="phones">
+
+    <!-- ═════ E · Versus ═════ -->
+    <section class="option">
+      <div class="phone"><div class="screen e">
+        <div class="e-top"></div><div class="e-bot"></div>
+        <svg class="e-bolt" viewBox="0 0 390 160" aria-hidden="true"><path d="M0 120 L120 70 L105 95 L250 40 L232 70 L390 10" fill="none" stroke="#ffd86b" stroke-width="7" stroke-linejoin="round"/><path d="M0 120 L120 70 L105 95 L250 40 L232 70 L390 10" fill="none" stroke="#fff" stroke-width="2"/></svg>
+        <img class="e-goblin" src="/art/goblin-raider.svg" alt="">
+        <img class="e-gnome" src="/art/gnome-tinkerer.svg" alt="">
+        <div class="e-name" style="left:22px;top:118px">GOBLIN<small>wants your gems</small></div>
+        <div class="e-name" style="right:22px;top:470px;text-align:right">YOU<small>a gnome with a pickaxe</small></div>
+        <div class="e-vs">VS</div>
+        <img class="e-spark" src="/art/gem.svg" alt="" style="left:34px;top:250px">
+        <img class="e-spark" src="/art/gem.svg" alt="" style="right:44px;top:380px;animation-delay:-1s">
+        <img class="e-spark" src="/art/gem.svg" alt="" style="left:250px;top:330px;width:24px;height:24px;animation-delay:-2s">
+        <div class="logo"><img src="/art/gem.svg" alt="">Clicker Wars</div>
+        <p class="line">4 minutes.<br>The biggest hoard wins.</p>
+        <button class="go">Dig in!</button>
+        <p class="signin">Got an account? <a href="#">Sign in</a></p>
+      </div></div>
+      <div class="about">
+        <h2>E · Versus</h2>
+        <p>The face-off screen of fighting games: the goblin slides in from the right, your gnome from the left, a huge VS slams down in a flash of lightning. One line, "4 minutes. The biggest hoard wins.", and "Dig in!". You feel a duel before you know a rule.</p>
+      </div>
+    </section>
+
+    <!-- ═════ F · Tap the crystal ═════ -->
+    <section class="option">
+      <div class="phone"><div class="screen f" id="f">
+        <div class="logo"><img src="/art/gem.svg" alt="">Clicker Wars</div>
+        <button class="f-skip" id="f-skip">Skip</button>
+        <div class="f-count" id="f-count">0<small>gems</small></div>
+        <button class="f-crystal" id="f-crystal" aria-label="Tap the crystal"><span class="f-ring"></span><img src="/art/gem.svg" alt=""></button>
+        <div class="f-tap">TAP!</div>
+        <p class="f-msg">You've got the touch.<br>Now go steal theirs.</p>
+        <div class="f-pile" id="f-pile"></div>
+        <button class="go">Play now</button>
+        <p class="signin">Got an account? <a href="#">Sign in</a></p>
+      </div></div>
+      <div class="about">
+        <h2>F · Tap the crystal</h2>
+        <p>The screen is one giant crystal that says "TAP!". Every tap bursts gems out, the counter jumps, a pile grows at the bottom. After ten taps: "You've got the touch. Now go steal theirs." and the button bounces in. The pleasure of the game in three seconds. Try it.</p>
+      </div>
+    </section>
+
+    <!-- ═════ G · The trailer ═════ -->
+    <section class="option">
+      <div class="phone"><div class="screen g" id="g">
+        <div class="g-bars"><span><i></i></span><span><i></i></span><span><i></i></span><span><i></i></span></div>
+        <div class="g-shot on">
+          <div class="g-word">MINE.</div><div class="g-sub">Tap the crystal. Gems pour out.</div>
+          <div class="g-art">
+            <img class="pop" src="/art/gem.svg" alt="" style="left:95px;top:60px;width:200px;height:200px">
+            <span class="rise lil" style="left:250px;top:60px;font-size:2rem;color:#ffd86b;text-shadow:0 3px 0 #000">+1</span>
+            <span class="rise lil" style="left:80px;top:110px;font-size:1.6rem;color:#ffd86b;text-shadow:0 3px 0 #000;animation-delay:0.4s">+1</span>
+            <span class="rise lil" style="left:200px;top:20px;font-size:1.4rem;color:#ffd86b;text-shadow:0 3px 0 #000;animation-delay:0.7s">+1</span>
+          </div>
+        </div>
+        <div class="g-shot">
+          <div class="g-word">BUILD.</div><div class="g-sub">Your mines dig while you plot.</div>
+          <div class="g-art">
+            <img class="pop" src="/art/prospector.svg" alt="" style="left:20px;top:120px;width:110px;height:110px">
+            <img class="pop" src="/art/mine-shaft.svg" alt="" style="left:135px;top:70px;width:120px;height:120px;animation-delay:0.2s">
+            <img class="pop" src="/art/crystal-forge.svg" alt="" style="left:255px;top:120px;width:110px;height:110px;animation-delay:0.4s">
+            <span class="rise lil" style="left:150px;top:200px;font-size:1.8rem;color:#5be0a0;text-shadow:0 3px 0 #000">+30/s</span>
+          </div>
+        </div>
+        <div class="g-shot">
+          <div class="g-word">RAID.</div><div class="g-sub">Steal their hoard. Guard yours.</div>
+          <div class="g-art">
+            <img src="/art/goblin-raider.svg" alt="" style="left:200px;top:40px;width:150px;height:150px">
+            <img class="fly" src="/art/raid.svg" alt="" style="left:190px;top:110px;width:90px;height:90px">
+            <img class="burst" src="/art/gem.svg" alt="" style="left:240px;top:120px;width:40px;height:40px;--dx:-160px;--dy:150px">
+            <img class="burst" src="/art/gem.svg" alt="" style="left:250px;top:120px;width:34px;height:34px;--dx:-60px;--dy:190px">
+            <img class="burst" src="/art/gem.svg" alt="" style="left:230px;top:130px;width:30px;height:30px;--dx:-200px;--dy:80px">
+            <img src="/art/gnome-tinkerer.svg" alt="" style="left:20px;top:210px;width:120px;height:120px">
+          </div>
+        </div>
+        <div class="g-shot">
+          <div class="g-word">WIN.</div><div class="g-sub">After 4 minutes, the biggest hoard wins.</div>
+          <div class="g-art">
+            <div class="g-rays"></div>
+            <span class="g-stamp">VICTORY!</span>
+            <img class="pop" src="/art/gnome-tinkerer.svg" alt="" style="left:115px;top:130px;width:160px;height:160px">
+            <img class="pop" src="/art/gem.svg" alt="" style="left:40px;top:250px;width:70px;height:70px;animation-delay:0.2s">
+            <img class="pop" src="/art/gem.svg" alt="" style="left:280px;top:250px;width:70px;height:70px;animation-delay:0.3s">
+          </div>
+        </div>
+        <button class="go">Play now</button>
+        <p class="signin">Got an account? <a href="#">Sign in</a></p>
+      </div></div>
+      <div class="about">
+        <h2>G · The trailer</h2>
+        <p>Four shots like a game trailer, two seconds each, with bars at the top like a story: MINE. BUILD. RAID. WIN. A giant word, one line, the game's own drawings popping in. The whole game in eight seconds, then it loops. The button never moves.</p>
+      </div>
+    </section>
+
+    <!-- ═════ H · Live right now ═════ -->
+    <section class="option">
+      <div class="phone"><div class="screen h">
+        <div class="logo"><img src="/art/gem.svg" alt="">Clicker Wars</div>
+        <div class="h-live">LIVE · flint vs pebble · 2:31</div>
+        <div class="h-arena">
+          <div class="h-isle" style="top:40px;width:200px;height:76px;margin-left:-100px"></div>
+          <img src="/art/goblin-raider.svg" alt="" style="position:absolute;left:160px;top:0;width:76px;height:76px">
+          <span class="h-pile" style="left:236px;top:42px"><img src="/art/gem.svg" alt=""><span id="h-them">412</span></span>
+          <img class="h-raid" src="/art/raid.svg" alt="">
+          <div class="h-isle" style="top:230px;width:300px;height:116px;margin-left:-150px"></div>
+          <img src="/art/gem.svg" alt="" style="position:absolute;left:140px;top:170px;width:110px;height:110px;filter:drop-shadow(0 5px 0 #000)">
+          <img src="/art/gnome-tinkerer.svg" alt="" style="position:absolute;left:60px;top:220px;width:80px;height:80px">
+          <span class="h-pile" style="left:230px;top:250px"><img src="/art/gem.svg" alt=""><span id="h-me">389</span></span>
+        </div>
+        <div class="h-feed"><ul id="h-feed">
+          <li>🏆 <span><b>gem_baroness</b> won with 1,240 gems</span></li>
+          <li>⚔️ <span><b>pebble</b> raided flint for 48 gems</span></li>
+          <li>⭐ <span><b>ozzy</b> reached level 10: Tunneler</span></li>
+          <li>🐀 <span><b>mica</b>'s rats ate a third of a mine</span></li>
+          <li>🛡️ <span><b>flint</b> hid just in time</span></li>
+          <li>🏆 <span><b>basalt</b> won a 2 vs 2 by 3 gems</span></li>
+        </ul></div>
+        <p class="h-online">142 miners are digging right now</p>
+        <button class="go">Join the fight</button>
+        <p class="signin">Got an account? <a href="#">Sign in</a></p>
+      </div></div>
+      <div class="about">
+        <h2>H · Live right now</h2>
+        <p>A match being played, live: two piles that climb, a raid that crosses, and under it the news of the mine scrolling by: a win, a raid, a level up. "142 miners are digging right now", and "Join the fight". You want in because others are already playing. The feed and the count would be real, from the server.</p>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+  // F · every tap bursts gems; ten taps and the button comes.
+  (() => {
+    const f = document.getElementById("f"), count = document.getElementById("f-count"), pile = document.getElementById("f-pile");
+    let gems = 0, taps = 0;
+    const tap = () => {
+      taps++;
+      gems += 1 + Math.floor(taps / 4);
+      count.innerHTML = `${gems}<small>gems</small>`;
+      count.classList.add("bump");
+      setTimeout(() => count.classList.remove("bump"), 80);
+      for (let i = 0; i < 6; i++) {
+        const b = document.createElement("img");
+        b.src = "/art/gem.svg";
+        b.className = "f-bit";
+        b.style.left = "182px";
+        b.style.top = "352px";
+        const a = Math.random() * Math.PI * 2;
+        b.style.setProperty("--dx", `${Math.cos(a) * (90 + Math.random() * 80)}px`);
+        b.style.setProperty("--dy", `${Math.sin(a) * (90 + Math.random() * 80) + 40}px`);
+        b.style.setProperty("--r", `${Math.random() * 360}deg`);
+        f.appendChild(b);
+        setTimeout(() => b.remove(), 900);
+      }
+      pile.style.height = `${Math.min(46, taps * 5)}px`;
+      if (taps >= 10) f.classList.add("ready");
+    };
+    document.getElementById("f-crystal").addEventListener("click", tap);
+    document.getElementById("f-skip").addEventListener("click", () => f.classList.add("ready"));
+  })();
+
+  // G · four shots, two seconds each, in a loop.
+  (() => {
+    const shots = [...document.querySelectorAll("#g .g-shot")], bars = [...document.querySelectorAll("#g .g-bars i")];
+    let i = 0, t0 = performance.now();
+    const show = () => shots.forEach((s, k) => s.classList.toggle("on", k === i));
+    const frame = (now) => {
+      const p = Math.min(1, (now - t0) / 2000);
+      bars.forEach((b, k) => (b.style.width = k < i ? "100%" : k === i ? `${p * 100}%` : "0"));
+      if (p >= 1) { i = (i + 1) % shots.length; t0 = now; show(); }
+      requestAnimationFrame(frame);
+    };
+    show();
+    requestAnimationFrame(frame);
+  })();
+
+  // H · the piles climb, the news scrolls.
+  (() => {
+    let me = 389, them = 412, k = 0;
+    const feed = document.getElementById("h-feed");
+    setInterval(() => {
+      me += 3 + Math.floor(Math.random() * 4);
+      them += 2 + Math.floor(Math.random() * 4);
+      document.getElementById("h-me").textContent = me;
+      document.getElementById("h-them").textContent = them;
+    }, 500);
+    setInterval(() => {
+      k = (k + 1) % 4;
+      feed.style.transform = `translateY(${-40 * k}px)`;
+    }, 2200);
+  })();
+</script>
+</body>
+</html>

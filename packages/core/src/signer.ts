@@ -1,5 +1,5 @@
 import { GnoJSONRPCProvider, GnoWallet, MsgCall, decodeTxMessages } from "@gnolang/gno-js-client";
-import { TransactionEndpoint, type BroadcastTxCommitResult, type Tx } from "@gnolang/tm2-js-client";
+import { TransactionEndpoint, Tx, type BroadcastTxCommitResult } from "@gnolang/tm2-js-client";
 import { base64ToBytes, bytesToBase64, utf8 } from "./base64.ts";
 import { cleanError, ChainError } from "./chain.ts";
 import type { KeyValueStorage } from "./storage.ts";
@@ -23,6 +23,8 @@ export interface CallResult {
 export interface RealmCall {
   func: string;
   args: string[];
+  /** The realm of this call, when it is not the one callMany names. */
+  pkgPath?: string;
 }
 
 /** Signs and sends calls to realm functions for one account. */
@@ -47,12 +49,19 @@ export class KeySigner implements GameSigner {
   private constructor(
     private readonly wallet: GnoWallet,
     private readonly fees: FeeConfig,
+    private readonly rpcUrl: string,
   ) {}
 
   static async create(privateKeyHex: string, rpcUrl: string, fees: FeeConfig = defaultFees): Promise<KeySigner> {
     const wallet = await GnoWallet.fromPrivateKey(hexToBytes(privateKeyHex));
     wallet.connect(await GnoJSONRPCProvider.create(rpcUrl));
-    return new KeySigner(wallet, fees);
+    return new KeySigner(wallet, fees, rpcUrl);
+  }
+
+  static async fromMnemonic(mnemonic: string, rpcUrl: string, fees: FeeConfig = defaultFees): Promise<KeySigner> {
+    const wallet = await GnoWallet.fromMnemonic(mnemonic);
+    wallet.connect(await GnoJSONRPCProvider.create(rpcUrl));
+    return new KeySigner(wallet, fees, rpcUrl);
   }
 
   address(): Promise<string> {
@@ -94,7 +103,7 @@ export class KeySigner implements GameSigner {
     const tx: Tx = {
       messages: calls.map((c) => ({
         type_url: "/vm.m_call",
-        value: MsgCall.encode({ caller, send: "", max_deposit: "", pkg_path: pkgPath, func: c.func, args: c.args }).finish(),
+        value: MsgCall.encode({ caller, send: "", max_deposit: "", pkg_path: c.pkgPath ?? pkgPath, func: c.func, args: c.args }).finish(),
       })),
       fee: { gas_wanted: BigInt(gasWanted), gas_fee: `${Math.ceil(gasWanted * this.fees.feePerGas)}ugnot` },
       memo: "",
@@ -103,17 +112,32 @@ export class KeySigner implements GameSigner {
     let res;
     try {
       const signed = await this.wallet.signTransaction(tx, decodeTxMessages);
-      res = await this.wallet.sendTransaction(signed, TransactionEndpoint.BROADCAST_TX_COMMIT);
+      res = await this.broadcast(signed);
     } catch (err) {
       throw new ChainError(cleanError(err instanceof Error ? err.message : String(err)));
     }
     return this.result(res);
   }
 
+  /**
+   * Sends a signed transaction and waits for its block, through the node's
+   * JSON-RPC: unlike the JS client, which keeps only the type of an error,
+   * this keeps the node's log, where the realm's panic is ("players: this
+   * name is taken").
+   */
+  private async broadcast(signed: Tx): Promise<BroadcastTxCommitResult> {
+    const body = { jsonrpc: "2.0", id: 1, method: "broadcast_tx_commit", params: { tx: bytesToBase64(Tx.encode(signed).finish()) } };
+    const response = await fetch(this.rpcUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    if (!response.ok) throw new Error(`node answered ${response.status}`);
+    const out = (await response.json()) as { result?: BroadcastTxCommitResult; error?: { message?: string; data?: string } };
+    if (!out.result) throw new Error(out.error?.data || out.error?.message || "the node gave no result");
+    return out.result;
+  }
+
   private result(res: BroadcastTxCommitResult): CallResult {
     for (const step of [res.check_tx, res.deliver_tx]) {
       if (step?.ResponseBase?.Error) {
-        throw new ChainError(cleanError(step.ResponseBase.Log || JSON.stringify(step.ResponseBase.Error)));
+        throw new ChainError(cleanError(`${step.ResponseBase.Log ?? ""} ${JSON.stringify(step.ResponseBase.Error)}`));
       }
     }
     const data = res.deliver_tx?.ResponseBase?.Data;
@@ -126,15 +150,44 @@ export class KeySigner implements GameSigner {
   }
 }
 
+/**
+ * A key held by the app that proves which address it holds, without a
+ * connection to the chain: the guest key opens its session on the game
+ * server with it (sessionMessage).
+ */
+export class KeyIdentity {
+  private constructor(private readonly wallet: GnoWallet) {}
+
+  static async create(privateKeyHex: string): Promise<KeyIdentity> {
+    return new KeyIdentity(await GnoWallet.fromPrivateKey(hexToBytes(privateKeyHex)));
+  }
+
+  address(): Promise<string> {
+    return this.wallet.getAddress();
+  }
+
+  /** Signs a text with the key: base64 public key and signature (r ‖ s of secp256k1 over sha256). */
+  async signText(text: string): Promise<{ pubKey: string; signature: string }> {
+    const signer = this.wallet.getSigner();
+    const [pubKey, signature] = await Promise.all([signer.getPublicKey(), signer.signData(utf8.encode(text))]);
+    return { pubKey: bytesToBase64(pubKey), signature: bytesToBase64(signature) };
+  }
+}
+
 const guestKeyName = "clickerwars.guestKey";
+
+/** A new random private key, in hex. */
+export function newPrivateKey(): string {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
 
 /** The guest private key kept by this device, created on first use. */
 export function loadOrCreateGuestKey(storage: KeyValueStorage): string {
   const existing = storage.get(guestKeyName);
   if (existing) return existing;
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  const hex = newPrivateKey();
   storage.set(guestKeyName, hex);
   return hex;
 }

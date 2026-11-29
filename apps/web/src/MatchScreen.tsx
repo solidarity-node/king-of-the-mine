@@ -1,40 +1,40 @@
 import { useEffect, useRef, useState } from "react";
-import { Format, raceArt, stockAt, type ClickBatcher, type LogEntry, type MatchView, type SeatView } from "@clickerwars/core";
+import { Format, emotes, raceArt, stockAt, type ClickBatcher, type LogEntry, type MatchView, type SeatView } from "@clickerwars/core";
 import { ActionDock, Threats, type Act, type ActionProps } from "./ActionTiles.tsx";
 import { ArenaMoment, ArenaView } from "./ArenaView.tsx";
 import { Art } from "./Art.tsx";
 import { CaveScene } from "./CaveScene.tsx";
+import { Coach } from "./Coach.tsx";
 import { Crystal } from "./Crystal.tsx";
 import { HeroQuick } from "./HeroTiles.tsx";
 import { useMatch, useNow, usePending } from "./hooks.ts";
 import { formatName, gems, lengthName, perSecond, seconds } from "./names.ts";
+import { raceLock, useProfile } from "./Progress.tsx";
 import { RacePicker } from "./RacePicker.tsx";
 import { Results } from "./Results.tsx";
-import { fillWithBots, reportClicks, type Session } from "./session.ts";
+import { reportClicks, type Session } from "./session.ts";
 
 export function MatchScreen({ session, id, onLeave }: { session: Session; id: number; onLeave: () => void }) {
   const { client, reader } = session;
-  const live = useMatch(reader, id);
+  const live = useMatch(reader, id, 1000);
   const pending = usePending(client.queue);
   const clock = useNow(10);
   const batcher = client.clicker(id);
+  const profile = useProfile(session, 15_000);
+  // The level when the match opened, to show what the match unlocked at the end.
+  const before = useRef(profile);
+  before.current ??= profile;
   const unseen = useUnseen(batcher);
-  const [myId, setMyId] = useState<number | null>(null);
+  const myId = session.playerId;
   const [error, setError] = useState<string | null>(null);
   const [targetSeat, setTargetSeat] = useState<number | null>(null);
   const [menu, setMenu] = useState(false);
-  const revealed = useRef(false);
-  const settled = useRef(false);
-
-  useEffect(() => {
-    reader.playerIdOf(session.address).then(setMyId).catch(() => undefined);
-  }, [reader, session.address, live.view?.status]);
-
-  // A read includes the clicks the chain credited before it started.
+  const [saying, setSaying] = useState(false);
+  // A read includes the clicks the server credited before it started.
   useEffect(() => batcher.viewRead(live.readAt), [batcher, live.readAt]);
 
   const view = live.view;
-  const t = clock + live.offset; // estimated block time
+  const t = clock + live.offset; // estimated server time
   const me = view?.players?.find((p) => p.playerId === myId) ?? null;
   const running = view?.status === "running";
 
@@ -46,11 +46,10 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
   };
 
   // Gems mined by hand leave with the next move (GameClient). When no move
-  // comes, they are saved on their own before they are a minute old, since
-  // the chain banks a minute of clicking at most, and a last time once time is up:
-  // the chain takes them for 10 more seconds, so the clicks of the last
-  // seconds count. The number of clicks goes to the server, for statistics,
-  // never to the chain.
+  // comes, they are saved on their own every second or two, so that the
+  // opponent sees them, and a last time once time is up: the server takes
+  // them for 10 more seconds, so the clicks of the last seconds count. The
+  // number of clicks goes to the server's statistics now and then.
   const endAt = useRef(0);
   const offset = useRef(0);
   endAt.current = live.view?.endAt ?? 0;
@@ -72,7 +71,7 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
     };
     const timer = setInterval(() => {
       const left = endAt.current - (Date.now() / 1000 + offset.current);
-      if (Date.now() - reportedAt >= saveEvery) report();
+      if (Date.now() - reportedAt >= reportEvery) report();
       if (batcher.counts.pending === 0) return;
       if (left <= 0 && !lastSaved) {
         lastSaved = true;
@@ -88,23 +87,6 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running, batcher]);
-
-  // Reveal the race as soon as the lobby is full, and settle at the end.
-  useEffect(() => {
-    if (!view || !me) return;
-    if (view.status === "reveal" && !me.revealed && !revealed.current && client.chosenRace(id) !== null) {
-      revealed.current = true;
-      act(() => client.revealRace(id));
-    }
-    // Settle once the 10 seconds left for the last mined gems are over.
-    if (view.status === "ended" && !settled.current) {
-      settled.current = true;
-      const wait = Math.max(0, (view.endAt + view.mineGrace + 1 - (Date.now() / 1000 + live.offset)) * 1000);
-      const timer = setTimeout(() => act(() => client.settle(id)), wait);
-      return () => clearTimeout(timer);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view?.status, me?.revealed]);
 
   if (!view) return <p className="center">{live.error ?? "Loading the match…"}</p>;
 
@@ -150,15 +132,43 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
               ‹
             </button>
             <span className={`arena-timer ${view.status === "running" && view.endAt - t < 30 ? "hurry" : ""}`}>⏱ {left}</span>
+            <button className="arena-round" onClick={() => setSaying((x) => !x)} aria-label="Say something" aria-expanded={saying}>
+              …
+            </button>
             <button className="arena-round" onClick={() => setMenu(true)} aria-label="Match menu">
               ?
             </button>
+          </div>
+          {saying && (
+            <div className="emote-row" role="group" aria-label="Say something">
+              {emotes.map((text, i) => (
+                <button
+                  key={text}
+                  onClick={() => {
+                    setSaying(false);
+                    client.emote(id, i).catch(() => undefined);
+                  }}
+                >
+                  {text}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="emote-bubbles" aria-live="polite">
+            {(view.emotes ?? [])
+              .filter((e) => t - e.at < 6)
+              .map((e) => (
+                <span key={`${e.at}-${e.seat}`} className={`emote-bubble ${e.seat === me.seat ? "mine" : ""}`}>
+                  <b>{e.seat === me.seat ? "You" : players[e.seat]?.name || `Player #${players[e.seat]?.playerId ?? ""}`}</b> {emotes[e.emote]}
+                </span>
+              ))}
           </div>
           <div className={`arena-lead ${weLead ? "up" : "down"}`}>{lead}</div>
           <ArenaMoment view={view} t={t} />
         </ArenaView>
 
         <div className="arena-lower">
+          <Coach view={view} me={me} t={t} />
           {sending}
           {failed}
           {enemies.length > 1 && (
@@ -180,7 +190,7 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
               {mate.surrendered && " (surrendered)"}
             </p>
           )}
-          {me.surrendered && <p className="hint center">You surrendered; waiting for your teammate.</p>}
+          {me.surrendered && running && <p className="hint center">You surrendered; waiting for your teammate.</p>}
           <Threats {...actions} />
         </div>
         <ActionDock {...actions} />
@@ -240,7 +250,7 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
       {sending}
       {failed}
 
-      {view.status === "settled" && <Results view={view} myId={myId} onLeave={onLeave} />}
+      {view.status === "settled" && <Results view={view} myId={myId} onLeave={onLeave} session={session} before={before.current} />}
       {view.status === "cancelled" && <p className="card center">This lobby closed before it filled.</p>}
 
       {view.status === "lobby" && me && (
@@ -255,10 +265,11 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
             onChange={(race) => {
               if (race !== client.chosenRace(id)) act(() => client.changeRace(id, race));
             }}
+            lockOf={(race) => raceLock(profile, race)}
           />
           <p className="hint">You can change it until the lobby is full. Nobody sees it before.</p>
           <div className="row">
-            <button className="btn primary" disabled={pending.length > 0} onClick={() => act(() => fillWithBots(id))}>
+            <button className="btn primary" disabled={pending.length > 0} onClick={() => act(() => session.server.fillWithBots(id))}>
               Fill with bots
             </button>
             <button className="btn" disabled={pending.length > 0} onClick={() => act(() => client.leaveMatch(id))}>
@@ -268,12 +279,6 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
         </div>
       )}
 
-      {view.status === "reveal" && (
-        <div className="card center get-ready">
-          <h2>Revealing races…</h2>
-          <p>The match starts as soon as every race is revealed.</p>
-        </div>
-      )}
     </div>
   );
 }
@@ -294,8 +299,10 @@ function Score({ seat, stock, name, mine, running }: { seat: SeatView; stock: nu
   );
 }
 
-/** Mined gems are saved on their own once the oldest has waited this long for a move to carry it, in milliseconds: under the minute the chain's bank holds. */
-const saveEvery = 50_000;
+/** Mined gems are saved on their own once the oldest has waited this long for a move to carry it, in milliseconds. */
+const saveEvery = 1_500;
+/** The click count goes to the server's statistics this often, in milliseconds. */
+const reportEvery = 15_000;
 
 function useUnseen(batcher: ClickBatcher): number {
   const [n, setN] = useState(batcher.unseen);
@@ -308,9 +315,6 @@ function Timer({ view, t }: { view: MatchView; t: number }) {
   switch (view.status) {
     case "lobby":
       text = `Lobby closes in ${seconds(view.lobbyDeadline - t)}`;
-      break;
-    case "reveal":
-      text = "Revealing races";
       break;
     case "starting":
       text = `Starts in ${seconds(view.startAt - t)}`;
@@ -344,7 +348,7 @@ function HowToPlay() {
           its power.
         </li>
         <li>
-          <b>Attack</b> with rats and raids: they cross the bridge. When one comes at you, a red bar says how to{" "}
+          <b>Attack</b> with rats, raids and cave-ins: they cross the bridge. When one comes at you, a red bar says how to{" "}
           <b>defend</b>.
         </li>
         <li>
@@ -379,6 +383,29 @@ function Journal({ view, myId }: { view: MatchView; myId: number | null }) {
         return `${subject(l.from)} raided ${object(l.to)} and stole ${gems(l.amount)} gems.`;
       case "raid_blocked":
         return `${subject(l.to)} ${isMe(l.to) ? "were" : "was"} safe from ${owner(l.from)} raid.`;
+      case "cave_in":
+        if (bounced) return `The cave-in bounced back: ${owner(l.to)} mine lost ${perSecond(l.amount)} for a while.`;
+        return `${owner(l.from, true)} cave-in shut part of ${owner(l.to)} mine: −${perSecond(l.amount)} for a while.`;
+      case "cave_in_trapped":
+        return `${owner(l.to, true)} traps stopped ${owner(l.from)} cave-in: ${gems(l.amount)} gems for ${object(l.to)}.`;
+      case "cave_in_empty":
+        return `${owner(l.from, true)} cave-in found no mine: ${gems(l.amount)} gems came back.`;
+      case "send":
+        return `${subject(l.from)} sent ${object(l.to)} ${gems(l.amount)} gems.`;
+      case "convoy":
+        return `${owner(l.from, true)} convoy brought ${object(l.to)} ${gems(l.amount)} gems.`;
+      case "intercept":
+        return `${subject(l.from)} intercepted a convoy to ${object(l.to)} and stole ${gems(l.amount)} gems.`;
+      case "intercept_trapped":
+        return `${owner(l.to, true)} traps stopped ${owner(l.from)} interception.`;
+      case "intercept_missed":
+        return `${owner(l.from, true)} interception found no convoy.`;
+      case "troll_up":
+        return `A troll came out in the tunnel, with a chest of ${gems(l.amount)} gems.`;
+      case "troll_down":
+        return `${subject(l.from)} knocked the troll out: its chest of ${gems(l.amount)} gems was shared by the hits.`;
+      case "troll_pillage":
+        return `The troll left, robbing ${object(l.to)} of ${gems(l.amount)} gems.`;
       case "returned":
         return `${owner(l.to, true)} Sentinel sent ${owner(l.from)} attack back.`;
       case "hunt":

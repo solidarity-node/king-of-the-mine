@@ -1,0 +1,251 @@
+// The rules of Clicker Wars, ported with their tests from the Gno package
+// p/rules when the matches left the chain.
+
+import { describe, expect, test } from "vitest";
+import { AttackKind, Building, Format, Hero, Length, Race, Upgrade } from "@clickerwars/core";
+import * as R from "./rules.ts";
+
+const { Gnome, Goblin, Dwarf, Sprite } = Race;
+const { Burrow, Prospector, MineShaft, CrystalForge, Strongbox } = Building;
+const { Foreman, Engineer, RatTamer, Pilferer, Sentinel, FerretBreeder } = Hero;
+const { Short, Medium, Long } = Length;
+
+const none = (): R.Heroes => [0, 0, 0, 0, 0, 0];
+const level = (x: Hero, l: number): R.Heroes => {
+  const h = none();
+  h[x] = l;
+  return h;
+};
+const buildings = (b: Partial<Record<Building, number>>) => [0, 1, 2, 3, 4].map((i) => b[i as Building] ?? 0);
+
+describe("rules", () => {
+  test("format and length", () => {
+    expect(R.seatsOf(Format.Duel)).toBe(2);
+    expect(R.seatsOf(Format.Teams)).toBe(4);
+    expect(R.secondsOf(Short)).toBe(240);
+    expect(R.secondsOf(Medium)).toBe(480);
+    expect(R.secondsOf(Long)).toBe(900);
+  });
+
+  test("building cost", () => {
+    expect(R.buildingCost(Prospector, 0, Gnome, none())).toBe(60_000);
+    expect(R.buildingCost(Prospector, 1, Gnome, none())).toBe(69_000);
+    expect(R.buildingCost(Prospector, 2, Gnome, none())).toBe(79_350);
+    expect(R.buildingCost(MineShaft, 0, Goblin, none())).toBe(400_000);
+    expect(R.buildingCost(CrystalForge, 0, Dwarf, none())).toBe(3_000_000);
+    expect(R.buildingCost(Strongbox, 0, Gnome, none())).toBe(100_000);
+    expect(R.buildingCost(Strongbox, 1, Gnome, none())).toBe(150_000);
+    expect(R.buildingCost(Prospector, 0, Sprite, none())).toBe(64_800); // Sprites: +8 %
+    expect(R.buildingCost(Prospector, 1, Sprite, none())).toBe(74_520);
+    expect(R.buildingCost(CrystalForge, 10_000, Gnome, none())).toBe(R.MaxCost);
+    expect(() => R.buildingCost(Burrow, 0, Gnome, none())).toThrow();
+    expect(() => R.buildingCost(Prospector, -1, Gnome, none())).toThrow();
+  });
+
+  test("base rate", () => {
+    expect(R.baseRate(Sprite, buildings({}), none())).toBe(1_000);
+    const b = buildings({ [Prospector]: 2, [MineShaft]: 1, [Strongbox]: 3 });
+    expect(R.baseRate(Sprite, b, none())).toBe(8_000);
+    expect(R.baseRate(Gnome, b, none())).toBe(8_210); // +3 % on buildings only
+    expect(R.baseRate(Goblin, b, none())).toBe(8_000); // Goblins mine as much as the others
+    b[CrystalForge] = 1;
+    expect(R.baseRate(Dwarf, b, none())).toBe(38_000);
+  });
+
+  test("rate at", () => {
+    const effects: R.Effect[] = [
+      { start: 10, end: 20, delta: 500, source: 0 },
+      { start: 15, end: 30, delta: -2_000, source: 0 },
+    ];
+    expect(R.rateAt(1_000, effects, 5)).toBe(1_000);
+    expect(R.rateAt(1_000, effects, 10)).toBe(1_500); // the start is inclusive
+    expect(R.rateAt(1_000, effects, 15)).toBe(0); // clamped at zero
+    expect(R.rateAt(1_000, effects, 20)).toBe(0); // the end is exclusive
+    expect(R.rateAt(1_000, effects, 30)).toBe(1_000);
+  });
+
+  test("produced", () => {
+    const e = (start: number, end: number, delta: number): R.Effect => ({ start, end, delta, source: 0 });
+    expect(R.produced(1_000, [], 10, 10)).toBe(0);
+    expect(R.produced(1_000, [], 10, 5)).toBe(0);
+    expect(R.produced(1_000, [], 0, 10)).toBe(10_000);
+    expect(R.produced(1_000, [e(5, 8, 500)], 0, 10)).toBe(11_500);
+    expect(R.produced(1_000, [e(5, 8, 500)], 6, 8)).toBe(3_000);
+    expect(R.produced(1_000, [e(-5, 3, 1_000)], 0, 10)).toBe(13_000);
+    expect(R.produced(1_000, [e(20, 30, 9_000)], 0, 10)).toBe(10_000);
+    // Rats: -1500/s from 2 to 4 on a base of 1000/s. The rate is clamped at 0, so 2 s are lost, not 3000 MG.
+    expect(R.produced(1_000, [e(2, 4, -1_500)], 0, 10)).toBe(8_000);
+    // +500 on [2,6), +300 on [4,8): 2×1000 + 2×1500 + 2×1800 + 2×1300 + 2×1000.
+    expect(R.produced(1_000, [e(4, 8, 300), e(2, 6, 500)], 0, 10)).toBe(13_200);
+  });
+
+  test("clicks", () => {
+    expect(R.clickGain(Gnome, 0, 0, 1_000)).toBe(1_000);
+    expect(R.clickGain(Sprite, 0, 0, 1_000)).toBe(1_080); // Sprites: +8 %
+    expect(R.clickGain(Dwarf, 0, 0, 1_000)).toBe(1_000);
+    expect(R.clickGain(Gnome, 2, 0, 1_000)).toBe(3_000);
+    expect(R.clickGain(Goblin, 0, 1, 5_000)).toBe(1_500);
+    expect(R.clickGain(Sprite, 1, 1, 1_000)).toBe(2_268); // (1 + 1 + 0.1) × 1.08
+    expect(() => R.clickGain(Gnome, 0, 0, -1)).toThrow();
+    expect(() => R.clickGain(Gnome, -1, 0, 0)).toThrow();
+  });
+
+  test("upgrade cost", () => {
+    expect(R.upgradeCost(Upgrade.Pickaxe, 0)).toBe(50_000);
+    expect(R.upgradeCost(Upgrade.Pickaxe, 1)).toBe(80_000);
+    expect(R.upgradeCost(Upgrade.Pickaxe, 2)).toBe(128_000);
+    expect(R.upgradeCost(Upgrade.Instinct, 0)).toBe(300_000);
+    expect(R.upgradeCost(Upgrade.Instinct, 1)).toBe(600_000);
+    expect(R.upgradeCost(Upgrade.Instinct, 1_000)).toBe(R.MaxCost);
+    expect(() => R.upgradeCost(2 as Upgrade, 0)).toThrow();
+  });
+
+  test("mine bank", () => {
+    expect(R.mineBank(0, 100, 105)).toBe(5_000);
+    expect(R.mineBank(0, 100, 400)).toBe(60_000);
+    expect(R.mineBank(2_000, 100, 105)).toBe(7_000);
+    expect(R.mineBank(2_000, 100, 99)).toBe(2_000);
+    expect(R.mineCredit(4_500, 1_500, 10_000)).toEqual({ credited: 4_500, used: 1_000 });
+    expect(R.mineCredit(1_000_000, 1_500, 9_000)).toEqual({ credited: 40_500, used: 9_000 });
+    expect(R.mineCredit(7_000, 700, 10_000)).toEqual({ credited: 7_000, used: 3_334 }); // time rounded up
+    expect(R.mineCredit(1_000, 1_000, 0).credited).toBe(0);
+  });
+
+  test("attack and defense cost", () => {
+    expect(R.attackCost(AttackKind.Rats, Goblin, 2_000)).toBe(70_000);
+    expect(R.attackCost(AttackKind.Raid, Dwarf, 2_000)).toBe(110_000);
+    expect(R.attackCost(R.CaveIn, Sprite, 2_000)).toBe(120_000); // 80 + 20 s × 2 g/s
+    expect(R.attackCost(AttackKind.Rats, Gnome, 2_000)).toBe(87_500);
+    expect(R.defenseCost(R.Ferret, 2_000, none())).toBe(50_000);
+    expect(R.defenseCost(R.Traps, 2_000, none())).toBe(70_000);
+    expect(R.attackCost(R.CaveIn, Goblin, R.MaxCost)).toBe(R.MaxCost);
+    expect(() => R.defenseCost(R.Ferret, -1, none())).toThrow();
+  });
+
+  test("strongbox protection", () => {
+    expect(R.strongboxProtection(Gnome, 0)).toBe(0);
+    expect(R.strongboxProtection(Gnome, 1)).toBe(3_000);
+    expect(R.strongboxProtection(Gnome, 2)).toBe(4_500);
+    expect(R.strongboxProtection(Gnome, 3)).toBe(5_250);
+    expect(R.strongboxProtection(Dwarf, 1)).toBe(3_600);
+    expect(R.strongboxProtection(Gnome, 100)).toBeLessThanOrEqual(6_000);
+    expect(R.strongboxProtection(Dwarf, 100)).toBeLessThanOrEqual(7_500);
+  });
+
+  test("timings and travel", () => {
+    expect(R.timingsFor(Short).travelRats).toBe(16);
+    expect(R.timingsFor(Long).hideCooldown).toBe(90);
+    expect(() => R.timingsFor(3 as Length)).toThrow();
+    expect(R.travel(AttackKind.Rats, Gnome, Short)).toBe(16);
+    expect(R.travel(AttackKind.Raid, Dwarf, Medium)).toBe(32);
+    expect(R.travel(R.CaveIn, Sprite, Long)).toBe(60);
+    expect(R.travel(AttackKind.Rats, Goblin, Short)).toBe(11); // Goblins are 30 % faster
+    expect(R.travel(AttackKind.Raid, Goblin, Long)).toBe(31);
+    expect(R.travel(AttackKind.Intercept, Gnome, Short)).toBe(10); // half a convoy's 20 s
+    expect(R.travel(AttackKind.Convoy, Goblin, Short)).toBe(20); // a convoy is not an attack: no Goblin bonus
+    expect(() => R.travel(9, Gnome, Short)).toThrow();
+  });
+
+  test("rats diversion", () => {
+    expect(R.ratsDiversion(1_000, none())).toBe(200);
+    expect(R.ratsDiversion(2_250, none())).toBe(450);
+    expect(R.ratsDiversion(0, none())).toBe(0);
+  });
+
+  test("raid loot", () => {
+    expect(R.raidLoot(125_000, 0, Sprite, none(), 85_000)).toBe(31_250);
+    expect(R.raidLoot(25_000, 3_000, Sprite, none(), 85_000)).toBe(4_375);
+    expect(R.raidLoot(125_000, 0, Goblin, none(), 85_000)).toBe(46_875);
+    expect(R.raidLoot(10_000_000, 0, Gnome, none(), 10_000)).toBe(30_000); // capped at 3× the cost
+    expect(R.raidLoot(125_000, R.BP, Gnome, none(), 85_000)).toBe(0);
+    expect(R.raidLoot(0, 0, Gnome, none(), 85_000)).toBe(0);
+    // Huge stocks stay exact: 25 % of 10^15, then 50 % more.
+    expect(R.raidLoot(1e15, 0, Gnome, none(), 1e15)).toBe(2.5e14);
+    expect(R.raidLoot(1e15, 0, Goblin, none(), 1e15)).toBe(3.75e14);
+  });
+});
+
+describe("heroes", () => {
+  test("hire and level costs", () => {
+    expect(R.hireCost(0)).toBe(150_000);
+    expect(R.hireCost(1)).toBe(600_000);
+    expect(R.hireCost(2)).toBe(2_400_000);
+    expect(() => R.hireCost(3)).toThrow();
+    expect(() => R.hireCost(-1)).toThrow();
+    expect(R.heroLevelCost(1, 1)).toBe(150_000);
+    expect(R.heroLevelCost(1, 2)).toBe(300_000);
+    expect(R.heroLevelCost(1, 4)).toBe(1_200_000);
+    expect(R.heroLevelCost(3, 2)).toBe(4_800_000);
+    expect(() => R.heroLevelCost(1, R.MaxHeroLevel)).toThrow();
+    expect(() => R.heroLevelCost(0, 1)).toThrow();
+    const h = none();
+    h[Foreman] = 1;
+    h[Sentinel] = 3;
+    expect(R.heroCount(h)).toBe(2);
+  });
+
+  test("passives", () => {
+    expect(R.heroPassive(Foreman, 0)).toBe(0);
+    expect(R.heroPassive(Foreman, 1)).toBe(1_000);
+    expect(R.heroPassive(Foreman, 5)).toBe(3_000);
+    expect(R.heroPassive(Engineer, 5)).toBe(2_000);
+    expect(R.heroPassive(RatTamer, 1)).toBe(3_000);
+    expect(R.heroPassive(RatTamer, 5)).toBe(3_800);
+    expect(R.heroPassive(Pilferer, 5)).toBe(9_000);
+    expect(R.heroPassive(Sentinel, 5)).toBe(7_000);
+    expect(R.heroPassive(FerretBreeder, 5)).toBe(7_000);
+    expect(() => R.heroPassive(Foreman, 6)).toThrow();
+    expect(() => R.heroPassive(6 as Hero, 1)).toThrow();
+  });
+
+  test("durations and cooldowns", () => {
+    expect(R.heroDuration(Foreman, 1, Short)).toBe(12); // 15 × 0.8
+    expect(R.heroDuration(Foreman, 1, Medium)).toBe(18); // 15 × 1.2
+    expect(R.heroDuration(Foreman, 1, Long)).toBe(23); // 15 × 1.5 = 22.5, rounded up
+    expect(R.heroDuration(Foreman, 5, Short)).toBe(22); // 12 × 1.8 = 21.6
+    expect(R.heroDuration(Engineer, 5, Short)).toBe(29); // 16 × 1.8 = 28.8
+    expect(R.heroDuration(Engineer, 1, Medium)).toBe(24);
+    expect(R.heroDuration(Sentinel, 1, Medium)).toBe(18);
+    expect(R.heroDuration(RatTamer, 1, Short)).toBe(0);
+    expect(R.heroCooldown(RatTamer, 1, Short)).toBe(72);
+    expect(R.heroCooldown(RatTamer, 5, Short)).toBe(43); // 72 × 0.6 = 43.2
+    expect(R.heroCooldown(Pilferer, 5, Short)).toBe(58); // 96 × 0.6 = 57.6
+    expect(R.heroCooldown(Pilferer, 1, Long)).toBe(180);
+    expect(R.heroCooldown(FerretBreeder, 5, Medium)).toBe(65); // 108 × 0.6 = 64.8
+    expect(R.heroCooldown(Foreman, 5, Short)).toBe(72);
+    expect(R.heroCooldown(Foreman, 1, Medium)).toBe(108);
+    expect(() => R.heroCooldown(Foreman, 0, Short)).toThrow();
+    expect(() => R.heroDuration(Foreman, 1, 3 as Length)).toThrow();
+    expect(R.hideCooldown(Short, none())).toBe(48);
+    expect(R.hideCooldown(Short, level(Sentinel, 1))).toBe(24);
+    expect(R.hideCooldown(Short, level(Sentinel, 5))).toBe(14); // 48 × 0.3 = 14.4
+  });
+
+  test("milestones", () => {
+    expect(R.milestone(Prospector, 9)).toBe(1);
+    expect(R.milestone(Prospector, 10)).toBe(2);
+    expect(R.milestone(MineShaft, 25)).toBe(4);
+    expect(R.milestone(CrystalForge, 50)).toBe(8);
+    expect(R.milestone(Strongbox, 60)).toBe(1);
+    expect(R.nextMilestone(Prospector, 0)).toBe(10);
+    expect(R.nextMilestone(Prospector, 10)).toBe(25);
+    expect(R.nextMilestone(Prospector, 50)).toBe(0);
+    expect(R.nextMilestone(Strongbox, 0)).toBe(0);
+    expect(R.baseRate(Sprite, buildings({ [Prospector]: 10 }), none())).toBe(21_000);
+  });
+
+  test("modifiers", () => {
+    const b = buildings({ [Prospector]: 2, [MineShaft]: 1 });
+    expect(R.baseRate(Gnome, b, level(Foreman, 1))).toBe(8_931); // 1 + 7 × 1.03 × 1.10
+    expect(R.buildingsRate(Gnome, b, level(Foreman, 1))).toBe(7_931);
+    expect(R.buildingCost(Prospector, 0, Gnome, level(Engineer, 1))).toBe(54_000);
+    expect(R.buildingCost(Prospector, 0, Sprite, level(Engineer, 5))).toBe(51_840);
+    expect(R.defenseCost(R.Ferret, 2_000, level(FerretBreeder, 1))).toBe(25_000);
+    expect(R.defenseCost(R.Traps, 2_000, level(FerretBreeder, 1))).toBe(70_000);
+    expect(R.ratsDiversion(1_000, level(RatTamer, 1))).toBe(300);
+    expect(R.ratsDiversion(1_000, level(RatTamer, 5))).toBe(380);
+    expect(R.raidLoot(125_000, 0, Sprite, level(Pilferer, 1), 85_000)).toBe(46_875);
+    expect(R.raidLoot(125_000, 0, Goblin, level(Pilferer, 1), 85_000)).toBe(70_312);
+    expect(R.raidLoot(10_000_000, 0, Goblin, level(Pilferer, 5), 10_000)).toBe(30_000);
+  });
+});
