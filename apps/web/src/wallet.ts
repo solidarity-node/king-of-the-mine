@@ -33,12 +33,10 @@ const gasWanted = 30_000_000;
 
 export const hasAdena = () => typeof window !== "undefined" && "adena" in window;
 
-/** Signs in with Adena; `step` reports progress in words. */
-export async function connectWallet(step: (text: string) => void): Promise<void> {
+/** Opens Adena on the game's network; returns it and the wallet's address. */
+async function adenaAccount(): Promise<{ adena: Adena; wallet: string }> {
   const adena = (window as unknown as { adena?: Adena }).adena;
   if (!adena) throw new Error("Install the Adena wallet first (adena.app), then reload this page.");
-
-  step("Waiting for Adena…");
   const established = await adena.AddEstablish("Clicker Wars");
   if (established.status !== "success" && established.type !== "ALREADY_CONNECTED") throw new Error(established.message || "Adena refused the connection.");
   let account = await adena.GetAccount();
@@ -50,7 +48,29 @@ export async function connectWallet(step: (text: string) => void): Promise<void>
       throw new Error(`Switch Adena to the ${config.chainId} network, then try again.`);
     }
   }
-  const wallet = account.data.address;
+  return { adena, wallet: account.data.address };
+}
+
+/**
+ * Buys an item of the shop with the wallet: Adena signs Buy in the
+ * shop realm, with the exact price in ugnot. The realm keeps the item for the
+ * wallet's player, so every device of the player sees it.
+ */
+export async function buyWithWallet(shopPath: string, item: string, ugnot: number): Promise<void> {
+  const { adena, wallet } = await adenaAccount();
+  const res = await adena.DoContract({
+    messages: [{ type: "/vm.m_call", value: { caller: wallet, send: `${ugnot}ugnot`, pkg_path: shopPath, func: "Buy", args: [item] } }],
+    gasFee: Math.ceil(gasWanted * config.feePerGas),
+    gasWanted,
+    memo: "Clicker Wars shop",
+  });
+  if (res.status !== "success") throw new Error(res.message || "Adena did not send the purchase.");
+}
+
+/** Signs in with Adena; `step` reports progress in words. */
+export async function connectWallet(step: (text: string) => void): Promise<void> {
+  step("Waiting for Adena…");
+  const { adena, wallet } = await adenaAccount();
 
   const keyHex = newPrivateKey();
   const key = await (await KeyIdentity.create(keyHex)).address();

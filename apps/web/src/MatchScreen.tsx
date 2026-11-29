@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Format, emotes, raceArt, stockAt, type ClickBatcher, type LogEntry, type MatchView, type SeatView } from "@clickerwars/core";
+import { Format, emoteLabel, emotes, raceArt, stockAt, type ClickBatcher, type LogEntry, type MatchView, type SeatView } from "@clickerwars/core";
 import { ActionDock, Threats, type Act, type ActionProps } from "./ActionTiles.tsx";
 import { ArenaMoment, ArenaView } from "./ArenaView.tsx";
 import { Art } from "./Art.tsx";
@@ -141,15 +141,16 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
           </div>
           {saying && (
             <div className="emote-row" role="group" aria-label="Say something">
-              {emotes.map((text, i) => (
+              {[...emotes.map((_, i) => i), ...(me.emotesOwned ?? [])].map((n) => (
                 <button
-                  key={text}
+                  key={n}
+                  className={n >= emotes.length ? "bought" : ""}
                   onClick={() => {
                     setSaying(false);
-                    client.emote(id, i).catch(() => undefined);
+                    client.emote(id, n).catch(() => undefined);
                   }}
                 >
-                  {text}
+                  {emoteLabel(n)}
                 </button>
               ))}
             </div>
@@ -159,7 +160,7 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
               .filter((e) => t - e.at < 6)
               .map((e) => (
                 <span key={`${e.at}-${e.seat}`} className={`emote-bubble ${e.seat === me.seat ? "mine" : ""}`}>
-                  <b>{e.seat === me.seat ? "You" : players[e.seat]?.name || `Player #${players[e.seat]?.playerId ?? ""}`}</b> {emotes[e.emote]}
+                  <b>{e.seat === me.seat ? "You" : players[e.seat]?.name || `Player #${players[e.seat]?.playerId ?? ""}`}</b> {emoteLabel(e.emote)}
                 </span>
               ))}
           </div>

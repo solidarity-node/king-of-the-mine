@@ -13,6 +13,20 @@ beforeEach(() => {
 });
 
 describe("games", () => {
+  test("a player brings the skins they wear and the emotes they own from the shop", () => {
+    const g = newGames();
+    const lava = { crystal: "lava", burst: "lava", island: "base", mascot: "base", attacks: "base", buildings: "base", heroes: "frost" };
+    g.seatExtras = (address) => (address === "alice" ? { skins: lava, emotesOwned: [9] } : {});
+    const id = g.create("alice", Format.Duel, Length.Short, Race.Gnome);
+    g.join(id, "bob", Race.Goblin);
+    now += 10;
+    const [alice, bob] = g.view(id).players!;
+    expect(alice!.skins).toEqual(lava);
+    expect(bob!.skins).toBeUndefined();
+    g.play(id, "alice", [{ kind: "emote", emote: 9 }]); // a gesture alice owns
+    expect(() => g.play(id, "bob", [{ kind: "emote", emote: 9 }])).toThrow("get this emote in the shop first");
+  });
+
   test("the journal of the moves, and its proof once settled", async () => {
     const { createHash } = await import("node:crypto");
     const g = newGames();
@@ -23,7 +37,8 @@ describe("games", () => {
     g.play(id, "bob", [{ kind: "emote", emote: 1 }]); // emotes stay out of the journal
     expect(g.view(id).emotes).toEqual([{ at: now, seat: 1, emote: 1 }]);
     expect(() => g.play(id, "bob", [{ kind: "emote", emote: 2 }])).toThrow("one emote every 3 seconds");
-    expect(() => g.play(id, "bob", [{ kind: "emote", emote: 9 }])).toThrow("unknown emote");
+    expect(() => g.play(id, "bob", [{ kind: "emote", emote: 99 }])).toThrow("unknown emote");
+    expect(() => g.play(id, "bob", [{ kind: "emote", emote: 9 }])).toThrow("get this emote in the shop first");
     expect(g.journal(id)).toBeNull(); // secret while the match is on
     g.play(id, "bob", [{ kind: "surrender" }]);
     now += 11;
@@ -121,6 +136,14 @@ describe("games", () => {
     g.recorded(id, { ranked: false, eloDeltas: [0, 0], xp: [0, 0] });
     g.sweep();
     expect(() => g.view(id)).toThrow("unknown match");
+  });
+});
+
+describe("lengths", () => {
+  test("new matches last 4 or 8 minutes; 15 minutes is closed for now", () => {
+    const g = new Games(store, () => now);
+    expect(() => g.create("alice", Format.Duel, Length.Long, Race.Gnome)).toThrow("matches last 4 or 8 minutes for now");
+    expect(g.view(g.create("alice", Format.Duel, Length.Medium, Race.Gnome)).length).toBe(Length.Medium);
   });
 });
 

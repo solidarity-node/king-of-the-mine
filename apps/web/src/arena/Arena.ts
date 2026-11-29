@@ -3,7 +3,9 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import type { Skins } from "@clickerwars/core";
 import { createKit, type Character, type CharacterKind, type Hoard, type Kit, type Pedestal, type Torch } from "./models.ts";
+import { skinsKey, themeOf } from "./themes.ts";
 
 // The arena of the match screen in real-time 3D (option 1 of
 // public/mockups/match-3d.html, "Your heroes up front"): your island close
@@ -44,6 +46,10 @@ export interface SideState {
   caveIn: "prospector" | "shaft" | "forge" | null;
   ferret: boolean;
   leads: boolean;
+  /** The skins this side wears; absent for the base look. */
+  skins?: Skins;
+  /** The gesture its mascot plays now (an emote of the shop), or null. */
+  gesture?: string | null;
 }
 
 export interface FlyingAttack {
@@ -54,6 +60,8 @@ export interface FlyingAttack {
   /** From 0 at launch to 1 at arrival. */
   progress: number;
   label: string;
+  /** The theme of the sender's attacks; a masked attack keeps the base look, or it would give the bluff away. */
+  theme?: string;
 }
 
 export interface ArenaState {
@@ -159,6 +167,9 @@ class Side {
   minerKind: CharacterKind | null = null;
   heroes: HeroModel[] = [];
   heroKey = "";
+  /** The skins it was built with; a change builds the side again. */
+  readonly key: string;
+  private ratsTheme = "base";
 
   constructor(
     private readonly kit: Kit,
@@ -166,16 +177,19 @@ class Side {
     radius: number,
     top: string,
     trim: string,
+    readonly skins?: Skins,
   ) {
-    this.island = kit.island(radius, top, trim);
-    this.crystal = this.place(kit.crystalCluster(), layout.crystal, layout.crystalScale);
+    this.key = skinsKey(skins);
+    const building = themeOf(skins?.buildings);
+    this.island = kit.island(radius, top, trim, themeOf(skins?.island));
+    this.crystal = this.place(kit.crystalCluster(true, themeOf(skins?.crystal)), layout.crystal, layout.crystalScale);
     this.hoard = this.place(kit.hoard(...layout.hoardSize), layout.hoard) as Hoard;
     for (const p of layout.torches) this.torches.push(this.place(kit.torch(), p) as Torch);
     this.buildings = {
-      prospector: layout.prospector.map((p) => this.place(kit.prospector(), p)),
-      shaft: layout.shaft.map((p) => this.place(kit.mineShaft(), p)),
-      forge: layout.forge.map((p) => this.place(kit.crystalForge(), p)),
-      box: layout.box.map((p) => this.place(kit.strongbox(), p)),
+      prospector: layout.prospector.map((p) => this.place(kit.prospector(building), p)),
+      shaft: layout.shaft.map((p) => this.place(kit.mineShaft(building), p)),
+      forge: layout.forge.map((p) => this.place(kit.crystalForge(building), p)),
+      box: layout.box.map((p) => this.place(kit.strongbox(building), p)),
     };
     this.shield = kit.mesh(
       new THREE.SphereGeometry(radius * 1.02, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2),
@@ -206,9 +220,28 @@ class Side {
       this.island.add(r);
       this.rats.push(r);
     }
-    this.ferret = this.place(kit.ferret(), layout.ferret, 1.2);
+    this.ferret = this.place(kit.ferret(themeOf(skins?.attacks)), layout.ferret, 1.2);
     this.rubble = this.place(kit.rubble(), [0, 0]);
     this.rubble.visible = false;
+  }
+
+  /** The Rats running in this mine are the attacker's: they wear the theme of the attacker's raiders. */
+  setRatsTheme(theme: string) {
+    if (theme === this.ratsTheme) return;
+    this.ratsTheme = theme;
+    this.rats.forEach((r, i) => {
+      const fresh = this.kit.rat(themeOf(theme));
+      fresh.scale.setScalar(0.8);
+      this.island.remove(r);
+      this.island.add(fresh);
+      this.rats[i] = fresh;
+    });
+  }
+
+  /** Takes the side out of the scene, with the tags of its heroes. */
+  remove() {
+    this.island.removeFromParent();
+    for (const h of this.heroes) h.tag?.remove();
   }
 
   place<T extends THREE.Object3D>(obj: T, [x, z, ry = 0]: Spot, s = 1): T {
@@ -223,7 +256,7 @@ class Side {
   sync(state: SideState, overlay: HTMLElement | null) {
     if (state.miner !== this.minerKind) {
       if (this.miner) this.island.remove(this.miner);
-      this.miner = this.place(this.kit.character(state.miner), this.layout.miner, this.layout.minerScale);
+      this.miner = this.place(this.kit.character(state.miner, themeOf(this.skins?.mascot)), this.layout.miner, this.layout.minerScale);
       this.minerKind = state.miner;
     }
     const key = state.heroes.map((h) => h.kind).join(",");
@@ -234,7 +267,7 @@ class Side {
       }
       this.heroes = state.heroes.slice(0, this.layout.heroes.length).map((spot, i) => {
         const base = this.place(this.kit.pedestal(), this.layout.heroes[i]!, this.layout.heroScale);
-        const who = this.kit.character(spot.kind);
+        const who = this.kit.character(spot.kind, themeOf(this.skins?.heroes));
         who.position.y = 0.15;
         base.add(who);
         let tag: HTMLElement | undefined;
@@ -259,8 +292,8 @@ export class Arena {
   private readonly camera: THREE.PerspectiveCamera;
   private readonly composer: EffectComposer;
   private readonly kit = createKit(7);
-  private readonly me: Side;
-  private readonly them: Side;
+  private me: Side;
+  private them: Side;
   private readonly crown: THREE.Group;
   private readonly curve: THREE.CatmullRomCurve3;
   private readonly dust: THREE.Points;
@@ -373,9 +406,28 @@ export class Arena {
 
   update(state: ArenaState) {
     this.state = state;
+    // A side is built again when its player's skins change.
+    if (skinsKey(state.me.skins) !== this.me.key) this.me = this.rebuild(this.me, MY_LAYOUT, MY, "#54467c", "#ffd86b", state.me.skins);
+    if (state.them && skinsKey(state.them.skins) !== this.them.key) this.them = this.rebuild(this.them, THEIR_LAYOUT, THEIR, "#5e3a58", "#ff7a6b", state.them.skins);
+    this.me.setRatsTheme(state.them?.skins?.attacks ?? "base");
+    this.them.setRatsTheme(state.me.skins?.attacks ?? "base");
     this.me.sync(state.me, this.overlay);
     if (state.them) this.them.sync(state.them, null);
     this.them.island.visible = !!state.them;
+  }
+
+  private rebuild(old: Side, layout: Layout, where: { at: THREE.Vector3; r: number }, top: string, trim: string, skins: Skins | undefined): Side {
+    old.remove();
+    const side = new Side(this.kit, layout, where.r, top, trim, skins);
+    side.island.position.copy(where.at);
+    this.scene.add(side.island);
+    return side;
+  }
+
+  /** How bright the crystals glow: mine pulses while the mine is open. */
+  private glow(v: number) {
+    this.kit.crystalMat.emissiveIntensity = v;
+    for (const side of [this.me, this.them]) (side.crystal.userData.mat as THREE.MeshStandardMaterial).emissiveIntensity = v;
   }
 
   dispose() {
@@ -430,9 +482,9 @@ export class Arena {
     const origin = new THREE.Vector3();
     this.me.crystal.getWorldPosition(origin);
     origin.y += 1.4;
-    const geo = new THREE.OctahedronGeometry(0.08, 0);
+    const b = this.kit.burst(themeOf(this.state?.me.skins?.burst));
     for (let i = 0; i < 8; i++) {
-      const g = this.kit.mesh(geo, this.kit.crystalMat, { cast: false }) as THREE.Mesh & { userData: { v: THREE.Vector3; life: number } };
+      const g = this.kit.mesh(b.geo, b.mat, { cast: false }) as THREE.Mesh & { userData: { v: THREE.Vector3; life: number } };
       g.position.copy(origin);
       const a = this.kit.rand() * Math.PI * 2;
       g.userData = { v: new THREE.Vector3(Math.cos(a) * (1 + this.kit.rand() * 1.5), 3 + this.kit.rand() * 2.5, Math.sin(a) * (1 + this.kit.rand() * 1.5)), life: 0.9 };
@@ -524,6 +576,31 @@ export class Arena {
         m.userData.armR.rotation.x = swing < 0.35 ? -2.6 + (swing / 0.35) * 2.2 : -0.4 - ((swing - 0.35) / 1.25) * 2.2;
       }
     }
+    if (m) this.gesture(m, side.layout, s.gesture ?? null, time);
+  }
+
+  /** The mascot plays a gesture of the shop: it dances, laughs, waves, raises a fist, stomps or shivers. */
+  private gesture(m: Character, layout: Layout, g: string | null, time: number) {
+    const [x, z, ry = 0] = layout.miner;
+    const u = m.userData as Character["userData"] & { armLz?: number };
+    if (u.armL) u.armLz ??= u.armL.rotation.z;
+    if (!u.flying) m.position.y = 0.3;
+    m.position.x = x;
+    m.position.z = z;
+    m.rotation.y = ry;
+    if (u.armL && u.armLz !== undefined) u.armL.rotation.z = u.armLz;
+    if (!g || this.reduced) return;
+    if (g === "dance") {
+      m.rotation.y = ry + Math.sin(time * 9) * 0.7;
+      m.position.y += Math.abs(Math.sin(time * 9)) * 0.18;
+    } else if (g === "laugh") m.position.y += Math.abs(Math.sin(time * 16)) * 0.1;
+    else if (g === "stomp") m.position.y += Math.abs(Math.sin(time * 6)) * 0.35;
+    else if (g === "shiver") m.position.x = x + Math.sin(time * 45) * 0.04;
+    else if (g === "wave" && u.armL) u.armL.rotation.z = -2.5 + Math.sin(time * 10) * 0.35;
+    else if (g === "fist") {
+      if (u.armR) u.armR.rotation.x = -3.0;
+      m.position.y += Math.abs(Math.sin(time * 5)) * 0.12;
+    }
   }
 
   private readonly frame = () => {
@@ -564,7 +641,7 @@ export class Arena {
         tc.userData.light.intensity = 3.2 * k;
         tc.userData.flame.scale.set(1, k * 1.1, 1);
       }
-      this.kit.crystalMat.emissiveIntensity = st.open ? 1.25 + Math.sin(time * 2) * 0.2 : 0.5;
+      this.glow(st.open ? 1.25 + Math.sin(time * 2) * 0.2 : 0.5);
       const pos = this.dust.geometry.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < pos.count; i++) {
         let y = pos.getY(i) + dt * 0.15;
@@ -575,7 +652,7 @@ export class Arena {
       this.camera.position.set(CAMERA.x + Math.sin(time * 0.25) * 0.3, CAMERA.y + Math.sin(time * 0.31) * 0.1, CAMERA.z);
     } else {
       this.camera.position.copy(CAMERA);
-      this.kit.crystalMat.emissiveIntensity = st.open ? 1.3 : 0.5;
+      this.glow(st.open ? 1.3 : 0.5);
     }
     this.camera.lookAt(LOOK_AT);
 
@@ -616,7 +693,9 @@ export class Arena {
       seen.add(a.id);
       let model = this.attacks.get(a.id);
       if (!model) {
-        const obj = a.kind === "rats" ? this.kit.rat() : a.kind === "caveIn" ? this.kit.boulder() : this.kit.raidSack(); // a masked attack looks like a sack
+        // A masked attack looks like a sack in the base look, whoever sends it.
+        const th = a.kind === "masked" ? undefined : themeOf(a.theme);
+        const obj = a.kind === "rats" ? this.kit.rat(th) : a.kind === "caveIn" ? this.kit.boulder() : this.kit.raidSack(th);
         const tag = document.createElement("span");
         tag.className = `arena-tag ${a.mine ? "out" : "in"}`;
         this.overlay.appendChild(tag);

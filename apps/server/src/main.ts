@@ -21,6 +21,7 @@
 //   BREVO_API_KEY    sends sign-in emails; without it, links only go to the log (DEV=1 only)
 //   MAIL_FROM        the sender of sign-in emails
 
+import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { BotLevel, ChainReader, Format, KeySigner, TxQueue, qevalString, qevalValues, type Length, type Profile, type Race, type RankingBoard } from "@clickerwars/core";
 import { GnoJSONRPCProvider, GnoWallet } from "@gnolang/gno-js-client";
@@ -28,12 +29,15 @@ import { TransactionEndpoint } from "@gnolang/tm2-js-client";
 import { EmailAccounts, mailer } from "./accounts.ts";
 import { Sessions, addressPattern } from "./auth.ts";
 import { BotPool } from "./bot/pool.ts";
+import { ChallengeError, Challenges } from "./challenges.ts";
 import { Games, NotFound, isGameError, type Move } from "./game/games.ts";
+import { offeredLengths } from "./game/rules.ts";
 import { Profiles, avatarLevels, heroLevels, raceLevels, raceLocked } from "./progression.ts";
 import { TopUpRefused, TopUps, checkName, saveNeeds } from "./cards.ts";
 import { Rankings, rankingBoards } from "./ranking.ts";
 import { Queue } from "./matchmaking.ts";
 import { ResultRecorder } from "./results.ts";
+import { Shop, ShopError, catalogueCalls, type ChainCatalog } from "./shop.ts";
 import { ClickStats } from "./stats.ts";
 import { FileStorage, JsonFile } from "./storage.ts";
 
@@ -46,6 +50,10 @@ const config = {
   rpcUrl: env.RPC_URL ?? "http://127.0.0.1:26657",
   gamePath: env.GAME_PATH ?? "gno.land/r/nym-clickerwars042/clickerwars/v1",
   playersPath: env.PLAYERS_PATH ?? "gno.land/r/nym-clickerwars042/players",
+  shopPath: env.SHOP_PATH ?? "gno.land/r/nym-clickerwars042/shop/v1",
+  // Test mode: the demo payment page gives premium items for free. Off with SHOP_DEMO=0.
+  shopDemo: env.SHOP_DEMO !== "0",
+  demoBuysPerIpPerHour: env.DEV === "1" ? 1000 : 20,
   port: Number(env.PORT ?? 8787),
   grant: Number(env.GRANT_UGNOT ?? 2_000_000),
   topUpBelow: 500_000,
@@ -102,6 +110,42 @@ const rankings = new Rankings(async (expr) => qevalString(await reader.qeval(con
 const games = new Games(new JsonFile(`${config.dataDir}/games.json`), undefined, (address) => profiles.get(address).level);
 const sessions = new Sessions(store);
 const pool = new BotPool(games, store, config.bots);
+// Challenges, badges and nuggets: kept by the server, counted when a match is settled.
+const challenges = new Challenges({
+  store: new FileStorage(`${config.dataDir}/challenges.json`),
+  clock: () => games.clock(),
+  levelOf: (address) => profiles.get(address).level,
+  botLevelOf: (id) => pool.levelOf(id),
+});
+games.onSettle = (m) => challenges.settle(m);
+// The shop: premium items on chain, the rest and what each player wears here.
+// The secret of the payment hashes stays in the server's data, never on chain.
+const shopSecret =
+  env.SHOP_SECRET ??
+  store.get("shop/secret") ??
+  (() => {
+    const s = randomBytes(32).toString("hex");
+    store.set("shop/secret", s);
+    return s;
+  })();
+const shop = new Shop({
+  store: new FileStorage(`${config.dataDir}/shop.json`),
+  challenges,
+  chain: () => {
+    const signer = chainSigner;
+    if (!signer) return null;
+    return {
+      catalog: async (address) => JSON.parse(qevalString(await reader.qeval(config.shopPath, `CatalogJSON("${address}")`))) as ChainCatalog,
+      grant: async (address, item, hash) =>
+        void (await queue.enqueue("Grant a shop item", () => signer.callMany(config.shopPath, [{ func: "Grant", args: [address, item, hash] }], { gasWanted: 20_000_000 }))),
+    };
+  },
+  secret: shopSecret,
+  shopPath: config.shopPath,
+  demo: config.shopDemo,
+  clock: () => games.clock(),
+});
+games.seatExtras = (address) => shop.seatExtras(address);
 const clickStats = new ClickStats(new FileStorage(`${config.dataDir}/stats.json`), (id, address) => {
   try {
     return games.match(id).seats.some((s) => s.address === address);
@@ -153,19 +197,41 @@ async function ensureServerRole() {
   console.warn(`warning: the players realm has server ${server || "(none)"}; ask the admin to call SetServer(${serverAddress})`);
 }
 
+// On a chain where the server key also deployed the shop (gnodev), it adds
+// the catalogue itself. Elsewhere the admin adds it with AddItem.
+async function ensureCatalogue(signer: KeySigner) {
+  const admin = (await reader.qeval(config.shopPath, "Admin()")).match(/"(g1[0-9a-z]+)"/)?.[1] ?? "";
+  const existing = new Set((JSON.parse(qevalString(await reader.qeval(config.shopPath, 'CatalogJSON("")'))) as ChainCatalog).items.map((i) => i.id));
+  const calls = catalogueCalls(existing);
+  if (calls.length === 0) return;
+  if (admin !== serverAddress) {
+    console.warn(`shop: ${calls.length} items are missing from ${config.shopPath}; the admin adds them with AddItem`);
+    return;
+  }
+  for (let i = 0; i < calls.length; i += 10) {
+    const batch = calls.slice(i, i + 10).map((args) => ({ func: "AddItem", args }));
+    await queue.enqueue("Add shop items", () => signer.callMany(config.shopPath, batch, { gasWanted: 60_000_000 }));
+  }
+  console.log(`shop: added ${calls.length} items to ${config.shopPath}`);
+}
+
 /** Connects to the chain; the game runs without it, and results wait until it answers. */
 async function connectChain(): Promise<void> {
   const p = await GnoJSONRPCProvider.create(config.rpcUrl);
   wallet.connect(p);
   const signer = await KeySigner.fromMnemonic(mnemonic!, config.rpcUrl, { defaultGasWanted: config.recordGas, feePerGas: config.feePerGas });
   await ensureServerRole();
+  await ensureCatalogue(signer).catch((err) => console.warn(`shop: ${err instanceof Error ? err.message : String(err)}`));
   const results = new ResultRecorder({
     games,
     reader,
     signer,
     gasWanted: (m) => (m.format === Format.Teams ? config.recordGas2v2 : config.recordGas),
-    onRecorded: (addresses) => {
-      addresses.forEach((a) => void profiles.refresh(a));
+    onRecorded: (addresses, chainPlayerIds) => {
+      addresses.forEach((a, i) => {
+        void profiles.refresh(a);
+        if (chainPlayerIds[i]) challenges.learn(chainPlayerIds[i]!, a);
+      });
       rankings.forget();
     },
   });
@@ -200,6 +266,7 @@ const accounts = new EmailAccounts({
   },
 });
 const signinsByIp = new Map<string, number[]>();
+const demoBuysByIp = new Map<string, number[]>();
 
 const grantsByIp = new Map<string, number[]>();
 const granting = new Map<string, Promise<{ status: number; body: unknown }>>();
@@ -356,15 +423,45 @@ async function route(req: IncomingMessage): Promise<[number, unknown]> {
     const me = caller(req);
     try {
       const id = path === "/card" ? await reader.playerIdOf(me) : Number(m![1]);
-      if (id === null) return [200, { card: null }]; // a guest the chain has not seen yet
+      if (id === null) return [200, { card: null, look: challenges.look(me) }]; // a guest the chain has not seen yet
+      if (path === "/card") challenges.learn(id, me);
       if (url.searchParams.get("fresh") === "1") rankings.forgetCard(id);
       const card = await rankings.card(id);
       if (path !== "/card" && card.since === 0) return [404, { error: "no such player" }];
-      return [200, { card }];
+      const owner = path === "/card" ? me : challenges.addressOf(id);
+      return [200, { card, look: owner ? challenges.look(owner) : null }];
     } catch (err) {
       console.warn("card:", err instanceof Error ? err.message : err);
       return [503, { error: "the card cannot be read right now; try again in a moment" }];
     }
+  }
+  if (get && path === "/challenges") return [200, challenges.view(caller(req))];
+  if (get && path === "/shop") return [200, await shop.view(caller(req))];
+  if (post && path === "/shop/demo") {
+    const me = caller(req);
+    const item = String((await readJson(req)).item ?? "");
+    if (recentCount(demoBuysByIp, ipOf(req), 3600_000).length >= config.demoBuysPerIpPerHour) return [429, { error: "too many demo purchases from this network; try again in an hour" }];
+    demoBuysByIp.get(ipOf(req))!.push(Date.now());
+    return [200, await shop.demoBuy(me, item)];
+  }
+  if (post && path === "/shop/nuggets") return [200, await shop.buyWithNuggets(caller(req), String((await readJson(req)).item ?? ""))];
+  if (post && path === "/shop/refresh") return [200, await shop.view(caller(req))];
+  if (post && path === "/shop/wear") {
+    const me = caller(req);
+    const b = await readJson(req);
+    return [200, await shop.wear(me, String(b.category ?? ""), String(b.item ?? ""))];
+  }
+  if (get && (m = path.match(/^\/challenges\/match\/(\d+)$/))) {
+    const report = challenges.report(caller(req), Number(m[1]));
+    return report ? [200, report] : [404, { error: "this match is not counted yet" }];
+  }
+  if (post && path === "/challenges/chest") return [200, challenges.openChest(caller(req))];
+  if (post && path === "/looks/buy") return [200, challenges.buy(caller(req), String((await readJson(req)).look ?? ""))];
+  if (post && path === "/looks/wear") {
+    const b = await readJson(req);
+    const kind = b.kind === "title" ? "title" : b.kind === "frame" ? "frame" : null;
+    if (!kind) return [400, { error: "a look is a frame or a title" }];
+    return [200, challenges.wear(caller(req), String(b.look ?? ""), kind)];
   }
   if (get && path === "/names/check") {
     const me = caller(req);
@@ -394,6 +491,7 @@ async function route(req: IncomingMessage): Promise<[number, unknown]> {
     const b = await readJson(req);
     const format = num(b.format), length = num(b.length), race = num(b.race);
     if (![0, 1].includes(format) || ![0, 1, 2].includes(length) || ![0, 1, 2, 3].includes(race)) return [400, { error: "unknown format, length or race" }];
+    if (!offeredLengths.includes(length as Length)) return [400, { error: "matches last 4 or 8 minutes for now" }];
     const locked = raceLocked(profiles.get(me).level, race);
     if (locked) return [409, { error: locked }];
     // Ranked players meet ranked players first: signed in, and at level 5.
@@ -473,7 +571,7 @@ const server = createServer(async (req, res) => {
   } catch (err) {
     if (err instanceof HttpError) return send(res, err.status, { error: err.message });
     if (err instanceof NotFound) return send(res, 404, { error: err.message });
-    if (isGameError(err)) return send(res, 409, { error: (err as Error).message });
+    if (isGameError(err) || err instanceof ChallengeError || err instanceof ShopError) return send(res, 409, { error: (err as Error).message });
     if (err instanceof Error && /bot|lobby/.test(err.message)) return send(res, 409, { error: err.message });
     console.error(err);
     send(res, 500, { error: "server error" });

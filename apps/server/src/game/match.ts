@@ -17,6 +17,7 @@ import {
   Race,
   Upgrade,
   emotes as emoteTexts,
+  premiumEmotes,
   type EmoteEntry,
   type HeroView,
   type IncomingAttack,
@@ -24,6 +25,7 @@ import {
   type MatchView,
   type OpenMatch,
   type SeatView,
+  type Skins,
   type Status,
   type SummaryPlayer,
 } from "@clickerwars/core";
@@ -83,6 +85,42 @@ export interface SeatState {
   wallwalk: boolean;
   /** The level needed to hire each hero, 0 when unlocked; absent in matches saved before levels. */
   heroLocks?: number[];
+  /** The skins the player wears in this match, set when they join; absent for the base look. */
+  skins?: Skins;
+  /** The shop's emotes the player owns, by number (see emoteOf in packages/core). */
+  emotesOwned?: number[];
+  /** What the player did in the match, by Stat, for the challenges; absent until the first count. */
+  tally?: number[];
+  /** The experience the player's challenges earned in this match, sent with the result. */
+  bonusXP?: number;
+}
+
+/**
+ * What the match counts for each player, for the challenges. Gems are in milli-gems. A count changes nothing in the
+ * match: the challenges read it once the match is settled.
+ */
+export enum Stat {
+  /** Gems mined by tapping the crystal. */
+  HandMined,
+  /** Gems stolen with raids, and diverted by Rats while they ran. */
+  Stolen,
+  /** Cave-ins that hit a mine. */
+  CaveIns,
+  /** Attacks against the player stopped: Rats by a Ferret, a cave-in or an interception by Traps, a raid by hiding. */
+  Stopped,
+  /** Convoys intercepted, with gems taken. */
+  Intercepts,
+  /** Gems that reached a teammate, sent or by convoy. */
+  Sent,
+  /** What attacks, interceptions and trolls took: gems, or for Rats and cave-ins the production per second. Read as "lost something". */
+  Lost,
+}
+export const numStats = 7;
+
+function count(s: SeatState | undefined, stat: Stat, n: number) {
+  if (!s || n <= 0) return;
+  s.tally ??= new Array<number>(numStats).fill(0);
+  s.tally[stat] = (s.tally[stat] ?? 0) + n;
 }
 
 export interface EventState {
@@ -148,6 +186,8 @@ export interface Joiner {
   bot: boolean;
   /** The level needed to hire each hero, 0 when unlocked. */
   heroLocks?: number[];
+  skins?: Skins;
+  emotesOwned?: number[];
 }
 
 function newSeat(j: Joiner, team: number): SeatState {
@@ -179,6 +219,8 @@ function newSeat(j: Joiner, team: number): SeatState {
     heroUntil: [0, 0, 0, 0, 0, 0],
     wallwalk: false,
     heroLocks: j.heroLocks ?? [0, 0, 0, 0, 0, 0],
+    ...(j.skins ? { skins: j.skins } : {}),
+    ...(j.emotesOwned?.length ? { emotesOwned: j.emotesOwned } : {}),
   };
 }
 
@@ -252,6 +294,37 @@ const teamSize = (m: MatchState, team: number) => m.seats.filter((s) => s.team =
 const racePublic = (m: MatchState) => full(m);
 
 function record(m: MatchState, at: number, what: LogEntry["what"], from: number, to: number, amount: number) {
+  const by = m.seats[from], victim = m.seats[to];
+  switch (what) {
+    case "rats":
+      // amount is the production diverted per second: update() counts the gems as they flow.
+      count(victim, Stat.Lost, amount);
+      break;
+    case "raid":
+      count(by, Stat.Stolen, amount);
+      count(victim, Stat.Lost, amount);
+      break;
+    case "cave_in":
+      count(by, Stat.CaveIns, 1);
+      count(victim, Stat.Lost, amount);
+      break;
+    case "rats_blocked":
+    case "cave_in_trapped":
+    case "intercept_trapped":
+      count(victim, Stat.Stopped, 1);
+      break;
+    case "intercept":
+      count(by, Stat.Intercepts, 1);
+      count(victim, Stat.Lost, amount);
+      break;
+    case "send":
+    case "convoy":
+      count(by, Stat.Sent, amount);
+      break;
+    case "troll_pillage":
+      count(victim, Stat.Lost, amount);
+      break;
+  }
   m.log.push({ at, what, from, to, amount });
   if (m.log.length > maxLog) m.log = m.log.slice(m.log.length - maxLog);
 }
@@ -287,21 +360,25 @@ export function leave(m: MatchState, address: string, t: number) {
 
 // ── Resolution ──
 
-function producedBy(m: MatchState, s: SeatState, t: number): { amount: number; until: number } {
+function producedBy(m: MatchState, s: SeatState, t: number): { amount: number; from: number; until: number } {
   const st = start(m);
-  if (st === 0) return { amount: 0, until: s.lastUpdate };
+  if (st === 0) return { amount: 0, from: s.lastUpdate, until: s.lastUpdate };
   const e = end(m);
   if (t > e) t = e;
   const last = Math.max(s.lastUpdate, st);
-  if (t <= last) return { amount: 0, until: last };
-  return { amount: R.produced(R.baseRate(s.race, s.buildings, s.heroes), s.effects, last, t), until: t };
+  if (t <= last) return { amount: 0, from: last, until: last };
+  return { amount: R.produced(R.baseRate(s.race, s.buildings, s.heroes), s.effects, last, t), from: last, until: t };
 }
 
 function update(m: MatchState, s: SeatState, t: number) {
-  const { amount, until } = producedBy(m, s, t);
+  const { amount, from, until } = producedBy(m, s, t);
   s.stock += amount;
   s.produced += amount;
   s.lastUpdate = until;
+  // What this seat's Rats diverted over the same time, for the challenges:
+  // counted as it flows, so a Hunt or a surrender that cuts them short counts.
+  const rats = s.effects.filter(isRatsGain);
+  if (rats.length > 0) count(s, Stat.Stolen, R.produced(0, rats, from, until));
   s.effects = s.effects.filter((e) => e.end > until);
 }
 
@@ -440,6 +517,8 @@ function land(m: MatchState, e: EventState, victim: number, winner: number) {
     return;
   }
   if (t < v.hideUntil || t < v.raidShieldUntil) {
+    // Hiding stops a raid; the post-raid shield is not something the player did.
+    if (t < v.hideUntil) count(v, Stat.Stopped, 1);
     record(m, t, "raid_blocked", winner, victim, 0);
     return;
   }
@@ -460,6 +539,8 @@ function disabled(s: SeatState, t: number): number[] {
 
 /** Whether an effect is the work of Rats: a loss caused by an attack, not by a cave-in. */
 const isRats = (e: R.Effect) => e.delta < 0 && e.source !== 0 && e.building === undefined;
+/** Whether an effect is what Rats bring their owner: a gain from an attack (Overtime and the Automaton have no source). */
+const isRatsGain = (e: R.Effect) => e.delta > 0 && e.source !== 0;
 
 /** Drives the Rats out of seat s's mine at t, and stops the gain of the players they feed; returns the production given back. */
 function hunt(m: MatchState, s: SeatState, t: number): number {
@@ -539,6 +620,7 @@ export function mine(m: MatchState, address: string, gems: number, t: number): n
   const credited = useClicks(m, s, at, Math.floor(gems), clickGain(m, s, at));
   s.stock += credited;
   s.produced += credited;
+  count(s, Stat.HandMined, credited);
   return credited;
 }
 
@@ -777,12 +859,13 @@ export function useHero(m: MatchState, address: string, hero: number, target: nu
   s.heroReadyAt[x] = t + R.heroCooldown(x, level, m.length);
 }
 
-/** Says one of the fixed emotes, at most one every 3 seconds. */
+/** Says one of the fixed emotes, or one bought in the shop, at most one every 3 seconds. */
 export function emote(m: MatchState, address: string, which: number, t: number) {
   const st = status(m, t);
   if (st === "settled" || st === "cancelled") fail("the match is over");
   const s = callerSeat(m, address);
-  if (!Number.isInteger(which) || which < 0 || which >= emoteTexts.length) fail("unknown emote");
+  if (!Number.isInteger(which) || which < 0 || which >= emoteTexts.length + premiumEmotes.length) fail("unknown emote");
+  if (which >= emoteTexts.length && !s.emotesOwned?.includes(which)) fail("get this emote in the shop first");
   const seat = indexOf(m, s);
   m.emotes ??= [];
   if (m.emotes.some((e) => e.seat === seat && t - e.at < 3)) fail("one emote every 3 seconds");
@@ -951,6 +1034,8 @@ function seatView(m: MatchState, i: number, s: SeatState, t: number, running: bo
     team: s.team,
     race: pub ? race : -1,
     revealed: pub,
+    ...(s.skins ? { skins: { ...s.skins } } : {}),
+    ...(s.emotesOwned ? { emotesOwned: [...s.emotesOwned] } : {}),
     surrendered: s.surrendered,
     stock: s.stock,
     produced: s.produced,

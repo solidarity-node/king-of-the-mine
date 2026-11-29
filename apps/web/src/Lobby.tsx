@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BotLevel, Format, Length, Race, raceArt, type ArtName, type PlayerMatch, type QueueStatus, type Status } from "@clickerwars/core";
+import { BotLevel, Format, Length, Race, raceArt, type ArtName, type ChallengesView, type PlayerMatch, type QueueStatus, type Status } from "@clickerwars/core";
 import { Art } from "./Art.tsx";
 import { CaveScene } from "./CaveScene.tsx";
 import { ChampionScene } from "./ChampionScene.tsx";
@@ -14,14 +14,15 @@ import type { Session } from "./session.ts";
 // cave of the match already. In the middle, your miner stands on a hoard of
 // gems (ChampionScene, option 1 of public/mockups/home-art.html); the arrows
 // on its sides pick the race. Below: "Play vs bots", the length as gems of
-// three sizes, and the format. The dock opens the rest: a match for a
+// two sizes (4 and 8 minutes; 15 minutes is closed while there are few
+// players), and the format. The dock opens the rest: a match for a
 // friend, the open matches to join, your matches, the ranking, and how to
 // play.
 
 type Sheet = "create" | "join" | "mine" | "ranking" | "help";
 
-const lengths = [Length.Short, Length.Medium, Length.Long];
-const gemSizes = [22, 32, 44];
+const lengths = [Length.Short, Length.Medium];
+const gemSizes = [26, 40];
 
 const statusText: Record<Status, string> = {
   lobby: "waiting for players",
@@ -39,12 +40,17 @@ export function Lobby({
   onOpen,
   onSignIn,
   onPlayer,
+  challenges,
+  onChallenges,
 }: {
   session: Session;
   onOpen: (id: number) => void;
   onSignIn?: () => void;
   /** Opens the card of a player of the chain, from the ranking. */
   onPlayer?: (playerId: number) => void;
+  /** Today's challenges, on the wooden sign that opens the notice board. */
+  challenges?: ChallengesView | null;
+  onChallenges?: () => void;
 }) {
   const { client, reader } = session;
   const [format, setFormat] = useState(Format.Duel);
@@ -192,6 +198,8 @@ export function Lobby({
           </button>
         ))}
       </div>
+
+      {challenges && onChallenges && <BoardSign view={challenges} onClick={onChallenges} />}
 
       {current && (
         <button className="home-resume" onClick={() => onOpen(current.id)}>
@@ -361,5 +369,26 @@ export function Lobby({
         </div>
       </nav>
     </div>
+  );
+}
+
+/** The wooden sign of the home page: today's three notes, and what is left; it opens the notice board. */
+function BoardSign({ view, onClick }: { view: ChallengesView; onClick: () => void }) {
+  const done = view.daily.filter((d) => d.n >= d.of).length;
+  const chest = view.chest.ready && !view.chest.opened;
+  return (
+    <button className={`home-board ${chest ? "ready" : ""}`} onClick={onClick}>
+      <span className="home-board-notes" aria-hidden="true">
+        {view.daily.map((d) => (
+          <span key={d.id} className={d.n >= d.of ? "done" : ""}>
+            <Art name={d.art as ArtName} size={24} />
+          </span>
+        ))}
+      </span>
+      <span className="home-board-text">
+        <b>Challenges · {done}/3</b>
+        <small>{chest ? "The chest is ready to open!" : done === 3 ? "All done today" : `${view.streak.days > 0 ? `${view.streak.days} days in a row · ` : ""}tap to see them`}</small>
+      </span>
+    </button>
   );
 }

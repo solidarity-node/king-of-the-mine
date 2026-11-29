@@ -1,4 +1,24 @@
-import type { BotLevel, Format, Length, MatchView, NameCheck, OpenMatch, PlayerCard, PlayerMatch, PlayerProfile, QueueStatus, Race, Ranking, RankingBoard } from "./types.ts";
+import type {
+  BotLevel,
+  ChallengesView,
+  Format,
+  Length,
+  LookKind,
+  MatchChallenges,
+  MatchView,
+  NameCheck,
+  OpenMatch,
+  PlayerCard,
+  PlayerLook,
+  PlayerMatch,
+  PlayerProfile,
+  QueueStatus,
+  Race,
+  Ranking,
+  RankingBoard,
+  ShopView,
+  SkinCategory,
+} from "./types.ts";
 
 /**
  * The text a device signs with its key to open a session on the game server.
@@ -103,9 +123,68 @@ export class GameServer implements MatchReader {
    * fresh skips the server's copy, after a change.
    */
   async card(chainPlayerId?: number, fresh = false): Promise<PlayerCard | null> {
+    return (await this.cardAndLook(chainPlayerId, fresh)).card;
+  }
+
+  /** A card, with what its player wears: frame, title and best medals; look is null when the server does not know the player. */
+  cardAndLook(chainPlayerId?: number, fresh = false): Promise<{ card: PlayerCard | null; look: PlayerLook | null }> {
     const path = chainPlayerId === undefined ? "/card" : `/cards/${chainPlayerId}`;
-    const out = await this.request<{ card: PlayerCard | null }>("GET", fresh ? `${path}?fresh=1` : path);
-    return out.card;
+    return this.request("GET", fresh ? `${path}?fresh=1` : path);
+  }
+
+  /** Today's challenges, the achievements, the nuggets and the looks of the session's player. */
+  challenges(): Promise<ChallengesView> {
+    return this.request("GET", "/challenges");
+  }
+
+  /** Opens the chest of the day, once today's three challenges are done. */
+  openChest(): Promise<ChallengesView> {
+    return this.request("POST", "/challenges/chest", {});
+  }
+
+  /** What a match did for the session's challenges; null until the server has counted it, a few seconds after its end. */
+  async matchChallenges(matchId: number): Promise<MatchChallenges | null> {
+    try {
+      return await this.request<MatchChallenges>("GET", `/challenges/match/${matchId}`);
+    } catch (err) {
+      if (err instanceof ServerError && err.status === 404) return null;
+      throw err;
+    }
+  }
+
+  /** Buys a look with nuggets. */
+  buyLook(look: string): Promise<ChallengesView> {
+    return this.request("POST", "/looks/buy", { look });
+  }
+
+  /** Wears a look; "" takes off the frame or the title. */
+  wearLook(look: string, kind: LookKind): Promise<ChallengesView> {
+    return this.request("POST", "/looks/wear", { look, kind });
+  }
+
+  /** The shop: skins, emotes, collections and the Founder pack, with what the session's player owns and wears. */
+  shop(): Promise<ShopView> {
+    return this.request("GET", "/shop");
+  }
+
+  /** Gets a premium item from the demo payment page: free during the test. */
+  demoBuy(item: string): Promise<ShopView> {
+    return this.request("POST", "/shop/demo", { item });
+  }
+
+  /** Buys an item with nuggets. */
+  buyWithNuggets(item: string): Promise<ShopView> {
+    return this.request("POST", "/shop/nuggets", { item });
+  }
+
+  /** Reads the shop again after a purchase made with a wallet. */
+  refreshShop(): Promise<ShopView> {
+    return this.request("POST", "/shop/refresh", {});
+  }
+
+  /** Wears an item in its category; "" goes back to the base look. */
+  wearSkin(category: SkinCategory, item: string): Promise<ShopView> {
+    return this.request("POST", "/shop/wear", { category, item });
   }
 
   /** Asks for a match against players who want the same format and length; bots fill the seats after a while. */

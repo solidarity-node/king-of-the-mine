@@ -280,6 +280,62 @@ describe("attacks and defenses", () => {
     expect(seat(m, 1).stock).toBe(110_000); // 90 + 20 s × 1 g/s
   });
 
+  test("the match counts what each player does, for the challenges", () => {
+    const m = duel(Race.Sprite, Race.Dwarf);
+    attack(m, "alice", 1, AttackKind.Raid);
+    M.buyDefense(m, "bob", 0, now);
+    m.seats[0]!.stock += 1_000 * MG;
+    attack(m, "alice", 1, AttackKind.Rats);
+    wait(20);
+    M.resolveUntil(m, now);
+    const stolen = m.seats[0]!.tally![M.Stat.Stolen]!; // the raid; the rats met the ferret
+    expect(stolen).toBeGreaterThan(0);
+    expect(m.seats[1]!.tally![M.Stat.Lost]).toBe(stolen);
+    expect(m.seats[1]!.tally![M.Stat.Stopped]).toBe(1);
+    mine(m, "bob", 5_000);
+    expect(m.seats[1]!.tally![M.Stat.HandMined]).toBeGreaterThan(0);
+  });
+
+  test("rats count the gems they divert while they run; a Hunt cuts them short", () => {
+    const m = duel(Race.Sprite, Race.Dwarf); // both produce 1 g/s
+    attack(m, "alice", 1, AttackKind.Rats);
+    wait(16 + 36); // they land, then run 36 s at 0.2 g/s
+    M.resolveUntil(m, now);
+    expect(m.seats[0]!.tally![M.Stat.Stolen]).toBe(7_200);
+    expect(m.seats[1]!.tally![M.Stat.Lost]).toBeGreaterThan(0);
+
+    const h = duel(Race.Sprite, Race.Dwarf);
+    give(h, 1, 10_000);
+    hire(h, "bob", Hero.FerretBreeder);
+    attack(h, "alice", 1, AttackKind.Rats);
+    wait(16 + 10);
+    useHero(h, "bob", Hero.FerretBreeder); // after 10 s of rats
+    wait(40);
+    M.resolveUntil(h, now);
+    expect(h.seats[0]!.tally![M.Stat.Stolen]).toBe(2_000);
+  });
+
+  test("hiding stops a raid; the shield after a raid is not counted as stopping one", () => {
+    const m = duel(Race.Sprite, Race.Dwarf);
+    m.seats[0]!.stock += 1_000_000 * MG;
+    attack(m, "alice", 1, AttackKind.Raid);
+    wait(20); // it lands: a 24 s shield
+    m.seats[0]!.cooldowns[1] = 0;
+    attack(m, "alice", 1, AttackKind.Raid);
+    wait(20); // it lands in the shield
+    M.resolveUntil(m, now);
+    expect(log(m)).toContainEqual(expect.objectContaining({ what: "raid_blocked" }));
+    expect(m.seats[1]!.tally?.[M.Stat.Stopped] ?? 0).toBe(0);
+    wait(5); // the shield is over
+    m.seats[0]!.cooldowns[1] = 0;
+    attack(m, "alice", 1, AttackKind.Raid); // lands in 20 s
+    wait(10);
+    hide(m, "bob");
+    wait(11);
+    M.resolveUntil(m, now);
+    expect(m.seats[1]!.tally![M.Stat.Stopped]).toBe(1);
+  });
+
   test("a strongbox protects the stock", () => {
     const m = duel(Race.Sprite, Race.Dwarf);
     expect([seat(m, 1).protection, seat(m, 1).protectionNext]).toEqual([0, 3_600]);

@@ -1,9 +1,11 @@
 import * as THREE from "three";
+import { THEMES, type Decor, type Theme } from "./themes.ts";
 
 // The 3D models of the arena (ArenaView), built from simple shapes in the
 // flat cartoon style of the game: flat shading, ink-dark outlines left to
 // the light, gem colours. UI decoration only: nothing here knows a rule of
-// the game. Option 1 of public/mockups/match-3d.html.
+// the game. Option 1 of public/mockups/match-3d.html. A skin of the shop
+// (themes.ts) changes colours, materials and accessories, never a shape.
 
 export type CharacterKind = "gnome" | "goblin" | "dwarf" | "sprite" | "foreman" | "engineer" | "ratTamer" | "pilferer" | "sentinel" | "ferretBreeder";
 
@@ -55,6 +57,17 @@ export function createKit(seedStart = 7) {
     return geo;
   };
   const crystalMat = new THREE.MeshStandardMaterial({ color: "#a47bff", emissive: "#6a2fd0", emissiveIntensity: 1.3, roughness: 0.12, metalness: 0.1, flatShading: true });
+  const base = THEMES.base!;
+  const crystalMats = new Map<Theme, THREE.MeshStandardMaterial>([[base, crystalMat]]);
+  /** The crystal material of a theme, shared by everything of that theme. */
+  const crystalOf = (t: Theme) => {
+    let m = crystalMats.get(t);
+    if (!m) {
+      m = new THREE.MeshStandardMaterial({ color: t.crystal.color, emissive: t.crystal.emissive, emissiveIntensity: 1.3, roughness: 0.12, metalness: 0.1, flatShading: true });
+      crystalMats.set(t, m);
+    }
+    return m;
+  };
   /** An invisible volume that takes the taps, larger than the model, so a thumb finds it easily. */
   const hitArea = (radius: number, height: number) => {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, 10), new THREE.MeshBasicMaterial());
@@ -66,25 +79,26 @@ export function createKit(seedStart = 7) {
   const steel = () => mat("#b8c4d2", { metalness: 0.85, roughness: 0.3 });
 
   // ── Islands, crystals, hoards ──
-  function island(radius: number, top: string, trim: string) {
+  function island(radius: number, top: string, trim: string, t: Theme = base) {
     const g = new THREE.Group();
-    g.add(mesh(roughen(new THREE.CylinderGeometry(radius, radius * 0.95, 0.6, 12, 1), 0.06, (_x, y) => y > 0.29), mat(top, { roughness: 0.95 }), { receive: true }));
+    g.add(mesh(roughen(new THREE.CylinderGeometry(radius, radius * 0.95, 0.6, 12, 1), 0.06, (_x, y) => y > 0.29), mat(t.island.top ?? top, { roughness: 0.95 }), { receive: true }));
     const ringMat = mat(trim, { emissive: trim, emissiveIntensity: 0.22, roughness: 0.4, metalness: 0.6 });
     const ring = mesh(new THREE.TorusGeometry(radius * 0.93, 0.035, 6, 48), ringMat, { cast: false });
     ring.rotation.x = Math.PI / 2;
     ring.position.y = 0.305;
     g.add(ring);
-    const under = mesh(roughen(new THREE.ConeGeometry(radius * 0.96, radius * 1.45, 12, 5), 0.22, (_x, y) => y > radius * 0.72), mat("#2b2040"));
+    const under = mesh(roughen(new THREE.ConeGeometry(radius * 0.96, radius * 1.45, 12, 5), 0.22, (_x, y) => y > radius * 0.72), mat(t.island.under));
     under.rotation.x = Math.PI;
     under.position.y = -0.3 - radius * 0.725;
     g.add(under);
     for (let i = 0; i < 6; i++) {
       const a = rand() * Math.PI * 2, r = radius * (0.4 + rand() * 0.5);
-      const stone = mesh(roughen(new THREE.DodecahedronGeometry(0.1 + rand() * 0.1, 0), 0.03), mat("#6d5f8f"));
+      const stone = mesh(roughen(new THREE.DodecahedronGeometry(0.1 + rand() * 0.1, 0), 0.03), mat(t.island.stone));
       stone.position.set(Math.cos(a) * r, 0.33, Math.sin(a) * r);
       stone.scale.y = 0.5;
       g.add(stone);
     }
+    islandDecor(g, radius, t.island.decor);
     g.userData = { ringMat };
     return g as THREE.Group & { userData: { ringMat: THREE.MeshStandardMaterial } };
   }
@@ -94,7 +108,7 @@ export function createKit(seedStart = 7) {
     g.add(at(mesh(new THREE.ConeGeometry(r, r * 1.7, 6), material), 0, h + r * 0.85, 0));
     return g;
   }
-  function crystalCluster(light = true) {
+  function crystalCluster(light = true, t: Theme = base) {
     const g = new THREE.Group();
     const parts: Array<[number, number, number, number, number, number]> = [
       [0, 0, 1.7, 0.36, 0, 0],
@@ -104,16 +118,17 @@ export function createKit(seedStart = 7) {
       [-0.2, 0.42, 0.75, 0.2, -0.35, 0.1],
     ];
     for (const [x, z, h, r, rx, rz] of parts) {
-      const p = prism(h, r);
+      const p = prism(h, r, crystalOf(t));
       p.position.set(x, 0, z);
       p.rotation.set(rx, 0, rz);
       g.add(p);
     }
-    const base = mesh(roughen(new THREE.DodecahedronGeometry(0.55, 0), 0.06), mat("#3a2d57"), { receive: true });
-    base.scale.set(1.25, 0.45, 1.1);
-    g.add(base);
-    if (light) g.add(at(new THREE.PointLight("#b07cff", 7, 7, 1.6), 0, 1.2, 0));
+    const rock = mesh(roughen(new THREE.DodecahedronGeometry(0.55, 0), 0.06), mat(t.crystal.base), { receive: true });
+    rock.scale.set(1.25, 0.45, 1.1);
+    g.add(rock);
+    if (light) g.add(at(new THREE.PointLight(t.crystal.light, 7, 7, 1.6), 0, 1.2, 0));
     g.add(hitArea(0.95, 2.6));
+    g.userData = { mat: crystalOf(t) };
     return g;
   }
   function hoard(radius: number, height: number, max: number): Hoard {
@@ -383,20 +398,109 @@ export function createKit(seedStart = 7) {
     },
   };
 
+  // ── Skins: what a theme adds on the same shapes ──
+  const glowOf = (t: Theme): THREE.MeshStandardMaterialParameters => (t.dress.glow ? { emissive: t.dress.glow, emissiveIntensity: 0.6 } : {});
+  const metalOf = (t: Theme) =>
+    mat(t.buildings.metal, t.buildings.glow ? { emissive: t.buildings.glow, emissiveIntensity: 0.9, roughness: 0.5 } : { metalness: 0.6, roughness: 0.4 });
+  /** Cracks of lava, snow or moss on the ground of an island. */
+  function islandDecor(g: THREE.Group, radius: number, decor: Decor) {
+    if (decor === "none") return;
+    const n = decor === "lava" ? 7 : 9;
+    for (let i = 0; i < n; i++) {
+      const a = rand() * Math.PI * 2, r = radius * (0.35 + rand() * 0.55);
+      let m: THREE.Mesh;
+      if (decor === "lava") {
+        m = mesh(new THREE.BoxGeometry(0.5 + rand() * 0.5, 0.02, 0.05), mat("#ff7a1a", { emissive: "#ff4a00", emissiveIntensity: 1.6 }), { cast: false });
+        m.rotation.y = rand() * Math.PI;
+      } else if (decor === "snow") {
+        m = mesh(new THREE.SphereGeometry(0.22 + rand() * 0.2, 10, 6), mat("#ffffff", { roughness: 1 }), { cast: false });
+        m.scale.y = 0.18;
+      } else {
+        m = mesh(roughen(new THREE.DodecahedronGeometry(0.12 + rand() * 0.08, 0), 0.03), mat(rand() < 0.5 ? "#3bb37f" : "#5fcf7f", { roughness: 0.9 }));
+        m.scale.y = 0.6;
+      }
+      m.position.set(Math.cos(a) * r, 0.31, Math.sin(a) * r);
+      g.add(m);
+    }
+  }
+  /** Embers, a cap of snow and icicles, or tufts of moss on a building. */
+  function buildingDecor(g: THREE.Group, t: Theme, top: number, width: number) {
+    const decor = t.buildings.decor;
+    if (decor === "lava") {
+      for (const [x, z] of [[-width, width * 0.4], [width * 0.8, -width * 0.5]] as const) {
+        g.add(at(mesh(new THREE.DodecahedronGeometry(0.05, 0), mat("#ff8a2a", { emissive: "#ff4a00", emissiveIntensity: 2 }), { cast: false }), x, 0.05, z));
+      }
+    } else if (decor === "snow") {
+      const cap = at(mesh(new THREE.SphereGeometry(width * 0.55, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat("#ffffff", { roughness: 1 })), 0, top - 0.02, 0);
+      cap.scale.y = 0.45;
+      g.add(cap);
+      for (const x of [-width * 0.4, 0, width * 0.35]) {
+        const ice = at(mesh(new THREE.ConeGeometry(0.025, 0.12, 5), mat("#dff6ff", { roughness: 0.2, metalness: 0.1 })), x, top - 0.1, width * 0.3);
+        ice.rotation.x = Math.PI;
+        g.add(ice);
+      }
+    } else if (decor === "moss") {
+      for (const [x, y, z] of [[-width * 0.3, top, 0], [width * 0.25, top - 0.04, width * 0.2], [width * 0.7, 0.06, width * 0.5]] as const) {
+        g.add(at(mesh(roughen(new THREE.DodecahedronGeometry(0.07, 0), 0.02), mat("#3bb37f", { roughness: 0.9 })), x, y, z));
+      }
+    }
+  }
+  /** What a theme puts on a miner or a hero, on top of their own clothes: they keep their hat and their colours. */
+  function dress(c: Character, t: Theme) {
+    if (t.dress.shoulders === "none" && !t.dress.collar) return;
+    if (c.userData.flying) {
+      for (let i = 0; i < 3; i++) c.add(at(mesh(new THREE.SphereGeometry(0.05, 8, 6), mat(t.dress.collar ?? "#ffffff", { emissive: t.dress.glow ?? t.dress.collar ?? "#ffffff", emissiveIntensity: 1 })), Math.cos(i * 2.1) * 0.4, 0.75 + i * 0.15, Math.sin(i * 2.1) * 0.3));
+      return;
+    }
+    if (t.dress.collar) {
+      const collar = at(mesh(new THREE.TorusGeometry(0.2, 0.055, 8, 18), mat(t.dress.collar, { roughness: 0.9, ...glowOf(t) })), 0, 0.7, 0);
+      collar.rotation.x = Math.PI / 2;
+      c.add(collar);
+    }
+    for (const s of [-1, 1]) {
+      if (t.dress.shoulders === "spikes") {
+        const spike = at(mesh(new THREE.ConeGeometry(0.05, 0.18, 6), mat("#2b1f26", { emissive: "#ff5a00", emissiveIntensity: 0.25 })), s * 0.25, 0.8, 0);
+        spike.rotation.z = -s * 0.5;
+        c.add(spike);
+      } else if (t.dress.shoulders === "crystals") {
+        c.add(at(mesh(new THREE.OctahedronGeometry(0.075, 0), crystalOf(t)), s * 0.26, 0.78, 0));
+      } else if (t.dress.shoulders === "leaves") {
+        const leaf = at(mesh(new THREE.SphereGeometry(0.08, 8, 6), mat("#3bb37f")), s * 0.25, 0.76, 0);
+        leaf.scale.set(1.5, 0.35, 1);
+        c.add(leaf);
+      }
+    }
+  }
+  const bursts = new Map<Theme, { geo: THREE.BufferGeometry; mat: THREE.Material }>();
+  /** What flies from the crystal at a tap: gems, embers, snowflakes or leaves. */
+  function burst(t: Theme = base) {
+    let b = bursts.get(t);
+    if (!b) {
+      const k = t.burst;
+      if (k.shape === "ember") b = { geo: new THREE.DodecahedronGeometry(0.06, 0), mat: mat(k.color, { emissive: k.emissive, emissiveIntensity: 2 }) };
+      else if (k.shape === "flake") b = { geo: new THREE.CircleGeometry(0.09, 6), mat: mat(k.color, { emissive: k.emissive, emissiveIntensity: 0.8, side: THREE.DoubleSide }) };
+      else if (k.shape === "leaf") b = { geo: new THREE.SphereGeometry(0.07, 6, 4).scale(1, 0.3, 1.6), mat: mat(k.color, { emissive: k.emissive, emissiveIntensity: 0.5 }) };
+      else b = { geo: new THREE.OctahedronGeometry(0.08, 0), mat: crystalOf(t) };
+      bursts.set(t, b);
+    }
+    return b;
+  }
+
   // ── Buildings and props ──
-  function prospector() {
+  function prospector(t: Theme = base) {
     const g = new THREE.Group();
-    const rock = at(mesh(roughen(new THREE.DodecahedronGeometry(0.3, 0), 0.05), mat("#8a85a0"), { receive: true }), 0, 0.16, 0);
+    const rock = at(mesh(roughen(new THREE.DodecahedronGeometry(0.3, 0), 0.05), mat(t.buildings.rock), { receive: true }), 0, 0.16, 0);
     rock.scale.set(1.2, 0.7, 1);
     const tool = at(pickaxe(), -0.1, 0.18, 0);
     tool.rotation.z = 0.6;
     tool.scale.setScalar(0.8);
-    g.add(rock, at(mesh(new THREE.OctahedronGeometry(0.1, 0), crystalMat), 0.12, 0.3, 0.12), tool);
+    g.add(rock, at(mesh(new THREE.OctahedronGeometry(0.1, 0), crystalOf(t)), 0.12, 0.3, 0.12), tool);
+    buildingDecor(g, t, 0.34, 0.3);
     return g;
   }
-  function mineShaft() {
+  function mineShaft(t: Theme = base) {
     const g = new THREE.Group();
-    const wood = mat("#8a5a35");
+    const wood = mat(t.buildings.wood);
     const legs: Array<[number, number, number, number]> = [[-0.35, -0.25, -0.18, 0.12], [0.35, -0.25, 0.18, 0.12], [-0.35, 0.25, -0.18, -0.12], [0.35, 0.25, 0.18, -0.12]];
     for (const [x, z, rz, rx] of legs) {
       const leg = at(mesh(new THREE.BoxGeometry(0.09, 1.2, 0.09), wood), x, 0.6, z);
@@ -404,32 +508,36 @@ export function createKit(seedStart = 7) {
       g.add(leg);
     }
     g.add(at(mesh(new THREE.BoxGeometry(0.6, 0.09, 0.09), wood), 0, 1.18, 0));
-    g.add(at(mesh(new THREE.TorusGeometry(0.2, 0.045, 8, 18), mat("#3a3346", { metalness: 0.6, roughness: 0.4 })), 0, 1.3, 0));
+    g.add(at(mesh(new THREE.TorusGeometry(0.2, 0.045, 8, 18), metalOf(t)), 0, 1.3, 0));
     g.add(at(mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.04, 16), mat("#0d0814"), { cast: false }), 0, 0.02, 0));
-    g.add(at(mesh(new THREE.BoxGeometry(0.34, 0.2, 0.24), mat("#6d5a85", { metalness: 0.3 })), 0.55, 0.13, 0.25));
-    g.add(at(mesh(new THREE.OctahedronGeometry(0.1, 0), crystalMat), 0.55, 0.28, 0.25));
+    g.add(at(mesh(new THREE.BoxGeometry(0.34, 0.2, 0.24), mat(t === base ? "#6d5a85" : t.buildings.plank, { metalness: 0.3 })), 0.55, 0.13, 0.25));
+    g.add(at(mesh(new THREE.OctahedronGeometry(0.1, 0), crystalOf(t)), 0.55, 0.28, 0.25));
+    buildingDecor(g, t, 1.36, 0.45);
     return g;
   }
-  function crystalForge() {
+  function crystalForge(t: Theme = base) {
     const g = new THREE.Group();
-    const stone = mat("#5c5470");
+    const stone = mat(t.buildings.stone);
     g.add(at(mesh(roughen(new THREE.CylinderGeometry(0.42, 0.5, 0.7, 8), 0.03), stone, { receive: true }), 0, 0.35, 0));
-    g.add(at(mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.5, 8), mat("#3a3346")), 0.18, 0.9, -0.1));
-    const mouth = at(mesh(new THREE.CircleGeometry(0.17, 12), new THREE.MeshBasicMaterial({ color: "#c08cff" }), { cast: false }), 0, 0.32, 0.47);
+    g.add(at(mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.5, 8), t === base ? mat("#3a3346") : metalOf(t)), 0.18, 0.9, -0.1));
+    const mouth = at(mesh(new THREE.CircleGeometry(0.17, 12), new THREE.MeshBasicMaterial({ color: t === base ? "#c08cff" : t.crystal.light }), { cast: false }), 0, 0.32, 0.47);
     g.add(mouth);
-    const core = prism(0.35, 0.12);
+    const core = prism(0.35, 0.12, crystalOf(t));
     core.position.set(0, 0.7, 0);
-    g.add(core, at(new THREE.PointLight("#b07cff", 2.5, 3, 1.8), 0, 0.5, 0.6));
+    g.add(core, at(new THREE.PointLight(t.crystal.light, 2.5, 3, 1.8), 0, 0.5, 0.6));
+    buildingDecor(g, t, 1.16, 0.4);
     return g;
   }
-  function strongbox() {
+  function strongbox(t: Theme = base) {
     const g = new THREE.Group();
-    g.add(at(mesh(new THREE.BoxGeometry(0.56, 0.32, 0.38), mat("#a86b3c"), { receive: true }), 0, 0.16, 0));
-    const lid = at(mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.56, 12, 1, false, 0, Math.PI), mat("#c98a4f")), 0, 0.32, 0);
+    g.add(at(mesh(new THREE.BoxGeometry(0.56, 0.32, 0.38), mat(t.buildings.plank), { receive: true }), 0, 0.16, 0));
+    const lid = at(mesh(new THREE.CylinderGeometry(0.19, 0.19, 0.56, 12, 1, false, 0, Math.PI), mat(t === base ? "#c98a4f" : t.buildings.wood)), 0, 0.32, 0);
     lid.rotation.z = Math.PI / 2;
     g.add(lid);
-    for (const x of [-0.17, 0.17]) g.add(at(mesh(new THREE.BoxGeometry(0.06, 0.34, 0.4), mat("#6f7f92", { metalness: 0.8, roughness: 0.35 })), x, 0.17, 0));
+    const bands = t === base ? mat("#6f7f92", { metalness: 0.8, roughness: 0.35 }) : metalOf(t);
+    for (const x of [-0.17, 0.17]) g.add(at(mesh(new THREE.BoxGeometry(0.06, 0.34, 0.4), bands), x, 0.17, 0));
     g.add(at(mesh(new THREE.BoxGeometry(0.1, 0.12, 0.04), gold()), 0, 0.2, 0.2));
+    buildingDecor(g, t, 0.52, 0.3);
     return g;
   }
   function torch(): Torch {
@@ -466,7 +574,7 @@ export function createKit(seedStart = 7) {
     g.userData = { ring, ringMat, steps: -1, state: "" };
     return g;
   }
-  function rat() {
+  function rat(th: Theme = base) {
     const g = new THREE.Group();
     const grey = mat("#8a8698", { roughness: 0.7 });
     const b = at(mesh(new THREE.CapsuleGeometry(0.11, 0.18, 4, 8), grey), 0, 0.12, 0);
@@ -476,13 +584,20 @@ export function createKit(seedStart = 7) {
     const t = at(mesh(new THREE.CylinderGeometry(0.012, 0.02, 0.34, 5), mat("#e8a0b0")), 0, 0.16, -0.28);
     t.rotation.x = Math.PI / 2.4;
     g.add(b, h, t);
+    if (th.rats === "helmet") g.add(at(halfSphere(0.085, mat("#2b1f26", { emissive: "#ff5a00", emissiveIntensity: 0.15 })), 0, 0.17, 0.2));
+    if (th.rats === "scarf") g.add(at(mesh(new THREE.TorusGeometry(0.09, 0.028, 6, 14), mat("#e05a4f")), 0, 0.13, 0.15));
+    if (th.rats === "leaf") {
+      const leaf = at(mesh(new THREE.SphereGeometry(0.07, 8, 6), mat("#3bb37f")), 0, 0.24, -0.02);
+      leaf.scale.set(1, 0.3, 1.7);
+      g.add(leaf);
+    }
     return g;
   }
-  function raidSack() {
+  function raidSack(t: Theme = base) {
     const g = new THREE.Group();
     const s = at(mesh(new THREE.SphereGeometry(0.18, 10, 8), mat("#a8794a")), 0, 0.2, 0);
     s.scale.set(1, 1.15, 1);
-    const tie = at(mesh(new THREE.TorusGeometry(0.07, 0.025, 6, 10), mat("#5c4129")), 0, 0.38, 0);
+    const tie = at(mesh(new THREE.TorusGeometry(0.07, 0.025, 6, 10), t.dress.collar ? mat(t.dress.collar, glowOf(t)) : mat("#5c4129")), 0, 0.38, 0);
     tie.rotation.x = Math.PI / 2;
     g.add(s, tie);
     return g;
@@ -522,11 +637,12 @@ export function createKit(seedStart = 7) {
     for (const [x, y, z, r] of rocks) g.add(at(mesh(roughen(new THREE.DodecahedronGeometry(r, 0), 0.03), stone), x, y, z));
     return g;
   }
-  function ferret() {
+  function ferret(t: Theme = base) {
     const g = new THREE.Group();
     const fb = at(mesh(new THREE.CapsuleGeometry(0.09, 0.34, 4, 8), mat("#f4efe6")), 0, 0.12, 0);
     fb.rotation.x = Math.PI / 2;
     g.add(fb, at(mesh(new THREE.SphereGeometry(0.085, 10, 8), mat("#8a5a35")), 0, 0.14, 0.27));
+    if (t.dress.collar) g.add(at(mesh(new THREE.TorusGeometry(0.09, 0.03, 6, 14), mat(t.dress.collar, glowOf(t))), 0, 0.14, 0.2));
     return g;
   }
 
@@ -540,7 +656,13 @@ export function createKit(seedStart = 7) {
     island,
     crystalCluster,
     hoard,
-    character: (kind: CharacterKind) => BUILD[kind](),
+    character: (kind: CharacterKind, t: Theme = base) => {
+      const c = BUILD[kind]();
+      dress(c, t);
+      return c;
+    },
+    crystalOf,
+    burst,
     prospector,
     mineShaft,
     crystalForge,

@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicker Wars · Header mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #160f24; --gold: #f2c14e; --gold-hi: #ffd86b; --text: #f4ecff; --muted: #c9b7e6; --red: #e05a4f; --mint: #5be0a0; --panel: #211534; --line: rgba(255, 216, 107, 0.3); --wood: #8a5a35; --plank: #a86b3c; }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, a:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+  .lil { font-family: "Lilita One", "Fredoka", sans-serif; font-weight: 400; }
+
+  .page { max-width: 1400px; margin: 0 auto; padding: 28px 20px 80px; }
+  .page-head h1 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2rem; color: var(--gold-hi); }
+  .page-head p { margin: 0 0 8px; max-width: 88ch; color: var(--muted); line-height: 1.45; }
+  .page-head b { color: var(--text); }
+  .who { display: inline-flex; gap: 4px; margin-top: 6px; padding: 4px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); }
+  .who button { padding: 6px 14px; border: 0; border-radius: 999px; background: none; font-weight: 700; color: var(--muted); }
+  .who button.on { background: var(--gold); color: var(--ink); }
+  .option { margin-top: 46px; }
+  .option > h2 { margin: 0 0 4px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.6rem; color: var(--gold-hi); }
+  .option > h2 small { font-family: "Fredoka", sans-serif; font-size: 0.85rem; font-weight: 700; color: var(--ink); background: var(--mint); padding: 2px 10px; border-radius: 999px; vertical-align: middle; margin-left: 8px; }
+  .option > p { margin: 0 0 16px; max-width: 88ch; color: var(--muted); line-height: 1.45; }
+  .phones { display: flex; flex-wrap: wrap; gap: 36px; align-items: flex-start; }
+  .view { display: grid; gap: 10px; justify-items: center; margin: 0; }
+  .view figcaption { font-weight: 700; color: var(--muted); font-size: 0.92rem; text-align: center; max-width: 390px; }
+
+  /* ── Phones: the real home page, live, under each header ── */
+  .phone { position: relative; width: 390px; max-width: calc(100vw - 32px); height: 844px; border: 11px solid #0b0712; border-radius: 54px; overflow: clip; transform: translateZ(0);
+    box-shadow: 0 0 0 2px #4a3668, 0 0 0 5px #0b0712, 0 26px 70px rgba(0, 0, 0, 0.55); background: #160f24; }
+  .phone iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .overlay { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+  .overlay > * { pointer-events: auto; }
+  .scrim { position: absolute; inset: 0; background: rgba(10, 6, 18, 0.55); }
+  .toast { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); padding: 8px 14px; border: 2px solid var(--ink); border-radius: 999px; background: var(--gold-hi); color: var(--ink); font-weight: 700; font-size: 0.88rem; white-space: nowrap; }
+
+  /* Shared pieces */
+  .ava { display: grid; place-items: center; flex: 0 0 auto; width: 40px; height: 40px; border: 2px solid var(--gold); border-radius: 50%; background: radial-gradient(circle at 50% 35%, #4b2f7a, #241539); overflow: hidden; }
+  .ava img { width: 34px; height: 34px; }
+  .nug { flex: 0 0 auto; }
+  .xp { display: block; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.15); overflow: hidden; }
+  .xp i { display: block; height: 100%; background: linear-gradient(90deg, #ffd86b, #f2a64e); border-radius: inherit; }
+  .lv { display: inline-block; padding: 0 7px; border-radius: 999px; background: #3a2660; color: #ffe29a; font-family: "Lilita One", sans-serif; font-size: 0.8rem; line-height: 1.35; white-space: nowrap; flex: 0 0 auto; }
+  .dot { position: absolute; top: -2px; right: -2px; width: 12px; height: 12px; border: 2px solid var(--ink); border-radius: 50%; background: var(--red); }
+
+  /* The menu's content, the same in all three options */
+  .menu-who { display: flex; align-items: center; gap: 12px; }
+  .menu-who .ava { width: 56px; height: 56px; }
+  .menu-who .ava img { width: 48px; height: 48px; }
+  .menu-who b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.25rem; line-height: 1.1; color: var(--text); }
+  .menu-who small { display: block; color: var(--muted); font-weight: 600; font-size: 0.8rem; }
+  .menu-level { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; margin: 12px 0 4px; font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+  .menu-list { display: grid; gap: 4px; margin: 10px 0 0; padding: 0; list-style: none; }
+  .menu-list button, .menu-list a { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px; border: 0; border-radius: 14px; background: none; text-align: left; text-decoration: none; color: var(--text); font-weight: 700; }
+  .menu-list button:hover, .menu-list a:hover { background: rgba(255, 255, 255, 0.07); }
+  .menu-list svg { flex: 0 0 auto; }
+  .menu-list span { flex: 1; }
+  .menu-list small { display: block; font-weight: 600; font-size: 0.78rem; color: var(--muted); }
+  .menu-list .badge { flex: 0 0 auto; padding: 1px 8px; border: 2px solid var(--ink); border-radius: 999px; background: var(--gold-hi); color: var(--ink); font-size: 0.75rem; }
+  .account { margin-top: 10px; padding: 12px; border: 2px dashed rgba(255, 216, 107, 0.35); border-radius: 16px; display: grid; gap: 8px; }
+  .account p { margin: 0; font-size: 0.85rem; line-height: 1.35; color: var(--muted); }
+  .account p b { color: var(--text); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 14px; border: 2.5px solid var(--ink); border-radius: 14px; font-weight: 700; box-shadow: 0 3px 0 var(--ink); }
+  .btn.gold { background: linear-gradient(#ffd86b, #f2b43e); color: var(--ink); }
+  .btn.out { background: rgba(224, 90, 79, 0.12); border-color: var(--red); color: #ffb1a8; box-shadow: none; }
+  .btn.ghost { background: none; border-color: rgba(255, 255, 255, 0.25); color: var(--muted); box-shadow: none; }
+  .btn.red { background: var(--red); color: #fff; }
+  .confirm { display: grid; gap: 8px; }
+  .confirm .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  /* ── Option A · Two pills ── */
+  .a-bar { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 12px 18px;
+    background: linear-gradient(#160f24 0%, rgba(22, 15, 36, 0.85) 60%, transparent); }
+  .a-me { position: relative; display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 230px; padding: 3px 12px 3px 3px; border: 2px solid var(--gold); border-radius: 999px; background: rgba(20, 12, 34, 0.85); }
+  .a-me .name { display: grid; gap: 3px; min-width: 0; text-align: left; }
+  .a-me .name b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 0.98rem; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .a-me .name em { display: flex; align-items: center; gap: 6px; font-style: normal; }
+  .a-me .xp { width: 70px; }
+  .a-me .chev { margin-left: 2px; color: var(--gold-hi); }
+  .a-shop { display: flex; align-items: center; gap: 6px; padding: 5px 12px 5px 6px; border: 2.5px solid var(--ink); border-radius: 999px; background: linear-gradient(#ffd86b, #f2b43e); color: var(--ink); font-weight: 700; box-shadow: 0 3px 0 var(--ink); }
+  .a-shop .lbl { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1rem; }
+  .a-shop .sep { width: 2px; height: 18px; background: rgba(22, 15, 36, 0.3); border-radius: 2px; }
+  .a-menu { position: absolute; top: 66px; left: 10px; width: 300px; max-width: calc(100% - 20px); padding: 14px; border: 2px solid var(--gold); border-radius: 20px; background: var(--panel); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55); }
+  .a-menu::before { content: ""; position: absolute; top: -9px; left: 26px; width: 14px; height: 14px; background: var(--panel); border-left: 2px solid var(--gold); border-top: 2px solid var(--gold); transform: rotate(45deg); }
+
+  /* ── Option B · Two corners ── */
+  .b-bar { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 14px 14px 0; }
+  .b-me { position: relative; display: grid; place-items: center; width: 54px; height: 54px; padding: 0; border: 0; border-radius: 50%; background: conic-gradient(var(--gold-hi) var(--xp), rgba(255, 255, 255, 0.16) 0); }
+  .b-me .ava { width: 46px; height: 46px; border: 2px solid var(--ink); }
+  .b-me .ava img { width: 40px; height: 40px; }
+  .b-me .lvb { position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%); padding: 0 7px; border: 2px solid var(--ink); border-radius: 999px; background: #3a2660; color: #ffe29a; font-family: "Lilita One", sans-serif; font-size: 0.78rem; line-height: 1.3; white-space: nowrap; }
+  .b-shop { position: relative; display: grid; justify-items: center; gap: 0; padding: 0; border: 0; background: none; }
+  .b-shop .stall { display: grid; place-items: center; width: 54px; height: 54px; border: 2.5px solid var(--ink); border-radius: 50%; background: linear-gradient(#ffd86b, #f2b43e); box-shadow: 0 3px 0 var(--ink); }
+  .b-shop .count { display: flex; align-items: center; gap: 3px; margin-top: -8px; padding: 0 7px 0 3px; border: 2px solid var(--ink); border-radius: 999px; background: var(--panel); color: var(--gold-hi); font-weight: 700; font-size: 0.8rem; line-height: 1.4; }
+  .b-drawer { position: absolute; top: 0; bottom: 0; left: 0; width: 84%; padding: 22px 16px 16px; display: flex; flex-direction: column; border-right: 2px solid var(--gold); border-radius: 0 26px 26px 0; background: var(--panel); box-shadow: 12px 0 40px rgba(0, 0, 0, 0.5); overflow-y: auto; }
+  .b-drawer .close { position: absolute; top: 14px; right: 12px; width: 34px; height: 34px; border: 2px solid rgba(255, 255, 255, 0.2); border-radius: 50%; background: none; color: var(--muted); font-size: 1.1rem; line-height: 1; }
+  .b-drawer .grow { flex: 1; }
+  .b-drawer .sect { margin: 14px 0 0; font-size: 0.78rem; font-weight: 700; color: var(--muted); }
+
+  /* ── Option C · The mine sign ── */
+  .c-bar { position: absolute; top: 10px; left: 8px; right: 8px; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 6px 6px 6px; border: 3px solid var(--ink); border-radius: 16px;
+    background: repeating-linear-gradient(0deg, transparent 0 13px, rgba(22, 15, 36, 0.18) 13px 15px), linear-gradient(var(--plank), var(--wood)); box-shadow: 0 4px 0 var(--ink), inset 0 2px 0 rgba(255, 255, 255, 0.18); }
+  .c-bar::before, .c-bar::after { content: ""; position: absolute; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: #3a3346; box-shadow: inset 1px 1px 0 rgba(255, 255, 255, 0.35); }
+  .c-bar::before { left: -1px; transform: translateX(-50%); display: none; }
+  .c-me { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 2px 10px 2px 2px; border: 0; border-radius: 12px; background: rgba(22, 15, 36, 0.35); color: #fff6e0; }
+  .c-me .ava { width: 38px; height: 38px; border-color: var(--ink); }
+  .c-me .ava img { width: 32px; height: 32px; }
+  .c-me .name { display: grid; text-align: left; min-width: 0; }
+  .c-me .name b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1rem; line-height: 1.05; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 130px; text-shadow: 0 2px 0 var(--ink); }
+  .c-me .name small { font-weight: 700; font-size: 0.72rem; color: #ffe29a; }
+  .c-right { display: flex; align-items: center; gap: 6px; }
+  .c-nug { display: flex; align-items: center; gap: 4px; padding: 2px 8px 2px 4px; border-radius: 999px; background: rgba(22, 15, 36, 0.45); color: #ffe29a; font-weight: 700; font-size: 0.88rem; }
+  .c-shop { padding: 6px 12px; border: 2.5px solid var(--ink); border-radius: 12px; background: linear-gradient(#ffd86b, #f2b43e); color: var(--ink); font-family: "Lilita One", sans-serif; font-size: 1rem; box-shadow: 0 3px 0 var(--ink); }
+  .c-sheet { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 16px 22px; border-top: 3px solid var(--gold); border-radius: 26px 26px 0 0; background: var(--panel); box-shadow: 0 -14px 40px rgba(0, 0, 0, 0.5); }
+  .c-sheet .grab { width: 44px; height: 5px; margin: 0 auto 12px; border-radius: 999px; background: rgba(255, 255, 255, 0.25); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .a-menu { animation: drop 0.16s ease-out; }
+    .b-drawer { animation: slide 0.2s ease-out; }
+    .c-sheet { animation: rise 0.2s ease-out; }
+    @keyframes drop { from { opacity: 0; transform: translateY(-6px); } }
+    @keyframes slide { from { transform: translateX(-100%); } }
+    @keyframes rise { from { transform: translateY(100%); } }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="page-head">
+    <h1>The header of the home page: three proposals</h1>
+    <p>On the left, <b>you</b>: avatar, name and level; a tap opens your menu, with your card, the challenges and your account (sign in, or sign out). On the right, <b>the shop</b>, with your nuggets. The Rainbow frame is gone. A guest shows as “Guest”, without the g1… address of its key.</p>
+    <p>Under each header runs the real home page of the game (served on this computer). Tap the avatar to open the menu, and switch who plays:</p>
+    <div class="who" role="radiogroup" aria-label="Who plays">
+      <button data-who="guest" class="on">Guest</button>
+      <button data-who="email">Email account</button>
+      <button data-who="wallet">Adena wallet</button>
+    </div>
+  </header>
+
+  <section class="option" id="a">
+    <h2>A · Two pills <small>Recommended</small></h2>
+    <p>Your pill on the left says who you are and how far your level is; the gold pill on the right says “Shop” with your nuggets. Everything is written, so a new player knows what each side does. The menu drops under your pill.</p>
+    <div class="phones">
+      <figure class="view"><div class="phone" data-opt="a"></div><figcaption>Closed</figcaption></figure>
+      <figure class="view"><div class="phone" data-opt="a" data-open="1"></div><figcaption>Menu open</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="option" id="b">
+    <h2>B · Two corners</h2>
+    <p>Just your avatar on the left, with your level as a ring around it, and a round shop stall on the right with your nuggets under it. The big Clicker Wars logo stays the hero of the page. The menu slides in from the left, like an app's side menu.</p>
+    <div class="phones">
+      <figure class="view"><div class="phone" data-opt="b"></div><figcaption>Closed</figcaption></figure>
+      <figure class="view"><div class="phone" data-opt="b" data-open="1"></div><figcaption>Menu open</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="option" id="c">
+    <h2>C · The mine sign</h2>
+    <p>A wooden plank across the top, like the notice board of the challenges: you on the left, your nuggets and a “Shop” button on the right. The most in the world of the game, and it takes a little more height. The menu rises from the bottom, where the thumb is.</p>
+    <div class="phones">
+      <figure class="view"><div class="phone" data-opt="c"></div><figcaption>Closed</figcaption></figure>
+      <figure class="view"><div class="phone" data-opt="c" data-open="1"></div><figcaption>Menu open</figcaption></figure>
+    </div>
+  </section>
+</div>
+
+<script>
+const AVATAR = "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20stroke%3D%22%23231a2e%22%20stroke-width%3D%225%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22%3E%3Ccircle%20cx%3D%2240%22%20cy%3D%2278%22%20r%3D%227%22%20fill%3D%22%23f2c6a0%22%2F%3E%3Ccircle%20cx%3D%2288%22%20cy%3D%2278%22%20r%3D%227%22%20fill%3D%22%23f2c6a0%22%2F%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%2276%22%20r%3D%2224%22%20fill%3D%22%23f2c6a0%22%2F%3E%3Cpath%20d%3D%22M40%2084%20Q42%20116%2064%20121%20Q86%20116%2088%2084%20Q76%2097%2064%2097%20Q52%2097%2040%2084%20Z%22%20fill%3D%22%23f4efe6%22%2F%3E%3Cpath%20d%3D%22M46%2096%20Q55%2089%2064%2094%20Q73%2089%2082%2096%20Q73%20102%2064%2099%20Q55%20102%2046%2096%20Z%22%20fill%3D%22%23e6dccb%22%20stroke-width%3D%224%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2288%22%20rx%3D%228%22%20ry%3D%227%22%20fill%3D%22%23e8a07a%22%20stroke-width%3D%224%22%2F%3E%3Ccircle%20cx%3D%2254%22%20cy%3D%2279%22%20r%3D%223.5%22%20fill%3D%22%23231a2e%22%20stroke%3D%22none%22%2F%3E%3Ccircle%20cx%3D%2274%22%20cy%3D%2279%22%20r%3D%223.5%22%20fill%3D%22%23231a2e%22%20stroke%3D%22none%22%2F%3E%3Cpath%20d%3D%22M64%207%20C71%2030%2092%2047%2099%2063%20H29%20C36%2047%2057%2030%2064%207%20Z%22%20fill%3D%22%23e05a4f%22%2F%3E%3Crect%20x%3D%2229%22%20y%3D%2256%22%20width%3D%2270%22%20height%3D%2211%22%20rx%3D%225%22%20fill%3D%22%237a4a28%22%20stroke-width%3D%224%22%2F%3E%3Ccircle%20cx%3D%2251%22%20cy%3D%2261%22%20r%3D%229%22%20fill%3D%22%238fe3ff%22%20stroke-width%3D%224%22%2F%3E%3Ccircle%20cx%3D%2277%22%20cy%3D%2261%22%20r%3D%229%22%20fill%3D%22%238fe3ff%22%20stroke-width%3D%224%22%2F%3E%3Cpath%20d%3D%22M47%2058%20l4%20-3%20M73%2058%20l4%20-3%22%20stroke%3D%22%23ffffff%22%20stroke-width%3D%223%22%2F%3E%3C%2Fsvg%3E";
+
+const PLAYERS = {
+  guest: { name: "Guest", short: "Guest", level: 1, xp: 35, xpText: "35 / 100 XP", nuggets: 20, guest: true },
+  email: { name: "Pebble Quartz", short: "Pebble Quartz", level: 4, xp: 56, xpText: "140 / 250 XP", nuggets: 320, account: "you@example.com", how: "Signed in with email" },
+  wallet: { name: "Pebble Quartz", short: "Pebble Quartz", level: 4, xp: 56, xpText: "140 / 250 XP", nuggets: 320, account: "g1ab3f…9xk2", how: "Signed in with Adena", chain: true },
+};
+let who = "guest";
+
+const NUGGET = (s = 20) => `<svg class="nug" viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true"><path d="M3.5 15c-1-4 2-8.2 6.2-9.2 3-.8 6 .1 8 2 3 2.4 3.2 6.2 1 8.8-2 2.2-6 3.2-9 3-3-.2-5.4-1.8-6.2-4.6z" fill="#f2c14e" stroke="#160f24" stroke-width="2.2" stroke-linejoin="round"/><path d="M8.6 9.4c1.2-1 2.8-1.6 4.4-1.6" stroke="#fff3c4" stroke-width="2" stroke-linecap="round" fill="none"/><circle cx="15.5" cy="13.5" r="1.3" fill="#c9952a"/></svg>`;
+const BAG = (s = 24) => `<svg viewBox="0 0 32 32" width="${s}" height="${s}" aria-hidden="true"><path d="M6.5 11.5h19l-1.5 14.8a2.2 2.2 0 0 1-2.2 2H10.2a2.2 2.2 0 0 1-2.2-2z" fill="#8f5bd6" stroke="#160f24" stroke-width="2.4" stroke-linejoin="round"/><path d="M11.5 11.5V9.4a4.5 4.5 0 0 1 9 0v2.1" fill="none" stroke="#160f24" stroke-width="2.4" stroke-linecap="round"/><path d="M16 15.5l3.4 3.2-3.4 4.2-3.4-4.2z" fill="#c9a8ff" stroke="#160f24" stroke-width="1.8" stroke-linejoin="round"/></svg>`;
+const STALL = `<svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true"><path d="M8 18v15h24V18" fill="#5a3a6e" stroke="#160f24" stroke-width="2.6" stroke-linejoin="round"/><rect x="15" y="24" width="10" height="9" fill="#2b1d3f" stroke="#160f24" stroke-width="2.2"/><path d="M5 11l3-6h24l3 6z" fill="#fff3d6" stroke="#160f24" stroke-width="2.6" stroke-linejoin="round"/><path d="M5 11c0 3.3 6 3.3 6 0 0 3.3 6 3.3 6 0 0 3.3 6 3.3 6 0 0 3.3 6 3.3 6 0 0 3.3 6 3.3 6 0" fill="#e05a4f" stroke="#160f24" stroke-width="2.4" stroke-linejoin="round"/><path d="M14 5l-3 6M20 5v6M26 5l3 6" stroke="#e05a4f" stroke-width="3"/></svg>`;
+const CHEV = `<svg class="chev" viewBox="0 0 12 8" width="12" height="8" aria-hidden="true"><path d="M1.5 1.5L6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const ICON = {
+  card: `<svg viewBox="0 0 28 28" width="26" height="26" aria-hidden="true"><rect x="3" y="6" width="22" height="16" rx="3" fill="#4b2f7a" stroke="#160f24" stroke-width="2.2"/><circle cx="10" cy="13" r="3" fill="#f2c6a0" stroke="#160f24" stroke-width="1.8"/><path d="M6 19c.8-2.4 2.2-3.2 4-3.2s3.2.8 4 3.2" fill="#e05a4f" stroke="#160f24" stroke-width="1.8"/><path d="M17 12h5M17 16h4" stroke="#ffd86b" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+  board: `<svg viewBox="0 0 28 28" width="26" height="26" aria-hidden="true"><rect x="3" y="5" width="22" height="15" rx="2" fill="#a86b3c" stroke="#160f24" stroke-width="2.2"/><path d="M9 20v5M19 20v5" stroke="#160f24" stroke-width="2.4" stroke-linecap="round"/><rect x="6.5" y="8" width="6" height="7" fill="#fff3d6" stroke="#160f24" stroke-width="1.6" transform="rotate(-6 9.5 11.5)"/><rect x="15" y="8" width="6" height="7" fill="#fff3d6" stroke="#160f24" stroke-width="1.6" transform="rotate(5 18 11.5)"/></svg>`,
+  chain: `<svg viewBox="0 0 28 28" width="26" height="26" aria-hidden="true"><rect x="3" y="9" width="13" height="10" rx="5" fill="none" stroke="#7fd3ff" stroke-width="3"/><rect x="12" y="9" width="13" height="10" rx="5" fill="none" stroke="#7fd3ff" stroke-width="3"/></svg>`,
+  key: `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="8" cy="12" r="4.5" fill="none" stroke="#160f24" stroke-width="2.6"/><path d="M12.5 12H21M18 12v3.5M21 12v2.5" stroke="#160f24" stroke-width="2.6" stroke-linecap="round"/></svg>`,
+  door: `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M13 4H6v16h7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><path d="M11 12h10M17.5 8.5L21 12l-3.5 3.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
+};
+
+const avatar = () => `<span class="ava"><img src="${AVATAR}" alt=""></span>`;
+
+/** The menu's content: you, your level, where to go, and your account. */
+function menuBody(p, state) {
+  const confirming = state.confirm;
+  const account = p.guest
+    ? `<div class="account"><p><b>You play as a guest on this device.</b> Sign in with an email or an Adena wallet to keep your level, nuggets and skins on every device, and to be ranked.</p><button class="btn gold" data-act="toast" data-text="Opens the sign-in page">${ICON.key} Sign in</button></div>`
+    : confirming
+      ? `<div class="account confirm"><p><b>Sign out of ${p.account}?</b> This device will play as a new guest. Your level, rating and skins stay with your account.</p><div class="row"><button class="btn red" data-act="toast" data-text="Signed out: this device plays as a new guest">Sign out</button><button class="btn ghost" data-act="cancel">Stay</button></div></div>`
+      : `<div class="account"><p>${p.how}: <b>${p.account}</b></p><button class="btn out" data-act="signout">${ICON.door} Sign out</button></div>`;
+  return `
+    <div class="menu-who">${avatar()}<div><b>${p.name}</b><small>${p.guest ? "Your progress stays on this device" : p.how}</small></div></div>
+    <div class="menu-level"><span class="lv">Lv ${p.level}</span><span class="xp"><i style="width:${p.xp}%"></i></span><span>${p.xpText}</span></div>
+    <ul class="menu-list">
+      <li><button data-act="toast" data-text="Opens your miner's card">${ICON.card}<span>My card<small>Avatar, name, frame and medals</small></span></button></li>
+      <li><button data-act="toast" data-text="Opens the notice board">${ICON.board}<span>Challenges<small>Today's three, and the achievements</small></span><b class="badge">2 / 3</b></button></li>
+      ${p.chain ? `<li><a href="#" data-act="toast" data-text="Opens your player on Gno.land">${ICON.chain}<span>My player on Gno.land<small>Your name, avatar and rating, on the chain</small></span></a></li>` : ""}
+    </ul>
+    ${account}`;
+}
+
+const OPTIONS = {
+  a: {
+    header: (p) => `<div class="a-bar">
+      <button class="a-me" data-act="toggle" aria-label="Your menu">${avatar()}<span class="name"><b>${p.short}</b><em><span class="lv">Lv ${p.level}</span><span class="xp"><i style="width:${p.xp}%"></i></span></em></span>${CHEV}${p.guest ? '<span class="dot" title="Not signed in"></span>' : ""}</button>
+      <button class="a-shop" data-act="toast" data-text="Opens the shop">${BAG(24)}<span class="lbl">Shop</span><span class="sep"></span>${NUGGET(18)}${p.nuggets}</button>
+    </div>`,
+    menu: (p, s) => `<div class="scrim" data-act="close"></div><div class="a-menu">${menuBody(p, s)}</div>`,
+  },
+  b: {
+    header: (p) => `<div class="b-bar">
+      <button class="b-me" data-act="toggle" style="--xp:${p.xp}%" aria-label="Your menu, level ${p.level}">${avatar()}<span class="lvb">Lv ${p.level}</span>${p.guest ? '<span class="dot"></span>' : ""}</button>
+      <button class="b-shop" data-act="toast" data-text="Opens the shop" aria-label="Shop, ${p.nuggets} nuggets"><span class="stall">${STALL}</span><span class="count">${NUGGET(16)}${p.nuggets}</span></button>
+    </div>`,
+    menu: (p, s) => `<div class="scrim" data-act="close"></div><div class="b-drawer"><button class="close" data-act="close" aria-label="Close">✕</button>${menuBody(p, s)}<div class="grow"></div></div>`,
+  },
+  c: {
+    header: (p) => `<div class="c-bar">
+      <button class="c-me" data-act="toggle" aria-label="Your menu">${avatar()}<span class="name"><b>${p.short}</b><small>Level ${p.level} · ${p.xpText}</small></span></button>
+      <span class="c-right"><span class="c-nug">${NUGGET(18)}${p.nuggets}</span><button class="c-shop" data-act="toast" data-text="Opens the shop">Shop</button></span>
+    </div>`,
+    menu: (p, s) => `<div class="scrim" data-act="close"></div><div class="c-sheet"><div class="grab"></div>${menuBody(p, s)}</div>`,
+  },
+};
+
+const phones = [...document.querySelectorAll(".phone")].map((el) => {
+  // The real home page, with its own top bar hidden: the mockup's header takes its place.
+  const frame = document.createElement("iframe");
+  frame.src = "/";
+  frame.title = "The home page of the game";
+  frame.addEventListener("load", () => {
+    const d = frame.contentDocument;
+    if (!d) return;
+    const st = d.createElement("style");
+    st.textContent = `.topbar { display: none !important; } .app > main { padding-top: ${{ a: 64, b: 72, c: 72 }[el.dataset.opt]}px; }`;
+    d.head.appendChild(st);
+  });
+  const overlay = document.createElement("div");
+  overlay.className = "overlay";
+  el.append(frame, overlay);
+  const state = { open: el.dataset.open === "1", confirm: false, toast: "" };
+  return { el, overlay, state, opt: OPTIONS[el.dataset.opt] };
+});
+
+function render() {
+  const p = PLAYERS[who];
+  for (const ph of phones) {
+    ph.overlay.innerHTML = ph.opt.header(p) + (ph.state.open ? ph.opt.menu(p, ph.state) : "") + (ph.state.toast ? `<div class="toast">${ph.state.toast}</div>` : "");
+  }
+}
+
+for (const ph of phones) {
+  ph.overlay.addEventListener("click", (e) => {
+    const t = e.target.closest("[data-act]");
+    if (!t) return;
+    e.preventDefault();
+    const s = ph.state;
+    const act = t.dataset.act;
+    if (act === "toggle") { s.open = !s.open; s.confirm = false; }
+    if (act === "close") { s.open = false; s.confirm = false; }
+    if (act === "signout") s.confirm = true;
+    if (act === "cancel") s.confirm = false;
+    if (act === "toast") {
+      s.toast = t.dataset.text;
+      if (s.confirm) { s.confirm = false; s.open = false; }
+      clearTimeout(s.timer);
+      s.timer = setTimeout(() => { s.toast = ""; render(); }, 1800);
+    }
+    render();
+  });
+}
+
+document.querySelectorAll(".who button").forEach((b) => b.addEventListener("click", () => {
+  who = b.dataset.who;
+  document.querySelectorAll(".who button").forEach((x) => x.classList.toggle("on", x === b));
+  for (const ph of phones) ph.state.confirm = false;
+  render();
+}));
+
+render();
+</script>
+</body>
+</html>

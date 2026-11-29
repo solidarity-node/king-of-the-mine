@@ -51,6 +51,13 @@ export function seatsOf(f: Format): number {
   return fail("unknown format");
 }
 
+/**
+ * The lengths a new match may have. 15 minutes stays in the rules (the
+ * simulator and the tests play it), but no new match gets it while there are
+ * few players: two lengths split the queue less than three.
+ */
+export const offeredLengths: readonly Length[] = [Length.Short, Length.Medium];
+
 export function secondsOf(l: Length): number {
   if (l === Length.Short) return 240;
   if (l === Length.Medium) return 480;

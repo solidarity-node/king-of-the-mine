@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AttackKind, Building, Hero, Race, heroActive, heroes, type MatchView, type SeatView } from "@clickerwars/core";
+import { AttackKind, Building, Hero, Race, emoteOf, heroActive, heroes, type MatchView, type SeatView } from "@clickerwars/core";
 import type { ActionProps } from "./ActionTiles.tsx";
 import type { Arena, ArenaState, HeroSpot, SideState } from "./arena/Arena.ts";
 import type { CharacterKind } from "./arena/models.ts";
@@ -72,7 +72,14 @@ function side(seat: SeatView, hoard: number, leads: boolean, t: number, why: ((h
     caveIn: caveInOf(seat, t),
     ferret: seat.ferrets > 0,
     leads,
+    ...(seat.skins ? { skins: seat.skins } : {}),
   };
+}
+
+/** The gesture a seat's mascot plays at t: an emote of the shop said in the last 2.5 seconds. */
+function gestureOf(view: MatchView, seat: number, t: number): string | null {
+  const e = (view.emotes ?? []).filter((x) => x.seat === seat && t - x.at < 2.5).at(-1);
+  return (e && emoteOf(e.emote)?.gesture) || null;
 }
 
 const attackWord: Record<AttackKind, string> = {
@@ -118,12 +125,14 @@ function arenaState({ props, theirStock, weLead }: ArenaInput): ArenaState {
       mine: a.from === me.seat,
       progress: Math.max(0, Math.min(1, (t - a.launchedAt) / Math.max(1, a.arriveAt - a.launchedAt))),
       label: `${a.from === me.seat ? "Your" : "Their"} ${a.kind === -1 ? "masked attack" : `${a.masked ? "masked " : ""}${attackWord[a.kind]}`} ${seconds(a.arriveAt - t)}`,
+      // The sender's raiders' skin; a masked attack keeps the base look until it lands.
+      theme: a.masked || a.kind === -1 ? undefined : view.players?.find((p) => p.seat === a.from)?.skins?.attacks,
     }));
   const tr = trollUp(view, t);
   return {
     troll: tr ? { hp: tr.hp, maxHp: tr.maxHp, label: `Troll ${tr.hp}/${tr.maxHp} · ${seconds(tr.until - t)}` } : null,
-    me: side(me, hoard(stock), weLead, t, (h) => activeWhy(props, h, me.heroes[h]!)),
-    them: target ? side(target, hoard(theirStock), !weLead, t, null) : null,
+    me: { ...side(me, hoard(stock), weLead, t, (h) => activeWhy(props, h, me.heroes[h]!)), gesture: gestureOf(view, me.seat, t) },
+    them: target ? { ...side(target, hoard(theirStock), !weLead, t, null), gesture: gestureOf(view, target.seat, t) } : null,
     attacks,
     open: view.status === "running" && t < view.endAt,
   };

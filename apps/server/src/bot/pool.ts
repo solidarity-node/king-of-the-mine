@@ -60,7 +60,7 @@ export class BotPool {
   }
 
   /** The level of the bots of each match, kept in the store: a restart keeps it. */
-  private levelOf(matchId: number): BotLevel {
+  levelOf(matchId: number): BotLevel {
     const levels = JSON.parse(this.storage.get("bots.levels") ?? "{}") as Record<string, BotLevel>;
     return levels[matchId] ?? BotLevel.Normal;
   }

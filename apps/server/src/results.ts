@@ -18,8 +18,8 @@ export interface RecorderDeps {
   signer: KeySigner;
   /** The gas asked to record a match: a 2v2 needs more than a 1v1. */
   gasWanted: (m: MatchState) => number;
-  /** Called with the addresses of a match once its result is on chain: their levels changed. */
-  onRecorded?: (addresses: string[]) => void;
+  /** Called once a match's result is on chain, with its seats' addresses and their player numbers on chain: their levels changed. */
+  onRecorded?: (addresses: string[], chainPlayerIds: number[]) => void;
 }
 
 const unmarked = "0";
@@ -75,25 +75,30 @@ export class ResultRecorder {
     } catch (err) {
       if (!(err instanceof Error && err.message.includes("already recorded"))) throw err;
     }
-    games.recorded(m.id, await this.readBack(m.id));
-    this.deps.onRecorded?.(m.seats.map((s) => s.address));
+    const back = await this.readBack(m.id);
+    games.recorded(m.id, back);
+    this.deps.onRecorded?.(
+      m.seats.map((s) => s.address),
+      back.playerIds,
+    );
   }
 
-  private async readBack(id: number): Promise<Recorded> {
+  private async readBack(id: number): Promise<Recorded & { playerIds: number[] }> {
     const raw = qevalString(await this.deps.reader.qeval(this.deps.reader.config.gamePath, `ResultJSON(${id})`));
-    const r = JSON.parse(raw) as { ranked: boolean; players: Array<{ eloDelta: number; xp: number }> };
-    return { ranked: r.ranked, eloDeltas: r.players.map((p) => p.eloDelta), xp: r.players.map((p) => p.xp) };
+    const r = JSON.parse(raw) as { ranked: boolean; players: Array<{ playerId: number; eloDelta: number; xp: number }> };
+    return { ranked: r.ranked, eloDeltas: r.players.map((p) => p.eloDelta), xp: r.players.map((p) => p.xp), playerIds: r.players.map((p) => p.playerId) };
   }
 }
 
 /**
  * The arguments of RecordMatch: id, format, length, winner, forfeitTeam,
  * startAt, endedAt, then the seats in seat order, separated by ";", each as
- * "address,team,race,score,produced", then the proof: the sha256 of the
- * match's journal of moves, in hex.
+ * "address,team,race,score,produced,bonusXP" (bonusXP: the experience of the
+ * player's challenges), then the proof: the sha256 of the match's
+ * journal of moves, in hex.
  */
 export function recordArgs(m: MatchState): string[] {
-  const seats = m.seats.map((s) => [s.address, s.team, s.race, s.stock, s.produced].join(",")).join(";");
+  const seats = m.seats.map((s) => [s.address, s.team, s.race, s.stock, s.produced, s.bonusXP ?? 0].join(",")).join(";");
   return [String(m.id), String(m.format), String(m.length), String(m.winner), String(m.forfeitTeam), String(m.startAt), String(end(m)), seats, m.proof ?? ""];
 }
 

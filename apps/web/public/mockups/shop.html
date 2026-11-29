@@ -1,0 +1,689 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicker Wars · Shop mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #160f24; --gold: #f2c14e; --gold-hi: #ffd86b; --text: #f4ecff; --muted: #c9b7e6; --red: #e05a4f; --mint: #5be0a0; --panel: rgba(20, 12, 34, 0.82); --line: rgba(255, 216, 107, 0.3); --gnot: #7fd3ff; }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, a:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+  .lil { font-family: "Lilita One", "Fredoka", sans-serif; font-weight: 400; }
+
+  .page { max-width: 1400px; margin: 0 auto; padding: 28px 20px 80px; }
+  .page-head h1 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2rem; color: var(--gold-hi); }
+  .page-head p { margin: 0 0 8px; max-width: 88ch; color: var(--muted); line-height: 1.45; }
+  .page-head b { color: var(--text); }
+  .who { display: inline-flex; gap: 4px; margin-top: 6px; padding: 4px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); }
+  .who button { padding: 6px 14px; border: 0; border-radius: 999px; background: none; font-weight: 700; color: var(--muted); }
+  .who button.on { background: var(--gold); color: var(--ink); }
+  .option { margin-top: 46px; }
+  .option > h2 { margin: 0 0 4px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.6rem; color: var(--gold-hi); }
+  .option > p { margin: 0 0 16px; max-width: 88ch; color: var(--muted); line-height: 1.45; }
+  .phones { display: flex; flex-wrap: wrap; gap: 36px; align-items: flex-start; }
+  .view { display: grid; gap: 10px; justify-items: center; margin: 0; }
+  .view figcaption { font-weight: 700; color: var(--muted); font-size: 0.92rem; text-align: center; max-width: 390px; }
+  .view figcaption b { color: var(--gold-hi); font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.15rem; display: block; }
+
+  /* ── The four themes ── */
+  .themes { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 22px; }
+  .theme { padding: 12px; border: 2px solid var(--line); border-radius: 22px; background: var(--panel); }
+  .theme svg.scene { display: block; width: 100%; height: auto; border-radius: 14px; }
+  .theme h3 { margin: 10px 2px 2px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.35rem; color: var(--gold-hi); }
+  .theme p { margin: 0 2px 8px; font-size: 0.88rem; line-height: 1.35; color: var(--muted); }
+  .theme .set { display: flex; flex-wrap: wrap; gap: 4px; }
+  .theme .set span { padding: 1px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; background: rgba(255, 255, 255, 0.08); color: var(--text); }
+  .theme.base { opacity: 0.85; }
+  .pickme { margin-top: 8px; display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 0.86rem; color: var(--muted); }
+  .pickme input { width: 18px; height: 18px; accent-color: var(--gold); }
+
+  /* Readability: the same attack in every theme. */
+  .readable { display: grid; grid-template-columns: 130px repeat(5, minmax(56px, 1fr)); gap: 8px 10px; align-items: center; max-width: 760px; padding: 14px; border: 2px solid var(--line); border-radius: 22px; background: var(--panel); }
+  .readable .head { font-size: 0.78rem; font-weight: 700; color: var(--muted); text-align: center; }
+  .readable .row-name { font-family: "Lilita One", sans-serif; font-size: 1rem; color: var(--gold-hi); }
+  .readable .row-name small { display: block; font-family: "Fredoka", sans-serif; font-size: 0.72rem; font-weight: 600; color: var(--muted); }
+  .readable svg { width: 100%; max-width: 72px; height: auto; justify-self: center; }
+  @media (max-width: 640px) { .readable { grid-template-columns: 90px repeat(5, 1fr); gap: 6px; padding: 10px; } }
+
+  /* ── Phones ── */
+  .phone { position: relative; width: 390px; max-width: calc(100vw - 32px); height: 844px; border: 11px solid #0b0712; border-radius: 54px; overflow: clip; transform: translateZ(0);
+    box-shadow: 0 0 0 2px #4a3668, 0 0 0 5px #0b0712, 0 26px 70px rgba(0, 0, 0, 0.55); background: #1a0f26; }
+  .screen { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; padding-bottom: 28px;
+    background: radial-gradient(ellipse at 50% 18%, rgba(143, 91, 214, 0.35), transparent 60%), #1a0f26; }
+  .screen::-webkit-scrollbar { display: none; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 18px 14px 8px; }
+  .bar .back { flex: 0 0 auto; width: 36px; height: 36px; border: 2px solid var(--gold); border-radius: 50%; background: var(--panel); font-size: 1.2rem; line-height: 1; }
+  .bar h3 { flex: 1; margin: 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.35rem; color: var(--gold-hi); }
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px 3px 5px; border: 2px solid var(--gold); border-radius: 999px; background: var(--panel); font-family: "Lilita One", sans-serif; font-size: 0.95rem; color: var(--gold-hi); white-space: nowrap; }
+  .chip svg { width: 20px; height: 20px; }
+  .chip.gnot { border-color: var(--gnot); color: var(--gnot); }
+  .chip.bump { animation: bump 0.4s cubic-bezier(0.3, 1.8, 0.5, 1); }
+  @keyframes bump { 40% { transform: scale(1.18); } }
+  .testband { margin: 0 14px 10px; padding: 7px 10px; border: 2px dashed rgba(127, 211, 255, 0.55); border-radius: 12px; background: rgba(127, 211, 255, 0.08); font-size: 0.74rem; font-weight: 600; line-height: 1.3; color: #cdeeff; }
+  .testband b { color: var(--gnot); }
+  .sub { margin: 16px 14px 8px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.1rem; color: var(--gold-hi); }
+  .hint { margin: 8px 14px 0; font-size: 0.76rem; font-weight: 600; color: var(--muted); text-align: center; }
+  .gold { display: block; width: 100%; padding: 11px; border: 3px solid var(--ink); border-radius: 16px; background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink);
+    font-family: "Lilita One", sans-serif; font-size: 1.12rem; box-shadow: 0 4px 0 var(--ink); }
+  .gold:disabled { background: #6f5f86; color: #d9cdee; cursor: not-allowed; }
+  .gold:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+  .ghost { display: block; width: 100%; padding: 9px; border: 2px solid var(--line); border-radius: 14px; background: none; font-weight: 700; color: var(--muted); }
+  .cats { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 14px 8px; }
+  .cats::-webkit-scrollbar { display: none; }
+  .cats button { flex: 0 0 auto; padding: 6px 12px; border: 2px solid var(--line); border-radius: 999px; background: var(--panel); font-weight: 700; font-size: 0.82rem; color: var(--muted); }
+  .cats button.on { border-color: var(--gold); background: var(--gold); color: var(--ink); }
+  .tabs { display: flex; gap: 6px; margin: 2px 14px 12px; padding: 4px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); }
+  .tabs button { flex: 1; padding: 7px; border: 0; border-radius: 999px; background: none; font-weight: 700; color: var(--muted); font-size: 0.9rem; }
+  .tabs button.on { background: var(--gold); color: var(--ink); }
+
+  /* A price button: nuggets in gold, premium in euros with its GNOT. */
+  .price { display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: 100%; padding: 6px 4px; border: 3px solid var(--ink); border-radius: 12px; font-family: "Lilita One", sans-serif; font-size: 0.92rem; box-shadow: 0 3px 0 var(--ink); line-height: 1.05; }
+  .price svg { width: 16px; height: 16px; flex: 0 0 auto; }
+  .price.nug { background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink); }
+  .price.eur { flex-direction: column; gap: 0; background: linear-gradient(#a8e6ff, #5ec2f2); color: var(--ink); }
+  .price.eur small { font-family: "Fredoka", sans-serif; font-weight: 700; font-size: 0.66rem; color: #123049; }
+  .price.wear { background: #3a2a52; color: var(--text); box-shadow: 0 3px 0 #0b0712; border-color: #0b0712; }
+  .price.wearing { background: rgba(91, 224, 160, 0.2); color: var(--mint); border-color: rgba(91, 224, 160, 0.5); box-shadow: none; }
+  .price:disabled { opacity: 0.55; cursor: not-allowed; }
+
+  /* Items in a grid. */
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 14px; }
+  .item { position: relative; display: grid; justify-items: center; gap: 5px; padding: 8px 6px; border: 2px solid var(--line); border-radius: 16px; background: var(--panel); text-align: center; }
+  .item svg.thumb { width: 72px; height: 72px; }
+  .item b { font-size: 0.74rem; line-height: 1.15; min-height: 2.3em; display: grid; place-items: center; }
+  .item .tag { position: absolute; top: -7px; left: 50%; transform: translateX(-50%); padding: 0 7px; border-radius: 999px; font-size: 0.62rem; font-weight: 700; white-space: nowrap; }
+  .item .tag.nug { background: var(--gold); color: var(--ink); }
+  .item .tag.prem { background: var(--gnot); color: var(--ink); }
+  .item.owned { border-color: rgba(91, 224, 160, 0.5); }
+  .item.trying { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+
+  /* ── A · The market street ── */
+  .a-founder { position: relative; display: grid; grid-template-columns: 96px 1fr; gap: 10px; align-items: center; margin: 0 14px; padding: 12px; border: 3px solid var(--gold); border-radius: 20px;
+    background: linear-gradient(135deg, rgba(242, 193, 78, 0.22), rgba(143, 91, 214, 0.35)); overflow: hidden; }
+  .a-founder::after { content: ""; position: absolute; inset: -40% -10%; background: linear-gradient(100deg, transparent 40%, rgba(255, 255, 255, 0.16) 50%, transparent 60%); animation: shine 3.2s ease-in-out infinite; pointer-events: none; }
+  @keyframes shine { from { transform: translateX(-60%); } to { transform: translateX(60%); } }
+  .a-founder .pack { position: relative; width: 96px; height: 96px; }
+  .a-founder b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.25rem; color: var(--gold-hi); }
+  .a-founder small { display: block; font-size: 0.74rem; font-weight: 600; color: var(--text); line-height: 1.3; margin-bottom: 6px; }
+  .a-founder .ribbon { display: inline-block; margin-bottom: 3px; padding: 1px 8px; border-radius: 999px; background: var(--red); color: #fff; font-size: 0.64rem; font-weight: 700; }
+  .a-row { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; padding: 0 14px 4px; scroll-snap-type: x mandatory; }
+  .a-row::-webkit-scrollbar { display: none; }
+  .a-set { flex: 0 0 230px; scroll-snap-align: start; padding: 8px; border: 2px solid var(--line); border-radius: 18px; background: var(--panel); text-align: left; }
+  .a-set svg.scene { display: block; width: 100%; height: auto; border-radius: 12px; }
+  .a-set b { display: block; margin: 6px 2px 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.05rem; color: var(--gold-hi); }
+  .a-set small { display: block; margin: 0 2px 6px; font-size: 0.72rem; font-weight: 600; color: var(--muted); }
+
+  /* ── B · The fitting room ── */
+  .b-stage { position: relative; margin: 0 10px; border-radius: 22px; overflow: hidden; border: 3px solid var(--ink); box-shadow: 0 6px 0 rgba(0, 0, 0, 0.4); }
+  .b-stage svg.scene { display: block; width: 100%; height: auto; }
+  .b-label { position: absolute; left: 10px; bottom: 10px; padding: 4px 10px; border-radius: 999px; background: rgba(22, 15, 36, 0.85); font-size: 0.76rem; font-weight: 700; }
+  .b-label b { color: var(--gold-hi); }
+  .b-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 14px 4px; }
+  .b-strip { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 8px 14px; }
+  .b-strip::-webkit-scrollbar { display: none; }
+  .b-strip button { position: relative; flex: 0 0 84px; display: grid; justify-items: center; gap: 2px; padding: 6px 4px; border: 2px solid var(--line); border-radius: 16px; background: var(--panel); }
+  .b-strip button svg.thumb { width: 58px; height: 58px; }
+  .b-strip button small { font-size: 0.66rem; font-weight: 700; color: var(--muted); line-height: 1.1; }
+  .b-strip button.on { border-color: var(--gold-hi); box-shadow: 0 0 0 2px var(--gold-hi); }
+  .b-strip button .dot { position: absolute; top: 4px; right: 6px; width: 10px; height: 10px; border-radius: 50%; }
+  .b-strip button .dot.own { background: var(--mint); }
+  .b-strip button .dot.nug { background: var(--gold); }
+  .b-strip button .dot.prem { background: var(--gnot); }
+  .b-sets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 4px 14px 0; }
+  .b-sets button { display: grid; grid-template-columns: 34px 1fr; gap: 6px; align-items: center; padding: 6px; border: 2px solid var(--line); border-radius: 14px; background: var(--panel); text-align: left; font-size: 0.74rem; font-weight: 700; }
+  .b-sets button svg { width: 34px; height: 34px; border-radius: 8px; }
+  .b-sets button small { display: block; color: var(--muted); font-weight: 600; font-size: 0.66rem; }
+
+  /* ── C · The collection book ── */
+  .c-book { position: relative; margin: 0 12px; padding: 12px; border: 4px solid #3a2414; border-radius: 10px 22px 22px 10px; background: linear-gradient(90deg, #e9dcc0 0 3%, #f6ead0 3%); color: #2b1d12;
+    box-shadow: inset 10px 0 0 rgba(58, 36, 20, 0.25), 0 8px 0 rgba(0, 0, 0, 0.4); }
+  .c-book h4 { margin: 8px 0 2px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.35rem; }
+  .c-book .meta { font-size: 0.76rem; font-weight: 700; color: #7a5a3a; }
+  .c-book svg.scene { display: block; width: 100%; height: auto; border-radius: 10px; border: 3px solid #2b1d12; }
+  .c-slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+  .c-slot { position: relative; display: grid; justify-items: center; gap: 1px; padding: 4px 2px; border: 2px dashed rgba(43, 29, 18, 0.35); border-radius: 12px; background: rgba(255, 255, 255, 0.4); }
+  .c-slot svg.thumb { width: 54px; height: 54px; }
+  .c-slot small { font-size: 0.6rem; font-weight: 700; line-height: 1.05; text-align: center; }
+  .c-slot.got { border-style: solid; border-color: #3bb37f; background: rgba(91, 224, 160, 0.18); }
+  .c-slot.got::after { content: "✓"; position: absolute; top: -6px; right: -4px; width: 18px; height: 18px; border-radius: 50%; background: #3bb37f; color: #fff; font-size: 0.7rem; display: grid; place-items: center; }
+  .c-slot:not(.got) svg.thumb { filter: saturate(0.5) opacity(0.75); }
+  .c-prog { height: 10px; margin: 10px 0 8px; border-radius: 999px; background: rgba(43, 29, 18, 0.16); overflow: hidden; }
+  .c-prog span { display: block; height: 100%; background: linear-gradient(90deg, #3bb37f, #5be0a0); }
+  .c-flip { display: flex; justify-content: space-between; align-items: center; margin: 10px 14px 0; }
+  .c-flip button { width: 40px; height: 40px; border: 2px solid var(--gold); border-radius: 50%; background: var(--panel); font-size: 1.2rem; }
+  .c-dots { display: flex; gap: 6px; }
+  .c-dots i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, 0.25); }
+  .c-dots i.on { background: var(--gold-hi); }
+
+  /* ── The pay sheet, inside a phone ── */
+  .veil { position: absolute; inset: 0; z-index: 40; display: grid; align-items: end; background: rgba(8, 4, 14, 0.62); animation: fade 0.2s ease-out; }
+  @keyframes fade { from { opacity: 0; } }
+  .sheet { padding: 16px 16px 26px; border-top: 3px solid var(--gold); border-radius: 26px 26px 0 0; background: #24163a; animation: up 0.3s cubic-bezier(0.3, 1.2, 0.4, 1); }
+  @keyframes up { from { transform: translateY(100%); } }
+  .sheet .what { display: grid; grid-template-columns: 76px 1fr; gap: 12px; align-items: center; }
+  .sheet .what svg { width: 76px; height: 76px; }
+  .sheet .what b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.25rem; color: var(--gold-hi); }
+  .sheet .what small { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+  .sheet .sum { margin: 12px 0; padding: 8px 10px; border-radius: 12px; background: rgba(0, 0, 0, 0.3); font-size: 0.86rem; font-weight: 600; display: grid; gap: 3px; }
+  .sheet .sum span { display: flex; justify-content: space-between; }
+  .sheet .sum b { font-family: "Lilita One", sans-serif; font-weight: 400; }
+  .sheet .way { display: grid; gap: 8px; }
+  .sheet .note { margin-top: 10px; font-size: 0.72rem; font-weight: 600; color: #cdeeff; line-height: 1.35; text-align: center; }
+  .sheet .adena { background: linear-gradient(#cfe0ff, #8fb0ff); }
+  .sheet .card { background: linear-gradient(#d8ffe9, #7fe0b0); }
+  .toast { position: absolute; left: 14px; right: 14px; top: 70px; z-index: 50; padding: 10px 12px; border: 2px solid var(--mint); border-radius: 14px; background: #14301f; font-size: 0.82rem; font-weight: 700; color: #d9ffe9;
+    animation: toast 2.6s ease-out forwards; }
+  .toast b { color: var(--mint); }
+  @keyframes toast { 0% { transform: translateY(-20px); opacity: 0; } 12%, 80% { transform: none; opacity: 1; } 100% { opacity: 0; } }
+
+  /* ── Emotes in a match ── */
+  .m-top { display: flex; justify-content: space-between; align-items: center; padding: 16px 14px 6px; font-family: "Lilita One", sans-serif; }
+  .m-top .clock { padding: 3px 12px; border: 2px solid var(--gold); border-radius: 999px; background: var(--panel); color: var(--gold-hi); }
+  .m-stage { position: relative; margin: 0 10px; border-radius: 22px; overflow: hidden; border: 3px solid var(--ink); }
+  .m-stage svg.scene { display: block; width: 100%; height: auto; }
+  .bubble { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 6px 12px; border: 3px solid var(--ink); border-radius: 14px; background: #fff; color: var(--ink); font-weight: 700; font-size: 0.86rem; white-space: nowrap; animation: pop 2.2s ease-out forwards; }
+  @keyframes pop { 0% { transform: translate(-50%, 10px) scale(0.6); opacity: 0; } 10%, 85% { transform: translate(-50%, 0) scale(1); opacity: 1; } 100% { opacity: 0; } }
+  .m-stage .gesture { transform-box: fill-box; transform-origin: 50% 100%; }
+  .m-stage .gesture.dance { animation: dance 0.5s ease-in-out 4 alternate; }
+  .m-stage .gesture.laugh { animation: laugh 0.18s ease-in-out 10 alternate; }
+  .m-stage .gesture.fist { animation: fist 0.6s cubic-bezier(0.3, 1.8, 0.5, 1) 2; }
+  @keyframes dance { from { transform: rotate(-10deg); } to { transform: rotate(10deg) translateY(-6px); } }
+  @keyframes laugh { to { transform: translateY(-5px) scaleY(1.05); } }
+  @keyframes fist { 50% { transform: scale(1.18) translateY(-8px); } }
+  .emotes { margin: 12px 14px 0; padding: 12px; border: 2px solid var(--line); border-radius: 20px; background: var(--panel); }
+  .emotes h5 { margin: 0 0 6px; font-size: 0.78rem; font-weight: 700; color: var(--muted); }
+  .emotes .phr { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .emotes .phr button { padding: 6px 10px; border: 2px solid var(--line); border-radius: 999px; background: rgba(255, 255, 255, 0.06); font-weight: 700; font-size: 0.8rem; }
+  .emotes .phr button.locked { border-style: dashed; color: var(--muted); }
+  .emotes .phr button.locked::after { content: " 🔒"; }
+  .emotes .ges { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .emotes .ges button { display: grid; justify-items: center; gap: 2px; padding: 6px; border: 2px solid var(--line); border-radius: 14px; background: rgba(255, 255, 255, 0.06); font-size: 0.72rem; font-weight: 700; }
+  .emotes .ges button.locked { border-style: dashed; color: var(--muted); }
+  .emotes .ges button span { font-size: 1.4rem; }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="page-head">
+    <h1>Clicker Wars · the shop: four themes, three layouts</h1>
+    <p>What we decided: <b>cosmetic only</b>, no ads, <b>two currencies</b> (nuggets you earn, or a shown price in euros and GNOT, no Runes), a <b>Founder pack</b>, <b>themed collections</b> bought item by item or as a set, and emotes. Everything runs in <b>test mode</b>: a wallet pays in test GNOT, an email or guest player gets the item free from a card page marked “demo”.</p>
+    <p><b>Pick two themes and one layout.</b> The scenes are flat drawings of what the 3D arena would show: in the game, a skin is a palette, materials and accessories on the same 3D shapes. Tap anything: the phones are live and share one wallet.</p>
+    <div class="who" role="radiogroup" aria-label="Who is shopping">
+      <button role="radio" aria-checked="true" class="on" data-who="email">Signed in with email</button>
+      <button role="radio" aria-checked="false" data-who="wallet">Adena wallet</button>
+    </div>
+  </header>
+
+  <section class="option">
+    <h2>Four themes</h2>
+    <p>Each theme dresses every category: the crystal, the tap burst, the island, your mascot, the attacks and defenses, the buildings and the heroes. The base look is first, for comparison.</p>
+    <div class="themes" id="themes"></div>
+  </section>
+
+  <section class="option">
+    <h2>A skin changes the style, never the information</h2>
+    <p>Rats stay grey rats, a raid stays a gold sack, a cave-in stays falling rocks: the target must know what is coming during the reaction window. A masked attack looks the same in every theme until it lands, or its skin would give the bluff away.</p>
+    <div class="readable" id="readable"></div>
+  </section>
+
+  <section class="option">
+    <h2>Three shop layouts</h2>
+    <p>The same catalogue in three shapes. Gold buttons cost nuggets; blue buttons show the euro price and its test GNOT.</p>
+    <div class="phones">
+      <figure class="view"><div class="phone"><div class="screen" id="pa"></div></div><figcaption><b>A · The market street</b>The Founder pack on top, the collections in a row, then every item by category.</figcaption></figure>
+      <figure class="view"><div class="phone"><div class="screen" id="pb"></div></div><figcaption><b>B · The fitting room</b>Your island fills the top: tap an item to try it on, mixed with what you wear, before you buy or wear it.</figcaption></figure>
+      <figure class="view"><div class="phone"><div class="screen" id="pc"></div></div><figcaption><b>C · The collection book</b>One page per theme, with a slot per item to fill; completing a set costs only what is missing.</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="option">
+    <h2>The same in every layout: emotes in a match</h2>
+    <p>The six phrases stay free. More fixed phrases and animated gestures of your mascot are sold; never free text, one every 3 seconds. Tap one.</p>
+    <div class="phones">
+      <figure class="view"><div class="phone"><div class="screen" id="pe"></div></div><figcaption><b>Emotes</b>The opponent sees the bubble and the gesture on your island.</figcaption></figure>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  const INK = "#160f24";
+  const NUG = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 15c-1-4 2-8.2 6.2-9.2 3-.8 6 .1 8 2 3 2.4 3.2 6.2 1 8.8-2 2.2-6 3.2-9 3-3-.2-5.4-1.8-6.2-4.6z" fill="#f2c14e" stroke="#160f24" stroke-width="2.2" stroke-linejoin="round"/><path d="M8.6 9.4c1.2-1 2.8-1.6 4.4-1.6" stroke="#fff3c4" stroke-width="2" stroke-linecap="round" fill="none"/><circle cx="15.5" cy="13.5" r="1.3" fill="#c9952a"/></svg>`;
+  const GNOT = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#7fd3ff" stroke="#160f24" stroke-width="2.2"/><path d="M15.5 9.2a4.2 4.2 0 1 0 .3 5.6h-3.4" fill="none" stroke="#160f24" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+  const fmt = (n) => n.toLocaleString("en-US");
+  const RATE = 17; // test GNOT per euro, set by the admin
+  const gnotOf = (eur) => Math.round(eur * RATE);
+  const eurTxt = (eur) => `€${eur.toFixed(2)}`;
+
+  // ── Themes: palettes and accessories on the same shapes ──
+  const T = {
+    base: { name: "Base look", bg: ["#3b2759", "#1a0f26"], top: "#7a5a9a", side: "#3e2a5a", line: "#9b7cc0", cr: ["#c3a3f2", "#8f5bd6", "#efe4ff"], glow: "#a47bff", wood: "#a86b3c", trim: "#9fb3c8", cloth: "#8f5bd6", accent: "#ffd86b", what: "The cave you play in today." },
+    lava: { name: "Lava Forge", bg: ["#3a1010", "#120609"], top: "#3d2b33", side: "#1d1218", line: "#ff7a1a", cr: ["#ffb35c", "#ff5a1f", "#ffe2a8"], glow: "#ff6a00", wood: "#3b2a2f", trim: "#ff8a2a", cloth: "#b8321f", accent: "#ffb347", what: "Obsidian rock split by glowing lava; a molten crystal and embers on every tap." },
+    frost: { name: "Frost Cave", bg: ["#123459", "#081322"], top: "#e6f6ff", side: "#7fb6dc", line: "#bde9ff", cr: ["#d6f8ff", "#4fc0ec", "#ffffff"], glow: "#7fe0ff", wood: "#6f8fb0", trim: "#e8fbff", cloth: "#3f7fc2", accent: "#bfefff", what: "Snow caps, icicles and an ice crystal; snowflakes fly when you tap." },
+    pirate: { name: "Pirate Cove", bg: ["#0f3a44", "#06161a"], top: "#e8c98a", side: "#8a5a35", line: "#6b4325", cr: ["#7df0b0", "#1fae6b", "#d8ffe9"], glow: "#3be08a", wood: "#7a4a2a", trim: "#f2c14e", cloth: "#c23b2f", accent: "#f2c14e", what: "A plank island on the sand, flags on the shafts, an emerald crystal and a rain of coins." },
+    royal: { name: "Royal Vault", bg: ["#2e1a4a", "#140b22"], top: "#f4efe6", side: "#c9bfae", line: "#e6c35c", cr: ["#ffb3df", "#d94fa0", "#fff0f8"], glow: "#ff7ac8", wood: "#efe6d6", trim: "#ffd86b", cloth: "#5b2fa0", accent: "#ffd86b", what: "Marble and gold, a pink diamond in a crown setting, sparkles on every tap." },
+  };
+  const THEMES = ["lava", "frost", "pirate", "royal"];
+  let uid = 0;
+
+  // ── Pieces: each draws one thing at (x, y), in one theme ──
+  function island(t, x = 160, y = 150, w = 130) {
+    const k = T[t];
+    let deco = "";
+    if (t === "lava") deco = `<path d="M${x - 90} ${y + 14} l18 10 l14 -6 l20 14 M${x + 30} ${y + 18} l16 8 l22 -4 l12 10" stroke="${k.line}" stroke-width="4" fill="none" stroke-linecap="round" filter="url(#glow${uid})"/>`;
+    if (t === "frost") deco = `<path d="M${x - w + 4} ${y} q14 12 28 0 q14 12 28 0 q14 12 28 0 q14 12 28 0 q14 12 28 0 q14 12 28 0 q14 12 28 0 q14 12 28 0 q14 12 28 0" fill="#fff" stroke="${INK}" stroke-width="2"/>` +
+      [0, 1, 2, 3, 4].map((i) => `<path d="M${x - 80 + i * 40} ${y + 26} l5 18 l5 -18z" fill="#dff6ff" stroke="${INK}" stroke-width="2"/>`).join("");
+    if (t === "pirate") deco = [-3, -2, -1, 0, 1, 2, 3].map((i) => `<path d="M${x + i * 34} ${y - 26} v52" stroke="${k.line}" stroke-width="3" opacity="0.6"/>`).join("");
+    if (t === "royal") deco = `<path d="M${x - 100} ${y} h200 M${x - 60} ${y - 22} l-20 44 M${x} ${y - 30} v60 M${x + 60} ${y - 22} l20 44" stroke="${k.line}" stroke-width="3" opacity="0.8"/>`;
+    if (t === "base") deco = [-70, -20, 40, 85].map((d, i) => `<path d="M${x + d} ${y + 8 + (i % 2) * 6} l5 -7 l5 7 l-5 6z" fill="#c3a3f2" stroke="${INK}" stroke-width="1.5"/>`).join("");
+    return `<path d="M${x - w} ${y} Q${x - w + 14} ${y + 50} ${x} ${y + 54} Q${x + w - 14} ${y + 50} ${x + w} ${y} Z" fill="${k.side}" stroke="${INK}" stroke-width="3"/>
+      <ellipse cx="${x}" cy="${y}" rx="${w}" ry="30" fill="${k.top}" stroke="${INK}" stroke-width="3"/>${deco}`;
+  }
+  function crystal(t, x = 160, y = 132, s = 1) {
+    const [a, b, c] = T[t].cr;
+    let extra = "";
+    if (t === "royal") extra = `<path d="M${x - 26 * s} ${y} l6 ${-14 * s} l10 ${8 * s} l10 ${-12 * s} l10 ${12 * s} l10 ${-8 * s} l6 ${14 * s} z" fill="#ffd86b" stroke="${INK}" stroke-width="2.5"/>`;
+    if (t === "pirate") extra = `<ellipse cx="${x}" cy="${y}" rx="${28 * s}" ry="${7 * s}" fill="#f2c14e" stroke="${INK}" stroke-width="2.5"/>`;
+    if (t === "lava") extra = `<path d="M${x - 4 * s} ${y - 50 * s} l6 ${14 * s} l-6 ${10 * s} l8 ${14 * s}" stroke="#fff1c4" stroke-width="${2.5 * s}" fill="none"/>`;
+    if (t === "frost") extra = `<path d="M${x - 22 * s} ${y - 30 * s} l-10 -8 M${x + 22 * s} ${y - 26 * s} l11 -7 M${x - 16 * s} ${y - 10 * s} l-12 2" stroke="${c}" stroke-width="${3 * s}" stroke-linecap="round"/>`;
+    return `<circle cx="${x}" cy="${y - 34 * s}" r="${46 * s}" fill="${T[t].glow}" opacity="0.28"/>
+      <path d="M${x} ${y - 70 * s} L${x + 24 * s} ${y - 42 * s} L${x + 18 * s} ${y} L${x - 18 * s} ${y} L${x - 24 * s} ${y - 42 * s} Z" fill="${a}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M${x} ${y - 70 * s} L${x + 24 * s} ${y - 42 * s} L${x + 18 * s} ${y} L${x + 4 * s} ${y} Z" fill="${b}"/>
+      <path d="M${x - 8 * s} ${y - 54 * s} L${x - 16 * s} ${y - 40 * s} L${x - 10 * s} ${y - 12 * s}" stroke="${c}" stroke-width="${4 * s}" fill="none" stroke-linecap="round"/>
+      <path d="M${x} ${y - 70 * s} L${x + 24 * s} ${y - 42 * s} L${x + 18 * s} ${y} L${x - 18 * s} ${y} L${x - 24 * s} ${y - 42 * s} Z" fill="none" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>${extra}`;
+  }
+  function shaft(t, x = 72, y = 146) {
+    const k = T[t];
+    let extra = "";
+    if (t === "lava") extra = `<path d="M${x - 20} ${y - 6} h40" stroke="${k.trim}" stroke-width="4" filter="url(#glow${uid})"/>`;
+    if (t === "frost") extra = `<path d="M${x - 16} ${y - 34} q16 -8 32 0" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M${x - 10} ${y - 31} l3 9 l3 -9 M${x + 4} ${y - 31} l3 11 l3 -11" fill="#dff6ff" stroke="${INK}" stroke-width="1.5"/>`;
+    if (t === "pirate") extra = `<path d="M${x} ${y - 78} v-18" stroke="${INK}" stroke-width="3"/><path d="M${x} ${y - 96} h22 l-6 7 l6 7 h-22z" fill="#231a2e" stroke="${INK}" stroke-width="2"/><circle cx="${x + 9}" cy="${y - 89}" r="2.6" fill="#fff"/>`;
+    if (t === "royal") extra = `<path d="M${x - 12} ${y - 70} q12 -22 24 0z" fill="#ffd86b" stroke="${INK}" stroke-width="2.5"/><path d="M${x + 22} ${y - 40} v-20 h12 v12 l-6 -4 l-6 4" fill="#5b2fa0" stroke="${INK}" stroke-width="2"/>`;
+    return `<path d="M${x - 24} ${y} L${x - 6} ${y - 62} M${x + 24} ${y} L${x + 6} ${y - 62} M${x - 16} ${y - 30} H${x + 16}" stroke="${k.wood}" stroke-width="7" stroke-linecap="round"/>
+      <path d="M${x - 24} ${y} L${x - 6} ${y - 62} M${x + 24} ${y} L${x + 6} ${y - 62}" stroke="${INK}" stroke-width="2" fill="none" opacity="0.6"/>
+      <circle cx="${x}" cy="${y - 66}" r="12" fill="${k.trim}" stroke="${INK}" stroke-width="3"/><circle cx="${x}" cy="${y - 66}" r="3.5" fill="${INK}"/>
+      <rect x="${x - 18}" y="${y - 22}" width="36" height="24" rx="4" fill="${k.wood}" stroke="${INK}" stroke-width="3"/><rect x="${x - 7}" y="${y - 14}" width="14" height="16" rx="3" fill="${INK}"/>${extra}`;
+  }
+  function gnome(t, x = 250, y = 146, ring = true, s = 1, cls = "") {
+    const k = T[t];
+    const hats = {
+      base: `<path d="M${x - 16 * s} ${y - 46 * s} L${x} ${y - 82 * s} L${x + 16 * s} ${y - 46 * s} Z" fill="${k.cloth}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`,
+      lava: `<path d="M${x - 17 * s} ${y - 46 * s} q17 -24 34 0z" fill="#2b1f26" stroke="${INK}" stroke-width="3"/><path d="M${x - 15 * s} ${y - 52 * s} q-12 -6 -10 -20 q6 10 14 12 M${x + 15 * s} ${y - 52 * s} q12 -6 10 -20 q-6 10 -14 12" fill="#f4e6c8" stroke="${INK}" stroke-width="2.5"/><path d="M${x - 10 * s} ${y - 50 * s} h20" stroke="#ff8a2a" stroke-width="3"/>`,
+      frost: `<path d="M${x - 20 * s} ${y - 38 * s} q20 -40 40 0 q-4 8 -8 4 q-12 -16 -24 0 q-4 4 -8 -4z" fill="#f4fbff" stroke="${INK}" stroke-width="3"/><path d="M${x - 14 * s} ${y - 24 * s} h28" stroke="#4fc0ec" stroke-width="6" stroke-linecap="round"/>`,
+      pirate: `<path d="M${x - 24 * s} ${y - 48 * s} q24 -26 48 0 q-24 -8 -48 0z" fill="#231a2e" stroke="${INK}" stroke-width="3"/><path d="M${x - 20 * s} ${y - 49 * s} q20 -6 40 0" stroke="#f2c14e" stroke-width="2.5" fill="none"/>`,
+      royal: `<path d="M${x - 14 * s} ${y - 48 * s} l3 ${-16 * s} l6 ${9 * s} l5 ${-13 * s} l5 ${13 * s} l6 ${-9 * s} l3 ${16 * s} z" fill="#ffd86b" stroke="${INK}" stroke-width="2.5"/><path d="M${x - 18 * s} ${y - 30 * s} q-8 26 -4 30 h44 q4 -4 -4 -30" fill="#5b2fa0" stroke="${INK}" stroke-width="2.5"/>`,
+    };
+    return `<g class="${cls}">${ring ? `<ellipse cx="${x}" cy="${y + 2}" rx="${26 * s}" ry="${8 * s}" fill="none" stroke="#5be0a0" stroke-width="4"/>` : ""}
+      <path d="M${x - 18 * s} ${y} q${-2 * s} ${-34 * s} ${18 * s} ${-34 * s} q${20 * s} 0 ${18 * s} ${34 * s}z" fill="${k.cloth}" stroke="${INK}" stroke-width="3"/>
+      <circle cx="${x}" cy="${y - 44 * s}" r="${13 * s}" fill="#f2c9a0" stroke="${INK}" stroke-width="3"/>
+      <path d="M${x - 11 * s} ${y - 40 * s} q${11 * s} ${22 * s} ${22 * s} 0" fill="#fff" stroke="${INK}" stroke-width="2.5"/>
+      <circle cx="${x - 4 * s}" cy="${y - 46 * s}" r="1.8" fill="${INK}"/><circle cx="${x + 4 * s}" cy="${y - 46 * s}" r="1.8" fill="${INK}"/>${hats[t]}</g>`;
+  }
+  function rat(t, x, y, s = 1) {
+    const acc = {
+      base: "",
+      lava: `<path d="M${x + 6 * s} ${y - 12 * s} q8 -8 16 0z" fill="#2b1f26" stroke="${INK}" stroke-width="2"/>`,
+      frost: `<path d="M${x + 4 * s} ${y - 3 * s} q8 4 16 -2" stroke="#e05a4f" stroke-width="${4 * s}" fill="none" stroke-linecap="round"/>`,
+      pirate: `<path d="M${x + 6 * s} ${y - 10 * s} q8 -6 16 0 l4 -4" fill="#e05a4f" stroke="${INK}" stroke-width="2"/>`,
+      royal: `<path d="M${x + 8 * s} ${y - 11 * s} l2 -7 l3 4 l3 -5 l3 5 l3 -4 l1 7z" fill="#ffd86b" stroke="${INK}" stroke-width="1.5"/>`,
+    };
+    return `<path d="M${x - 16 * s} ${y + 2 * s} q-14 -2 -18 -12" stroke="#e8a07a" stroke-width="${3 * s}" fill="none" stroke-linecap="round"/>
+      <ellipse cx="${x}" cy="${y}" rx="${16 * s}" ry="${9 * s}" fill="#9a8f84" stroke="${INK}" stroke-width="2.5"/>
+      <circle cx="${x + 14 * s}" cy="${y - 4 * s}" r="${7 * s}" fill="#9a8f84" stroke="${INK}" stroke-width="2.5"/>
+      <circle cx="${x + 10 * s}" cy="${y - 10 * s}" r="${4 * s}" fill="#e8a07a" stroke="${INK}" stroke-width="2"/>
+      <circle cx="${x + 17 * s}" cy="${y - 5 * s}" r="1.6" fill="${t === "lava" ? "#ff8a2a" : INK}"/>${acc[t]}`;
+  }
+  function sack(t, x, y, s = 1) {
+    const strap = { base: "#7a4a28", lava: "#2b1f26", frost: "#4fc0ec", pirate: "#c23b2f", royal: "#5b2fa0" }[t];
+    return `<path d="M${x - 18 * s} ${y + 16 * s} q-6 -26 8 -32 l-4 -8 h28 l-4 8 q14 6 8 32 z" fill="#f2c14e" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M${x - 10 * s} ${y - 16 * s} h20" stroke="${strap}" stroke-width="${5 * s}" stroke-linecap="round"/>
+      <circle cx="${x}" cy="${y + 2 * s}" r="${6 * s}" fill="#9fb3c8" stroke="${INK}" stroke-width="2"/>`;
+  }
+  function rocks(t, x, y, s = 1) {
+    const dust = { base: "#c9b7e6", lava: "#ff8a2a", frost: "#ffffff", pirate: "#e8c98a", royal: "#ffd86b" }[t];
+    return `<circle cx="${x - 14 * s}" cy="${y - 22 * s}" r="${3 * s}" fill="${dust}"/><circle cx="${x + 16 * s}" cy="${y - 26 * s}" r="${2.5 * s}" fill="${dust}"/><circle cx="${x + 2 * s}" cy="${y - 32 * s}" r="${2 * s}" fill="${dust}"/>
+      <path d="M${x - 20 * s} ${y + 10 * s} l6 -16 l12 -4 l8 10 l-4 10z" fill="#8a8190" stroke="${INK}" stroke-width="2.5"/>
+      <path d="M${x + 2 * s} ${y + 10 * s} l4 -12 l12 -2 l6 14z" fill="#a39aa8" stroke="${INK}" stroke-width="2.5"/>
+      <path d="M${x - 6 * s} ${y - 6 * s} l5 -12 l10 2 l2 10z" fill="#6f6676" stroke="${INK}" stroke-width="2.5"/>`;
+  }
+  function masked(x, y, s = 1) {
+    return `<path d="M${x - 16 * s} ${y + 14 * s} q-8 -30 16 -34 q24 4 16 34z" fill="#3a2a52" stroke="${INK}" stroke-width="2.5"/>
+      <text x="${x}" y="${y + 8 * s}" text-anchor="middle" font-family="Lilita One, sans-serif" font-size="${22 * s}" fill="#ffd86b">?</text>`;
+  }
+  function burst(t, x = 160, y = 70) {
+    const k = T[t];
+    const at = [[-46, 6], [44, -4], [-30, -30], [34, -34], [0, -46]];
+    const p = at.map(([dx, dy], i) => {
+      const px = x + dx, py = y + dy;
+      if (t === "lava") return `<circle cx="${px}" cy="${py}" r="${4 + (i % 2)}" fill="#ffb347" stroke="#ff5a1f" stroke-width="2"/>`;
+      if (t === "frost") return `<path d="M${px - 6} ${py} h12 M${px} ${py - 6} v12 M${px - 4} ${py - 4} l8 8 M${px + 4} ${py - 4} l-8 8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>`;
+      if (t === "pirate") return `<circle cx="${px}" cy="${py}" r="6" fill="#f2c14e" stroke="${INK}" stroke-width="2"/><path d="M${px - 2} ${py - 2} v4" stroke="#c9952a" stroke-width="2"/>`;
+      if (t === "royal") return `<path d="M${px} ${py - 8} q1.5 6.5 8 8 q-6.5 1.5 -8 8 q-1.5 -6.5 -8 -8 q6.5 -1.5 8 -8z" fill="#ffd86b" stroke="${INK}" stroke-width="1.5"/>`;
+      return `<path d="M${px} ${py - 6} l5 6 l-5 6 l-5 -6z" fill="#c3a3f2" stroke="${INK}" stroke-width="1.8"/>`;
+    }).join("");
+    return `${p}<text x="${x + 18}" y="${y - 8}" font-family="Lilita One, sans-serif" font-size="18" fill="${k.accent}" stroke="${INK}" stroke-width="4" paint-order="stroke">+1.0</text>`;
+  }
+  function ferret(t, x, y, s = 1) {
+    const acc = { base: "", lava: `<path d="M${x + 8 * s} ${y - 4 * s} q6 4 12 0" stroke="#ff8a2a" stroke-width="${3 * s}" fill="none"/>`, frost: `<path d="M${x + 6 * s} ${y - 2 * s} q8 4 14 -2" stroke="#e05a4f" stroke-width="${4 * s}" fill="none" stroke-linecap="round"/>`, pirate: `<path d="M${x + 12 * s} ${y - 12 * s} h10" stroke="${INK}" stroke-width="2"/><circle cx="${x + 18 * s}" cy="${y - 9 * s}" r="${3 * s}" fill="${INK}"/>`, royal: `<path d="M${x + 10 * s} ${y - 14 * s} l2 -6 l3 3 l3 -4 l3 4 l3 -3 l1 6z" fill="#ffd86b" stroke="${INK}" stroke-width="1.5"/>` }[t];
+    return `<path d="M${x - 24 * s} ${y + 4 * s} q20 -18 40 -8 q10 4 8 -6" stroke="#e6dccb" stroke-width="${12 * s}" fill="none" stroke-linecap="round"/>
+      <path d="M${x - 24 * s} ${y + 4 * s} q20 -18 40 -8 q10 4 8 -6" stroke="${INK}" stroke-width="2" fill="none" stroke-linecap="round" opacity="0.5"/>
+      <circle cx="${x + 18 * s}" cy="${y - 10 * s}" r="${7 * s}" fill="#e6dccb" stroke="${INK}" stroke-width="2.5"/><circle cx="${x + 21 * s}" cy="${y - 11 * s}" r="1.6" fill="${INK}"/>${acc}`;
+  }
+
+  /** The arena in one look per piece: sel = { island, crystal, burst, shaft, hero, rats, mascot }. */
+  function scene(sel, opts = {}) {
+    uid++;
+    const bg = T[sel.island].bg;
+    const g = `<defs><linearGradient id="sky${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${bg[0]}"/><stop offset="1" stop-color="${bg[1]}"/></linearGradient>
+      <filter id="glow${uid}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>`;
+    return `<svg class="scene" viewBox="0 0 320 214" role="img" aria-label="${opts.label ?? "Arena preview"}">${g}
+      <rect width="320" height="214" fill="url(#sky${uid})"/>
+      ${island(sel.island)}
+      ${shaft(sel.shaft)}
+      ${crystal(sel.crystal)}
+      ${opts.noBurst ? "" : burst(sel.burst)}
+      ${gnome(sel.mascot, 206, 166, false, 0.72, opts.gesture ? `gesture ${opts.gesture}` : "")}
+      ${gnome(sel.hero, 262, 150)}
+      ${rat(sel.rats, 112, 186, 0.9)}${rat(sel.rats, 64, 192, 0.75)}
+    </svg>`;
+  }
+  const all = (t) => ({ island: t, crystal: t, burst: t, shaft: t, hero: t, rats: t, mascot: t });
+
+  /** A thumbnail of one item. */
+  function thumb(cat, t) {
+    uid++;
+    const body = {
+      crystal: `<g transform="translate(0 8)">${crystal(t, 40, 70, 0.78)}</g>`,
+      burst: `<g transform="translate(40 44) scale(0.75) translate(-160 -70)">${burst(t, 160, 70)}</g>`,
+      island: `<g transform="translate(-64 -64) scale(0.65)">${island(t, 160, 150, 120)}</g><g transform="translate(0 -2)">${crystal(t, 40, 40, 0.3)}</g>`,
+      mascot: gnome(t, 40, 74, false, 0.8),
+      attacks: `${rat(t, 26, 58, 0.8)}${sack(t, 58, 48, 0.75)}${ferret(t, 30, 26, 0.55)}`,
+      buildings: shaft(t, 40, 76),
+      heroes: gnome(t, 40, 72, true, 0.8),
+      emotes: `<g transform="translate(0 4)">${gnome(t, 30, 70, false, 0.75)}</g><path d="M46 14 h28 a6 6 0 0 1 6 6 v12 a6 6 0 0 1 -6 6 h-18 l-6 6 v-6 h-4 a6 6 0 0 1 -6 -6 v-12 a6 6 0 0 1 6 -6z" fill="#fff" stroke="${INK}" stroke-width="2.5"/><path d="M52 26 h20" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>`,
+      founder: `<circle cx="40" cy="40" r="34" fill="none" stroke="#ffd86b" stroke-width="5" stroke-dasharray="10 5"><animateTransform attributeName="transform" type="rotate" from="0 40 40" to="360 40 40" dur="8s" repeatCount="indefinite"/></circle><g transform="translate(0 6)">${crystal("royal", 40, 62, 0.6)}</g>`,
+    }[cat];
+    const bgc = t === "base" ? "#2a1b40" : T[t].bg[0];
+    return `<svg class="thumb" viewBox="0 0 80 80" aria-hidden="true"><defs><filter id="glow${uid}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><rect x="2" y="2" width="76" height="76" rx="16" fill="${bgc}"/>${body}</svg>`;
+  }
+
+  // ── The catalogue ──
+  const CATS = [
+    { id: "crystal", name: "Crystal", eur: 1.49 },
+    { id: "burst", name: "Tap burst", eur: 0.99 },
+    { id: "island", name: "Island", eur: 0.99 },
+    { id: "mascot", name: "Mascot", eur: 0.99 },
+    { id: "attacks", name: "Attacks & defenses", eur: 0.99 },
+    { id: "buildings", name: "Buildings", eur: 0.99 },
+    { id: "heroes", name: "Heroes", eur: 0.99 },
+    { id: "emotes", name: "Gesture", eur: 0.99 },
+  ];
+  const SET_EUR = 4.99;
+  const retail = CATS.reduce((s, c) => s + c.eur, 0);
+  const items = [];
+  for (const t of THEMES) for (const c of CATS) items.push({ id: `${t}:${c.id}`, theme: t, cat: c.id, name: `${T[t].name.split(" ")[0]} ${c.name.toLowerCase()}`, eur: c.eur });
+  // The free path: one or two items per category, for nuggets, in the base look with a twist.
+  const nugItems = [
+    { id: "n:crystal", theme: "base", cat: "crystal", name: "Amethyst crystal", nug: 500 },
+    { id: "n:burst", theme: "base", cat: "burst", name: "Gem sparks", nug: 300 },
+    { id: "n:attacks", theme: "frost", cat: "attacks", name: "Winter scarves", nug: 600 },
+    { id: "n:heroes", theme: "lava", cat: "heroes", name: "Smith helmets", nug: 800 },
+    { id: "n:emotes", theme: "base", cat: "emotes", name: "Wave gesture", nug: 400 },
+  ];
+  const ALL = [...items, ...nugItems];
+  const byId = (id) => ALL.find((i) => i.id === id);
+  const FOUNDER = { id: "founder", name: "Founder pack", eur: 4.99, cat: "founder", theme: "royal", what: "The title Founder, an animated frame and the Founder crystal." };
+
+  // ── One wallet for every phone ──
+  const S = { who: "email", nuggets: 900, gnot: 120, owned: new Set(["n:burst"]), wearing: { crystal: "base", burst: "n:burst", island: "base", mascot: "base", attacks: "base", buildings: "base", heroes: "base", emotes: "base" } };
+  const owns = (id) => S.owned.has(id);
+  const themeOf = (id) => (id === "base" ? "base" : byId(id)?.theme ?? "base");
+  const worn = () => ({ island: themeOf(S.wearing.island), crystal: themeOf(S.wearing.crystal), burst: themeOf(S.wearing.burst), shaft: themeOf(S.wearing.buildings), hero: themeOf(S.wearing.heroes), rats: themeOf(S.wearing.attacks), mascot: themeOf(S.wearing.mascot) });
+  const setOwned = (t) => items.filter((i) => i.theme === t).every((i) => owns(i.id));
+  const setLeft = (t) => items.filter((i) => i.theme === t && !owns(i.id));
+  /** What completing a set costs: the set price, less what is already owned, never below 0.99. */
+  const setPrice = (t) => {
+    const left = setLeft(t).reduce((s, i) => s + i.eur, 0);
+    if (left === 0) return 0;
+    return Math.max(0.99, Math.round(SET_EUR * (left / retail) * 100) / 100);
+  };
+  const save = (t) => Math.round((1 - SET_EUR / retail) * 100);
+
+  const phones = [];
+  const refresh = () => phones.forEach((p) => p.render());
+  const chips = () => `<span class="chip" data-chip="n">${NUG}${fmt(S.nuggets)}</span>${S.who === "wallet" ? `<span class="chip gnot" data-chip="g">${GNOT}${fmt(S.gnot)}</span>` : ""}`;
+  const testband = `<div class="testband"><b>Test mode, no real money.</b> Test items don't carry over to mainnet; testers get the <b>Pioneer frame</b> there.</div>`;
+
+  function priceButton(it) {
+    if (it.cat !== "founder" && owns(it.id)) {
+      const wearing = S.wearing[it.cat] === it.id;
+      return `<button class="price ${wearing ? "wearing" : "wear"}" data-wear="${it.id}">${wearing ? "Wearing" : "Wear"}</button>`;
+    }
+    if (it.nug) return `<button class="price nug" data-buy="${it.id}" ${S.nuggets < it.nug ? "disabled" : ""}>${NUG}${fmt(it.nug)}</button>`;
+    if (it.cat === "founder" && owns("founder")) return `<button class="price wearing" disabled>Yours</button>`;
+    return `<button class="price eur" data-buy="${it.id}">${eurTxt(it.eur)}<small>${gnotOf(it.eur)} test GNOT</small></button>`;
+  }
+  function itemCard(it, extra = "") {
+    return `<div class="item ${owns(it.id) ? "owned" : ""} ${extra}" data-try="${it.id}">${it.nug ? `<span class="tag nug">Nuggets</span>` : `<span class="tag prem">Premium</span>`}${thumb(it.cat, it.theme)}<b>${it.name}</b>${priceButton(it)}</div>`;
+  }
+
+  // ── Buying: nuggets at once, premium through the pay sheet ──
+  function buy(root, id, set) {
+    if (id === "founder") return paySheet(root, FOUNDER);
+    if (set) return paySheet(root, { id: `set:${set}`, name: `${T[set].name} collection`, eur: setPrice(set), cat: "crystal", theme: set, what: `${setLeft(set).length} items left of ${CATS.length}. You never pay twice for what you own.`, set });
+    const it = byId(id);
+    if (it.nug) {
+      if (S.nuggets < it.nug) return;
+      S.nuggets -= it.nug;
+      S.owned.add(id);
+      S.wearing[it.cat] = id;
+      refresh();
+      toast(root, `<b>${it.name}</b> is yours, for ${fmt(it.nug)} nuggets. Wearing it.`);
+      return;
+    }
+    paySheet(root, it);
+  }
+  function paySheet(root, it) {
+    const gn = gnotOf(it.eur);
+    const veil = document.createElement("div");
+    veil.className = "veil";
+    const wallet = S.who === "wallet";
+    veil.innerHTML = `<div class="sheet" role="dialog" aria-label="Buy ${it.name}">
+      <div class="what">${thumb(it.cat, it.theme)}<div><b>${it.name}</b><small>${it.what ?? "Wear it in every match; everyone sees it."}</small></div></div>
+      <div class="sum"><span>Price <b>${eurTxt(it.eur)}</b></span><span>In test GNOT, at ${RATE} per euro <b>${gn} GNOT</b></span></div>
+      <div class="way">${wallet
+        ? `<button class="gold adena" data-pay="adena" ${S.gnot < gn ? "disabled" : ""}>Pay ${gn} test GNOT with Adena</button>${S.gnot < gn ? `<p class="hint">You have ${S.gnot} test GNOT: get more from the faucet.</p>` : ""}`
+        : `<button class="gold card" data-pay="card">Card · Demo: free during the test</button>`}
+        <button class="ghost" data-pay="cancel">Not now</button></div>
+      <p class="note">Saved on Gno.land in the shop realm${wallet ? ", signed by your wallet" : "; the game server pays the transaction"}. Test items don't carry over; testers get the Pioneer frame on mainnet.</p></div>`;
+    (root.closest(".phone") ?? root).appendChild(veil); // on the phone, not in the scrolling screen
+    veil.onclick = (e) => {
+      const b = e.target.closest("[data-pay]");
+      if (e.target === veil || b?.dataset.pay === "cancel") return veil.remove();
+      if (!b) return;
+      if (b.dataset.pay === "adena") S.gnot -= gn;
+      const got = it.set ? setLeft(it.set).map((i) => i.id) : [it.id];
+      got.forEach((g) => S.owned.add(g));
+      if (it.set) items.filter((i) => i.theme === it.set).forEach((i) => (S.wearing[i.cat] = i.id));
+      else if (it.cat !== "founder" && byId(it.id)) S.wearing[it.cat] = it.id;
+      veil.remove();
+      refresh();
+      toast(root, `<b>${it.name}</b> is yours${b.dataset.pay === "card" ? " (demo, free)" : ""}. Saved on chain ✓ block ${fmt(48_200 + Math.floor(Math.random() * 900))}.`);
+    };
+  }
+  function toast(root, html) {
+    const t = document.createElement("div");
+    t.className = "toast";
+    t.innerHTML = html;
+    (root.closest(".phone") ?? root).appendChild(t);
+    setTimeout(() => t.remove(), 2700);
+  }
+  function wear(id) {
+    const it = byId(id);
+    S.wearing[it.cat] = S.wearing[it.cat] === id ? "base" : id;
+    refresh();
+  }
+  function wearSet(t) {
+    items.filter((i) => i.theme === t).forEach((i) => (S.wearing[i.cat] = i.id));
+    refresh();
+  }
+  function wire(root) {
+    root.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-buy],[data-wear],[data-set],[data-wearset]");
+      if (!b || !root.contains(b)) return;
+      e.stopPropagation();
+      if (b.dataset.buy) buy(root, b.dataset.buy);
+      else if (b.dataset.wear) wear(b.dataset.wear);
+      else if (b.dataset.set) buy(root, null, b.dataset.set);
+      else if (b.dataset.wearset) wearSet(b.dataset.wearset);
+    }, true);
+  }
+
+  // ── A · The market street ──
+  {
+    const root = document.getElementById("pa");
+    let cat = "crystal";
+    wire(root);
+    phones.push({ render() {
+      const list = ALL.filter((i) => i.cat === cat);
+      root.innerHTML = `<div class="bar"><button class="back" aria-label="Back">‹</button><h3>Shop</h3>${chips()}</div>${testband}
+        <div class="a-founder"><svg class="pack" viewBox="0 0 80 80" aria-hidden="true">${thumb("founder", "royal").replace(/^<svg[^>]*>|<\/svg>$/g, "")}</svg>
+          <div><span class="ribbon">First month only</span><b>Founder pack</b><small>The title Founder, an animated frame and the Founder crystal. On mainnet, sold the first month, then never again.</small>${priceButton(FOUNDER)}</div></div>
+        <h4 class="sub">Collections</h4>
+        <div class="a-row">${THEMES.map((t) => `<div class="a-set">${scene(all(t), { label: T[t].name, noBurst: true })}<b>${T[t].name}</b><small>${CATS.length} items · save ${save(t)} % on the set</small>
+          ${setOwned(t) ? `<button class="price wear" data-wearset="${t}">Wear the whole set</button>` : `<button class="price eur" data-set="${t}">Set ${eurTxt(setPrice(t))}<small>${gnotOf(setPrice(t))} test GNOT</small></button>`}</div>`).join("")}</div>
+        <h4 class="sub">Every item</h4>
+        <div class="cats">${CATS.map((c) => `<button data-cat="${c.id}" class="${c.id === cat ? "on" : ""}">${c.name}</button>`).join("")}</div>
+        <div class="grid">${list.map((it) => itemCard(it)).join("")}</div>
+        <p class="hint">Gold: nuggets you earn with challenges. Blue: premium, at a shown price.</p>`;
+      root.querySelector(".cats").onclick = (e) => { const b = e.target.closest("[data-cat]"); if (b) { cat = b.dataset.cat; this.render(); } };
+    } });
+  }
+
+  // ── B · The fitting room ──
+  {
+    const root = document.getElementById("pb");
+    let cat = "crystal", trying = null;
+    wire(root);
+    phones.push({ render() {
+      const sel = worn();
+      const tr = trying ? byId(trying) : null;
+      if (tr) sel[{ buildings: "shaft", heroes: "hero", attacks: "rats", emotes: "mascot" }[tr.cat] ?? tr.cat] = tr.theme;
+      const list = ALL.filter((i) => i.cat === cat);
+      root.innerHTML = `<div class="bar"><button class="back" aria-label="Back">‹</button><h3>Fitting room</h3>${chips()}</div>${testband}
+        <div class="b-stage">${scene(sel, { label: "Your island, trying on" })}<span class="b-label">${tr ? `Trying on: <b>${tr.name}</b>` : "What you wear now"}</span></div>
+        <div class="b-actions">${tr ? `${priceButton(tr)}<button class="price wear" data-untry>Back to mine</button>` : `<button class="price eur" data-buy="founder">Founder pack ${eurTxt(FOUNDER.eur)}<small>${gnotOf(FOUNDER.eur)} test GNOT</small></button><button class="price wear" data-cat-jump="sets">Collections ↓</button>`}</div>
+        <div class="cats">${CATS.map((c) => `<button data-cat="${c.id}" class="${c.id === cat ? "on" : ""}">${c.name}</button>`).join("")}</div>
+        <div class="b-strip">${list.map((it) => `<button data-tryon="${it.id}" class="${trying === it.id ? "on" : ""}"><i class="dot ${owns(it.id) ? "own" : it.nug ? "nug" : "prem"}"></i>${thumb(it.cat, it.theme)}<small>${it.name}</small></button>`).join("")}</div>
+        <h4 class="sub" id="sets-b">Collections</h4>
+        <div class="b-sets">${THEMES.map((t) => `<button ${setOwned(t) ? `data-wearset="${t}"` : `data-set="${t}"`}>${thumb("crystal", t)}<span>${T[t].name}<small>${setOwned(t) ? "Wear the whole set" : `Set ${eurTxt(setPrice(t))} · save ${save(t)} %`}</small></span></button>`).join("")}</div>
+        <p class="hint">Green dot: yours. Gold: nuggets. Blue: premium.</p>`;
+      root.querySelector(".cats").onclick = (e) => { const b = e.target.closest("[data-cat]"); if (b) { cat = b.dataset.cat; trying = null; this.render(); } };
+      root.querySelector(".b-strip").onclick = (e) => { const b = e.target.closest("[data-tryon]"); if (b) { trying = trying === b.dataset.tryon ? null : b.dataset.tryon; this.render(); } };
+      const un = root.querySelector("[data-untry]"); if (un) un.onclick = () => { trying = null; this.render(); };
+      const jump = root.querySelector("[data-cat-jump]"); if (jump) jump.onclick = () => root.querySelector("#sets-b").scrollIntoView({ behavior: "smooth", block: "start" });
+    } });
+  }
+
+  // ── C · The collection book ──
+  {
+    const root = document.getElementById("pc");
+    let tab = "book", page = 0;
+    wire(root);
+    phones.push({ render() {
+      let body = "";
+      if (tab === "book") {
+        const t = THEMES[page];
+        const mine = items.filter((i) => i.theme === t);
+        const got = mine.filter((i) => owns(i.id)).length;
+        body = `<div class="c-book">${scene(all(t), { label: T[t].name, noBurst: true })}<h4>${T[t].name}</h4><div class="meta">${got} of ${mine.length} items · the set saves ${save(t)} %</div>
+          <div class="c-slots">${mine.map((it) => `<div class="c-slot ${owns(it.id) ? "got" : ""}">${thumb(it.cat, it.theme)}<small>${CATS.find((c) => c.id === it.cat).name}</small></div>`).join("")}</div>
+          <div class="c-prog"><span style="width:${(got / mine.length) * 100}%"></span></div>
+          ${setOwned(t) ? `<button class="gold" data-wearset="${t}">Wear the whole set</button>` : `<button class="gold" data-set="${t}">${got ? "Complete" : "Get"} the set · ${eurTxt(setPrice(t))}</button><p class="hint" style="color:#7a5a3a">or tap “Every item” for one at a time</p>`}</div>
+          <div class="c-flip"><button data-flip="-1" aria-label="Previous theme">‹</button><div class="c-dots">${THEMES.map((_, i) => `<i class="${i === page ? "on" : ""}"></i>`).join("")}</div><button data-flip="1" aria-label="Next theme">›</button></div>`;
+      } else if (tab === "items") {
+        body = `<div class="grid">${items.filter((i) => i.theme === THEMES[page]).map((it) => itemCard(it)).join("")}</div><p class="hint">${T[THEMES[page]].name}, item by item. Flip the book for the other themes.</p>`;
+      } else {
+        body = `<div class="a-founder" style="margin-bottom:12px"><svg class="pack" viewBox="0 0 80 80" aria-hidden="true">${thumb("founder", "royal").replace(/^<svg[^>]*>|<\/svg>$/g, "")}</svg><div><span class="ribbon">First month only</span><b>Founder pack</b><small>${FOUNDER.what}</small>${priceButton(FOUNDER)}</div></div>
+          <h4 class="sub">Nugget corner</h4><div class="grid">${nugItems.map((it) => itemCard(it)).join("")}</div>`;
+      }
+      root.innerHTML = `<div class="bar"><button class="back" aria-label="Back">‹</button><h3>Collections</h3>${chips()}</div>${testband}
+        <div class="tabs" role="tablist"><button data-tab="book" class="${tab === "book" ? "on" : ""}">Book</button><button data-tab="items" class="${tab === "items" ? "on" : ""}">Every item</button><button data-tab="more" class="${tab === "more" ? "on" : ""}">Founder · Nuggets</button></div>${body}`;
+      root.querySelector(".tabs").onclick = (e) => { const b = e.target.closest("[data-tab]"); if (b) { tab = b.dataset.tab; this.render(); } };
+      root.querySelectorAll("[data-flip]").forEach((b) => (b.onclick = () => { page = (page + Number(b.dataset.flip) + THEMES.length) % THEMES.length; this.render(); }));
+    } });
+  }
+
+  // ── Emotes in a match ──
+  {
+    const root = document.getElementById("pe");
+    const free = ["Good game!", "Nice one!", "Oops!", "Watch out!", "Help me!", "Thanks!"];
+    const paid = ["Is that all?", "Gem rain!", "Too slow!"];
+    const gestures = [{ id: "dance", name: "Dance", icon: "💃", eur: 0.99 }, { id: "laugh", name: "Laugh", icon: "😆", eur: 0.99 }, { id: "fist", name: "Fist up", icon: "✊", nug: 400 }];
+    let say = null, gesture = null, lock = 0;
+    phones.push({ render() {
+      root.innerHTML = `<div class="m-top"><span>You 1,240</span><span class="clock">2:41</span><span>Flint 1,105</span></div>
+        <div class="m-stage">${scene(worn(), { label: "Your island", gesture })}${say ? `<span class="bubble">${say}</span>` : ""}</div>
+        <div class="emotes"><h5>Say something · free</h5><div class="phr">${free.map((p) => `<button data-say="${p}">${p}</button>`).join("")}</div>
+          <h5>More phrases · ${eurTxt(0.99)} each</h5><div class="phr">${paid.map((p) => `<button class="${owns("p:" + p) ? "" : "locked"}" data-say="${p}" data-paid="1">${p}</button>`).join("")}</div>
+          <h5>Gestures of your mascot</h5><div class="ges">${gestures.map((g) => `<button class="${owns("g:" + g.id) ? "" : "locked"}" data-ges="${g.id}"><span>${g.icon}</span>${g.name}<small>${owns("g:" + g.id) ? "Yours" : g.nug ? `${g.nug} nuggets` : eurTxt(g.eur)}</small></button>`).join("")}</div>
+          <p class="hint">One every 3 seconds. Never free text.</p></div>`;
+      root.querySelector(".emotes").onclick = (e) => {
+        const b = e.target.closest("button");
+        if (!b || Date.now() < lock) return;
+        if (b.dataset.say) {
+          if (b.dataset.paid && !owns("p:" + b.dataset.say)) return paySheet(root, { id: "p:" + b.dataset.say, name: `“${b.dataset.say}”`, eur: 0.99, cat: "emotes", theme: "base", what: "A phrase you can say in every match." });
+          say = b.dataset.say; gesture = null;
+        } else if (b.dataset.ges) {
+          const g = gestures.find((x) => x.id === b.dataset.ges);
+          if (!owns("g:" + g.id)) {
+            if (!g.nug) return paySheet(root, { id: "g:" + g.id, name: `${g.name} gesture`, eur: g.eur, cat: "emotes", theme: "base", what: "Your mascot does it on your island; the opponent sees it." });
+            if (S.nuggets < g.nug) return;
+            S.nuggets -= g.nug; S.owned.add("g:" + g.id); toast(root, `<b>${g.name}</b> is yours, for ${g.nug} nuggets.`);
+          }
+          gesture = g.id; say = null;
+        }
+        lock = Date.now() + 3000;
+        refresh();
+        setTimeout(() => { say = null; gesture = null; }, 2300);
+      };
+    } });
+  }
+
+  // ── The themes and the readability table ──
+  document.getElementById("themes").innerHTML = ["base", ...THEMES].map((t) => `<article class="theme ${t === "base" ? "base" : ""}">${scene(all(t), { label: T[t].name })}
+    <h3>${T[t].name}</h3><p>${T[t].what}</p>
+    ${t === "base" ? "" : `<div class="set">${CATS.map((c) => `<span>${c.name}</span>`).join("")}</div><label class="pickme"><input type="checkbox" data-pick="${t}"> One of my two</label>`}</article>`).join("");
+  const picks = document.getElementById("themes");
+  picks.addEventListener("change", () => {
+    const on = [...picks.querySelectorAll("[data-pick]:checked")];
+    picks.querySelectorAll("[data-pick]").forEach((c) => (c.disabled = on.length >= 2 && !c.checked));
+  });
+  const R = (inner) => `<svg viewBox="0 0 80 64" aria-hidden="true"><rect x="2" y="2" width="76" height="60" rx="12" fill="rgba(0,0,0,0.25)"/>${inner}</svg>`;
+  document.getElementById("readable").innerHTML = `<span></span>${["base", ...THEMES].map((t) => `<span class="head">${T[t].name}</span>`).join("")}
+    <span class="row-name">Rats<small>grey rats, always</small></span>${["base", ...THEMES].map((t) => R(rat(t, 36, 38, 1.1))).join("")}
+    <span class="row-name">Raid<small>a gold sack, always</small></span>${["base", ...THEMES].map((t) => R(sack(t, 40, 34, 0.95))).join("")}
+    <span class="row-name">Cave-in<small>falling rocks, always</small></span>${["base", ...THEMES].map((t) => R(rocks(t, 40, 40, 1.1))).join("")}
+    <span class="row-name">Masked attack<small>the same for everyone</small></span>${["base", ...THEMES].map(() => R(masked(40, 34, 1))).join("")}`;
+
+  // ── Who is shopping ──
+  document.querySelector(".who").onclick = (e) => {
+    const b = e.target.closest("[data-who]");
+    if (!b) return;
+    S.who = b.dataset.who;
+    document.querySelectorAll(".who button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", String(x === b)); });
+    refresh();
+  };
+  refresh();
+})();
+</script>
+</body>
+</html>

@@ -27,6 +27,7 @@ func ResultJSON(id uint64) string {
 			jField("produced", jInt(p.produced)),
 			jField("eloDelta", jInt(p.eloDelta)),
 			jField("xp", jInt(p.xp)),
+			jField("bonusXP", jInt(p.bonusXP)),
 		))
 	}
 	return jObj(

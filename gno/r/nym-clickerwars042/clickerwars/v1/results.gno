@@ -24,6 +24,9 @@ const (
 	rankedLevel = 5
 	// maxGems bounds a score, in milli-gems: far above anything a match can mine.
 	maxGems int64 = 1_000_000_000_000_000
+	// maxBonusXP bounds the experience of a player's challenges in one match;
+	// the game server never sends more.
+	maxBonusXP int64 = 1000
 )
 
 type resultPlayer struct {
@@ -33,7 +36,8 @@ type resultPlayer struct {
 	score    int64 // milli-gems at the end
 	produced int64 // milli-gems produced during the match, the tie-break
 	eloDelta int64
-	xp       int64 // experience the match gave
+	bonusXP  int64 // experience of the player's challenges, counted by the game server
+	xp       int64 // experience the match gave, bonusXP included
 }
 
 type result struct {
@@ -149,7 +153,7 @@ func record(cur realm, id uint64, format, length, winner, forfeitTeam int, start
 	for i := range r.players {
 		pl := &r.players[i]
 		p := profileOf(pl.playerID)
-		pl.xp = r.award(&p, pl.team)
+		pl.xp = r.award(&p, pl.team, pl.bonusXP)
 		rerank(&p, pl.playerID, format, r.ranked, isRanked[i])
 		profiles.Set(idKey(pl.playerID), &p)
 	}
@@ -161,7 +165,8 @@ func record(cur realm, id uint64, format, length, winner, forfeitTeam int, start
 }
 
 // parseSeats reads the seats of RecordMatch: n of them, the two teams of
-// the same size.
+// the same size. A seat may end with the experience of the player's
+// challenges; without it, there is none.
 func parseSeats(seats string, n int) ([]address, []resultPlayer) {
 	parts := strings.Split(seats, ";")
 	if len(parts) != n {
@@ -172,8 +177,8 @@ func parseSeats(seats string, n int) ([]address, []resultPlayer) {
 	var size [2]int
 	for i, part := range parts {
 		f := strings.Split(part, ",")
-		if len(f) != 5 {
-			panic("clickerwars: a seat is address,team,race,score,produced")
+		if len(f) != 5 && len(f) != 6 {
+			panic("clickerwars: a seat is address,team,race,score,produced[,bonusXP]")
 		}
 		addr := address(f[0])
 		if !addr.IsValid() {
@@ -183,6 +188,9 @@ func parseSeats(seats string, n int) ([]address, []resultPlayer) {
 		size[team]++
 		addrs[i] = addr
 		rows[i] = resultPlayer{team: int(team), race: int(race), score: parseInt(f[3], 0, maxGems), produced: parseInt(f[4], 0, maxGems)}
+		if len(f) == 6 {
+			rows[i].bonusXP = parseInt(f[5], 0, maxBonusXP)
+		}
 	}
 	if size[0] != size[1] {
 		panic("clickerwars: the teams must have the same size")

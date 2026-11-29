@@ -92,6 +92,12 @@ export interface Effect {
   building?: number;
 }
 
+/** What a skin dresses: each category is worn on its own, and themes mix. */
+export const skinCategories = ["crystal", "burst", "island", "mascot", "attacks", "buildings", "heroes"] as const;
+export type SkinCategory = (typeof skinCategories)[number];
+/** The theme each category wears: "base" for the look of the game, or "lava", "frost", "moss", "founder". */
+export type Skins = Record<SkinCategory, string>;
+
 export interface SeatView {
   seat: number;
   playerId: number;
@@ -99,6 +105,10 @@ export interface SeatView {
   team: number;
   race: number; // -1 while the lobby is open: races are secret until it is full
   revealed: boolean;
+  /** The skins this player wears in the match; absent for the base look. */
+  skins?: Skins;
+  /** The shop's emotes this player can say, by number (see emoteOf). */
+  emotesOwned?: number[];
   surrendered: boolean;
   stock: number;
   produced: number;
@@ -187,10 +197,40 @@ export interface IncomingAttack {
 /** What a player can say in a match: a fixed list, so nobody can write anything hurtful. */
 export const emotes = ["Good game!", "Nice one!", "Oops!", "Watch out!", "Help me!", "Thanks!"] as const;
 
+/**
+ * The emotes sold in the shop, after the six free ones: an emote's
+ * number is its place in `emotes`, then in this list. A phrase shows in a
+ * bubble; a gesture plays on the player's island. Never free text.
+ */
+export const premiumEmotes: ReadonlyArray<{ id: string; text?: string; gesture?: string; name: string }> = [
+  { id: "phrase-is-that-all", text: "Is that all?", name: "“Is that all?”" },
+  { id: "phrase-gem-rain", text: "Gem rain!", name: "“Gem rain!”" },
+  { id: "phrase-too-slow", text: "Too slow!", name: "“Too slow!”" },
+  { id: "gesture-dance", gesture: "dance", name: "Dance" },
+  { id: "gesture-laugh", gesture: "laugh", name: "Laugh" },
+  { id: "gesture-wave", gesture: "wave", name: "Wave" },
+  { id: "gesture-fist", gesture: "fist", name: "Fist up" },
+  { id: "lava-gesture", gesture: "stomp", name: "Lava stomp" },
+  { id: "frost-gesture", gesture: "shiver", name: "Frost shiver" },
+];
+
+/** What a bubble says for emote number n: its phrase, or the name of its gesture. */
+export function emoteLabel(n: number): string {
+  const e = emoteOf(n);
+  if (!e) return "";
+  return e.text ?? `✦ ${premiumEmotes[n - emotes.length]?.name ?? ""}`;
+}
+
+/** The text or gesture of emote number n: a free phrase, then the shop's. */
+export function emoteOf(n: number): { text?: string; gesture?: string } | null {
+  if (n >= 0 && n < emotes.length) return { text: emotes[n] };
+  return premiumEmotes[n - emotes.length] ?? null;
+}
+
 export interface EmoteEntry {
   at: number;
   seat: number;
-  /** Its number in `emotes`. */
+  /** Its number: in `emotes`, then in `premiumEmotes` (see emoteOf). */
   emote: number;
 }
 
@@ -405,4 +445,128 @@ export interface PlayerMatch {
   format: Format;
   length: Length;
   status: Status;
+}
+
+// ── Challenges, badges and nuggets ──
+// The game server keeps all of it; only the experience reaches the chain,
+// with the result of the match that earned it.
+
+/** One of today's three challenges: n done of `of`. Gems are counted in whole gems. */
+export interface DailyChallenge {
+  id: string;
+  title: string;
+  /** A name of the game's art (ArtName). */
+  art: string;
+  n: number;
+  of: number;
+  xp: number;
+  nuggets: number;
+}
+
+/** An achievement: done once, in one tier or more; each tier earned is a medal. */
+export interface Achievement {
+  id: string;
+  name: string;
+  what: string;
+  art: string;
+  n: number;
+  /** What each tier asks, in the unit of n. */
+  tiers: number[];
+  /** Tiers earned. */
+  got: number;
+  /** The colour of each tier: 1 bronze, 2 silver, 3 gold. An achievement of one tier is gold; of two, silver and gold. */
+  medals: number[];
+  /** What each tier gives, in words. */
+  rewards: string[];
+}
+
+export type LookKind = "frame" | "title";
+
+/** A look: a frame around the avatar, or a title under the name. */
+export interface Look {
+  id: string;
+  kind: LookKind;
+  name: string;
+  /** Its price in nuggets; 0 when only an achievement gives it. */
+  price: number;
+  /** The achievement tier that gives it, "" when it is bought. */
+  from: string;
+  owned: boolean;
+}
+
+export interface ChallengesView {
+  /** The UTC day of today's challenges, and when the next ones come, in Unix seconds. */
+  day: number;
+  resetsAt: number;
+  daily: DailyChallenge[];
+  /** The chest of the day: open once the three are done. */
+  chest: { nuggets: number; ready: boolean; opened: boolean };
+  /** Days in a row with a challenge done; whether today counts yet; the nuggets of every 7th day. */
+  streak: { days: number; today: boolean; prize: number };
+  achievements: Achievement[];
+  nuggets: number;
+  looks: Look[];
+  wearing: { frame: string; title: string };
+}
+
+/** A medal shown on a card: an achievement's drawing in the colour of its best tier. */
+export interface Badge {
+  art: string;
+  name: string;
+  /** 1 bronze, 2 silver, 3 gold. */
+  tier: number;
+}
+
+/** What a player wears, shown on their card and next to their avatar. */
+export interface PlayerLook {
+  frame: string;
+  title: string;
+  badges: Badge[];
+  /** Medals earned, and all there are. */
+  medals: number;
+  allMedals: number;
+}
+
+/** What a match did for a player's challenges, for the end of the match. */
+export interface MatchChallenges {
+  matchId: number;
+  daily: Array<{ title: string; art: string; from: number; to: number; of: number }>;
+  xp: number;
+  nuggets: number;
+  badges: Array<{ name: string; art: string; tier: number; reward: string }>;
+}
+
+/** An item of the shop: a skin, an emote, a collection or the Founder pack. */
+export interface ShopItem {
+  id: string;
+  name: string;
+  kind: "skin" | "emote" | "set" | "pack";
+  category?: SkinCategory;
+  /** The theme of a skin, or of the skins of a collection. */
+  theme?: string;
+  /** What a collection or a pack gives. */
+  contents?: string[];
+  what: string;
+  owned: boolean;
+  /** Premium: its price for this player, in euro cents and in ugnot (a collection costs only what is missing). */
+  cents?: number;
+  ugnot?: number;
+  /** Bought with nuggets instead. */
+  nuggets?: number;
+  forSale: boolean;
+}
+
+/** The shop as one player sees it. */
+export interface ShopView {
+  items: ShopItem[];
+  /** The item worn in each category; "" for the base look. */
+  wearing: Record<SkinCategory, string>;
+  nuggets: number;
+  /** Where wallets buy: the shop realm, and the price of one euro in ugnot. */
+  shopPath: string;
+  rate: number;
+  /** Test mode: premium items come free from the demo payment page. */
+  demo: boolean;
+  /** False when the chain could not be read: premium prices and purchases wait. */
+  chain: boolean;
 }

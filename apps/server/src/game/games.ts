@@ -5,10 +5,10 @@
 // The state is saved to a JSON file a moment after each change, so that a
 // restart loses at most the last second of play.
 
-import type { Format, Length, MatchView, OpenMatch, PlayerMatch, Race } from "@clickerwars/core";
+import type { Format, Length, MatchView, OpenMatch, PlayerMatch, Race, Skins } from "@clickerwars/core";
 import { heroLocks, raceLocked } from "../progression.ts";
 import * as M from "./match.ts";
-import { RuleError } from "./rules.ts";
+import { offeredLengths, RuleError } from "./rules.ts";
 
 export interface PlayerRecord {
   id: number;
@@ -77,6 +77,11 @@ export class Games {
   private unrecorded: number[] = [];
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
 
+  /** Called once for every match settled, before its result goes to the chain: the challenges count it there. */
+  onSettle: ((m: M.MatchState) => void) | null = null;
+  /** What a player brings into a match from the shop: the skins they wear and the emotes they own. */
+  seatExtras: ((address: string) => { skins?: Skins; emotesOwned?: number[] }) | null = null;
+
   constructor(
     private readonly store: GameStore,
     readonly clock: () => number = () => Math.floor(Date.now() / 1000),
@@ -118,10 +123,12 @@ export class Games {
     const level = p.bot ? Number.MAX_SAFE_INTEGER : this.levelOf(address);
     const locked = raceLocked(level, race);
     if (locked) throw new M.GameError(locked);
-    return { address, playerId: p.id, name: p.name, race, bot: p.bot, heroLocks: heroLocks(level) };
+    const extras = p.bot ? null : (this.seatExtras?.(address) ?? null);
+    return { address, playerId: p.id, name: p.name, race, bot: p.bot, heroLocks: heroLocks(level), ...(extras ?? {}) };
   }
 
   create(address: string, format: Format, length: Length, race: Race): number {
+    if (!offeredLengths.includes(length)) throw new M.GameError("matches last 4 or 8 minutes for now");
     const m = M.newMatch(this.nextMatchId + 1, format, length, this.clock(), this.joiner(address, race));
     this.nextMatchId = m.id;
     this.matches.set(m.id, m);
@@ -244,6 +251,7 @@ export class Games {
       const st = M.status(m, t);
       if (st === "ended" && t >= M.settleableAt(m)) {
         M.settle(m, t);
+        this.onSettle?.(m);
         this.unrecorded.push(m.id);
         settled.push(m.id);
       }

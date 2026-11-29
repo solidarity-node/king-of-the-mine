@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { avatarArt, type NameCheck, type PlayerCard, type RealmCall } from "@clickerwars/core";
+import { useEffect, useState } from "react";
+import { avatarArt, type NameCheck, type PlayerCard, type PlayerLook, type RealmCall } from "@clickerwars/core";
 import { Avatar, avatarIndex } from "./Avatar.tsx";
 import { useCaveColors } from "./CaveScene.tsx";
 import { config } from "./config.ts";
+import { Medal, frameClass } from "./Looks.tsx";
 import { useProfile } from "./Progress.tsx";
 import { signerOf, type Session } from "./session.ts";
 
@@ -22,7 +23,8 @@ const plain = (s: string) => {
   return t.charAt(0).toUpperCase() + t.slice(1);
 };
 const number = (n: number) => n.toLocaleString("en-US");
-const playerPage = (id: number) => `${config.gnowebUrl}${config.gamePath.replace(/^gno\.land/, "")}:player/${id}`;
+/** The page of a player on gnoweb. */
+export const playerPage = (id: number) => `${config.gnowebUrl}${config.gamePath.replace(/^gno\.land/, "")}:player/${id}`;
 
 export function CardScreen({
   session,
@@ -30,7 +32,7 @@ export function CardScreen({
   onBack,
   onSignIn,
   onSaved,
-  children,
+  onShop,
 }: {
   session: Session;
   /** The player of the chain to show; null for the session's own card. */
@@ -38,13 +40,15 @@ export function CardScreen({
   onBack: () => void;
   onSignIn: () => void;
   onSaved?: (card: PlayerCard) => void;
-  /** Under the card of the session's player: the account and its sign-out. */
-  children?: ReactNode;
+  /** Opens the nugget shop, from the session's own card. */
+  onShop?: () => void;
 }) {
   useCaveColors();
   const mine = playerId === null;
   const profile = useProfile(session);
   const [card, setCard] = useState<PlayerCard | null | undefined>(undefined);
+  // What the player wears, kept by the game server: a frame, a title, the best medals.
+  const [look, setLook] = useState<PlayerLook | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [flipped, setFlipped] = useState(false);
   const [draftAvatar, setDraftAvatar] = useState(0);
@@ -56,8 +60,12 @@ export function CardScreen({
   useEffect(() => {
     let alive = true;
     session.server
-      .card(playerId ?? undefined)
-      .then((c) => alive && setCard(c))
+      .cardAndLook(playerId ?? undefined)
+      .then((c) => {
+        if (!alive) return;
+        setCard(c.card);
+        setLook(c.look);
+      })
       .catch((e: unknown) => alive && setFailed(message(e)));
     return () => {
       alive = false;
@@ -139,13 +147,29 @@ export function CardScreen({
         <div className="mcard-wrap">
           <div className={`mcard-flip ${flipped ? "flipped" : ""}`}>
             <section className="mcard-face mcard-front" aria-hidden={flipped}>
-              <span className={`mcard-ring ${card?.frame ?? ""}`}>
+              <span className={`mcard-ring ${look?.frame ? frameClass(look.frame) : (card?.frame ?? "")}`}>
                 <Avatar index={shown} size={112} />
               </span>
               <p className="mcard-name">{name}</p>
               <span className="mcard-title">
                 <span className={`ranking-level ${card?.frame ?? ""}`}>Lv {level}</span> {card?.title}
+                {look?.title ? (
+                  <>
+                    {card?.title ? " · " : " "}
+                    <em>{look.title}</em>
+                  </>
+                ) : null}
               </span>
+              {look && look.badges.length > 0 && (
+                <div className="mcard-badges" aria-label={`Best medals: ${look.badges.map((b) => b.name).join(", ")}`}>
+                  {look.badges.map((b) => (
+                    <Medal key={b.name} art={b.art} tier={b.tier} size={46} />
+                  ))}
+                  <small>
+                    {look.medals} of {look.allMedals} medals
+                  </small>
+                </div>
+              )}
               <span className="mcard-xp" aria-hidden="true">
                 <span style={{ width: `${Math.min(100, ((card?.levelXp ?? 0) / Math.max(1, card?.nextLevelXp ?? 50)) * 100)}%` }} />
               </span>
@@ -251,16 +275,10 @@ export function CardScreen({
               </button>
             </div>
           ))}
-        {mine && children}
-        {mine && (
-          <>
-            <h2 className="mcard-sub">Skins</h2>
-            <div className="mcard-soon">
-              <span>Mine looks, soon</span>
-              <span>Gem colours, soon</span>
-              <span>Emotes, soon</span>
-            </div>
-          </>
+        {mine && onShop && (
+          <button className="mcard-edit mcard-shop" onClick={onShop}>
+            Frames and titles in the nugget shop
+          </button>
         )}
       </div>
     </div>

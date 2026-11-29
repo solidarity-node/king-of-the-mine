@@ -60,8 +60,8 @@ func TestRecordRankedDuel(cur realm, t *testing.T) {
 	has(t, js, `{"id":7,"format":0,"length":0,"startAt":1000060,"endedAt":1000300,`)
 	has(t, js, `"winner":0,"forfeitTeam":-1,"ranked":true`)
 	// 4 minutes: 40 XP, half as much again for the win, 100 for the first win of the day.
-	has(t, js, `"team":0,"race":0,"score":670000,"produced":670000,"eloDelta":16,"xp":160}`)
-	has(t, js, `"eloDelta":-16,"xp":40}`)
+	has(t, js, `"team":0,"race":0,"score":670000,"produced":670000,"eloDelta":16,"xp":160,"bonusXP":0}`)
+	has(t, js, `"eloDelta":-16,"xp":40,"bonusXP":0}`)
 
 	aliceID, _ := players.PlayerIDOf(alice)
 	bobID, _ := players.PlayerIDOf(bob)
@@ -108,7 +108,7 @@ func TestDraw(cur realm, t *testing.T) {
 	bob := testutils.TestAddress("draw_bob")
 	record(cross(cur), 2, 0, 1, -1, -1, 10, 50, seat(alice, 0, 2, 100_000, 90_000)+";"+seat(bob, 1, 3, 100_000, 90_000), "")
 	has(t, ResultJSON(2), `"length":1,`)
-	has(t, ResultJSON(2), `"eloDelta":0,"xp":6}`) // 40 s of play, no win
+	has(t, ResultJSON(2), `"eloDelta":0,"xp":6,"bonusXP":0}`) // 40 s of play, no win
 	has(t, Render("match/2"), "**Draw**")
 	has(t, Render("match/2"), "1v1 · 8 min\n") // level 1 players: not ranked
 }
@@ -161,7 +161,10 @@ func TestInvalidResults(cur realm, t *testing.T) {
 		{"clickerwars: the teams must have the same size", func() {
 			record(cross(cur), 4, 0, 0, 0, -1, 10, 50, seat(alice, 0, 0, 1, 1)+";"+seat(bob, 0, 0, 0, 0), "")
 		}},
-		{"clickerwars: a seat is address,team,race,score,produced", func() { record(cross(cur), 4, 0, 0, 0, -1, 10, 50, "x;y", "") }},
+		{"clickerwars: a seat is address,team,race,score,produced[,bonusXP]", func() { record(cross(cur), 4, 0, 0, 0, -1, 10, 50, "x;y", "") }},
+		{`clickerwars: invalid seat value "1001"`, func() {
+			record(cross(cur), 4, 0, 0, 0, -1, 10, 50, seat(alice, 0, 0, 1, 1)+",1001;"+seat(bob, 1, 0, 0, 0), "")
+		}},
 		{"clickerwars: invalid address", func() { record(cross(cur), 4, 0, 0, 0, -1, 10, 50, "nope,0,0,1,1;"+seat(bob, 1, 0, 0, 0), "") }},
 		{`clickerwars: invalid seat value "9"`, func() {
 			record(cross(cur), 4, 0, 0, 0, -1, 10, 50, seat(alice, 0, 9, 1, 1)+";"+seat(bob, 1, 0, 0, 0), "")
@@ -188,22 +191,27 @@ func TestExperience(cur realm, t *testing.T) {
 	xp := func(id uint64) string { return ResultJSON(id) }
 
 	record(cross(cur), 10, 0, 0, 0, -1, 10*day, 10*day+240, duel, "")
-	has(t, xp(10), `"xp":160}`) // 40, +20 for the win, +100 for the first win of the day
-	has(t, xp(10), `"xp":40}`)
+	has(t, xp(10), `"xp":160,`) // 40, +20 for the win, +100 for the first win of the day
+	has(t, xp(10), `"xp":40,`)
 	record(cross(cur), 11, 0, 0, 0, -1, 10*day+300, 10*day+540, duel, "")
-	has(t, xp(11), `"xp":60}`) // the same day: no daily bonus
+	has(t, xp(11), `"xp":60,`) // the same day: no daily bonus
 	record(cross(cur), 12, 0, 2, 0, -1, 11*day, 11*day+900, duel, "")
-	has(t, xp(12), `"xp":325}`) // 15 minutes the next day: 150, +75, +100
+	has(t, xp(12), `"xp":325,`) // 15 minutes the next day: 150, +75, +100
 	record(cross(cur), 13, 0, 0, 1, 0, 12*day, 12*day+100, duel, "")
-	has(t, xp(13), `"xp":16}`) // alice gave up after 100 s: 16 XP for her…
-	has(t, xp(13), `"xp":24}`) // …and for bob 16 + 8, but no daily bonus under 2 minutes
+	has(t, xp(13), `"xp":16,`) // alice gave up after 100 s: 16 XP for her…
+	has(t, xp(13), `"xp":24,`) // …and for bob 16 + 8, but no daily bonus under 2 minutes
 	// Bob gave up in the countdown: the match ended before its start.
 	record(cross(cur), 14, 0, 0, 0, 1, 13*day+60, 13*day+50, duel, "")
-	has(t, xp(14), `"xp":0}`)
+	has(t, xp(14), `"xp":0,`)
+
+	// The experience of the challenges comes with the seat, and adds to the level.
+	record(cross(cur), 15, 0, 0, 0, -1, 14*day, 14*day+240, seat(alice, 0, 0, 2, 2)+",200;"+seat(bob, 1, 0, 1, 1)+",0", "")
+	has(t, xp(15), `"xp":360,"bonusXP":200}`) // 40, +20, +100 for the first win of the day, +200
+	has(t, xp(15), `"xp":40,"bonusXP":0}`)
 
 	aliceID, _ := players.PlayerIDOf(alice)
-	has(t, ProfileJSON(aliceID), `"xp":561,"level":5,"levelXp":61,"nextLevelXp":250,`)
-	has(t, Render("player/"+strconv.FormatUint(aliceID, 10)), "**Level 5** — 61 / 250 XP to the next level")
+	has(t, ProfileJSON(aliceID), `"xp":921,"level":6,"levelXp":171,"nextLevelXp":300,`)
+	has(t, Render("player/"+strconv.FormatUint(aliceID, 10)), "**Level 6** — 171 / 300 XP to the next level")
 	has(t, ProfileJSON(999_999), `"xp":0,"level":1,"levelXp":0,"nextLevelXp":50,"title":"","frame":""}`)
 }
 

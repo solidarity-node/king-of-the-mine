@@ -42,9 +42,10 @@ func profileOf(id uint64) profile {
 	return profile{}
 }
 
-// award gives the player of profile p, in team, the experience of match r,
-// and returns it; it also counts the match, and the win. The caller stores p.
-func (r *result) award(p *profile, team int) int64 {
+// award gives the player of profile p, in team, the experience of match r
+// and the bonus of their challenges, and returns it; it also counts the
+// match, and the win. The caller stores p.
+func (r *result) award(p *profile, team int, bonus int64) int64 {
 	played := r.endedAt - r.startAt
 	if played < 0 {
 		played = 0
@@ -58,6 +59,7 @@ func (r *result) award(p *profile, team int) int64 {
 			p.winDay = day
 		}
 	}
+	xp += bonus
 	p.xp += xp
 	p.matches++
 	if team == r.winner {
