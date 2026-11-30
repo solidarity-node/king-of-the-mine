@@ -37,12 +37,10 @@ func SetAvatar(cur realm, avatar int) {
 	if !ok || !players.IsRanked(id) {
 		panic("clickerwars: sign in to choose an avatar")
 	}
-	p := profileOf(id)
-	if need := avatarLevels[avatar]; levelOf(p.xp) < need {
+	if need := avatarLevels[avatar]; levelOf(profileOf(id).xp) < need {
 		panic("clickerwars: reach level " + strconv.FormatInt(need, 10) + " for this avatar")
 	}
-	p.avatar = avatar + 1
-	profiles.Set(idKey(id), &p)
+	profileFor(id).avatar = avatar + 1
 	chain.Emit("AvatarChanged", "id", strconv.FormatUint(id, 10), "avatar", strconv.Itoa(avatar))
 }
 

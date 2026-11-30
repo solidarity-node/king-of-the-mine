@@ -41,14 +41,12 @@ export type Move =
   | { kind: "mine"; gems: number }
   | { kind: "build"; building: number }
   | { kind: "upgrade"; upgrade: number }
-  | { kind: "attack"; target: number; attack: number; masked?: boolean }
-  | { kind: "ferret" }
-  | { kind: "traps" }
+  | { kind: "attack"; target: number; attack: number }
+  | { kind: "chase"; attack: number; intruder: number; hits: number }
   | { kind: "send"; to: number; gems: number; convoy?: boolean }
   | { kind: "intercept"; convoy: number }
   | { kind: "troll"; hits: number }
   | { kind: "emote"; emote: number }
-  | { kind: "hide" }
   | { kind: "hire"; hero: number }
   | { kind: "levelUp"; hero: number }
   | { kind: "useHero"; hero: number; target: number }

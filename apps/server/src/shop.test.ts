@@ -11,7 +11,7 @@ let now = 20_000 * 86_400;
 /** The shop realm in memory: the same prices and the same rules for collections. */
 class FakeRealm implements ShopChain {
   owned = new Map<string, Set<string>>();
-  hashes = new Set<string>();
+  lastPayment = 0;
   up = true;
   private items = shopItems.filter((i) => i.cents !== undefined && !i.packOnly);
   private mine(address: string) {
@@ -24,6 +24,7 @@ class FakeRealm implements ShopChain {
     const own = this.mine(address);
     return {
       rate: 17_000_000,
+      lastPayment: this.lastPayment,
       items: this.items.map((i) => {
         const contents = i.kind === "set" ? (i.contents ?? []) : [];
         const owned = contents.length ? contents.every((c) => own.has(c)) : own.has(i.id);
@@ -31,14 +32,14 @@ class FakeRealm implements ShopChain {
       }),
     };
   }
-  async grant(address: string, item: string, hash: string) {
-    if (this.hashes.has(hash)) throw new Error("shop: this payment was already used");
+  async grant(address: string, item: string, payment: number) {
+    if (payment <= this.lastPayment) throw new Error("shop: this payment was already used");
     const def = this.items.find((i) => i.id === item);
     if (!def) throw new Error("shop: unknown item");
     const own = this.mine(address);
     const give = def.kind === "set" ? def.contents!.filter((c) => !own.has(c)) : own.has(item) ? [] : [item];
     if (give.length === 0) throw new Error('VM call panic: "shop: you have it already"');
-    this.hashes.add(hash);
+    this.lastPayment = payment;
     give.forEach((g) => own.add(g));
   }
 }
@@ -47,10 +48,10 @@ let realm = new FakeRealm();
 let chainUp = true;
 const challenges = () => new Challenges({ store, clock: () => now, levelOf: () => 1, botLevelOf: () => 0 });
 const newShop = (demo = true) =>
-  new Shop({ store, challenges: challenges(), chain: () => (chainUp ? realm : null), secret: "s3cret", shopPath: "gno.land/r/x/shop/v1", demo, clock: () => now });
-/** Gives alice nuggets the way the game does: a match that earns the bronze and silver medals of Trapper, Raider and Troll Slayer. */
+  new Shop({ store, challenges: challenges(), chain: () => (chainUp ? realm : null), shopPath: "gno.land/r/x/shop/v1", demo, clock: () => now });
+/** Gives alice nuggets the way the game does: a match that earns the bronze and silver medals of Bouncer, Raider and Troll Slayer. */
 function earnNuggets() {
-  const tally = Array.from({ length: numStats }, (_, i) => (i === Stat.Stopped ? 10 : i === Stat.Stolen ? 10_000_000 : 0));
+  const tally = Array.from({ length: numStats }, (_, i) => (i === Stat.Chased ? 250 : i === Stat.Stolen ? 10_000_000 : 0));
   challenges().count("alice", 1, 20_000, { won: false, finished: true, race: 0, format: 0, length: 0, beatHardBot: false, buildings: [1, 0, 0, 0, 0], tally, trolls: 10 });
 }
 
@@ -91,8 +92,7 @@ describe("the shop", () => {
     let v = await shop.demoBuy("alice", "lava-crystal");
     expect(v.items.find((i) => i.id === "lava-crystal")!.owned).toBe(true);
     expect(v.wearing.crystal).toBe("lava-crystal");
-    expect(realm.hashes.size).toBe(1);
-    expect([...realm.hashes][0]).toMatch(/^[0-9a-f]{64}$/);
+    expect(realm.lastPayment).toBe(1);
     await expect(shop.demoBuy("alice", "lava-crystal")).rejects.toThrow("you have it already");
     v = await shop.demoBuy("alice", "lava-set");
     expect(v.items.filter((i) => i.theme === "lava").every((i) => i.owned)).toBe(true);
@@ -105,6 +105,18 @@ describe("the shop", () => {
     await expect(newShop(false).demoBuy("alice", "frost-crystal")).rejects.toThrow("the demo payment page is closed");
     await expect(shop.demoBuy("alice", "moss-crystal")).rejects.toThrow("unknown premium item");
     await expect(shop.demoBuy("alice", "founder-crystal")).rejects.toThrow("unknown premium item");
+  });
+
+  test("each demo payment gets the next number, above the chain's last one", async () => {
+    const shop = newShop();
+    await Promise.all([shop.demoBuy("alice", "lava-crystal"), shop.demoBuy("bob", "lava-crystal")]);
+    expect(realm.lastPayment).toBe(2); // two purchases at once, two numbers
+    kv.delete("shop/lastPayment"); // the server's data is lost; the chain remembers
+    await shop.demoBuy("alice", "frost-crystal");
+    expect(realm.lastPayment).toBe(3);
+    await expect(shop.demoBuy("alice", "frost-crystal")).rejects.toThrow("you have it already");
+    await shop.demoBuy("alice", "frost-burst"); // a refused payment leaves a gap, not a block
+    expect(realm.lastPayment).toBe(5);
   });
 
   test("a skin the chain no longer lists for a player goes back to the base look", async () => {

@@ -21,7 +21,6 @@
 //   BREVO_API_KEY    sends sign-in emails; without it, links only go to the log (DEV=1 only)
 //   MAIL_FROM        the sender of sign-in emails
 
-import { randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { BotLevel, ChainReader, Format, KeySigner, TxQueue, qevalString, qevalValues, type Length, type Profile, type Race, type RankingBoard } from "@clickerwars/core";
 import { GnoJSONRPCProvider, GnoWallet } from "@gnolang/gno-js-client";
@@ -44,6 +43,15 @@ import { FileStorage, JsonFile } from "./storage.ts";
 // The well-known gnodev test1 seed (gno.land/pkg/integration DefaultAccount_Seed).
 const devSeed =
   "source bonus chronic canvas draft south burst lottery vacant surface solve popular case indicate oppose farm nothing bullet exhibit title speed wink action roast";
+
+// Gas asked for the server's other transactions, about twice what they used
+// on gnodev: fees are paid on the gas asked, not on the gas used.
+/** The first bind of an email account's key: MarkGuest and BindAddress, 6.3 to 8.5 M used. */
+const BIND_GAS = 15_000_000;
+/** A grant of the shop after a demo payment: 5.8 to 7.6 M used. */
+const GRANT_GAS = 15_000_000;
+/** Ten items of the shop's catalogue: 7.7 to 11.8 M used. */
+const CATALOGUE_GAS = 25_000_000;
 
 const env = process.env;
 const config = {
@@ -83,9 +91,20 @@ if (!mnemonic) {
 const store = new FileStorage(`${config.dataDir}/state.json`);
 const reader = new ChainReader({ rpcUrl: config.rpcUrl, gamePath: config.gamePath, playersPath: config.playersPath });
 
+/**
+ * The player on chain of a session's key: the one the chain knows for it, or
+ * for the key of an email account that has not acted on chain yet, its
+ * account's player. null when there is none yet.
+ */
+async function chainIdOf(address: string): Promise<number | null> {
+  const id = await reader.playerIdOf(address);
+  if (id !== null) return id;
+  return accounts.pendingOf(address)?.playerId || null;
+}
+
 // Levels live on chain; the server keeps the last one it read.
 const profiles = new Profiles(store, async (address): Promise<Profile | null> => {
-  const id = await reader.playerIdOf(address);
+  const id = await chainIdOf(address);
   if (id === null) return null;
   return JSON.parse(qevalString(await reader.qeval(config.gamePath, `ProfileJSON(${id})`))) as Profile;
 });
@@ -119,15 +138,6 @@ const challenges = new Challenges({
 });
 games.onSettle = (m) => challenges.settle(m);
 // The shop: premium items on chain, the rest and what each player wears here.
-// The secret of the payment hashes stays in the server's data, never on chain.
-const shopSecret =
-  env.SHOP_SECRET ??
-  store.get("shop/secret") ??
-  (() => {
-    const s = randomBytes(32).toString("hex");
-    store.set("shop/secret", s);
-    return s;
-  })();
 const shop = new Shop({
   store: new FileStorage(`${config.dataDir}/shop.json`),
   challenges,
@@ -135,12 +145,17 @@ const shop = new Shop({
     const signer = chainSigner;
     if (!signer) return null;
     return {
-      catalog: async (address) => JSON.parse(qevalString(await reader.qeval(config.shopPath, `CatalogJSON("${address}")`))) as ChainCatalog,
-      grant: async (address, item, hash) =>
-        void (await queue.enqueue("Grant a shop item", () => signer.callMany(config.shopPath, [{ func: "Grant", args: [address, item, hash] }], { gasWanted: 20_000_000 }))),
+      // The key of an email account not bound yet reads what its account's player owns.
+      catalog: async (address) => {
+        const at = accounts.pendingOf(address)?.chainAddress || address;
+        return JSON.parse(qevalString(await reader.qeval(config.shopPath, `CatalogJSON("${at}")`))) as ChainCatalog;
+      },
+      grant: async (address, item, payment) =>
+        void (await queue.enqueue("Grant a shop item", () =>
+          signer.callMany(config.shopPath, [{ func: "Grant", args: [address, item, String(payment)] }], { gasWanted: GRANT_GAS }),
+        )),
     };
   },
-  secret: shopSecret,
   shopPath: config.shopPath,
   demo: config.shopDemo,
   clock: () => games.clock(),
@@ -210,7 +225,7 @@ async function ensureCatalogue(signer: KeySigner) {
   }
   for (let i = 0; i < calls.length; i += 10) {
     const batch = calls.slice(i, i + 10).map((args) => ({ func: "AddItem", args }));
-    await queue.enqueue("Add shop items", () => signer.callMany(config.shopPath, batch, { gasWanted: 60_000_000 }));
+    await queue.enqueue("Add shop items", () => signer.callMany(config.shopPath, batch, { gasWanted: CATALOGUE_GAS }));
   }
   console.log(`shop: added ${calls.length} items to ${config.shopPath}`);
 }
@@ -227,6 +242,7 @@ async function connectChain(): Promise<void> {
     reader,
     signer,
     gasWanted: (m) => (m.format === Format.Teams ? config.recordGas2v2 : config.recordGas),
+    accounts,
     onRecorded: (addresses, chainPlayerIds) => {
       addresses.forEach((a, i) => {
         void profiles.refresh(a);
@@ -257,7 +273,7 @@ const accounts = new EmailAccounts({
         signer.callMany(config.playersPath, [
           { func: "MarkGuest", args: [address] },
           { func: "BindAddress", args: [String(playerId), address] },
-        ]),
+        ], { gasWanted: BIND_GAS }),
       );
       const id = await reader.playerIdOf(address);
       if (id === null) throw new Error("the address was not bound");
@@ -411,7 +427,7 @@ async function route(req: IncomingMessage): Promise<[number, unknown]> {
     const board = Number(url.searchParams.get("board") ?? 0);
     if (!(Number.isInteger(board) && board >= 0 && board < rankingBoards)) return [400, { error: "unknown ranking" }];
     try {
-      const id = await reader.playerIdOf(me);
+      const id = await chainIdOf(me);
       const [top, you] = await Promise.all([rankings.top(board as RankingBoard), id === null ? null : rankings.card(id)]);
       return [200, { ...top, you }];
     } catch (err) {
@@ -422,11 +438,17 @@ async function route(req: IncomingMessage): Promise<[number, unknown]> {
   if (get && (path === "/card" || (m = path.match(/^\/cards\/(\d+)$/)))) {
     const me = caller(req);
     try {
-      const id = path === "/card" ? await reader.playerIdOf(me) : Number(m![1]);
-      if (id === null) return [200, { card: null, look: challenges.look(me) }]; // a guest the chain has not seen yet
+      const id = path === "/card" ? await chainIdOf(me) : Number(m![1]);
+      if (id === null) {
+        // A new email account has no player on chain until its first action: an empty card it can fill.
+        if (accounts.pendingOf(me)) return [200, { card: { ...(await rankings.card(0)), ranked: true }, look: challenges.look(me) }];
+        return [200, { card: null, look: challenges.look(me) }]; // a guest the chain has not seen yet
+      }
       if (path === "/card") challenges.learn(id, me);
       if (url.searchParams.get("fresh") === "1") rankings.forgetCard(id);
-      const card = await rankings.card(id);
+      let card = await rankings.card(id);
+      // An email account is ranked once its key is bound, at its first action on chain.
+      if (path === "/card" && accounts.pendingOf(me)) card = { ...card, ranked: true };
       if (path !== "/card" && card.since === 0) return [404, { error: "no such player" }];
       const owner = path === "/card" ? me : challenges.addressOf(id);
       return [200, { card, look: owner ? challenges.look(owner) : null }];
@@ -442,6 +464,8 @@ async function route(req: IncomingMessage): Promise<[number, unknown]> {
     const item = String((await readJson(req)).item ?? "");
     if (recentCount(demoBuysByIp, ipOf(req), 3600_000).length >= config.demoBuysPerIpPerHour) return [429, { error: "too many demo purchases from this network; try again in an hour" }];
     demoBuysByIp.get(ipOf(req))!.push(Date.now());
+    // A purchase is kept under the player: the key of an email account is bound first.
+    await accounts.ensureBound(me);
     return [200, await shop.demoBuy(me, item)];
   }
   if (post && path === "/shop/nuggets") return [200, await shop.buyWithNuggets(caller(req), String((await readJson(req)).item ?? ""))];
@@ -466,11 +490,16 @@ async function route(req: IncomingMessage): Promise<[number, unknown]> {
   if (get && path === "/names/check") {
     const me = caller(req);
     const read = async (expr: string) => qevalValues(await reader.qeval(config.playersPath, expr));
-    return [200, await checkName(read, url.searchParams.get("name") ?? "", await reader.playerIdOf(me))];
+    return [200, await checkName(read, url.searchParams.get("name") ?? "", await chainIdOf(me))];
   }
   if (post && path === "/card/gas") {
     const me = caller(req);
     if (!provider) return [503, { error: "the chain cannot be reached right now" }];
+    // The key of an email account is bound to its player before it signs the card.
+    if (accounts.pendingOf(me)) {
+      await accounts.ensureBound(me);
+      rankings.forget();
+    }
     const id = await reader.playerIdOf(me);
     const card = id === null ? null : await rankings.card(id);
     if (!card?.ranked) return [403, { error: "sign in to choose a name and an avatar" }];
@@ -495,9 +524,9 @@ async function route(req: IncomingMessage): Promise<[number, unknown]> {
     const locked = raceLocked(profiles.get(me).level, race);
     if (locked) return [409, { error: locked }];
     // Ranked players meet ranked players first: signed in, and at level 5.
-    const id = await reader.playerIdOf(me).catch(() => null);
+    const id = await chainIdOf(me).catch(() => null);
     const card = id === null ? null : await rankings.card(id).catch(() => null);
-    const ranked = !!card?.ranked && profiles.get(me).level >= 5;
+    const ranked = (!!card?.ranked || accounts.pendingOf(me) !== null) && profiles.get(me).level >= 5;
     return [200, matchQueue.join(me, format as Format, length as Length, race as Race, ranked)];
   }
   if (get && path === "/matches/open") return [200, games.openMatches()];
@@ -505,7 +534,7 @@ async function route(req: IncomingMessage): Promise<[number, unknown]> {
     const out = games.journal(Number(m[1]));
     return out ? [200, out] : [409, { error: "the journal is published once the match is settled" }];
   }
-  if (get && (m = path.match(/^\/matches\/(\d+)$/))) return [200, games.view(Number(m[1]), sessions.addressOf(req.headers.authorization) ?? undefined)];
+  if (get && (m = path.match(/^\/matches\/(\d+)$/))) return [200, games.view(Number(m[1]))];
   if (get && (m = path.match(/^\/players\/(\d+)\/matches$/))) return [200, games.playerMatches(Number(m[1]))];
   if (get && (m = path.match(/^\/players\/of\/(g1[0-9a-z]{38})$/))) return [200, { playerId: games.playerOf(m[1]!)?.id ?? null }];
   if (get && path === "/stats/clicks") {

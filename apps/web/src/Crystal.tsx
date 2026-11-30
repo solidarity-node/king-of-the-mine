@@ -61,13 +61,13 @@ export function Crystal(props: {
       const k = key(l);
       if (seenLog.current.has(k)) continue;
       seenLog.current.add(k);
-      if (l.what === "raid" && l.to === mySeat) float(50, 30, `−${gems(l.amount)}`, "loss");
-      else if (l.what === "raid" && l.from === mySeat) float(50, 30, `+${gems(l.amount)}`, "gain");
+      if (l.what === "raid_escaped" && l.to === mySeat) float(50, 30, `−${gems(l.amount)}`, "loss");
+      else if (l.what === "raid_escaped" && l.from === mySeat) float(50, 30, `+${gems(l.amount)}`, "gain");
       else if (l.what === "rats" && l.to === mySeat) float(50, 30, `−${perSecond(l.amount)}`, "loss");
       else if (l.what === "rats" && l.from === mySeat) float(50, 30, `+${perSecond(l.amount)}`, "gain");
-      else if ((l.what === "rats_blocked" || l.what === "raid_blocked") && l.to === mySeat) float(50, 30, "Safe!", "good");
+      else if (l.what === "raid_blocked" && l.to === mySeat) float(50, 30, "Safe!", "good");
       else if (l.what === "returned" && l.to === mySeat) float(50, 30, "Sent back!", "good");
-      else if (l.what === "hunt" && l.from === mySeat) float(50, 30, "Rats hunted!", "good");
+      else if (l.what === "hunt" && l.from === mySeat) float(50, 30, "Hunted!", "good");
     }
   }, [view.log, mySeat]);
 

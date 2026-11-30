@@ -68,14 +68,15 @@ export function App() {
     if (matchId === null) reloadChallenges();
   }, [matchId, screen, reloadChallenges]);
 
-  // The avatar of the top bar; read again after each match, which may change the race shown.
+  // The player of the header; read again after each match, which may change the race shown, and when a
+  // screen closes: a save of the card or a purchase may have put a new email account on chain.
   useEffect(() => {
-    if (!session || matchId !== null) return;
+    if (!session || matchId !== null || screen !== null || cardOf !== null) return;
     session.server
       .card()
       .then(setMyCard)
       .catch(() => undefined);
-  }, [session, matchId]);
+  }, [session, matchId, screen, cardOf]);
   const openCard = (playerId: number) => setCardOf({ playerId: playerId === myCard?.playerId ? null : playerId });
 
   // On a laptop the app shows inside a phone frame, so it looks and plays

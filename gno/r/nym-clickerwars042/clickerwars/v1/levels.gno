@@ -2,8 +2,9 @@ package clickerwars
 
 import (
 	"strconv"
+	"strings"
 
-	"gno.land/p/nt/avl/v0"
+	"gno.land/p/nt/bptree/v0"
 )
 
 // Experience and levels. Every recorded match gives
@@ -22,6 +23,9 @@ const (
 	secondsPerDay   = 86400
 )
 
+// lastKept is how many of a player's matches their profile remembers.
+const lastKept = 5
+
 type profile struct {
 	xp        int64
 	winDay    int64             // day of the last win, in days since 1970 plus one; 0 if none
@@ -29,9 +33,14 @@ type profile struct {
 	avatar    int               // the avatar chosen, plus one; 0 before any (avatars.gno)
 	matches   int64             // matches recorded
 	wins      int64             // matches won
+	race      int               // the race of the last match, plus one; 0 before any
+	last      [lastKept]string  // the last matches, newest first, encoded (remember); "" when fewer
 }
 
-var profiles avl.Tree // idKey(player) → *profile
+// profiles: a B+ tree holds up to 32 entries per node, so a new player
+// costs less storage than in an AVL tree. A profile
+// changes in place, through its pointer: a match adds nothing to the state.
+var profiles bptree.BPTree // idKey(player) → *profile
 
 // profileOf returns a copy of a player's profile, empty for a player who
 // never played.
@@ -40,6 +49,65 @@ func profileOf(id uint64) profile {
 		return *v.(*profile)
 	}
 	return profile{}
+}
+
+// profileFor returns the profile of a player to change it, made for a player
+// who never played.
+func profileFor(id uint64) *profile {
+	if v := profiles.Get(idKey(id)); v != nil {
+		return v.(*profile)
+	}
+	p := &profile{}
+	profiles.Set(idKey(id), p)
+	return p
+}
+
+// remember notes match r in the player's last matches, and the race they
+// held: "id|format|length|outcome|eloDelta|xp|ranked", outcome 1 for a win,
+// 0 for a draw, -1 for a loss.
+func (p *profile) remember(r *result, pl resultPlayer) {
+	outcome := "-1"
+	switch {
+	case r.winner < 0:
+		outcome = "0"
+	case r.winner == pl.team:
+		outcome = "1"
+	}
+	ranked := "0"
+	if r.ranked {
+		ranked = "1"
+	}
+	copy(p.last[1:], p.last[:lastKept-1])
+	p.last[0] = strings.Join([]string{
+		strconv.FormatUint(r.id, 10), strconv.Itoa(r.format), strconv.Itoa(r.length), outcome,
+		strconv.FormatInt(pl.eloDelta, 10), strconv.FormatInt(pl.xp, 10), ranked,
+	}, "|")
+	p.race = pl.race + 1
+}
+
+// lastMatch is an entry of a profile's last matches.
+type lastMatch struct {
+	id             uint64
+	format, length int
+	outcome        int // 1 for a win, 0 for a draw, -1 for a loss
+	eloDelta, xp   int64
+	ranked         bool
+}
+
+// lastMatches decodes the last matches of profile p, newest first.
+func (p profile) lastMatches() []lastMatch {
+	var out []lastMatch
+	for _, s := range p.last {
+		if s == "" {
+			break
+		}
+		f := strings.Split(s, "|")
+		out = append(out, lastMatch{
+			id: atou(f[0]), format: atoi(f[1]), length: atoi(f[2]), outcome: atoi(f[3]),
+			eloDelta: atoi64(f[4]), xp: atoi64(f[5]), ranked: f[6] == "1",
+		})
+	}
+	return out
 }
 
 // award gives the player of profile p, in team, the experience of match r

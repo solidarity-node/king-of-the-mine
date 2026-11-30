@@ -3,7 +3,7 @@ import { skinCategories, type SkinCategory, type Skins } from "@clickerwars/core
 // The themes of the shop's skins: a
 // palette, materials and accessories on the same shapes. A skin changes the
 // style, never the information: Rats stay grey rats, a raid stays a sack, a
-// hero keeps its hat and its ring, and a masked attack keeps the base look.
+// hero keeps its hat and its ring.
 // "base" is the look of the game; "founder" only dresses the crystal.
 
 export type Decor = "none" | "lava" | "snow" | "moss";

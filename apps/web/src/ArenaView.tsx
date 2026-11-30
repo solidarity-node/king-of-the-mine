@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AttackKind, Building, Hero, Race, emoteOf, heroActive, heroes, type MatchView, type SeatView } from "@clickerwars/core";
 import type { ActionProps } from "./ActionTiles.tsx";
-import type { Arena, ArenaState, HeroSpot, SideState } from "./arena/Arena.ts";
+import type { Arena, ArenaState, HeroSpot, IntruderSpot, SideState } from "./arena/Arena.ts";
 import type { CharacterKind } from "./arena/models.ts";
 import { activeWhy, fireActive } from "./HeroTiles.tsx";
 import { gems, seconds } from "./names.ts";
@@ -30,7 +30,7 @@ const heroKind: Record<Hero, CharacterKind> = {
 const running = (seat: SeatView, h: Hero, t: number) => (seat.heroes[h]?.until ?? 0) > t;
 
 /** One side of the arena: the miner, the hoard, the buildings, the heroes and what acts on them. */
-function side(seat: SeatView, hoard: number, leads: boolean, t: number, why: ((h: Hero) => string | null) | null): SideState {
+function side(seat: SeatView, hoard: number, leads: boolean, t: number, why: ((h: Hero) => string | null) | null, intruders: IntruderSpot[]): SideState {
   const spots: HeroSpot[] = heroes
     .filter((h) => (seat.heroes[h]?.level ?? 0) > 0)
     .map((h) => {
@@ -67,10 +67,7 @@ function side(seat: SeatView, hoard: number, leads: boolean, t: number, why: ((h
     overtime: running(seat, Hero.Foreman, t),
     automaton: running(seat, Hero.Engineer, t),
     shielded: running(seat, Hero.Sentinel, t),
-    hidden: t < seat.hideUntil,
-    ratsIn: seat.effects.some((e) => e.delta < 0 && e.building === undefined && e.start <= t && t < e.end),
-    caveIn: caveInOf(seat, t),
-    ferret: seat.ferrets > 0,
+    intruders,
     leads,
     ...(seat.skins ? { skins: seat.skins } : {}),
   };
@@ -90,11 +87,69 @@ const attackWord: Record<AttackKind, string> = {
   [AttackKind.Convoy]: "convoy",
 };
 
-/** The building a cave-in disables in a seat's mine at t, as the arena names it. */
-function caveInOf(seat: SeatView, t: number): "prospector" | "shaft" | "forge" | null {
-  const e = seat.effects.find((x) => x.building !== undefined && x.start <= t && t < x.end);
-  if (!e) return null;
-  return e.building === Building.CrystalForge ? "forge" : e.building === Building.MineShaft ? "shaft" : "prospector";
+const buildingName: Record<number, "prospector" | "shaft" | "forge"> = {
+  [Building.Prospector]: "prospector",
+  [Building.MineShaft]: "shaft",
+  [Building.CrystalForge]: "forge",
+};
+
+/** Taps on one intruder that the last read of the match does not show yet. */
+interface ChaseTaps {
+  /** Tapped, not sent yet. */
+  unsent: number;
+  /** Sent since the read that showed `base` health, not all counted in a read yet. */
+  sent: number;
+  base: number;
+  since: number;
+}
+
+/** Of the taps on an intruder whose health reads `health`, those the read does not show yet. */
+function pendingOf(c: ChaseTaps | undefined, health: number, power: number): number {
+  if (!c) return 0;
+  const counted = c.sent > 0 ? Math.max(0, Math.round((c.base - health) / Math.max(1, power))) : 0;
+  // Every tap sent is in the read, or the server did not count some (no taps left): the read is right.
+  if (c.sent > 0 && (counted >= c.sent || Date.now() - c.since > 3_000)) c.sent = 0;
+  return c.unsent + (c.sent > 0 ? c.sent - counted : 0);
+}
+
+/**
+ * The intruders in seat `seat`'s mine at t, as the arena draws them:
+ * the taps each still takes for the mine's player, less the taps of this
+ * device the server has not shown yet.
+ */
+function intrudersOf(view: MatchView, seat: SeatView, t: number, chases: Map<string, ChaseTaps> | null): IntruderSpot[] {
+  const out: IntruderSpot[] = [];
+  const power = Math.max(1, seat.tapPower);
+  for (const x of view.intrusions ?? []) {
+    if (x.to !== seat.seat || x.overAt !== 0 || t >= x.until) continue;
+    const kind = x.kind === AttackKind.Rats ? "rat" : x.kind === AttackKind.Raid ? "thief" : "rock";
+    const span = Math.max(1, x.until - x.landedAt);
+    const theme = view.players?.[x.from]?.skins?.attacks;
+    x.health.forEach((h, i) => {
+      const taps = Math.ceil(h / power) - pendingOf(chases?.get(`${x.id}/${i}`), h, power);
+      if (h <= 0 || taps <= 0) return;
+      out.push({
+        attack: x.id,
+        index: i,
+        kind,
+        taps,
+        maxTaps: Math.ceil(x.maxHealth / power),
+        progress: kind === "thief" ? Math.max(0, Math.min(1, (t - x.landedAt) / span)) : 0,
+        speed: kind === "thief" ? 1 / span : 0,
+        ...(x.building !== undefined ? { building: buildingName[x.building] ?? "prospector" } : {}),
+        ...(theme ? { theme } : {}),
+      });
+    });
+  }
+  return out;
+}
+
+/** Taps the player has in hand at t: the mining bank holds 3 a second, up to a minute; chases not read yet are spent. */
+function tapsInHand(view: MatchView, me: SeatView, t: number, chases: Map<string, ChaseTaps>): number {
+  const bank = me.minedAt < view.startAt ? (t - view.startAt) * 1000 : me.mineBank + (t - me.minedAt) * 1000;
+  let spent = 0;
+  for (const c of chases.values()) spent += c.unsent + c.sent;
+  return (Math.min(view.mineWindow * 1000, bank) / 1000) * view.maxClicksPerSecond - spent;
 }
 
 /** The troll standing in the tunnel at t, if any. */
@@ -110,7 +165,7 @@ export interface ArenaInput {
   mine: (() => boolean) | null;
 }
 
-function arenaState({ props, theirStock, weLead }: ArenaInput): ArenaState {
+function arenaState({ props, theirStock, weLead }: ArenaInput, chases: Map<string, ChaseTaps>): ArenaState {
   const { view, me, target, t, stock } = props;
   // The hoards: the leader's is full, the other one shrinks with the gap, so a small lead still shows.
   const top = Math.max(stock, theirStock, 1);
@@ -121,18 +176,18 @@ function arenaState({ props, theirStock, weLead }: ArenaInput): ArenaState {
     .filter((a) => a.arriveAt > t && (a.to === me.seat || (target && a.from === me.seat && a.to === target.seat)))
     .map((a) => ({
       id: a.id,
-      kind: a.kind === AttackKind.Rats ? ("rats" as const) : a.kind === AttackKind.Raid ? ("raid" as const) : a.kind === AttackKind.CaveIn ? ("caveIn" as const) : ("masked" as const),
+      kind: a.kind === AttackKind.Rats ? ("rats" as const) : a.kind === AttackKind.Raid ? ("raid" as const) : ("caveIn" as const),
       mine: a.from === me.seat,
       progress: Math.max(0, Math.min(1, (t - a.launchedAt) / Math.max(1, a.arriveAt - a.launchedAt))),
-      label: `${a.from === me.seat ? "Your" : "Their"} ${a.kind === -1 ? "masked attack" : `${a.masked ? "masked " : ""}${attackWord[a.kind]}`} ${seconds(a.arriveAt - t)}`,
-      // The sender's raiders' skin; a masked attack keeps the base look until it lands.
-      theme: a.masked || a.kind === -1 ? undefined : view.players?.find((p) => p.seat === a.from)?.skins?.attacks,
+      label: `${a.from === me.seat ? "Your" : "Their"} ${attackWord[a.kind]} ${seconds(a.arriveAt - t)}`,
+      // The sender's raiders' skin.
+      theme: view.players?.find((p) => p.seat === a.from)?.skins?.attacks,
     }));
   const tr = trollUp(view, t);
   return {
     troll: tr ? { hp: tr.hp, maxHp: tr.maxHp, label: `Troll ${tr.hp}/${tr.maxHp} · ${seconds(tr.until - t)}` } : null,
-    me: { ...side(me, hoard(stock), weLead, t, (h) => activeWhy(props, h, me.heroes[h]!)), gesture: gestureOf(view, me.seat, t) },
-    them: target ? { ...side(target, hoard(theirStock), !weLead, t, null), gesture: gestureOf(view, target.seat, t) } : null,
+    me: { ...side(me, hoard(stock), weLead, t, (h) => activeWhy(props, h, me.heroes[h]!), intrudersOf(view, me, t, chases)), gesture: gestureOf(view, me.seat, t) },
+    them: target ? { ...side(target, hoard(theirStock), !weLead, t, null, intrudersOf(view, target, t, null)), gesture: gestureOf(view, target.seat, t) } : null,
     attacks,
     open: view.status === "running" && t < view.endAt,
   };
@@ -157,6 +212,31 @@ export function ArenaView(input: ArenaInput & { children: ReactNode; fallback: R
     }, 700);
     return () => clearInterval(timer);
   }, []);
+  // Taps on intruders too, by intruder; the arena shows them at once, before the server does.
+  const chases = useRef(new Map<string, ChaseTaps>());
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const { props } = latest.current;
+      const hits: Array<{ attack: number; intruder: number; hits: number }> = [];
+      for (const [key, c] of chases.current) {
+        if (c.unsent === 0) continue;
+        const [attack, intruder] = key.split("/").map(Number) as [number, number];
+        if (c.sent === 0) {
+          c.base = props.view.intrusions?.find((x) => x.id === attack)?.health[intruder] ?? 0;
+          c.since = Date.now();
+        }
+        hits.push({ attack, intruder, hits: c.unsent });
+        c.sent += c.unsent;
+        c.unsent = 0;
+        if (hits.length === 16) break;
+      }
+      if (hits.length === 0) return;
+      props.session.client.chase(props.view.id, hits).catch(() => {
+        for (const h of hits) chases.current.delete(`${h.attack}/${h.intruder}`);
+      });
+    }, 300);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -176,6 +256,22 @@ export function ArenaView(input: ArenaInput & { children: ReactNode; fallback: R
             trollHits.current++;
             return "Hit!";
           },
+          onChase: (attack: number, index: number) => {
+            const { props } = latest.current;
+            const x = props.view.intrusions?.find((i) => i.id === attack);
+            if (!x || props.view.status !== "running") return { text: "", counted: false };
+            const key = `${attack}/${index}`;
+            const power = Math.max(1, props.me.tapPower);
+            const health = x.health[index] ?? 0;
+            const left = Math.ceil(health / power) - pendingOf(chases.current.get(key), health, power);
+            if (left <= 0) return { text: "", counted: false };
+            if (tapsInHand(props.view, props.me, props.t, chases.current) < 1) return { text: "No taps left", counted: false };
+            const c = chases.current.get(key) ?? { unsent: 0, sent: 0, base: health, since: 0 };
+            c.unsent++;
+            chases.current.set(key, c);
+            arena.current?.update(arenaState(latest.current, chases.current));
+            return { text: left === 1 ? "Chased!" : "", counted: true };
+          },
           onHero: (h: Hero) => {
             const { props } = latest.current;
             const v = props.me.heroes[h];
@@ -186,7 +282,7 @@ export function ArenaView(input: ArenaInput & { children: ReactNode; fallback: R
             return `${heroActive[h]}!`;
           },
         });
-        arena.current.update(arenaState(latest.current));
+        arena.current.update(arenaState(latest.current, chases.current));
         setMode("scene");
       })
       .catch(() => alive && setMode("flat"));
@@ -199,7 +295,7 @@ export function ArenaView(input: ArenaInput & { children: ReactNode; fallback: R
 
   // Every render (10 times a second) hands the scene the current match.
   useEffect(() => {
-    arena.current?.update(arenaState(input));
+    arena.current?.update(arenaState(input, chases.current));
   });
 
   return (

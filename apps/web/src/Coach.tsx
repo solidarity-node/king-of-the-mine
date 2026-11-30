@@ -33,7 +33,7 @@ function tipFor(view: MatchView, me: SeatView, t: number, done: string[]): Tip |
     {
       id: "defend",
       when: (view.incoming ?? []).some((a) => a.to === me.seat && a.arriveAt > t && a.kind !== 4),
-      text: "An attack is coming! The red bar says what it is and how to stop it, with its button.",
+      text: "An attack is coming! When it lands, tap the intruders in your mine to chase them out.",
     },
     { id: "troll", when: (view.trolls ?? []).some((x) => !x.over && x.hp > 0 && x.at <= t && t < x.until), text: "A troll blocks the tunnel: tap it! Its chest goes to those who hit it." },
     { id: "attack", when: view.status === "running" && t - view.startAt > 70, text: "Rich enough? Open Attack: rats eat their mining, a raid steals their gems." },

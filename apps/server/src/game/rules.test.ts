@@ -111,15 +111,34 @@ describe("rules", () => {
     expect(R.mineCredit(1_000, 1_000, 0).credited).toBe(0);
   });
 
-  test("attack and defense cost", () => {
-    expect(R.attackCost(AttackKind.Rats, Goblin, 2_000)).toBe(70_000);
-    expect(R.attackCost(AttackKind.Raid, Dwarf, 2_000)).toBe(110_000);
-    expect(R.attackCost(R.CaveIn, Sprite, 2_000)).toBe(120_000); // 80 + 20 s × 2 g/s
-    expect(R.attackCost(AttackKind.Rats, Gnome, 2_000)).toBe(87_500);
-    expect(R.defenseCost(R.Ferret, 2_000, none())).toBe(50_000);
-    expect(R.defenseCost(R.Traps, 2_000, none())).toBe(70_000);
+  test("attack cost", () => {
+    expect(R.attackCost(AttackKind.Rats, Goblin, 2_000)).toBe(46_000);
+    expect(R.attackCost(AttackKind.Raid, Dwarf, 2_000)).toBe(64_000);
+    expect(R.attackCost(R.CaveIn, Sprite, 2_000)).toBe(56_000); // 40 + 8 s × 2 g/s
+    expect(R.attackCost(AttackKind.Rats, Gnome, 2_000)).toBe(57_500);
     expect(R.attackCost(R.CaveIn, Goblin, R.MaxCost)).toBe(R.MaxCost);
-    expect(() => R.defenseCost(R.Ferret, -1, none())).toThrow();
+    expect(() => R.attackCost(AttackKind.Rats, Gnome, -1)).toThrow();
+  });
+
+  test("intruders: their taps, a player's tap, the thieves' run", () => {
+    // A full chase costs about what the attack did, in clicks of the target: 60 gems at 1 gem a click is 60 taps, 10 a rat, capped at 8.
+    expect(R.intruderTaps(AttackKind.Rats, 60_000, 1_000)).toBe(8);
+    expect(R.intruderTaps(AttackKind.Rats, 36_000, 1_000)).toBe(6);
+    expect(R.intruderTaps(AttackKind.Rats, 0, 1_000)).toBe(2); // the Rat Tamer's free Pack
+    expect(R.intruderTaps(AttackKind.Raid, 100_000, 5_000)).toBe(4); // a better click, fewer taps
+    expect(R.intruderTaps(R.CaveIn, 1_000_000, 1_000)).toBe(12);
+    expect(R.intruderSpec(AttackKind.Raid).count).toBe(5);
+    expect(() => R.intruderSpec(AttackKind.Convoy)).toThrow();
+    expect(R.tapPower(Gnome, none())).toBe(10_000);
+    expect(R.tapPower(Dwarf, none())).toBe(15_000);
+    expect(R.tapPower(Gnome, level(FerretBreeder, 1))).toBe(15_000);
+    expect(R.tapPower(Dwarf, level(FerretBreeder, 5))).toBe(25_500); // 1.5 × 1.7
+    expect(R.thievesRun(Short, Gnome, none())).toBe(8);
+    expect(R.thievesRun(Short, Goblin, none())).toBe(7); // 8 × 0.92
+    expect(R.thievesRun(Short, Gnome, level(Sentinel, 1))).toBe(12);
+    expect(R.thievesRun(Long, Gnome, none())).toBe(12);
+    expect(R.split(10, 3)).toEqual([4, 3, 3]);
+    expect(R.split(3, 5)).toEqual([1, 1, 1, 0, 0]);
   });
 
   test("strongbox protection", () => {
@@ -134,7 +153,7 @@ describe("rules", () => {
 
   test("timings and travel", () => {
     expect(R.timingsFor(Short).travelRats).toBe(16);
-    expect(R.timingsFor(Long).hideCooldown).toBe(90);
+    expect(R.timingsFor(Medium).thievesRun).toBe(8);
     expect(() => R.timingsFor(3 as Length)).toThrow();
     expect(R.travel(AttackKind.Rats, Gnome, Short)).toBe(16);
     expect(R.travel(AttackKind.Raid, Dwarf, Medium)).toBe(32);
@@ -147,8 +166,8 @@ describe("rules", () => {
   });
 
   test("rats diversion", () => {
-    expect(R.ratsDiversion(1_000, none())).toBe(200);
-    expect(R.ratsDiversion(2_250, none())).toBe(450);
+    expect(R.ratsDiversion(1_000, none())).toBe(250); // 25 % since 30 November
+    expect(R.ratsDiversion(2_250, none())).toBe(562);
     expect(R.ratsDiversion(0, none())).toBe(0);
   });
 
@@ -216,9 +235,6 @@ describe("heroes", () => {
     expect(R.heroCooldown(Foreman, 1, Medium)).toBe(108);
     expect(() => R.heroCooldown(Foreman, 0, Short)).toThrow();
     expect(() => R.heroDuration(Foreman, 1, 3 as Length)).toThrow();
-    expect(R.hideCooldown(Short, none())).toBe(48);
-    expect(R.hideCooldown(Short, level(Sentinel, 1))).toBe(24);
-    expect(R.hideCooldown(Short, level(Sentinel, 5))).toBe(14); // 48 × 0.3 = 14.4
   });
 
   test("milestones", () => {
@@ -240,8 +256,6 @@ describe("heroes", () => {
     expect(R.buildingsRate(Gnome, b, level(Foreman, 1))).toBe(7_931);
     expect(R.buildingCost(Prospector, 0, Gnome, level(Engineer, 1))).toBe(54_000);
     expect(R.buildingCost(Prospector, 0, Sprite, level(Engineer, 5))).toBe(51_840);
-    expect(R.defenseCost(R.Ferret, 2_000, level(FerretBreeder, 1))).toBe(25_000);
-    expect(R.defenseCost(R.Traps, 2_000, level(FerretBreeder, 1))).toBe(70_000);
     expect(R.ratsDiversion(1_000, level(RatTamer, 1))).toBe(300);
     expect(R.ratsDiversion(1_000, level(RatTamer, 5))).toBe(380);
     expect(R.raidLoot(125_000, 0, Sprite, level(Pilferer, 1), 85_000)).toBe(46_875);

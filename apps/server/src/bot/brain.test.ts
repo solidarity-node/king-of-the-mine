@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AttackKind, BotLevel, Building, Hero, Race, Upgrade, type HeroView, type MatchView, type SeatView } from "@clickerwars/core";
+import { AttackKind, BotLevel, Building, Hero, Race, Upgrade, type HeroView, type IntrusionView, type MatchView, type SeatView } from "@clickerwars/core";
 import { decide } from "./brain.ts";
 
 function hero(over: Partial<HeroView> = {}): HeroView {
@@ -23,10 +23,9 @@ function seat(over: Partial<SeatView>): SeatView {
     ratsLoss: [0, 0], raidLoot: [0, 0], caveInLoss: [0, 0], attackTravel: [20, 25, 30],
     clickGain: 1_000, clickGainAfter: [2_000, 1_100], minedAt: 997, mineBank: 0,
     upgrades: [0, 0], upgradeCost: [9e15, 9e15],
-    attackCost: [55_000, 85_000, 140_000], attackReadyAt: [0, 0, 0], inFlight: 0,
-    ferretCost: 40_000, ferrets: 0, trapsCost: 55_000, traps: 0, sendReadyAt: 0, maskedCost: 210_000, maskedReadyAt: 0,
+    attackCost: [55_000, 85_000, 140_000], attackReadyAt: [0, 0, 0], inFlight: 0, sendReadyAt: 0,
     interceptCost: 85_000, interceptReadyAt: 0, interceptTravel: 10,
-    hideUntil: 0, hideReadyAt: 0, raidShieldUntil: 0,
+    tapPower: 10_000, thievesRun: 8, raidShieldUntil: 0,
     effects: [], hireCost: 150_000, wallwalk: false, heroes: heroes(), heroLocks: [0, 0, 0, 0, 0, 0],
     ...over,
   };
@@ -36,10 +35,19 @@ function match(players: SeatView[], over: Partial<MatchView> = {}): MatchView {
   return {
     id: 1, format: 0, length: 0, status: "running", now: 1_000, createdAt: 0, lobbyDeadline: 0,
     startAt: 990, endAt: 1_290, ranked: false, forfeitTeam: -1,
-    ratsDuration: 45, hideDuration: 20, raidShieldDuration: 30, caveInDuration: 32, sendFeeBP: 2_000, convoyFeeBP: 800, convoyTravel: 20,
+    ratsDuration: 45, chaseShareBP: 10_000, raidShieldDuration: 30, caveInDuration: 32, sendFeeBP: 2_000, convoyFeeBP: 800, convoyTravel: 20,
     maxClicksPerSecond: 3, mineWindow: 60, mineGrace: 10,
     maxHeroes: 3, maxHeroLevel: 5,
-    players, incoming: [], log: [], ...over,
+    players, incoming: [], intrusions: [], log: [], ...over,
+  };
+}
+
+/** An attack that landed in seat 0's mine, by default six rats of 3 taps eating 0.1 gem/s each. */
+function intrusion(over: Partial<IntrusionView> = {}): IntrusionView {
+  return {
+    id: 3, kind: AttackKind.Rats, from: 1, to: 0, landedAt: 995, until: 1_031,
+    health: [30_000, 30_000, 30_000, 30_000, 30_000, 30_000], maxHealth: 30_000, chasedAt: [0, 0, 0, 0, 0, 0],
+    share: [100, 100, 100, 100, 100, 100], overAt: 0, taken: 0, potential: 0, ...over,
   };
 }
 
@@ -86,22 +94,45 @@ describe("bot brain", () => {
     expect(decide(match([me, enemy()], { endAt: 1_050 }), me)).toEqual({ kind: "wait" });
   });
 
-  it("hides from a raid it can cover", () => {
-    const me = seat({ stock: 400_000 });
-    const raider = enemy({ raidLoot: [100_000, 0] }); // the realm's estimate of what it would steal
-    const raid = { id: 1, kind: AttackKind.Raid, masked: false, from: 1, to: 0, launchedAt: 990, arriveAt: 1_015 };
-    expect(decide(match([me, raider], { incoming: [raid] }), me)).toEqual({ kind: "hide" });
-    const late = { ...raid, arriveAt: 1_025 }; // beyond the 20 s of hiding
-    expect(decide(match([me, raider], { incoming: [late] }), me)).not.toEqual({ kind: "hide" });
-    const small = enemy({ raidLoot: [5_000, 0] }); // not worth giving up buying
-    expect(decide(match([me, small], { incoming: [raid] }), me)).not.toEqual({ kind: "hide" });
+  it("chases the thieves first, then the rats, with the taps it has", () => {
+    const me = seat({ minedAt: 990 }); // 10 s of clicking in hand: 30 taps
+    const thieves = intrusion({ id: 4, kind: AttackKind.Raid, landedAt: 998, until: 1_006, health: [20_000, 20_000, 0, 20_000, 20_000], share: [5_000, 5_000, 5_000, 5_000, 5_000] });
+    // A Hard bot taps 9 a turn: 2 for each thief left, then 1 on the first rat.
+    expect(decide(match([me, enemy()], { intrusions: [intrusion(), thieves] }), me)).toEqual({
+      kind: "chase",
+      hits: [
+        { attack: 4, intruder: 0, hits: 2 },
+        { attack: 4, intruder: 1, hits: 2 },
+        { attack: 4, intruder: 3, hits: 2 },
+        { attack: 4, intruder: 4, hits: 2 },
+        { attack: 3, intruder: 0, hits: 1 },
+      ],
+    });
+    const empty = seat({ minedAt: 1_000 }); // nothing in hand: no taps to give
+    expect(decide(match([empty, enemy()], { intrusions: [intrusion()] }), empty)).not.toMatchObject({ kind: "chase" });
   });
 
-  it("buys a ferret against rats worth it", () => {
-    const me = seat({ rate: 10_000, stock: 100_000 });
-    const ratter = enemy({ ratsLoss: [2_000, 0] }); // its rats would take 2 gems/s × 45 s > 40 gems
-    const rats = { id: 1, kind: AttackKind.Rats, masked: false, from: 1, to: 0, launchedAt: 990, arriveAt: 1_010 };
-    expect(decide(match([me, ratter], { incoming: [rats] }), me)).toEqual({ kind: "ferret" });
+  it("notices intruders after a moment, and lets a rat eat when its taps cost more", () => {
+    const me = seat({ minedAt: 990 });
+    expect(decide(match([me, enemy()], { intrusions: [intrusion({ landedAt: 1_000 })] }), me)).not.toMatchObject({ kind: "chase" });
+    // 8 taps of 1 gem, for a rat that would take 0.01 gem/s for 3 more seconds.
+    const cheap = intrusion({ until: 1_003, health: [80_000], share: [10] });
+    expect(decide(match([me, enemy()], { intrusions: [cheap] }), me)).not.toMatchObject({ kind: "chase" });
+  });
+
+  it("clears rocks only when it can free the building in time", () => {
+    const me = seat({ minedAt: 990 });
+    const rocks = intrusion({ kind: AttackKind.CaveIn, until: 1_027, health: [30_000, 30_000, 30_000, 30_000], share: [0, 0, 0, 0], building: Building.MineShaft, loss: 5_000 });
+    expect(decide(match([me, enemy()], { intrusions: [rocks] }), me)).toEqual({
+      kind: "chase",
+      hits: [
+        { attack: 3, intruder: 0, hits: 3 },
+        { attack: 3, intruder: 1, hits: 3 },
+        { attack: 3, intruder: 2, hits: 3 },
+      ],
+    });
+    const soon = { ...rocks, until: 1_002, loss: 1_000 }; // 12 taps to win back 2 gems at most
+    expect(decide(match([me, enemy()], { intrusions: [soon] }), me)).not.toMatchObject({ kind: "chase" });
   });
 
   it("hires the heroes of its race's plan, in order", () => {
@@ -116,67 +147,67 @@ describe("bot brain", () => {
     expect(decide(match([poor, enemy()]), poor)).toEqual({ kind: "wait" });
   });
 
-  it("fires Overtime as soon as it adds production, even hidden", () => {
-    const me = seat({ hideUntil: 1_010, heroes: heroes({ [Hero.Foreman]: { level: 1, value: 2_200 } }) });
+  it("fires Overtime as soon as it adds production", () => {
+    const me = seat({ heroes: heroes({ [Hero.Foreman]: { level: 1, value: 2_200 } }) });
     expect(decide(match([me, enemy()]), me)).toEqual({ kind: "useHero", hero: Hero.Foreman, target: -1 });
     const recharging = seat({ heroes: heroes({ [Hero.Foreman]: { level: 1, value: 2_200, readyAt: 1_050 } }) });
     expect(decide(match([recharging, enemy()]), recharging)).not.toMatchObject({ kind: "useHero" });
   });
 
-  it("sends a free pack of rats at an enemy without a ferret", () => {
+  it("sends a free pack of rats at an enemy", () => {
     const me = seat({ ratsLoss: [0, 300], heroes: heroes({ [Hero.RatTamer]: { level: 1 } }) });
     expect(decide(match([me, enemy()]), me)).toEqual({ kind: "useHero", hero: Hero.RatTamer, target: 1 });
-    expect(decide(match([me, enemy({ ferrets: 1 })]), me)).not.toMatchObject({ kind: "useHero" });
+    const none = seat({ heroes: heroes({ [Hero.RatTamer]: { level: 1 } }) }); // its rats would divert nothing
+    expect(decide(match([none, enemy()]), none)).not.toMatchObject({ kind: "useHero" });
   });
 
-  it("sends an attack back with the Sentinel rather than hiding", () => {
+  it("sends an attack back with the Sentinel", () => {
     const me = seat({ stock: 400_000, heroes: heroes({ [Hero.Sentinel]: { level: 1, duration: 15 } }) });
     const raider = enemy({ raidLoot: [100_000, 0] });
-    const raid = { id: 1, kind: AttackKind.Raid, masked: false, from: 1, to: 0, launchedAt: 990, arriveAt: 1_010 };
+    const raid = { id: 1, kind: AttackKind.Raid, from: 1, to: 0, launchedAt: 990, arriveAt: 1_010 };
     expect(decide(match([me, raider], { incoming: [raid] }), me)).toEqual({ kind: "useHero", hero: Hero.Sentinel, target: -1 });
-    const far = { ...raid, arriveAt: 1_020 }; // beyond the 15 s window: wait, or hide
+    const far = { ...raid, arriveAt: 1_020 }; // beyond the 15 s window: wait
     expect(decide(match([me, raider], { incoming: [far] }), me)).not.toMatchObject({ kind: "useHero" });
   });
 
-  it("hunts the rats in its mine", () => {
-    const me = seat({ heroes: heroes({ [Hero.FerretBreeder]: { level: 1, value: 200 } }) });
-    expect(decide(match([me, enemy()]), me)).toEqual({ kind: "useHero", hero: Hero.FerretBreeder, target: -1 });
+  it("hunts a crowd of rats and thieves in its mine", () => {
+    const me = seat({ heroes: heroes({ [Hero.FerretBreeder]: { level: 1, value: 6 } }) });
+    expect(decide(match([me, enemy()], { intrusions: [intrusion()] }), me)).toEqual({ kind: "useHero", hero: Hero.FerretBreeder, target: -1 });
   });
 
   it("raids a rich, unprotected enemy", () => {
     const me = seat({ stock: 100_000, nextCost: [0, 0, 0, 0, 0], raidLoot: [0, 255_000] });
     const rich = enemy({ stock: 2_000_000 });
-    expect(decide(match([me, rich]), me)).toEqual({ kind: "attack", target: 1, attack: AttackKind.Raid, masked: false });
+    expect(decide(match([me, rich]), me)).toEqual({ kind: "attack", target: 1, attack: AttackKind.Raid });
   });
 
-  it("does not raid a hidden enemy", () => {
+  it("does not raid when the thieves could not get away", () => {
     const me = seat({ stock: 100_000, nextCost: [0, 0, 0, 0, 0], raidLoot: [0, 255_000] });
-    const hidden = enemy({ stock: 2_000_000, hideUntil: 1_100 });
-    expect(decide(match([me, hidden]), me)).not.toMatchObject({ kind: "attack", attack: AttackKind.Raid });
+    const shielded = enemy({ stock: 2_000_000, raidShieldUntil: 1_100 }); // a raid would land inside the shield
+    expect(decide(match([me, shielded]), me)).not.toMatchObject({ kind: "attack", attack: AttackKind.Raid });
+    // It lands at 1025, and the thieves need 8 s: past the end at 1030.
+    expect(decide(match([me, enemy({ stock: 2_000_000 })], { endAt: 1_030 }), me)).not.toMatchObject({ kind: "attack", attack: AttackKind.Raid });
   });
 
-  it("caves in a big mine without traps", () => {
+  it("stops attacking a player who chases everything", () => {
+    const me = seat({ stock: 100_000, nextCost: [0, 0, 0, 0, 0], raidLoot: [0, 255_000] });
+    const past = intrusion({ from: 0, to: 1, overAt: 990, taken: 0, potential: 100_000 }); // its last attack took nothing
+    expect(decide(match([me, enemy({ stock: 2_000_000 })], { intrusions: [past] }), me)).not.toMatchObject({ kind: "attack" });
+  });
+
+  it("caves in a big mine", () => {
     // A Crystal Forge down for 32 s: 30 gems/s × 32 s = 960 gems denied, for 140.
     const me = seat({ stock: 200_000, nextCost: [0, 0, 0, 0, 0], caveInLoss: [0, 30_000] });
     expect(decide(match([me, enemy()]), me)).toEqual({ kind: "attack", target: 1, attack: AttackKind.CaveIn });
-    expect(decide(match([me, enemy({ traps: 1 })]), me)).not.toMatchObject({ attack: AttackKind.CaveIn });
     const small = seat({ stock: 200_000, nextCost: [0, 0, 0, 0, 0], caveInLoss: [0, 1_000] }); // 32 gems for 140: no
     expect(decide(match([small, enemy()]), small)).not.toMatchObject({ attack: AttackKind.CaveIn });
   });
 
-  it("sets traps against a cave-in worth it", () => {
-    const me = seat({ stock: 100_000 });
-    const digger = enemy({ caveInLoss: [5_000, 0] }); // 5 gems/s × 32 s = 160 gems, more than the 55 of the traps
-    const cave = { id: 1, kind: AttackKind.CaveIn, masked: false, from: 1, to: 0, launchedAt: 990, arriveAt: 1_014 };
-    expect(decide(match([me, digger], { incoming: [cave] }), me)).toEqual({ kind: "traps" });
-    expect(decide(match([seat({ stock: 100_000, traps: 1 }), digger], { incoming: [cave] }), seat({ stock: 100_000, traps: 1 }))).not.toEqual({ kind: "traps" });
-  });
-
-  it("moves its hoard to a teammate before a raid it cannot hide from", () => {
-    const me = seat({ stock: 400_000, hideReadyAt: 1_100, nextCost: [0, 0, 0, 0, 0] });
+  it("moves its hoard to a teammate before a big raid", () => {
+    const me = seat({ stock: 400_000, nextCost: [0, 0, 0, 0, 0] });
     const mate = seat({ seat: 1, playerId: 2, team: 0 });
     const raider = enemy({ seat: 2, playerId: 3, raidLoot: [60_000, 0, 0] });
-    const raid = { id: 1, kind: AttackKind.Raid, masked: false, from: 2, to: 0, launchedAt: 990, arriveAt: 1_015 };
+    const raid = { id: 1, kind: AttackKind.Raid, from: 2, to: 0, launchedAt: 990, arriveAt: 1_015 };
     expect(decide(match([me, mate, raider], { format: 1, incoming: [raid] }), me)).toEqual({ kind: "send", to: 1, gems: 240_000 });
     const cooling = { ...me, sendReadyAt: 1_050 };
     expect(decide(match([cooling, mate, raider], { format: 1, incoming: [raid] }), cooling)).not.toMatchObject({ kind: "send" });
@@ -194,7 +225,7 @@ describe("bot brain", () => {
     const me = seat({ seat: 2, team: 1, stock: 300_000, nextCost: [0, 0, 0, 0, 0] });
     const giver = seat({ seat: 0, playerId: 1, team: 0 });
     const taker = seat({ seat: 1, playerId: 2, team: 0 });
-    const convoy = { id: 7, kind: AttackKind.Convoy, masked: false, from: 0, to: 1, launchedAt: 995, arriveAt: 1_015, gems: 400_000 };
+    const convoy = { id: 7, kind: AttackKind.Convoy, from: 0, to: 1, launchedAt: 995, arriveAt: 1_015, gems: 400_000 };
     expect(decide(match([giver, taker, me], { format: 1, incoming: [convoy] }), me)).toEqual({ kind: "intercept", convoy: 7 });
     const late = { ...convoy, arriveAt: 1_008 }; // the interception travels 10 s
     expect(decide(match([giver, taker, me], { format: 1, incoming: [late] }), me)).not.toMatchObject({ kind: "intercept" });

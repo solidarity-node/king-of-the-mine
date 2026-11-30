@@ -26,7 +26,7 @@ function everything(d: number): Facts {
     beatHardBot: false,
     trolls: 2,
     buildings: [1, 10, 3, 0, 0],
-    tally: tally({ [Stat.HandMined]: 10_000_000, [Stat.Stolen]: 10_000_000, [Stat.CaveIns]: 5, [Stat.Stopped]: 5 }),
+    tally: tally({ [Stat.HandMined]: 10_000_000, [Stat.Stolen]: 10_000_000, [Stat.CaveIns]: 5, [Stat.Chased]: 5 }),
   };
 }
 const lost = (over: Partial<Facts> = {}): Facts => ({ ...everything(today), won: false, trolls: 0, buildings: [1, 0, 0, 0, 0], tally: tally(), ...over });
@@ -126,19 +126,19 @@ describe("daily challenges", () => {
 describe("achievements, nuggets and looks", () => {
   test("tiers give nuggets, looks and medals; the card shows the best three", () => {
     const c = newChallenges();
-    c.count("alice", 1, today, lost({ tally: tally({ [Stat.Intercepts]: 1, [Stat.Stopped]: 10 }) }));
+    c.count("alice", 1, today, lost({ tally: tally({ [Stat.Intercepts]: 1, [Stat.Chased]: 250 }) }));
     const v = c.view("alice");
     const trapper = v.achievements.find((a) => a.id === "trapper")!;
-    expect(trapper).toMatchObject({ n: 10, got: 2 }); // bronze and silver at once
+    expect(trapper).toMatchObject({ name: "Bouncer", n: 250, got: 2 }); // bronze and silver at once
     expect(v.looks.find((l) => l.id === "convoy-hunter")).toMatchObject({ owned: true, price: 0, from: "Convoy Hunter, bronze" });
     const stop = dailyOf(today).filter((d) => d.id === "stop").reduce((s, d) => s + d.nuggets, 0);
-    expect(v.nuggets).toBe(20 + 100 + stop); // Trapper bronze and silver, and "Stop 2 attacks" when it is today's
+    expect(v.nuggets).toBe(20 + 100 + stop); // Bouncer bronze and silver, and "Chase 10 intruders" when it is today's
     c.wear("alice", "convoy-hunter", "title");
     expect(c.look("alice")).toEqual({
       frame: "",
       title: "Convoy Hunter",
       badges: [
-        { art: "traps", name: "Trapper", tier: 2 },
+        { art: "traps", name: "Bouncer", tier: 2 },
         { art: "hero-pilferer", name: "Convoy Hunter", tier: 1 },
       ],
       medals: 3,
@@ -155,8 +155,8 @@ describe("achievements, nuggets and looks", () => {
     expect(() => c.buy("alice", "moss")).toThrow("it costs 200 nuggets; you have 0");
     expect(() => c.buy("alice", "lantern")).toThrow("earn it: Loyal Miner, silver");
     expect(() => c.buy("alice", "nope")).toThrow("unknown look");
-    c.count("alice", 1, today, lost({ tally: tally({ [Stat.Stopped]: 10 }) })); // 120 nuggets
-    c.count("alice", 2, today, { ...everything(today), tally: tally({ [Stat.Stopped]: 0 }) }); // a first win, and maybe a challenge
+    c.count("alice", 1, today, lost({ tally: tally({ [Stat.Chased]: 250 }) })); // 120 nuggets
+    c.count("alice", 2, today, { ...everything(today), tally: tally({ [Stat.Chased]: 0 }) }); // a first win, and maybe a challenge
     const before = c.view("alice").nuggets;
     expect(before).toBeGreaterThanOrEqual(150);
     const after = c.buy("alice", "night-shift");

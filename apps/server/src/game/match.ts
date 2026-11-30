@@ -21,6 +21,7 @@ import {
   type EmoteEntry,
   type HeroView,
   type IncomingAttack,
+  type IntrusionView,
   type LogEntry,
   type MatchView,
   type OpenMatch,
@@ -35,16 +36,13 @@ import * as R from "./rules.ts";
 /** What every player owns when a match starts, in MG. */
 export const StartingStock = 100 * R.MG;
 
-// The cooldowns of a seat, by action. Seats saved before cave-ins hold the first three.
+// The cooldowns of a seat, by action. Slots 2 and 5 held Hide and the masked
+// attacks until 30 November; they stay free so that saved seats keep their places.
 const ACTION_RATS = 0;
 const ACTION_RAID = 1;
-const ACTION_HIDE = 2;
 const ACTION_CAVEIN = 3;
 const ACTION_SEND = 4;
-const ACTION_MASKED = 5;
 const ACTION_INTERCEPT = 6;
-/** A masked attack costs half as much again as the attack it hides. */
-const maskedPriceBP = 15000;
 const attackAction = [ACTION_RATS, ACTION_RAID, ACTION_CAVEIN];
 const maxLog = 20;
 
@@ -67,11 +65,7 @@ export interface SeatState {
   produced: number; // MG produced during the match (tie-break)
   buildings: number[];
   effects: R.Effect[];
-  cooldowns: number[]; // time each action (rats, raid, hide, cave-in, send) is available again
-  ferrets: number;
-  /** Traps waiting for the next cave-in; absent in matches saved before cave-ins. */
-  traps?: number;
-  hideUntil: number;
+  cooldowns: number[]; // time each action (rats, raid, -, cave-in, send, -, intercept) is available again
   raidShieldUntil: number;
   inFlight: number;
   surrendered: boolean;
@@ -106,8 +100,8 @@ export enum Stat {
   Stolen,
   /** Cave-ins that hit a mine. */
   CaveIns,
-  /** Attacks against the player stopped: Rats by a Ferret, a cave-in or an interception by Traps, a raid by hiding. */
-  Stopped,
+  /** Intruders the player chased out of their mine: rats, thieves and rocks, by tapping or with a Hunt. */
+  Chased,
   /** Convoys intercepted, with gems taken. */
   Intercepts,
   /** Gems that reached a teammate, sent or by convoy. */
@@ -132,8 +126,6 @@ export interface EventState {
   launched: number;
   arrive: number;
   wallwalk: boolean;
-  /** A masked attack: what the sender paid at launch, the same whatever the kind; the rest of the price comes back at the arrival. */
-  masked?: { paid: number; price: number };
   /** An interception: the convoy it goes for. A convoy carries its gems in `cost`. */
   convoy?: number;
 }
@@ -154,6 +146,8 @@ export interface MatchState {
   forfeitTeam: number;
   seats: SeatState[];
   events: EventState[]; // attacks in flight, sorted by (arrive, id)
+  /** The attacks that landed, as intruders in a mine, until a while after they are gone. */
+  intrusions?: IntrusionState[];
   nextEventId: number;
   log: LogEntry[];
   summary: SummaryPlayer[] | null;
@@ -164,6 +158,40 @@ export interface MatchState {
   /** The moves applied, one line each (games.ts), and after the settlement their sha256. */
   journal?: string[];
   proof?: string;
+}
+
+/**
+ * An attack that landed in a mine: its intruders,
+ * which the mine's player chases by tapping, until they leave on their own.
+ * Rats eat production and give it to the attacker, thieves carry part of
+ * the stock to the bridge, rocks stop a building.
+ */
+export interface IntrusionState {
+  /** The attack's id. */
+  id: number;
+  kind: AttackKind;
+  /** The seat it works for: the sender, or the Sentinel who sent it back. */
+  from: number;
+  /** The seat whose mine it is in. */
+  to: number;
+  landed: number;
+  /** When the intruders leave on their own: the rats and rocks give up, the thieves reach the bridge. */
+  until: number;
+  /** Each intruder's health left, in BP of a tap; 0 once chased. */
+  health: number[];
+  /** An intruder's full health, in BP of a tap. */
+  maxHealth: number;
+  /** When each intruder was chased, 0 while it is in the mine. */
+  chasedAt: number[];
+  /** What each takes: a rat, production per second; a thief, the gems it carries; a rock, 0. */
+  share: number[];
+  /** A cave-in: the building it stopped, and the production it took. */
+  building?: number;
+  loss?: number;
+  /** What the thieves who reached the bridge carried away. */
+  escaped?: number;
+  /** When it was over, every intruder chased or gone; 0 before. */
+  overAt: number;
 }
 
 /** A tunnel troll: it comes out `offset` seconds after the start, for `duration` seconds. */
@@ -204,9 +232,6 @@ function newSeat(j: Joiner, team: number): SeatState {
     buildings: [0, 0, 0, 0, 0],
     effects: [],
     cooldowns: [0, 0, 0, 0, 0],
-    ferrets: 0,
-    traps: 0,
-    hideUntil: 0,
     raidShieldUntil: 0,
     inFlight: 0,
     surrendered: false,
@@ -300,18 +325,14 @@ function record(m: MatchState, at: number, what: LogEntry["what"], from: number,
       // amount is the production diverted per second: update() counts the gems as they flow.
       count(victim, Stat.Lost, amount);
       break;
-    case "raid":
+    case "raid_escaped":
+      // What the thieves carried over the bridge; the ones chased dropped their sacks.
       count(by, Stat.Stolen, amount);
       count(victim, Stat.Lost, amount);
       break;
     case "cave_in":
       count(by, Stat.CaveIns, 1);
       count(victim, Stat.Lost, amount);
-      break;
-    case "rats_blocked":
-    case "cave_in_trapped":
-    case "intercept_trapped":
-      count(victim, Stat.Stopped, 1);
       break;
     case "intercept":
       count(by, Stat.Intercepts, 1);
@@ -382,14 +403,24 @@ function update(m: MatchState, s: SeatState, t: number) {
   s.effects = s.effects.filter((e) => e.end > until);
 }
 
-/** Brings the match up to t: every attack that arrived and every troll that came or went by t, in time order, then every seat up to t. */
+/**
+ * Brings the match up to t: every attack that arrived, every troll that
+ * came or went, and every intrusion whose intruders left by t, in time
+ * order, then every seat up to t. At the end, the thieves still in a mine
+ * drop their sacks: the loot reaches the bridge before the end, or never.
+ */
 export function resolveUntil(m: MatchState, t: number) {
   const e0 = end(m);
   if (e0 !== 0 && t > e0) t = e0;
   for (;;) {
     const arrive = m.events[0]?.arrive ?? Infinity;
     const troll = nextTroll(m);
-    if (Math.min(arrive, troll.at) > t) break;
+    const out = nextLeave(m);
+    if (Math.min(arrive, troll.at, out?.until ?? Infinity) > t) break;
+    if (out && out.until <= arrive && out.until <= troll.at) {
+      goOut(m, out);
+      continue;
+    }
     if (troll.at <= arrive) {
       trollTurn(m, troll.troll!, troll.at);
       continue;
@@ -400,6 +431,43 @@ export function resolveUntil(m: MatchState, t: number) {
     apply(m, e);
   }
   for (const s of m.seats) update(m, s, t);
+  if (e0 !== 0 && t >= e0) {
+    for (const x of m.intrusions ?? []) {
+      if (x.overAt !== 0) continue;
+      if (x.kind === AttackKind.Raid) x.health.forEach((h, i) => h > 0 && (m.seats[x.to]!.stock += x.share[i]!));
+      x.overAt = e0;
+    }
+  }
+  // The last intrusions over stay: the app shows what each did, and a bot judges how well its target chases.
+  const over = (m.intrusions ?? []).filter((x) => x.overAt !== 0);
+  if (over.length > keepIntrusions) {
+    const drop = new Set(over.slice(0, over.length - keepIntrusions));
+    m.intrusions = m.intrusions!.filter((x) => !drop.has(x));
+  }
+}
+
+/** How many intrusions over a match keeps, the latest ones. */
+const keepIntrusions = 30;
+
+/** The intrusion whose intruders leave first, if any is still on. */
+function nextLeave(m: MatchState): IntrusionState | null {
+  let best: IntrusionState | null = null;
+  for (const x of m.intrusions ?? []) if (x.overAt === 0 && (!best || x.until < best.until)) best = x;
+  return best;
+}
+
+/** The intruders still in a mine leave: the thieves' sacks go over the bridge to the attacker. */
+function goOut(m: MatchState, x: IntrusionState) {
+  const t = x.until;
+  for (const s of m.seats) update(m, s, t);
+  x.overAt = t;
+  if (x.kind !== AttackKind.Raid) return;
+  let away = 0;
+  x.health.forEach((h, i) => h > 0 && (away += x.share[i]!));
+  x.escaped = away;
+  if (away === 0) return;
+  m.seats[x.from]!.stock += away;
+  record(m, t, "raid_escaped", x.from, x.to, away);
 }
 
 /** The next time a troll comes out or leaves. */
@@ -418,7 +486,7 @@ function nextTroll(m: MatchState): { at: number; troll: TrollState | null } {
 /**
  * A troll comes out: its health and its chest are set by the players of the
  * match then. Or it leaves, still standing: it takes its share from the
- * players who hit it least (hiding keeps their gems).
+ * players who hit it least.
  */
 function trollTurn(m: MatchState, tr: TrollState, t: number) {
   for (const s of m.seats) update(m, s, t);
@@ -434,7 +502,7 @@ function trollTurn(m: MatchState, tr: TrollState, t: number) {
   const standing = m.seats.map((s, i) => ({ s, i })).filter(({ s }) => !s.surrendered);
   const least = Math.min(...standing.map(({ i }) => tr.damage[i] ?? 0));
   for (const { s, i } of standing) {
-    if ((tr.damage[i] ?? 0) !== least || t < s.hideUntil) continue;
+    if ((tr.damage[i] ?? 0) !== least) continue;
     const loot = R.trollLoot(s.stock, R.strongboxProtection(s.race, s.buildings[Building.Strongbox]!));
     s.stock -= loot;
     record(m, t, "troll_pillage", -1, i, loot);
@@ -454,19 +522,10 @@ function apply(m: MatchState, e: EventState) {
   if (e.kind === AttackKind.Intercept) {
     const convoy = m.events.find((x) => x.id === e.convoy && x.kind === AttackKind.Convoy);
     if (!convoy) return record(m, t, "intercept_missed", e.from, e.to, 0);
-    if ((to.traps ?? 0) > 0) {
-      to.traps = (to.traps ?? 0) - 1;
-      return record(m, t, "intercept_trapped", e.from, e.to, 0);
-    }
     const stolen = R.applyBP(convoy.cost, R.interceptShareBP);
     convoy.cost -= stolen;
     from.stock += stolen;
     return record(m, t, "intercept", e.from, e.to, stolen);
-  }
-  if (e.masked) {
-    // Revealed: the sender gets back what its kind does not cost, and its cooldown starts.
-    from.stock += Math.max(0, e.masked.paid - e.masked.price);
-    from.cooldowns[attackAction[e.kind]!] = Math.max(from.cooldowns[attackAction[e.kind]!] ?? 0, t + timings(m).attackCooldown);
   }
   if (t < to.heroUntil[Hero.Sentinel]!) {
     to.heroUntil[Hero.Sentinel] = 0;
@@ -477,34 +536,32 @@ function apply(m: MatchState, e: EventState) {
   land(m, e, e.to, e.from);
 }
 
-/** Applies attack e to the seat `victim`, for the benefit of `winner`: the sender, or the Sentinel who sent it back. */
+/**
+ * Applies attack e to the seat `victim`, for the benefit of `winner`: the
+ * sender, or the Sentinel who sent it back. It lands as intruders:
+ * rats that each eat a share of the production, thieves who each carry a
+ * share of the loot to the bridge, rocks that stop a building until the
+ * last one is chased.
+ */
 function land(m: MatchState, e: EventState, victim: number, winner: number) {
   const v = m.seats[victim]!, w = m.seats[winner]!, sender = m.seats[e.from]!;
   const t = e.arrive;
+  const n = R.intruderSpec(e.kind).count;
   if (e.kind === AttackKind.Rats) {
-    if (v.ferrets > 0) {
-      v.ferrets--;
-      record(m, t, "rats_blocked", winner, victim, 0);
-      return;
-    }
     const x = R.ratsDiversion(rate(m, v, t), sender.heroes);
-    if (x > 0) {
-      const until = t + timings(m).ratsDuration;
-      v.effects.push({ start: t, end: until, delta: -x, source: e.id });
-      w.effects.push({ start: t, end: until, delta: x, source: e.id });
-    }
     record(m, t, "rats", winner, victim, x);
+    if (x <= 0) return;
+    const until = t + timings(m).ratsDuration;
+    const share = R.split(x, n);
+    share.forEach((d, i) => {
+      if (d === 0) return;
+      v.effects.push({ start: t, end: until, delta: -d, source: e.id, intruder: i });
+      w.effects.push({ start: t, end: until, delta: d, source: e.id, intruder: i });
+    });
+    intrude(m, e, victim, winner, until, share);
     return;
   }
   if (e.kind === AttackKind.CaveIn) {
-    if ((v.traps ?? 0) > 0) {
-      v.traps = (v.traps ?? 0) - 1;
-      const payback = Math.min(R.trapsPayback(e.cost, v.race), w.stock);
-      w.stock -= payback;
-      v.stock += payback;
-      record(m, t, "cave_in_trapped", winner, victim, payback);
-      return;
-    }
     const { building, loss } = R.caveIn(v.race, v.buildings, disabled(v, t), v.heroes);
     if (building < 0) {
       const refund = R.caveInRefund(e.cost);
@@ -512,22 +569,63 @@ function land(m: MatchState, e: EventState, victim: number, winner: number) {
       record(m, t, "cave_in_empty", winner, victim, refund);
       return;
     }
-    v.effects.push({ start: t, end: t + timings(m).caveInDuration, delta: -loss, source: e.id, building });
+    const until = t + timings(m).caveInDuration;
+    v.effects.push({ start: t, end: until, delta: -loss, source: e.id, building });
     record(m, t, "cave_in", winner, victim, loss);
+    intrude(m, e, victim, winner, until, new Array<number>(n).fill(0), { building, loss });
     return;
   }
-  if (t < v.hideUntil || t < v.raidShieldUntil) {
-    // Hiding stops a raid; the post-raid shield is not something the player did.
-    if (t < v.hideUntil) count(v, Stat.Stopped, 1);
+  if (t < v.raidShieldUntil) {
     record(m, t, "raid_blocked", winner, victim, 0);
     return;
   }
   const protection = e.wallwalk ? 0 : R.strongboxProtection(v.race, v.buildings[Building.Strongbox]!);
   const loot = R.raidLoot(v.stock, protection, sender.race, sender.heroes, e.cost);
-  v.stock -= loot;
-  w.stock += loot;
-  if (loot > 0) v.raidShieldUntil = t + timings(m).raidShield;
   record(m, t, "raid", winner, victim, loot);
+  if (loot <= 0) return;
+  // The thieves take the loot at once; it reaches the attacker only over the bridge.
+  v.stock -= loot;
+  v.raidShieldUntil = t + timings(m).raidShield;
+  intrude(m, e, victim, winner, t + R.thievesRun(m.length, sender.race, v.heroes), R.split(loot, n));
+}
+
+function intrude(m: MatchState, e: EventState, victim: number, winner: number, until: number, share: number[], cave?: { building: number; loss: number }) {
+  const health = R.intruderTaps(e.kind, e.cost, clickGain(m, m.seats[victim]!, e.arrive)) * R.BP;
+  m.intrusions ??= [];
+  m.intrusions.push({
+    id: e.id,
+    kind: e.kind,
+    from: winner,
+    to: victim,
+    landed: e.arrive,
+    until,
+    health: share.map(() => health),
+    maxHealth: health,
+    chasedAt: share.map(() => 0),
+    share,
+    ...(cave ?? {}),
+    overAt: 0,
+  });
+}
+
+/**
+ * Intruder i of intrusion x leaves at t, chased: a rat stops eating, a thief
+ * drops its sack in the mine, and the last rock frees the building.
+ */
+function chaseOut(m: MatchState, x: IntrusionState, i: number, t: number) {
+  const victim = m.seats[x.to]!;
+  x.health[i] = 0;
+  x.chasedAt[i] = t;
+  count(victim, Stat.Chased, 1);
+  const last = x.health.every((h) => h === 0);
+  if (x.kind === AttackKind.Rats) {
+    for (const s of m.seats) for (const e of s.effects) if (e.source === x.id && e.intruder === i && e.end > t) e.end = t;
+  } else if (x.kind === AttackKind.Raid) {
+    victim.stock += x.share[i]!;
+  } else if (last) {
+    for (const e of victim.effects) if (e.source === x.id && e.building !== undefined && e.end > t) e.end = t;
+  }
+  if (last) x.overAt = t;
 }
 
 /** The copies of each building that cave-ins disable in seat s's mine at t. */
@@ -537,31 +635,18 @@ function disabled(s: SeatState, t: number): number[] {
   return out;
 }
 
-/** Whether an effect is the work of Rats: a loss caused by an attack, not by a cave-in. */
-const isRats = (e: R.Effect) => e.delta < 0 && e.source !== 0 && e.building === undefined;
 /** Whether an effect is what Rats bring their owner: a gain from an attack (Overtime and the Automaton have no source). */
 const isRatsGain = (e: R.Effect) => e.delta > 0 && e.source !== 0;
 
-/** Drives the Rats out of seat s's mine at t, and stops the gain of the players they feed; returns the production given back. */
-function hunt(m: MatchState, s: SeatState, t: number): number {
-  let back = 0;
-  for (const e of s.effects) {
-    if (!isRats(e) || e.start > t || e.end <= t) continue;
-    back -= e.delta;
-    e.end = t;
-    for (const other of m.seats) {
-      for (const o of other.effects) if (o.source === e.source && o.delta > 0 && o.end > t) o.end = t;
-    }
+/** The rats and thieves in seat s's mine at t: what a Hunt would chase. */
+function huntable(m: MatchState, s: SeatState, t: number): Array<{ x: IntrusionState; i: number }> {
+  const me = indexOf(m, s);
+  const out: Array<{ x: IntrusionState; i: number }> = [];
+  for (const x of m.intrusions ?? []) {
+    if (x.to !== me || x.overAt !== 0 || x.kind === AttackKind.CaveIn || t >= x.until) continue;
+    x.health.forEach((h, i) => h > 0 && out.push({ x, i }));
   }
-  for (const other of m.seats) other.effects = other.effects.filter((e) => e.end > t);
-  return back;
-}
-
-/** The production that Rats divert from seat s at t: what a Hunt would give back. */
-function ratsOn(s: SeatState, t: number): number {
-  let x = 0;
-  for (const e of s.effects) if (isRats(e) && e.start <= t && t < e.end) x -= e.delta;
-  return x;
+  return out;
 }
 
 function insertEvent(m: MatchState, e: EventState) {
@@ -587,10 +672,6 @@ function begin(m: MatchState, address: string, t: number): SeatState {
   return s;
 }
 
-function assertCanSpend(s: SeatState, t: number) {
-  if (t < s.hideUntil) fail("a hidden player cannot spend");
-}
-
 function pay(s: SeatState, cost: number) {
   if (s.stock < cost) fail("not enough gems");
   s.stock -= cost;
@@ -599,7 +680,6 @@ function pay(s: SeatState, cost: number) {
 export function build(m: MatchState, address: string, building: number, t: number) {
   const s = begin(m, address, t);
   if (!Number.isInteger(building) || building <= Building.Burrow || building >= R.NumBuildings) fail("unknown building");
-  assertCanSpend(s, t);
   pay(s, R.buildingCost(building, s.buildings[building]!, s.race, s.heroes));
   s.buildings[building]!++;
 }
@@ -639,6 +719,27 @@ function useClicks(m: MatchState, s: SeatState, at: number, amount: number, gain
 }
 
 /**
+ * Chases an intruder out of the player's mine with taps from the same bank
+ * as mining, and returns the taps that counted. Each tap takes the
+ * player's tap power from the intruder's health; at 0 it is chased. Taps
+ * beyond what the intruder needs are not spent.
+ */
+export function chase(m: MatchState, address: string, attackId: number, intruder: number, hits: number, t: number): number {
+  const s = begin(m, address, t);
+  if (!Number.isInteger(intruder) || intruder < 0) fail("unknown intruder");
+  if (!(hits > 0)) fail("tap at least once");
+  // Taps that come too late (the intruder was just chased, hunted, or left) are not an error: they count for nothing.
+  const x = (m.intrusions ?? []).find((i) => i.id === attackId && i.to === indexOf(m, s));
+  if (!x || x.overAt !== 0 || t >= x.until || !(x.health[intruder]! > 0)) return 0;
+  const power = R.tapPower(s.race, s.heroes);
+  const needed = Math.ceil(x.health[intruder]! / power);
+  const counted = Math.floor(useClicks(m, s, t, Math.min(Math.floor(hits), needed) * 1000, 1000) / 1000);
+  x.health[intruder] = Math.max(0, x.health[intruder]! - counted * power);
+  if (x.health[intruder] === 0) chaseOut(m, x, intruder, t);
+  return counted;
+}
+
+/**
  * Hits the troll in the tunnel with taps from the same bank as mining,
  * and returns the hits that counted. When it falls, its chest is shared by
  * the hits of each player.
@@ -665,50 +766,31 @@ export function hitTroll(m: MatchState, address: string, hits: number, t: number
 export function upgrade(m: MatchState, address: string, u: number, t: number) {
   const s = begin(m, address, t);
   if (!Number.isInteger(u) || u < 0 || u >= R.NumUpgrades) fail("unknown upgrade");
-  assertCanSpend(s, t);
   pay(s, R.upgradeCost(u, s.upgrades[u]!));
   s.upgrades[u]!++;
 }
 
-/**
- * Sends an attack. A masked one keeps its kind secret from the
- * target until it lands: it travels as long as a cave-in, and costs at
- * launch half as much again as a cave-in, whatever its kind, so that the
- * sender's stock says nothing; what it does not cost (half as much again as
- * its own kind) comes back at the arrival. It has a cooldown of its own;
- * the cooldown of its kind starts when it lands.
- */
-export function attack(m: MatchState, address: string, target: number, kind: number, t: number, masked = false) {
+/** Sends an attack. Everyone sees it on its way: its kind, its target and when it lands. */
+export function attack(m: MatchState, address: string, target: number, kind: number, t: number) {
   const s = begin(m, address, t);
   if (kind !== AttackKind.Rats && kind !== AttackKind.Raid && kind !== AttackKind.CaveIn) fail("unknown attack kind");
-  assertCanSpend(s, t);
   const a = attackAction[kind]!;
   if (t < (s.cooldowns[a] ?? 0)) fail("this attack is cooling down");
-  const current = rate(m, s, t);
-  const cost = R.attackCost(kind, s.race, current);
-  if (!masked) {
-    launch(m, s, target, kind, cost, t);
-    s.cooldowns[a] = t + timings(m).attackCooldown;
-    return;
-  }
-  if (t < (s.cooldowns[ACTION_MASKED] ?? 0)) fail("masked attacks are cooling down");
-  const paid = R.applyBP(R.attackCost(AttackKind.CaveIn, s.race, current), maskedPriceBP);
-  launch(m, s, target, kind, cost, t, { paid, price: R.applyBP(cost, maskedPriceBP) });
-  s.cooldowns[ACTION_MASKED] = t + timings(m).attackCooldown;
+  launch(m, s, target, kind, R.attackCost(kind, s.race, rate(m, s, t)), t);
+  s.cooldowns[a] = t + timings(m).attackCooldown;
 }
 
 /** Sends an attack from seat s to the seat `target`. A raid carries the Pilferer's Wallwalk when it is armed. */
-function launch(m: MatchState, s: SeatState, target: number, kind: AttackKind, cost: number, t: number, masked?: { paid: number; price: number }) {
+function launch(m: MatchState, s: SeatState, target: number, kind: AttackKind, cost: number, t: number) {
   if (!Number.isInteger(target) || target < 0 || target >= m.seats.length) fail("unknown target");
   if (m.seats[target]!.team === s.team) fail("attack an opponent");
   if (s.inFlight >= R.MaxInFlight) fail("too many attacks in flight");
-  const arrive = t + R.travel(masked ? AttackKind.CaveIn : kind, s.race, m.length);
+  const arrive = t + R.travel(kind, s.race, m.length);
   if (arrive >= end(m)) fail("the attack would arrive after the end");
-  pay(s, masked ? masked.paid : cost);
+  pay(s, cost);
   s.inFlight++;
   m.nextEventId++;
   const e: EventState = { id: m.nextEventId, kind, from: indexOf(m, s), to: target, cost, launched: t, arrive, wallwalk: false };
-  if (masked) e.masked = masked;
   if (kind === AttackKind.Raid && s.wallwalk) {
     e.wallwalk = true;
     s.wallwalk = false;
@@ -716,20 +798,10 @@ function launch(m: MatchState, s: SeatState, target: number, kind: AttackKind, c
   insertEvent(m, e);
 }
 
-/** Buys a consumable defense: 0 for a Ferret, against the next Rats; 1 for Traps, against the next cave-in. */
-export function buyDefense(m: MatchState, address: string, kind: number, t: number) {
-  const s = begin(m, address, t);
-  if (kind !== R.Ferret && kind !== R.Traps) fail("unknown defense");
-  assertCanSpend(s, t);
-  pay(s, R.defenseCost(kind, rate(m, s, t), s.heroes));
-  if (kind === R.Ferret) s.ferrets++;
-  else s.traps = (s.traps ?? 0) + 1;
-}
-
 /**
  * Sends gems, in MG, to a teammate at once (the express send of): the
  * fee is destroyed, the teammate receives the rest. Returns what they
- * received. A hidden player cannot send, and a send cools down.
+ * received. A send cools down.
  */
 export function send(m: MatchState, address: string, to: number, gems: number, t: number, convoy = false): number {
   const s = begin(m, address, t);
@@ -737,7 +809,6 @@ export function send(m: MatchState, address: string, to: number, gems: number, t
   const mate = m.seats[to]!;
   if (mate === s || mate.team !== s.team) fail("send only to a teammate");
   if (!Number.isInteger(gems) || gems < R.MG) fail("send 1 gem at least");
-  assertCanSpend(s, t);
   if (t < (s.cooldowns[ACTION_SEND] ?? 0)) fail("sending is cooling down");
   if (convoy) {
     // A convoy: cheaper, but it travels, everyone sees it, and the other team can intercept it.
@@ -761,15 +832,13 @@ export function send(m: MatchState, address: string, to: number, gems: number, t
 /**
  * Sends an interception at a convoy of the other team. It costs as
  * much as a raid and travels half as long as a convoy: it must leave in
- * time to get there first. It steals half of the convoy, unless the
- * convoy's recipient has Traps.
+ * time to get there first. It steals half of the convoy.
  */
 export function intercept(m: MatchState, address: string, convoyId: number, t: number) {
   const s = begin(m, address, t);
   const convoy = m.events.find((x) => x.id === convoyId && x.kind === AttackKind.Convoy);
   if (!convoy) fail("no such convoy on its way");
   if (m.seats[convoy!.to]!.team === s.team) fail("intercept the other team's convoys");
-  assertCanSpend(s, t);
   if (t < (s.cooldowns[ACTION_INTERCEPT] ?? 0)) fail("interceptions are cooling down");
   if (s.inFlight >= R.MaxInFlight) fail("too many attacks in flight");
   const arrive = t + R.travel(AttackKind.Intercept, s.race, m.length);
@@ -782,13 +851,6 @@ export function intercept(m: MatchState, address: string, convoyId: number, t: n
   s.cooldowns[ACTION_INTERCEPT] = t + timings(m).attackCooldown;
 }
 
-export function hide(m: MatchState, address: string, t: number) {
-  const s = begin(m, address, t);
-  if (t < s.cooldowns[ACTION_HIDE]!) fail("hide is cooling down");
-  s.hideUntil = t + timings(m).hideDuration;
-  s.cooldowns[ACTION_HIDE] = t + R.hideCooldown(m.length, s.heroes);
-}
-
 function checkHero(hero: number): Hero {
   if (!Number.isInteger(hero) || hero < 0 || hero >= R.NumHeroes) fail("unknown hero");
   return hero as Hero;
@@ -799,7 +861,6 @@ export function hireHero(m: MatchState, address: string, hero: number, t: number
   const x = checkHero(hero);
   const need = s.heroLocks?.[x] ?? 0;
   if (need > 0) fail(`reach level ${need} to hire this hero`);
-  assertCanSpend(s, t);
   if (s.heroes[x]! > 0) fail("this hero is already hired");
   const hired = R.heroCount(s.heroes);
   if (hired >= R.MaxHeroes) fail("no room left in the tavern");
@@ -812,14 +873,13 @@ export function hireHero(m: MatchState, address: string, hero: number, t: number
 export function levelUpHero(m: MatchState, address: string, hero: number, t: number) {
   const s = begin(m, address, t);
   const x = checkHero(hero);
-  assertCanSpend(s, t);
   if (s.heroes[x] === 0) fail("hire this hero first");
   if (s.heroes[x]! >= R.MaxHeroLevel) fail("this hero is at the last level");
   pay(s, R.heroLevelCost(s.heroRank[x]!, s.heroes[x]!));
   s.heroes[x]!++;
 }
 
-/** Fires the active of a hired hero. It is free, so a hidden player can use it; then it recharges. */
+/** Fires the active of a hired hero. It is free; then it recharges. */
 export function useHero(m: MatchState, address: string, hero: number, target: number, t: number) {
   const s = begin(m, address, t);
   const x = checkHero(hero);
@@ -850,9 +910,11 @@ export function useHero(m: MatchState, address: string, hero: number, target: nu
       s.heroUntil[x] = t + d;
       break;
     case Hero.FerretBreeder: {
-      const back = hunt(m, s, t);
-      if (back === 0) fail("there are no rats to hunt");
-      record(m, t, "hunt", indexOf(m, s), indexOf(m, s), back);
+      // The Hunt: the ferrets chase every rat and thief in the mine at once, without a tap.
+      const prey = huntable(m, s, t);
+      if (prey.length === 0) fail("there are no rats or thieves to hunt");
+      for (const { x, i } of prey) chaseOut(m, x, i, t);
+      record(m, t, "hunt", indexOf(m, s), indexOf(m, s), prey.length);
       break;
     }
   }
@@ -922,8 +984,8 @@ export function settle(m: MatchState, t: number) {
 
 // ── Reads ──
 
-/** The match as it stands at t, every arrived attack applied, without changing the stored state; a masked attack shows its kind to its sender only. */
-export function view(m: MatchState, t: number, viewer?: string): MatchView {
+/** The match as it stands at t, every arrived attack applied, without changing the stored state. */
+export function view(m: MatchState, t: number): MatchView {
   const v: MatchState = structuredClone(m);
   if (!v.settled && start(v) !== 0) resolveUntil(v, t);
   const st = status(v, t);
@@ -941,7 +1003,7 @@ export function view(m: MatchState, t: number, viewer?: string): MatchView {
     ranked: v.ranked,
     forfeitTeam: v.forfeitTeam,
     ratsDuration: tm.ratsDuration,
-    hideDuration: tm.hideDuration,
+    chaseShareBP: R.chaseShareBP,
     raidShieldDuration: tm.raidShield,
     caveInDuration: tm.caveInDuration,
     sendFeeBP: R.SendFeeBP,
@@ -974,8 +1036,7 @@ export function view(m: MatchState, t: number, viewer?: string): MatchView {
   out.incoming = v.events.map(
     (e): IncomingAttack => ({
       id: e.id,
-      kind: e.masked && v.seats[e.from]!.address !== viewer ? -1 : e.kind,
-      masked: !!e.masked,
+      kind: e.kind,
       ...(e.kind === AttackKind.Convoy ? { gems: e.cost } : {}),
       ...(e.convoy !== undefined ? { convoy: e.convoy } : {}),
       from: e.from,
@@ -984,8 +1045,45 @@ export function view(m: MatchState, t: number, viewer?: string): MatchView {
       arriveAt: e.arrive,
     }),
   );
+  out.intrusions = (v.intrusions ?? []).map((x) => intrusionView(v, x, t));
   out.log = v.log.map((l) => ({ ...l }));
   return out;
+}
+
+/** An intrusion as the app shows it: its intruders, and what it took from the mine so far against what it would take left alone. */
+function intrusionView(m: MatchState, x: IntrusionState, t: number): IntrusionView {
+  const stop = Math.min(end(m) || Infinity, x.until);
+  const now = Math.min(t, stop);
+  let taken = 0, potential = 0;
+  if (x.kind === AttackKind.Rats) {
+    x.share.forEach((d, i) => {
+      taken += d * Math.max(0, Math.min(now, x.chasedAt[i] || Infinity) - x.landed);
+      potential += d * Math.max(0, stop - x.landed);
+    });
+  } else if (x.kind === AttackKind.Raid) {
+    taken = x.escaped ?? 0;
+    potential = x.share.reduce((a, b) => a + b, 0);
+  } else {
+    const cleared = x.health.every((h) => h === 0) ? Math.max(...x.chasedAt) : Infinity;
+    taken = (x.loss ?? 0) * Math.max(0, Math.min(now, cleared) - x.landed);
+    potential = (x.loss ?? 0) * Math.max(0, stop - x.landed);
+  }
+  return {
+    id: x.id,
+    kind: x.kind,
+    from: x.from,
+    to: x.to,
+    landedAt: x.landed,
+    until: x.until,
+    health: [...x.health],
+    maxHealth: x.maxHealth,
+    chasedAt: [...x.chasedAt],
+    share: [...x.share],
+    ...(x.building !== undefined ? { building: x.building, loss: x.loss ?? 0 } : {}),
+    overAt: x.overAt,
+    taken,
+    potential,
+  };
 }
 
 function seatView(m: MatchState, i: number, s: SeatState, t: number, running: boolean): SeatView {
@@ -1008,7 +1106,7 @@ function seatView(m: MatchState, i: number, s: SeatState, t: number, running: bo
       gains.push(R.baseRate(race, more, s.heroes) - R.baseRate(race, s.buildings, s.heroes));
     }
   }
-  let ratsCost = 0, raidCost = 0, caveInCost = 0, ferretCost = 0, trapsCost = 0, protection = 0, protectionNext = 0;
+  let ratsCost = 0, raidCost = 0, caveInCost = 0, protection = 0, protectionNext = 0;
   let ratsTravel = 0, raidTravel = 0, caveInTravel = 0;
   let gain = 0, pickaxeNext = 0, instinctNext = 0;
   if (pub) {
@@ -1023,8 +1121,6 @@ function seatView(m: MatchState, i: number, s: SeatState, t: number, running: bo
     ratsCost = R.attackCost(AttackKind.Rats, race, current);
     raidCost = R.attackCost(AttackKind.Raid, race, current);
     caveInCost = R.attackCost(AttackKind.CaveIn, race, current);
-    ferretCost = R.defenseCost(R.Ferret, current, s.heroes);
-    trapsCost = R.defenseCost(R.Traps, current, s.heroes);
   }
   const hired = R.heroCount(s.heroes);
   return {
@@ -1060,19 +1156,13 @@ function seatView(m: MatchState, i: number, s: SeatState, t: number, running: bo
     upgradeCost: [R.upgradeCost(Upgrade.Pickaxe, s.upgrades[0]!), R.upgradeCost(Upgrade.Instinct, s.upgrades[1]!)],
     attackCost: [ratsCost, raidCost, caveInCost],
     attackReadyAt: [s.cooldowns[ACTION_RATS]!, s.cooldowns[ACTION_RAID]!, s.cooldowns[ACTION_CAVEIN] ?? 0],
-    maskedCost: R.applyBP(caveInCost, maskedPriceBP),
-    maskedReadyAt: s.cooldowns[ACTION_MASKED] ?? 0,
-    trapsCost,
-    traps: s.traps ?? 0,
     sendReadyAt: s.cooldowns[ACTION_SEND] ?? 0,
     interceptCost: pub ? R.attackCost(AttackKind.Intercept, race, current) : 0,
     interceptReadyAt: s.cooldowns[ACTION_INTERCEPT] ?? 0,
     interceptTravel: pub ? R.travel(AttackKind.Intercept, race, m.length) : 0,
     inFlight: s.inFlight,
-    ferretCost,
-    ferrets: s.ferrets,
-    hideUntil: s.hideUntil,
-    hideReadyAt: s.cooldowns[ACTION_HIDE]!,
+    tapPower: R.tapPower(race, s.heroes),
+    thievesRun: R.thievesRun(m.length, -1 as Race, s.heroes),
     raidShieldUntil: s.raidShieldUntil,
     effects: s.effects.map((e) => ({ ...e })),
     hireCost: pub && hired < R.MaxHeroes ? R.hireCost(hired) : 0,
@@ -1094,7 +1184,7 @@ function heroView(m: MatchState, s: SeatState, x: Hero, pub: boolean, t: number)
       h[x] = shown;
       value = R.buildingsRate(s.race, s.buildings, h);
     } else if (x === Hero.Engineer) value = R.MaxClicksPerSecond * clickGain(m, s, t);
-    else if (x === Hero.FerretBreeder) value = ratsOn(s, t);
+    else if (x === Hero.FerretBreeder) value = huntable(m, s, t).length;
   }
   return {
     level,
@@ -1120,7 +1210,7 @@ function raidEstimate(m: MatchState, from: SeatState, to: SeatState, t: number):
   return R.raidLoot(to.stock + more, protection, from.race, from.heroes, cost);
 }
 
-/** The production a cave-in from `from` would disable in `to`'s mine if it landed now, Traps aside. */
+/** The production a cave-in from `from` would disable in `to`'s mine if it landed now. */
 function caveInEstimate(m: MatchState, from: SeatState, to: SeatState, t: number): number {
   if (from.team === to.team || !racePublic(m)) return 0;
   return R.caveIn(to.race, to.buildings, disabled(to, t), to.heroes).loss;
@@ -1143,6 +1233,9 @@ function nextChange(m: MatchState, s: SeatState, t: number): number {
     earlier(e.end);
   }
   if (m.events.length > 0) earlier(m.events[0]!.arrive);
+  // Thieves reaching the bridge bring their attacker gems.
+  const me = indexOf(m, s);
+  for (const x of m.intrusions ?? []) if (x.overAt === 0 && x.kind === AttackKind.Raid && x.from === me) earlier(x.until);
   return next;
 }
 

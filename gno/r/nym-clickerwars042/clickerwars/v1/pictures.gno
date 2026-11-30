@@ -39,11 +39,12 @@ func picture(name string) string {
 // faceOf is the drawing a player shows: their avatar, or else the mascot of
 // the race of their last match.
 func faceOf(id uint64) string {
-	if a := avatarOf(profileOf(id)); a >= 0 {
+	p := profileOf(id)
+	if a := avatarOf(p); a >= 0 {
 		return avatarArt[a]
 	}
-	if r := lastRace(id); r >= 0 {
-		return raceArt[r]
+	if p.race > 0 {
+		return raceArt[p.race-1]
 	}
 	return raceArt[0]
 }

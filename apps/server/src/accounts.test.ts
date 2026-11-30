@@ -7,11 +7,17 @@ let owner: Map<string, number>;
 let marks: Map<string, number>;
 let nextPlayer: number;
 let up: boolean;
+let binds: number;
 const chain: AccountChain = {
-  playerIdOf: async (a) => owner.get(a) ?? null,
+  playerIdOf: async (a) => {
+    if (!up) throw new Error("the chain cannot be reached");
+    return owner.get(a) ?? null;
+  },
   markOf: async (a) => marks.get(a) ?? 0,
   bind: async (id, a) => {
     if (!up) throw new Error("the chain cannot be reached");
+    binds++;
+    await new Promise((r) => setTimeout(r, 1)); // a transaction takes time
     if (owner.has(a)) throw new Error("address already belongs to a player");
     marks.set(a, 1);
     const p = id === 0 ? ++nextPlayer : id;
@@ -30,13 +36,14 @@ beforeEach(() => {
   owner = new Map();
   marks = new Map();
   nextPlayer = 0;
+  binds = 0;
   up = true;
   now = 1_000_000;
   sent = [];
 });
 
 describe("sign-in by email", () => {
-  it("binds a fresh key to the player of the email, and keeps a guest's progress", async () => {
+  it("signs in without the chain, and keeps a guest's progress", async () => {
     const a = accounts();
     owner.set("guest", 1); // the guest already played: chain player 1, marked guest
     marks.set("guest", 1);
@@ -45,19 +52,52 @@ describe("sign-in by email", () => {
     expect(sent[0]!.email).toBe("alice@example.com");
 
     expect(await a.finish("key1", tokenOf(sent[0]!.link))).toEqual({ email: "alice@example.com" });
-    expect(owner.get("key1")).toBe(1); // the guest's player, now Verified on chain
+    expect(binds).toBe(0); // signing in costs nothing on chain
+    expect(a.pendingOf("key1")).toEqual({ email: "alice@example.com", playerId: 1, chainAddress: "guest" }); // the guest's player
     expect(await a.finish("key2", tokenOf(sent[0]!.link))).toMatchObject({ status: 400 }); // a link works once
+
+    // The first action on chain binds the key, and only once.
+    expect(await a.ensureBound("key1")).toBe(1);
+    expect(owner.get("key1")).toBe(1);
+    expect(a.pendingOf("key1")).toBeNull();
+    expect(await a.ensureBound("key1")).toBeNull();
+    expect(binds).toBe(1);
 
     // Another device: the same player.
     await a.start("other-guest", "alice@example.com");
     await a.finish("key3", tokenOf(sent[1]!.link));
+    expect(a.pendingOf("key3")).toMatchObject({ playerId: 1 });
+    await a.ensureBound("key3");
     expect(owner.get("key3")).toBe(1);
+  });
+
+  it("makes one player for a new account, even when two of its keys act at once", async () => {
+    const a = accounts();
+    await a.start("g1", "frank@example.com");
+    await a.finish("phone", tokenOf(sent[0]!.link));
+    await a.start("g2", "frank@example.com");
+    await a.finish("laptop", tokenOf(sent[1]!.link));
+    expect(a.pendingOf("phone")).toEqual({ email: "frank@example.com", playerId: 0, chainAddress: "" });
+    const [p, l] = await Promise.all([a.ensureBound("phone"), a.ensureBound("laptop")]);
+    expect([p, l]).toEqual([1, 1]);
+    expect(nextPlayer).toBe(1);
+
+    // A key bound with a match result (results.ts) tells the account.
+    await a.start("g3", "grace@example.com");
+    await a.finish("tablet", tokenOf(sent[2]!.link));
+    owner.set("tablet", 7);
+    a.bound("tablet", 7);
+    expect(a.pendingOf("tablet")).toBeNull();
+    await a.start("g4", "grace@example.com");
+    await a.finish("watch", tokenOf(sent[3]!.link));
+    expect(a.pendingOf("watch")).toEqual({ email: "grace@example.com", playerId: 7, chainAddress: "tablet" });
   });
 
   it("makes a new player when the guest never played, or belongs to another email", async () => {
     const a = accounts();
     await a.start("fresh-guest", "bob@example.com");
     await a.finish("bobkey", tokenOf(sent[0]!.link));
+    await a.ensureBound("bobkey");
     expect(owner.get("bobkey")).toBe(1);
 
     // The same device signs up a second email: bob's player is not taken over.
@@ -65,6 +105,7 @@ describe("sign-in by email", () => {
     marks.set("fresh-guest", 1);
     await a.start("fresh-guest", "carol@example.com");
     await a.finish("carolkey", tokenOf(sent[1]!.link));
+    await a.ensureBound("carolkey");
     expect(owner.get("carolkey")).toBe(2);
   });
 

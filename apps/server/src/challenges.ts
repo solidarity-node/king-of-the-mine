@@ -83,7 +83,7 @@ export const dailyPool: readonly DailyDef[] = [
   { id: "mine-shafts", group: "play", family: "build", title: "Build 3 Mine Shafts", art: "mine-shaft", of: 3, xp: 80, nuggets: 25, amount: (f) => f.buildings[Building.MineShaft] ?? 0 },
   { id: "steal", group: "play", family: "steal", title: "Steal 200 gems with Rats and raids", art: "raid", of: 200, xp: 100, nuggets: 30, amount: (f) => gems(f, Stat.Stolen) },
   { id: "cave-in", group: "play", family: "cave-in", title: "Land a cave-in", art: "cave-in", of: 1, xp: 80, nuggets: 25, amount: (f) => stat(f, Stat.CaveIns) },
-  { id: "stop", group: "play", family: "defend", title: "Stop an attack", art: "ferret", of: 1, xp: 80, nuggets: 25, amount: (f) => stat(f, Stat.Stopped) },
+  { id: "stop", group: "play", family: "defend", title: "Chase 10 intruders out of your mine", art: "ferret", of: 10, xp: 80, nuggets: 25, amount: (f) => stat(f, Stat.Chased) },
   { id: "troll", group: "play", family: "troll", title: "Knock out a troll", art: "troll", of: 1, xp: 80, nuggets: 25, amount: (f) => f.trolls },
 ];
 
@@ -159,7 +159,7 @@ export const achievementDefs: readonly AchievementDef[] = [
   { id: "hot-streak", name: "Hot Streak", what: "Win 5 matches in a row.", art: "goblin-raider", tiers: [5], rewards: [{ nuggets: 60 }], progress: (p) => c(p, Count.BestWinsInARow) },
   { id: "convoy-hunter", name: "Convoy Hunter", what: "Intercept convoys.", art: "hero-pilferer", tiers: [1, 10, 50], rewards: [{ look: "convoy-hunter" }, { nuggets: 100 }, { nuggets: 200 }], progress: (p) => c(p, Count.Intercepts) },
   { id: "untouchable", name: "Untouchable", what: "Win without losing a gem to an attack or a troll.", art: "hero-sentinel", tiers: [1], rewards: [{ nuggets: 60 }], progress: (p) => c(p, Count.Untouched) },
-  { id: "trapper", name: "Trapper", what: "Stop attacks: Rats with a Ferret, cave-ins with Traps, raids by hiding.", art: "traps", tiers: [1, 10, 50], rewards: [{ nuggets: 20 }, { nuggets: 100 }, { look: "iron-jaw" }], progress: (p) => c(p, Count.Stopped) },
+  { id: "trapper", name: "Bouncer", what: "Chase intruders out of your mine: rats, thieves and rocks.", art: "traps", tiers: [25, 250, 1000], rewards: [{ nuggets: 20 }, { nuggets: 100 }, { look: "iron-jaw" }], progress: (p) => c(p, Count.Stopped) },
   { id: "loyal-miner", name: "Loyal Miner", what: "Do a challenge every day, days in a row.", art: "mine-shaft", tiers: [7, 30], rewards: [{ look: "lantern" }, { nuggets: 300 }], progress: (p) => p.bestStreak },
   { id: "regular", name: "Regular", what: "Play matches to the end.", art: "hero-foreman", tiers: [10, 100, 500], rewards: [{ nuggets: 20 }, { nuggets: 100 }, { look: "veteran" }], progress: (p) => c(p, Count.Matches) },
   { id: "tunneler", name: "Deep Digger", what: "Reach a level.", art: "dwarf-warden", tiers: [10, 25, 50], rewards: [{ nuggets: 50 }, { nuggets: 150 }, { nuggets: 300 }], progress: (_p, level) => level },
@@ -365,7 +365,7 @@ export class Challenges {
     n[Count.Trolls]! += f.trolls;
     n[Count.Stolen]! += gems(f, Stat.Stolen);
     n[Count.Intercepts]! += stat(f, Stat.Intercepts);
-    n[Count.Stopped]! += stat(f, Stat.Stopped);
+    n[Count.Stopped]! += stat(f, Stat.Chased);
     if (f.won) {
       n[Count.Wins]! += 1;
       n[Count.RacesWon]! |= 1 << f.race;

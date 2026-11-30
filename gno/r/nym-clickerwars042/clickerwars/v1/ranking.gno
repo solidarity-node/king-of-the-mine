@@ -151,27 +151,10 @@ func playerFields(id uint64) []string {
 		jField("title", jStr(titleOf(level))),
 		jField("frame", jStr(frameOf(level))),
 		jField("avatar", strconv.Itoa(avatarOf(p))),
-		jField("race", strconv.Itoa(lastRace(id))),
+		jField("race", strconv.Itoa(p.race-1)),
 		jField("matches", jInt(p.matches)),
 		jField("wins", jInt(p.wins)),
 	}
-}
-
-// lastRace is the race a player held in their last match, -1 before any.
-func lastRace(id uint64) int {
-	race := -1
-	prefix := idKey(id) + "/"
-	playerResults.ReverseIterate(prefix, prefix+"~", func(key string, _ any) bool {
-		mid, _ := strconv.ParseUint(strings.TrimPrefix(key, prefix), 10, 64)
-		r, _ := getResult(mid)
-		for _, p := range r.players {
-			if p.playerID == id {
-				race = p.race
-			}
-		}
-		return true
-	})
-	return race
 }
 
 func renderRanking() string {

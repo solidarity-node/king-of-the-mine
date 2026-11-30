@@ -2,8 +2,8 @@ import { AttackKind, Building, Format, Length, Race, Upgrade } from "@clickerwar
 
 export const races: Array<{ race: Race; name: string; style: string; perks: string; color: string }> = [
   { race: Race.Gnome, name: "Gnome Tinkerers", style: "Economy", perks: "Buildings mine 3 % more. Attacks cost 25 % more.", color: "var(--sun)" },
-  { race: Race.Goblin, name: "Goblin Raiders", style: "Attack", perks: "Raids steal 50 % more and attacks land 30 % sooner.", color: "var(--berry)" },
-  { race: Race.Dwarf, name: "Dwarf Wardens", style: "Defense", perks: "Strongboxes protect 20 % more. Traps take the whole cost of a cave-in.", color: "var(--sky)" },
+  { race: Race.Goblin, name: "Goblin Raiders", style: "Attack", perks: "Raids steal 50 % more, attacks land 30 % sooner, and thieves run faster.", color: "var(--berry)" },
+  { race: Race.Dwarf, name: "Dwarf Wardens", style: "Defense", perks: "Strongboxes protect 20 % more. Taps on intruders count 50 % more.", color: "var(--sky)" },
   { race: Race.Sprite, name: "Sprite Swarm", style: "Clicks", perks: "Clicks give 8 % more. Buildings cost 8 % more.", color: "var(--mint)" },
 ];
 

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"gno.land/p/nt/avl/v0"
+	"gno.land/p/nt/bptree/v0"
 	"gno.land/p/nt/testutils/v0"
 	"gno.land/p/nt/uassert/v0"
 	"gno.land/r/nym-clickerwars042/players"
@@ -16,9 +17,11 @@ import (
 // RecordMatch after the check of the caller, and check the refusal apart.
 
 func setup() {
-	results = avl.Tree{}
-	playerResults = avl.Tree{}
-	profiles = avl.Tree{}
+	recent = nil
+	recentNext = 0
+	recorded = bptree.BPTree{}
+	resultCount = 0
+	profiles = bptree.BPTree{}
 	boards = [numBoards]*avl.Node{}
 }
 
@@ -26,10 +29,9 @@ func setup() {
 // played, and their place in the level ranking.
 func reach(addr address, xp int64) {
 	id, _ := players.PlayerIDOf(addr)
-	p := profileOf(id)
+	p := profileFor(id)
 	p.xp = xp
-	place(&p, id, levelBoard, xp, true)
-	profiles.Set(idKey(id), &p)
+	place(p, id, levelBoard, xp, true)
 }
 
 func seat(addr address, team, race int, score, produced int64) string {
@@ -67,7 +69,7 @@ func TestRecordRankedDuel(cur realm, t *testing.T) {
 	bobID, _ := players.PlayerIDOf(bob)
 	uassert.Equal(t, int64(1016), players.Elo(aliceID, 0))
 	uassert.Equal(t, int64(984), players.Elo(bobID, 0))
-	uassert.Equal(t, 2, ResultCount())
+	uassert.Equal(t, int64(2), ResultCount())
 
 	uassert.AbortsWithMessage(t, cur, "clickerwars: match already recorded", func() {
 		record(cross(cur), 7, 0, 0, 0, -1, 1_000_060, 1_000_300, seat(alice, 0, 0, 1, 1)+";"+seat(bob, 1, 1, 0, 0), "")
@@ -88,7 +90,7 @@ func TestRecordRankedDuel(cur realm, t *testing.T) {
 	has(t, home, `<gno-button href="/r/nym-clickerwars042/players$help&func=SetName" label="Choose your name" />`)
 	has(t, home, "[Silver Dwarf](/r/nym-clickerwars042/clickerwars/v1$help&func=SetAvatar&avatar=11) (25)")
 	has(t, home, "2 matches on record · 2 ranked players")
-	has(t, PlayerResultsJSON(bobID), `[{"id":7,"format":0,"length":0,"endedAt":1000300,"won":false,"draw":false,"eloDelta":-16,"xp":40},{"id":6,`)
+	has(t, PlayerResultsJSON(bobID), `[{"id":7,"format":0,"length":0,"won":false,"draw":false,"ranked":true,"eloDelta":-16,"xp":40},{"id":6,`)
 	has(t, ProfileJSON(aliceID), `"xp":660,"level":5,"levelXp":160,"nextLevelXp":250,"title":"","frame":""}`)
 }
 
@@ -179,7 +181,7 @@ func TestInvalidResults(cur realm, t *testing.T) {
 	for _, c := range cases {
 		uassert.AbortsWithMessage(t, cur, c.message, c.call)
 	}
-	uassert.Equal(t, 0, ResultCount())
+	uassert.Equal(t, int64(0), ResultCount())
 }
 
 func TestExperience(cur realm, t *testing.T) {
@@ -319,4 +321,51 @@ func TestRenderPaths(cur realm, t *testing.T) {
 func TestJSONStrings(t *testing.T) {
 	uassert.Equal(t, `"a\"b\\c\u000a"`, jStr("a\"b\\c\n"))
 	uassert.Equal(t, `{"k":[1,2]}`, jObj(jField("k", jArr([]string{"1", "2"}))))
+}
+
+// The realm keeps the last results, one bit per match recorded, and the last
+// matches of each player: a match adds nothing once those are full.
+func TestKeptResults(cur realm, t *testing.T) {
+	setup()
+	alice := testutils.TestAddress("kept_alice")
+	bob := testutils.TestAddress("kept_bob")
+	for id := uint64(1); id <= recentKept+5; id++ {
+		start := int64(2_000_000 + id*1000)
+		record(cross(cur), id, 0, 0, int(id%2), -1, start, start+240, seat(alice, 0, 0, 10, 10)+";"+seat(bob, 1, 1, 9, 9), strings.Repeat("a", 64))
+	}
+	uassert.Equal(t, int64(recentKept+5), ResultCount())
+	uassert.Equal(t, recentKept, len(recent))
+	has(t, ResultJSON(recentKept+5), `"id":55,`)
+	has(t, ResultJSON(6), `"id":6,`)
+	uassert.PanicsWithMessage(t, cur, "clickerwars: only the last 50 results are kept; see the MatchRecorded event of this match", func() {
+		ResultJSON(5)
+	})
+	uassert.PanicsWithMessage(t, cur, "clickerwars: unknown match", func() {
+		ResultJSON(999)
+	})
+	// A match that left the last results is still known: never recorded twice.
+	uassert.AbortsWithMessage(t, cur, "clickerwars: match already recorded", func() {
+		record(cross(cur), 5, 0, 0, 0, -1, 2_005_000, 2_005_240, seat(alice, 0, 0, 1, 1)+";"+seat(bob, 1, 1, 0, 0), "")
+	})
+	has(t, Render("match/5"), "is in the MatchRecorded event")
+	has(t, Render("match/55"), "# Match #55")
+	home := Render("")
+	uassert.True(t, strings.Index(home, "Match #55") < strings.Index(home, "Match #54"), "the newest first")
+	uassert.False(t, strings.Contains(home, "[Match #35]"), "20 on the home page")
+
+	aliceID, _ := players.PlayerIDOf(alice)
+	last := profileOf(aliceID).lastMatches()
+	uassert.Equal(t, lastKept, len(last))
+	uassert.Equal(t, uint64(55), last[0].id)
+	uassert.Equal(t, -1, last[0].outcome) // match 55: team 55 % 2 = 1 won, alice is in team 0
+	has(t, Render("player/"+strconv.FormatUint(aliceID, 10)), "[Match #55](:match/55) 1v1 · 4 min — ")
+	uassert.Equal(t, 0, profileOf(aliceID).race-1)
+}
+
+func TestEncodeResult(t *testing.T) {
+	r := &result{id: 9, format: 1, length: 2, startAt: 10, endedAt: 900, recordedAt: 950, winner: -1, forfeitTeam: -1, ranked: true, proof: strings.Repeat("b", 64),
+		players: []resultPlayer{{playerID: 3, team: 0, race: 2, score: 1_500, produced: 2_000, eloDelta: -4, bonusXP: 60, xp: 210}, {playerID: 8, team: 1, race: 3, score: 1_500, produced: 1_900, eloDelta: 4, xp: 150}}}
+	enc := encodeResult(r)
+	uassert.Equal(t, "9|1|2|10|900|950|-1|-1|1|"+strings.Repeat("b", 64)+"|3,0,2,1500,2000,-4,60,210;8,1,3,1500,1900,4,0,150", enc)
+	uassert.Equal(t, enc, encodeResult(decodeResult(enc)))
 }

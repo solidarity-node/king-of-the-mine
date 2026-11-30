@@ -2176,6 +2176,96 @@ html.in-cave body {
   text-shadow: 0 3px 0 #000, 0 0 12px rgba(91, 224, 160, 0.8);
 }
 
+.arena-float.loss {
+  font-size: 1.05rem;
+  color: #ff8a7d;
+  text-shadow: 0 3px 0 #000, 0 0 12px rgba(255, 122, 107, 0.8);
+}
+
+/* The intruders in my mine: the taps each one still
+   takes, over it. Dots, or a bar with the count when it takes many. Red for
+   a rat, gold for a thief and its sack, stone for a rock. */
+.arena-pips {
+  position: absolute;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 5px;
+  border: 2px solid #ff7a6b;
+  border-radius: 999px;
+  background: rgba(40, 10, 10, 0.88);
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+}
+
+.arena-pips i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ff7a6b;
+  box-shadow: 0 0 6px rgba(255, 122, 107, 0.8);
+}
+
+.arena-pips i.off {
+  background: rgba(255, 255, 255, 0.15);
+  box-shadow: none;
+}
+
+.arena-pips.bar {
+  gap: 5px;
+  padding: 2px 6px 2px 4px;
+}
+
+.arena-pips .track {
+  width: 34px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.15);
+  overflow: hidden;
+}
+
+.arena-pips.bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.arena-pips b {
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  font-weight: 400;
+  font-size: 0.72rem;
+  line-height: 1;
+  color: #fff;
+}
+
+.arena-pips.thief {
+  border-color: #ffd86b;
+  background: rgba(40, 28, 6, 0.9);
+}
+
+.arena-pips.thief i {
+  background: #ffd86b;
+  box-shadow: 0 0 6px rgba(255, 216, 107, 0.8);
+}
+
+.arena-pips.rock {
+  border-color: #c9b7e6;
+  background: rgba(30, 22, 44, 0.9);
+}
+
+.arena-pips.rock i {
+  background: #e4d8f5;
+  box-shadow: none;
+}
+
+.arena-pips i.off,
+.arena-pips.thief i.off,
+.arena-pips.rock i.off {
+  background: rgba(255, 255, 255, 0.15);
+  box-shadow: none;
+}
+
 @keyframes arena-rise {
   to {
     transform: translate(-50%, -70px) scale(1.15);

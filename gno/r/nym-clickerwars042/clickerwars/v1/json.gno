@@ -7,13 +7,15 @@ import (
 	"gno.land/r/nym-clickerwars042/players"
 )
 
-const maxPlayerListed = 10
-
-// ResultJSON is the result of a match, for the game server and other
-// clients: scores in milli-gems, players in seat order.
+// ResultJSON is the result of a match among the last recentKept, for the
+// game server and other clients: scores in milli-gems, players in seat
+// order. An older result is in the MatchRecorded event of its transaction.
 func ResultJSON(id uint64) string {
 	r, ok := getResult(id)
 	if !ok {
+		if isRecorded(id) {
+			panic("clickerwars: only the last " + strconv.Itoa(recentKept) + " results are kept; see the MatchRecorded event of this match")
+		}
 		panic("clickerwars: unknown match")
 	}
 	var rows []string
@@ -45,36 +47,28 @@ func ResultJSON(id uint64) string {
 	)
 }
 
-// PlayerResultsJSON lists the latest results of a player, newest first.
+// PlayerResultsJSON lists the last matches of a player, newest first, as
+// their profile remembers them (lastKept at most).
 func PlayerResultsJSON(playerID uint64) string {
-	prefix := idKey(playerID) + "/"
 	var rows []string
-	playerResults.ReverseIterate(prefix, prefix+"~", func(key string, _ any) bool {
-		id, _ := strconv.ParseUint(strings.TrimPrefix(key, prefix), 10, 64)
-		r, _ := getResult(id)
-		for _, p := range r.players {
-			if p.playerID != playerID {
-				continue
-			}
-			rows = append(rows, jObj(
-				jField("id", jUint(r.id)),
-				jField("format", strconv.Itoa(r.format)),
-				jField("length", strconv.Itoa(r.length)),
-				jField("endedAt", jInt(r.endedAt)),
-				jField("won", jBool(r.winner == p.team)),
-				jField("draw", jBool(r.winner == -1)),
-				jField("eloDelta", jInt(p.eloDelta)),
-				jField("xp", jInt(p.xp)),
-			))
-		}
-		return len(rows) >= maxPlayerListed
-	})
+	for _, m := range profileOf(playerID).lastMatches() {
+		rows = append(rows, jObj(
+			jField("id", jUint(m.id)),
+			jField("format", strconv.Itoa(m.format)),
+			jField("length", strconv.Itoa(m.length)),
+			jField("won", jBool(m.outcome == 1)),
+			jField("draw", jBool(m.outcome == 0)),
+			jField("ranked", jBool(m.ranked)),
+			jField("eloDelta", jInt(m.eloDelta)),
+			jField("xp", jInt(m.xp)),
+		))
+	}
 	return jArr(rows)
 }
 
-// ResultCount is the number of matches on record.
-func ResultCount() int {
-	return results.Size()
+// ResultCount is the number of matches recorded.
+func ResultCount() int64 {
+	return resultCount
 }
 
 func playerName(id uint64) string {

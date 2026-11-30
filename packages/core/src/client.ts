@@ -93,15 +93,13 @@ export class GameClient {
   upgrade(id: number, upgrade: Upgrade) {
     return this.spend(id, Upgrade[upgrade], { kind: "upgrade", upgrade });
   }
-  /** Sends an attack; a masked one keeps its kind secret until it lands, for a higher price. */
-  attack(id: number, targetSeat: number, kind: AttackKind, masked = false) {
-    return this.spend(id, masked ? "Masked attack" : AttackKind[kind], { kind: "attack", target: targetSeat, attack: kind, masked });
+  /** Sends an attack: everyone sees it on its way. */
+  attack(id: number, targetSeat: number, kind: AttackKind) {
+    return this.spend(id, AttackKind[kind], { kind: "attack", target: targetSeat, attack: kind });
   }
-  buyFerret(id: number) {
-    return this.spend(id, "Ferret", { kind: "ferret" });
-  }
-  buyTraps(id: number) {
-    return this.spend(id, "Traps", { kind: "traps" });
+  /** Taps intruders in the player's mine: taps taken from the same reserve as mining. Several intruders go in one request. */
+  chase(id: number, hits: Array<{ attack: number; intruder: number; hits: number }>) {
+    return this.queue.enqueue("Chase", () => this.server.play(id, hits.map((h) => ({ kind: "chase" as const, ...h }))));
   }
   /** Sends gems, in MG, to a teammate's seat, at once or by convoy: the fee is destroyed, the teammate receives the rest. */
   send(id: number, toSeat: number, gems: number, convoy = false) {
@@ -118,9 +116,6 @@ export class GameClient {
   /** Sends an interception at a convoy of the other team. */
   intercept(id: number, convoy: number) {
     return this.spend(id, "Intercept", { kind: "intercept", convoy });
-  }
-  hide(id: number) {
-    return this.spend(id, "Hide", { kind: "hide" });
   }
   hireHero(id: number, hero: Hero) {
     return this.spend(id, `Hire ${Hero[hero]}`, { kind: "hire", hero });

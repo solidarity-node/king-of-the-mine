@@ -1,0 +1,606 @@
+<!doctype html>
+<html lang="en" class="in-cave">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicker Wars · Defend by tapping (play)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<!-- The real styles of the game, served by Vite. -->
+<link rel="stylesheet" href="/src/styles.css">
+<style>
+  /* Only what the mockup adds to the match screen. */
+  body { overflow: hidden; }
+  .cave-fill { position: fixed; inset: 0; z-index: -1; background: radial-gradient(ellipse at 50% 20%, #2b1d42, #160f24 70%); }
+  html[data-way="swipe"] .arena { touch-action: none; }
+
+  /* The intruders' health, over each one. */
+  .pips { position: absolute; z-index: 4; display: flex; gap: 3px; padding: 3px 5px; border: 2px solid #ff7a6b; border-radius: 999px; background: rgba(40, 10, 10, 0.88); transform: translate(-50%, -100%); pointer-events: none; transition: opacity 0.2s; }
+  .pips i { width: 8px; height: 8px; border-radius: 50%; background: #ff7a6b; box-shadow: 0 0 6px rgba(255, 122, 107, 0.8); }
+  .pips i.off { background: rgba(255, 255, 255, 0.15); box-shadow: none; }
+  .pips.thief { border-color: #ffd86b; background: rgba(40, 28, 6, 0.9); }
+  .pips.thief i { background: #ffd86b; box-shadow: 0 0 6px rgba(255, 216, 107, 0.8); }
+  .pips.rock { border-color: #c9b7e6; background: rgba(30, 22, 44, 0.9); }
+  .pips.rock i { background: #e4d8f5; box-shadow: none; }
+  .pips.gone { opacity: 0; }
+  html[data-way="button"] .pips { transform: translate(-50%, -100%) scale(0.75); }
+
+  .arena-float.lost { color: #ff8a7d; text-shadow: 0 3px 0 #000, 0 0 12px rgba(255, 122, 107, 0.8); }
+
+  /* A hint over the first intruders of each attack. */
+  .tap-hint { position: absolute; z-index: 5; padding: 6px 12px; border: 3px solid #160f24; border-radius: 999px; background: #ffd86b; color: #160f24; font-family: "Lilita One", sans-serif; font-size: 1.05rem; white-space: nowrap; transform: translate(-50%, -100%); pointer-events: none; animation: hint-bob 0.7s ease-in-out infinite alternate; }
+  @keyframes hint-bob { to { transform: translate(-50%, calc(-100% - 6px)); } }
+
+  /* Way B: one big Chase button. */
+  .chase { position: absolute; right: 12px; bottom: 40px; z-index: 6; display: grid; place-items: center; width: 104px; height: 104px; padding: 0; border: 0; border-radius: 50%; background: conic-gradient(#ffd86b var(--left, 100%), rgba(255, 255, 255, 0.15) 0); pointer-events: auto; cursor: pointer; touch-action: manipulation; }
+  .chase[hidden] { display: none; }
+  .chase span { display: grid; place-items: center; align-content: center; width: 90px; height: 90px; border: 3px solid #160f24; border-radius: 50%; background: radial-gradient(circle at 50% 35%, #ff8a7d, #c8423a); box-shadow: 0 4px 0 #160f24; color: #fff; }
+  .chase b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.35rem; line-height: 1; text-shadow: 0 2px 0 #160f24; }
+  .chase small { font-weight: 700; font-size: 0.72rem; }
+  .chase:active span { transform: translateY(3px) scale(0.96); box-shadow: 0 1px 0 #160f24; }
+  .chase.pulse span { animation: chase-pulse 0.6s ease-in-out infinite alternate; }
+  @keyframes chase-pulse { to { filter: brightness(1.18); } }
+
+  /* Way C: the trail of the finger. */
+  .trail { position: absolute; inset: 0; z-index: 5; width: 100%; height: 100%; pointer-events: none; }
+  .trail polyline { fill: none; stroke: #ffd86b; stroke-width: 9; stroke-linecap: round; stroke-linejoin: round; opacity: 0.85; filter: drop-shadow(0 0 6px rgba(255, 216, 107, 0.9)); }
+
+  /* The result of an attack, over the bottom of the arena, and the end of the demo. */
+  .result { position: absolute; left: 12px; right: 12px; bottom: 34px; z-index: 6; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 3px solid #160f24; border-radius: 16px; background: linear-gradient(#2a6b4c, #1c4a35); box-shadow: 0 0 0 2px #5be0a0, 0 6px 20px rgba(0, 0, 0, 0.5); color: #e6fff2; animation: result-in 0.25s ease-out; }
+  .result[hidden] { display: none; }
+  .result.out { background: linear-gradient(#5b3a8a, #3b2560); box-shadow: 0 0 0 2px #c9a8ff, 0 6px 20px rgba(0, 0, 0, 0.5); }
+  .result span { display: grid; gap: 1px; min-width: 0; }
+  .result b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.05rem; line-height: 1.15; }
+  .result small { font-weight: 600; font-size: 0.78rem; line-height: 1.3; color: #c8ffe3; }
+  .result small b { font-family: inherit; font-weight: 700; font-size: inherit; color: #ffd86b; }
+  html[data-way="button"] .result { right: 124px; }
+  @keyframes result-in { from { transform: translateY(12px); opacity: 0; } }
+  .threat-bar.out { background: linear-gradient(#2a6b4c, #1c4a35); border-color: #5be0a0; color: #e6fff2; }
+  .threat-text small b { color: #ffd86b; }
+  .demo-end { position: fixed; left: 16px; right: 16px; bottom: 104px; z-index: 40; display: grid; gap: 8px; padding: 16px; border: 3px solid #f2c14e; border-radius: 20px; background: rgba(22, 15, 36, 0.96); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6); color: #f4ecff; }
+  .demo-end h3 { margin: 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.5rem; color: #ffd86b; }
+  .demo-end p { margin: 0; font-size: 0.92rem; line-height: 1.4; color: #e4d8f5; }
+  .demo-end p b { color: #fff; }
+  .demo-end button { justify-self: start; padding: 10px 16px; border: 3px solid #160f24; border-radius: 14px; background: linear-gradient(#ffd86b, #f2b43e); box-shadow: 0 3px 0 #160f24; color: #160f24; font-family: "Lilita One", sans-serif; font-size: 1.05rem; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="cave-fill"></div>
+<div class="app">
+  <main>
+    <div class="match cave arena-mode with-dock">
+      <div class="arena" id="arena">
+        <div class="arena-tags" id="tags"></div>
+        <div class="arena-overlay" id="overlay">
+          <div class="arena-hud">
+            <button class="arena-round" aria-label="Back to the home page">‹</button>
+            <span class="arena-timer" id="timer">⏱ 3:20</span>
+            <button class="arena-round" aria-label="Say something">…</button>
+            <button class="arena-round" aria-label="Match menu">?</button>
+          </div>
+          <div class="arena-lead up" id="lead">Tied</div>
+          <svg class="trail" id="trail" aria-hidden="true"><polyline points="" /></svg>
+          <div class="result" id="result" hidden></div>
+          <button class="chase" id="chase" hidden aria-label="Chase the intruders"><span><b>Chase!</b><small id="chaseLeft"></small></span></button>
+        </div>
+      </div>
+      <div class="arena-lower">
+        <div class="arena-scores">
+          <div class="arena-score me"><img class="art" src="/art/gnome-tinkerer.svg" width="30" height="30" alt=""><span><b id="myStock">0</b><small id="myRate">You · 12/s</small></span></div>
+          <div class="arena-score them"><img class="art" src="/art/goblin-raider.svg" width="30" height="30" alt=""><span><b id="theirStock">0</b><small id="theirRate">Flint (bot) · 13/s</small></span></div>
+        </div>
+        <section class="threats" id="threats" aria-live="polite"></section>
+      </div>
+      <nav class="dock" aria-label="Actions">
+        <div class="dock-inner">
+          <button><img class="art" src="/art/prospector.svg" width="30" height="30" alt=""><span>Build</span><b class="ready">2</b></button>
+          <button><img class="art" src="/art/hero-foreman.svg" width="30" height="30" alt=""><span>Heroes 0/3</span></button>
+          <button><img class="art" src="/art/raid.svg" width="30" height="30" alt=""><span>Attack</span><b class="ready">2</b></button>
+          <button><img class="art" src="/art/gem.svg" width="30" height="30" alt=""><span>Click</span></button>
+        </div>
+      </nav>
+    </div>
+  </main>
+</div>
+
+<script type="module">
+// A scripted match against Flint (bot): rats, then a raid, then a cave-in
+// land in your mine, and you chase them by tapping, in one of three ways
+// (?way=tap, button or swipe). Then your own rats land in Flint's mine. The
+// scene is the game's real arena (src/arena/Arena.ts); the numbers are the
+// starting values of the new rules, with shorter flights.
+import { Arena } from "/src/arena/Arena.ts";
+
+const way = ["tap", "button", "swipe"].includes(new URLSearchParams(location.search).get("way")) ? new URLSearchParams(location.search).get("way") : "tap";
+document.documentElement.dataset.way = way;
+const $ = (id) => document.getElementById(id);
+const arenaEl = $("arena"), tagsEl = $("tags");
+
+// ── The match ──
+const MY_RATE = 12, THEIR_RATE = 13, CLICK = 3, SHAFT_RATE = 5, START_LEFT = 200;
+const RAT = { n: 6, taps: 3, eats: 0.5, lasts: 36 };
+const THIEF = { n: 5, taps: 2, run: 8, shareBP: 2500, protectedBP: 3000 };
+const ROCK = { n: 4, taps: 5, lasts: 32 };
+const FLIGHT = 6;
+let t = 0, stock = 160, theirs = 175, defTaps = 0, minedTaps = 0;
+let nextId = 1;
+const flying = [];      // attacks on the bridge
+const groups = [];      // attacks that landed in my mine
+const results = [];     // what each attack did, shown for a while
+let mine = null;        // my rats in Flint's mine
+let ended = false;
+
+const arena = new Arena(arenaEl, tagsEl, {
+  onMine: () => {
+    if (ended) return null;
+    stock += CLICK;
+    minedTaps++;
+    return `+${CLICK}`;
+  },
+  onHero: () => "",
+  onTroll: () => "",
+});
+
+const plan = [
+  { at: 2, kind: "rats" },
+  { at: 22, kind: "raid" },
+  { at: 42, kind: "caveIn" },
+  { at: 62, kind: "rats", mine: true },
+];
+
+// ── The scene: intruders on my island ──
+const V = arena.v.clone();
+function screenOf(obj, dy) {
+  obj.getWorldPosition(V);
+  V.y += dy;
+  V.project(arena.camera);
+  return [((V.x + 1) / 2) * arena.width, ((1 - V.y) / 2) * arena.height];
+}
+const island = () => arena.me.island;
+function put(obj, x, z, s) {
+  obj.position.set(x, 0.3, z);
+  obj.scale.multiplyScalar(s);
+  obj.userData.s = obj.scale.x;
+  island().add(obj);
+  return obj;
+}
+function pips(kind, n) {
+  const el = document.createElement("span");
+  el.className = `pips ${kind}`;
+  el.innerHTML = "<i></i>".repeat(n);
+  tagsEl.appendChild(el);
+  return el;
+}
+function spot() {
+  for (;;) {
+    const x = -3 + Math.random() * 4.4, z = -2.3 + Math.random() * 4.3;
+    if (x * x + z * z < 8 && Math.hypot(x - 0.35, z + 1) > 1.1 && Math.hypot(x - 1.2, z + 0.3) > 0.7) return [x, z];
+  }
+}
+// Thieves leave the hoard, cross the front of the island, then climb to the bridge.
+const EXIT = [1.0, -3.2], C1 = [-0.6, 2.1], C2 = [2.4, 1.3];
+// The rocks fall on the Mine Shaft at the right edge, in front of the camera.
+const SHAFT = [2.95, -0.45], ROCKS = [[-0.55, 0.5], [0.35, 0.55], [-0.6, -0.35], [0.25, -0.5]];
+
+function land(kind) {
+  const g = { kind, landedAt: t, members: [], taps: 0, chased: 0, taken: 0, done: false, hinted: false };
+  if (kind === "rats") {
+    g.until = t + RAT.lasts;
+    g.potential = RAT.n * RAT.eats * RAT.lasts;
+    for (let i = 0; i < RAT.n; i++) {
+      const obj = put(arena.kit.rat(), EXIT[0] + (Math.random() - 0.5) * 0.8, EXIT[1] + 0.3, 1.55);
+      const [tx, tz] = spot();
+      g.members.push({ kind: "rat", hp: RAT.taps, max: RAT.taps, alive: true, obj, tx, tz, pip: pips("rat", RAT.taps), bump: 0, lastHit: 0, group: g });
+    }
+  } else if (kind === "raid") {
+    const loot = Math.floor((stock * (10000 - THIEF.protectedBP) / 10000) * THIEF.shareBP / 10000);
+    const carry = Math.floor(loot / THIEF.n);
+    stock -= carry * THIEF.n;
+    g.loot = carry * THIEF.n;
+    g.potential = g.loot;
+    for (let i = 0; i < THIEF.n; i++) {
+      const who = arena.kit.character("goblin");
+      const sack = arena.kit.raidSack();
+      sack.position.set(0, 1.15, -0.1);
+      sack.scale.setScalar(1.4);
+      who.add(sack);
+      const sx = -2.5 + Math.random() * 1.4, sz = -1.0 + Math.random() * 2.0;
+      const obj = put(who, sx, sz, 0.82);
+      g.members.push({ kind: "thief", hp: THIEF.taps, max: THIEF.taps, alive: true, obj, sx, sz, start: t + i * 0.7, ox: (Math.random() - 0.5) * 1.6, oz: (Math.random() - 0.5) * 1.2, carry, pip: pips("thief", THIEF.taps), bump: 0, lastHit: 0, group: g });
+    }
+  } else {
+    g.until = t + ROCK.lasts;
+    g.potential = SHAFT_RATE * ROCK.lasts;
+    for (let i = 0; i < ROCK.n; i++) {
+      const obj = put(arena.kit.boulder(), SHAFT[0] + ROCKS[i][0], SHAFT[1] + ROCKS[i][1], 2.7);
+      obj.rotation.y = Math.random() * 6;
+      g.members.push({ kind: "rock", hp: ROCK.taps, max: ROCK.taps, alive: true, obj, pip: pips("rock", ROCK.taps), bump: 0, lastHit: 0, group: g });
+    }
+  }
+  groups.push(g);
+}
+
+function floatAt(x, y, text, cls = "") {
+  const f = document.createElement("span");
+  f.className = `arena-float ${cls}`;
+  f.textContent = text;
+  f.style.left = `${x}px`;
+  f.style.top = `${y - 30}px`;
+  tagsEl.appendChild(f);
+  setTimeout(() => f.remove(), 900);
+}
+
+function hit(it) {
+  if (!it.alive || ended) return;
+  it.hp--;
+  it.bump = 1;
+  it.lastHit = performance.now();
+  defTaps++;
+  it.group.taps++;
+  const [x, y] = screenOf(it.obj, 0.5);
+  if (it.hp > 0) return;
+  it.alive = false;
+  it.dying = 1;
+  it.group.chased++;
+  it.group.lastAt = t;
+  if (it.kind === "thief") {
+    stock += it.carry;
+    floatAt(x, y, `+${it.carry}`);
+  } else if (it.kind === "rat") {
+    floatAt(x, y, "Chased!", "power");
+  } else {
+    const left = it.group.members.filter((m) => m.alive).length;
+    floatAt(x, y, left ? "Crack!" : "Mine Shaft back!", "power");
+  }
+  settle(it.group);
+}
+
+/** The most urgent intruder, for the Chase button: the thief nearest the bridge, then a rat, then a rock. */
+function urgent() {
+  const alive = groups.filter((g) => !g.done).flatMap((g) => g.members.filter((m) => m.alive));
+  const thieves = alive.filter((m) => m.kind === "thief").sort((a, b) => a.start - b.start);
+  return thieves[0] ?? alive.find((m) => m.kind === "rat") ?? alive.find((m) => m.kind === "rock") ?? null;
+}
+
+function settle(g) {
+  if (g.done) return;
+  const alive = g.members.filter((m) => m.alive).length;
+  const over = g.kind === "raid" ? alive === 0 : alive === 0 || t >= g.until;
+  if (!over) return;
+  g.done = true;
+  for (const m of g.members) if (m.alive) { m.alive = false; m.dying = 1; }
+  const took = Math.round(g.taken);
+  const secs = g.lastAt !== undefined ? (g.lastAt - g.landedAt).toFixed(1) : null;
+  const taps = `${g.taps} taps: ${(g.taps / 3).toFixed(0)} s of mining`;
+  let text, detail;
+  if (g.kind === "rats") {
+    text = g.chased === RAT.n ? `You chased all ${RAT.n} rats in ${secs} s` : g.chased === 0 ? "The rats ate their fill" : `You chased ${g.chased} of ${RAT.n} rats`;
+    detail = `They ate <b>${took} gems</b>; left alone, ${Math.round(g.potential)}. ${taps}.`;
+  } else if (g.kind === "raid") {
+    text = g.chased === THIEF.n ? "You caught every thief" : g.chased === 0 ? "Every thief got away" : `You caught ${g.chased} of ${THIEF.n} thieves`;
+    detail = `They got away with <b>${took} gems</b> of ${g.loot}. ${taps}.`;
+  } else {
+    text = alive === 0 ? `Your Mine Shaft ran again after ${secs} s` : "The rocks blocked your Mine Shaft to the end";
+    detail = `It cost you <b>${took} gems</b>; left alone, ${Math.round(g.potential)}. ${taps}.`;
+  }
+  results.push({ art: g.kind === "rats" ? "rats" : g.kind === "raid" ? "raid" : "cave-in", text, detail, until: t + 7, tone: "safe" });
+}
+
+// ── Input: the three ways ──
+const HIT_PX = 38;
+function pointIn(ev) {
+  const r = arenaEl.getBoundingClientRect();
+  return [ev.clientX - r.left, ev.clientY - r.top];
+}
+function nearest(x, y, within) {
+  let best = null, bestD = within;
+  for (const g of groups) for (const m of g.members) {
+    if (!m.alive) continue;
+    for (const dy of m.kind === "thief" ? [0.4, 1.0] : [0.25, 0.7]) {
+      const [sx, sy] = screenOf(m.obj, dy);
+      const d = Math.hypot(sx - x, sy - y);
+      if (d < bestD) { best = m; bestD = d; }
+    }
+  }
+  return best;
+}
+function distToSegment(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
+  const k = l === 0 ? 0 : Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / l));
+  return Math.hypot(px - (ax + k * dx), py - (ay + k * dy));
+}
+
+let stroke = null; // the points of the current swipe
+const trail = []; // [x, y, at]
+arenaEl.addEventListener("pointerdown", (ev) => {
+  if (way === "button") return;
+  const [x, y] = pointIn(ev);
+  const it = nearest(x, y, HIT_PX);
+  if (it) {
+    // A tap on an intruder chases it, and does not mine.
+    ev.stopPropagation();
+    hit(it);
+  }
+  if (way === "swipe") {
+    stroke = [x, y];
+    trail.push([x, y, performance.now()]);
+  }
+}, true);
+addEventListener("pointermove", (ev) => {
+  if (way !== "swipe" || !stroke) return;
+  const [x, y] = pointIn(ev);
+  const now = performance.now();
+  for (const g of groups) for (const m of g.members) {
+    if (!m.alive || now - m.lastHit < 120) continue;
+    const [sx, sy] = screenOf(m.obj, 0.45);
+    if (distToSegment(sx, sy, stroke[0], stroke[1], x, y) < 34) hit(m);
+  }
+  stroke = [x, y];
+  trail.push([x, y, now]);
+});
+addEventListener("pointerup", () => (stroke = null));
+addEventListener("pointercancel", () => (stroke = null));
+$("chase").addEventListener("pointerdown", (ev) => {
+  ev.preventDefault();
+  const it = urgent();
+  if (it) hit(it);
+});
+
+// ── The loop ──
+let last = performance.now(), lastSync = 0, lastPanel = 0;
+const hintEl = document.createElement("span");
+hintEl.className = "tap-hint";
+hintEl.hidden = true;
+tagsEl.appendChild(hintEl);
+
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  if (!ended) step(dt);
+  draw(now);
+  requestAnimationFrame(frame);
+}
+
+function step(dt) {
+  t += dt;
+  for (const p of plan) {
+    if (p.fired || t < p.at) continue;
+    p.fired = true;
+    flying.push({ id: nextId++, kind: p.kind, mine: !!p.mine, launchedAt: t, arriveAt: t + FLIGHT });
+  }
+  for (const a of flying.slice()) {
+    if (t < a.arriveAt) continue;
+    flying.splice(flying.indexOf(a), 1);
+    if (a.mine) mine = { landedAt: t, left: RAT.n, chases: [2.5, 4, 5.5, 7].map((s) => t + s), got: 0, done: false };
+    else land(a.kind);
+  }
+
+  // Intruders move.
+  for (const g of groups) for (const m of g.members) {
+    if (!m.alive) continue;
+    const o = m.obj.position;
+    if (m.kind === "rat") {
+      const dx = m.tx - o.x, dz = m.tz - o.z, d = Math.hypot(dx, dz);
+      if (d < 0.1) [m.tx, m.tz] = spot();
+      else {
+        o.x += (dx / d) * 1.1 * dt;
+        o.z += (dz / d) * 1.1 * dt;
+        m.obj.rotation.y = Math.atan2(dx, dz);
+      }
+    } else if (m.kind === "thief") {
+      const p = Math.max(0, Math.min(1, (t - m.start) / THIEF.run));
+      const q = 1 - p, a = q * q * q, b = 3 * q * q * p, c = 3 * q * p * p, d = p * p * p;
+      // Each thief keeps a lane of its own, which closes up at the bridge.
+      const lane = Math.sin(Math.PI * Math.min(1, p * 1.3));
+      const nx = a * m.sx + b * C1[0] + c * C2[0] + d * EXIT[0] + m.ox * lane;
+      const nz = a * m.sz + b * C1[1] + c * C2[1] + d * EXIT[1] + m.oz * lane;
+      if (p > 0) m.obj.rotation.y = Math.atan2(nx - o.x, nz - o.z) || m.obj.rotation.y;
+      o.x = nx;
+      o.z = nz;
+      o.y = 0.3 + Math.abs(Math.sin(t * 14 + m.start)) * 0.06;
+      if (p >= 1) {
+        // Out of the mine, over the bridge: the gems are the attacker's.
+        m.alive = false;
+        m.dying = 1;
+        m.escaped = true;
+        theirs += m.carry;
+        g.taken += m.carry;
+        const [x, y] = screenOf(m.obj, 0.6);
+        floatAt(x, y, `−${m.carry}`, "lost");
+        settle(g);
+      }
+    }
+  }
+
+  // Production: rats eat mine and feed the attacker; rocks stop the Mine Shaft.
+  let myRate = MY_RATE, theirRate = THEIR_RATE;
+  for (const g of groups) {
+    if (g.done) continue;
+    if (g.kind === "rats") {
+      const n = g.members.filter((m) => m.alive).length;
+      myRate -= n * RAT.eats;
+      theirRate += n * RAT.eats;
+      g.taken += n * RAT.eats * dt;
+    } else if (g.kind === "caveIn") {
+      myRate -= SHAFT_RATE;
+      g.taken += SHAFT_RATE * dt;
+    }
+    settle(g);
+  }
+  if (mine && !mine.done) {
+    while (mine.chases.length && t >= mine.chases[0]) {
+      mine.chases.shift();
+      mine.left--;
+    }
+    myRate += mine.left * RAT.eats;
+    theirRate -= mine.left * RAT.eats;
+    mine.got += mine.left * RAT.eats * dt;
+    if (t >= mine.landedAt + 9 && !mine.told) {
+      mine.told = true;
+      results.push({ art: "rats", tone: "out", until: t + 9, text: `Flint chased ${RAT.n - mine.left} of your ${RAT.n} rats`, detail: `The other ${mine.left} bring you <b>${(mine.left * RAT.eats).toFixed(1)} gems/s</b> until they leave.` });
+    }
+  }
+  stock += myRate * dt;
+  theirs += theirRate * dt;
+  window.rates = { myRate, theirRate };
+  if (t >= 80) end();
+}
+
+function end() {
+  ended = true;
+  const on = groups.reduce((n, g) => n + g.taken, 0), could = groups.reduce((n, g) => n + g.potential, 0);
+  const box = document.createElement("div");
+  box.className = "demo-end";
+  box.innerHTML = `<h3>Three attacks on your mine</h3>
+    <p>They took <b>${Math.round(on)} gems</b>; left alone, about <b>${Math.round(could)}</b>.</p>
+    <p>You tapped intruders <b>${defTaps} times</b>: about <b>${Math.round(defTaps / 3)} s of mining</b> you did not do, out of the 3 taps a second you have.</p>
+    <button>Play again</button>`;
+  box.querySelector("button").onclick = () => location.reload();
+  document.body.appendChild(box);
+}
+
+const fmt = (n) => Math.max(0, Math.floor(n)).toLocaleString("en-US");
+const hintText = { tap: "Tap them!", button: "", swipe: "Swipe over them!" };
+const how = { tap: "tap each one", button: "tap Chase!", swipe: "swipe over them" };
+const word = { rats: "Rats", raid: "Raid", caveIn: "Cave-in" };
+
+function draw(now) {
+  // Intruders: bumps, the ones leaving, their health.
+  for (const g of groups) for (const m of g.members) {
+    const s = m.obj.userData.s;
+    if (m.dying !== undefined) {
+      m.dying -= 0.035;
+      if (m.kind === "rat" && !m.escaped) m.obj.position.z += 0.06;
+      m.obj.scale.setScalar(Math.max(0.001, s * m.dying));
+      m.pip.classList.add("gone");
+      if (m.dying <= 0 && m.obj.parent) {
+        m.obj.removeFromParent();
+        m.pip.remove();
+      }
+      continue;
+    }
+    m.bump = Math.max(0, m.bump - 0.12);
+    m.obj.scale.setScalar(s * (1 + m.bump * 0.35));
+    const [x, y] = screenOf(m.obj, m.kind === "thief" ? 1.75 : m.kind === "rock" ? 0.75 : 0.6);
+    m.pip.style.left = `${x}px`;
+    m.pip.style.top = `${y}px`;
+    m.pip.querySelectorAll("i").forEach((d, i) => d.classList.toggle("off", i >= m.hp));
+  }
+
+  // The hint over a fresh attack (tap and swipe).
+  const fresh = groups.find((g) => !g.done && t - g.landedAt < 3.5 && g.chased === 0);
+  if (fresh && hintText[way]) {
+    const alive = fresh.members.filter((m) => m.alive);
+    const pts = alive.map((m) => screenOf(m.obj, 1.3));
+    hintEl.hidden = pts.length === 0;
+    if (pts.length) {
+      hintEl.textContent = hintText[way];
+      hintEl.style.left = `${Math.max(70, Math.min(arena.width - 70, pts.reduce((a, p) => a + p[0], 0) / pts.length))}px`;
+      hintEl.style.top = `${Math.max(140, Math.min(...pts.map((p) => p[1])) - 16)}px`;
+    }
+  } else hintEl.hidden = true;
+
+  // The Chase button (way B).
+  const chase = $("chase");
+  if (way === "button") {
+    const alive = groups.filter((g) => !g.done).flatMap((g) => g.members.filter((m) => m.alive));
+    chase.hidden = alive.length === 0 || ended;
+    if (alive.length) {
+      const hp = alive.reduce((n, m) => n + m.hp, 0), max = groups.filter((g) => !g.done).flatMap((g) => g.members).reduce((n, m) => n + m.max, 0);
+      chase.style.setProperty("--left", `${(100 * hp) / Math.max(1, max)}%`);
+      const kinds = { rat: "rat", thief: "thief", rock: "rock" };
+      const k = urgent()?.kind ?? "rat";
+      const n = alive.filter((m) => m.kind === k).length;
+      $("chaseLeft").textContent = `${n} ${kinds[k]}${n > 1 ? (k === "thief" ? "s" : "s") : ""}`.replace("thiefs", "thieves");
+      chase.classList.toggle("pulse", true);
+    }
+  }
+
+  // The swipe trail (way C).
+  if (way === "swipe") {
+    while (trail.length && now - trail[0][2] > 220) trail.shift();
+    $("trail").querySelector("polyline").setAttribute("points", trail.map((p) => `${p[0]},${p[1]}`).join(" "));
+  }
+
+  // The scene, ten times a second.
+  if (now - lastSync > 100) {
+    lastSync = now;
+    const top = Math.max(stock, theirs, 1);
+    const hoard = (x) => 1 - Math.min(0.6, (6 * (top - x)) / top);
+    const side = (miner, x, buildings, extra) => ({ miner, hoard: hoard(x), buildings, heroes: [], overtime: false, shielded: false, automaton: false, hidden: false, ratsIn: false, caveIn: null, ferret: false, leads: false, ...extra });
+    arena.update({
+      me: side("gnome", stock, { prospector: 4, shaft: 2, forge: 0, box: 1 }, { leads: stock >= theirs }),
+      them: side("goblin", theirs, { prospector: 2, shaft: 1, forge: 0, box: 1 }, { leads: theirs > stock, ratsIn: !!mine && mine.left > 0 && !ended }),
+      attacks: flying.map((a) => ({
+        id: a.id,
+        kind: a.kind,
+        mine: a.mine,
+        progress: Math.max(0, Math.min(1, (t - a.launchedAt) / (a.arriveAt - a.launchedAt))),
+        label: `${a.mine ? "Your" : "Their"} ${word[a.kind].toLowerCase()} ${Math.ceil(a.arriveAt - t)} s`,
+      })),
+      troll: null,
+      open: !ended,
+    });
+  }
+
+  // The HUD and the alerts, five times a second.
+  if (now - lastPanel > 200) {
+    lastPanel = now;
+    const left = Math.max(0, Math.ceil(START_LEFT - t));
+    $("timer").textContent = `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+    const gap = Math.floor(stock) - Math.floor(theirs);
+    const lead = $("lead");
+    lead.className = `arena-lead ${gap >= 0 ? "up" : "down"}`;
+    lead.textContent = gap === 0 ? "Tied" : gap > 0 ? `You lead +${gap}` : `Flint leads +${-gap}`;
+    $("myStock").textContent = fmt(stock);
+    $("theirStock").textContent = fmt(theirs);
+    const r = window.rates ?? { myRate: MY_RATE, theirRate: THEIR_RATE };
+    $("myRate").textContent = `You · ${r.myRate.toFixed(1).replace(/\.0$/, "")}/s`;
+    $("theirRate").textContent = `Flint (bot) · ${r.theirRate.toFixed(1).replace(/\.0$/, "")}/s`;
+
+    // One alert fits above the dock: what is in the mine now, else what is on its way, else my rats in Flint's mine.
+    const bars = [];
+    const active = groups.filter((g) => !g.done);
+    if (active.length) {
+      const count = (k) => active.filter((g) => g.kind === k).reduce((n, g) => n + g.members.filter((m) => m.alive).length, 0);
+      const rats = count("rats"), thieves = count("raid"), rocks = count("caveIn");
+      const names = [rats && `${rats} rat${rats > 1 ? "s" : ""}`, thieves && `${thieves} thie${thieves > 1 ? "ves" : "f"}`, rocks && `${rocks} rock${rocks > 1 ? "s" : ""}`].filter(Boolean);
+      const loss = rats * RAT.eats + (rocks ? SHAFT_RATE : 0);
+      const running = active.filter((g) => g.kind === "raid").reduce((n, g) => n + g.members.filter((m) => m.alive).reduce((k, m) => k + m.carry, 0), 0);
+      const what = [loss && `<b>−${loss.toFixed(1).replace(/\.0$/, "")} gems/s</b>`, running && `<b>${running} gems</b> running to the bridge`].filter(Boolean).join(" · ");
+      const art = thieves ? "raid" : rocks ? "cave-in" : "rats";
+      bars.push({ tone: "threat", art, text: `In your mine: ${names.join(", ")}`, detail: `${what} · ${how[way]}` });
+    }
+    for (const a of flying) {
+      const s = Math.ceil(a.arriveAt - t);
+      if (a.mine) bars.push({ tone: "out", art: "rats", text: `Your rats land on Flint in ${s} s`, detail: "Flint will have to chase them" });
+      else bars.push({ tone: "threat", art: a.kind === "caveIn" ? "cave-in" : a.kind, text: `${word[a.kind]} from Flint`, detail: `Lands in ${s} s · then ${how[way]}` });
+    }
+    if (mine && mine.left > 0 && !ended) bars.push({ tone: "out", art: "rats", text: `Your rats in Flint's mine: ${mine.left} left`, detail: `<b>+${(mine.left * RAT.eats).toFixed(1)} gems/s</b> for you` });
+    const shown = results.filter((x) => t < x.until).at(-1);
+    const box = $("result");
+    box.hidden = !shown || ended;
+    if (shown && box.dataset.key !== shown.text) {
+      box.dataset.key = shown.text;
+      box.className = `result ${shown.tone}`;
+      box.innerHTML = `<img class="art" src="/art/${shown.art}.svg" width="34" height="34" alt=""><span><b>${shown.text}</b><small>${shown.detail}</small></span>`;
+    }
+    $("threats").innerHTML = bars
+      .slice(0, 1)
+      .map((b) => `<div class="threat-bar ${b.tone}"><img class="art" src="/art/${b.art}.svg" width="34" height="34" alt=""><span class="threat-text"><b>${b.text}</b><small>${b.detail}</small></span></div>`)
+      .join("");
+  }
+}
+requestAnimationFrame(frame);
+// For checking the mockup without a visible window: advance(seconds) plays on, render() draws a frame.
+window.mock = {
+  advance(s) { for (let i = 0; i < s * 20 && !ended; i++) step(0.05); last = performance.now(); lastSync = 0; lastPanel = 0; draw(performance.now()); },
+  render() { arena.frame(); },
+  tap(kind, n = 1) { for (let i = 0; i < n; i++) { const m = groups.flatMap((g) => g.members).find((x) => x.alive && x.kind === kind); if (m) hit(m); } },
+  arena, groups, get t() { return t; },
+  where: () => groups.flatMap((g) => g.members.filter((m) => m.alive).map((m) => [m.kind, ...screenOf(m.obj, 0.45).map(Math.round)])),
+};
+</script>
+</body>
+</html>

@@ -87,7 +87,7 @@ describe("games", () => {
     expect(g.view(id).players![0]!.stock).toBe(110_000); // the mined gems did not stay either
     expect(g.play(id, "alice", [{ kind: "mine", gems: 3_000 }, { kind: "build", building: Building.Prospector }])).toEqual([3_000, 0]);
     expect(g.view(id).players![0]!.stock).toBe(53_000); // 110 + 3 − 60
-    expect(() => g.play(id, "alice", [])).toThrow("send 1 to 8 moves");
+    expect(() => g.play(id, "alice", [])).toThrow("send 1 to 16 moves");
     expect(() => g.play(id, "alice", [{ kind: "dance" } as never])).toThrow("unknown move");
     expect(() => g.play(id, "alice", [{ kind: "build", building: "1" } as never])).toThrow("unknown building");
   });

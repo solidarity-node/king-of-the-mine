@@ -21,8 +21,6 @@ export const NumLengths = 3;
 export const NumFormats = 2;
 
 export const CaveIn = 2;
-export const Ferret = 0;
-export const Traps = 1;
 
 export class RuleError extends Error {}
 
@@ -86,16 +84,14 @@ interface CostSpec {
   seconds: number; // seconds of the buyer's production rate
 }
 
+// Lowered with the simulator on 30 November, when attacks became intruders
+// that their target chases by tapping: 40 + 15 s, 60 + 25 s and
+// 80 + 20 s of production before.
 const attackCosts: CostSpec[] = [
-  { base: 40 * MG, seconds: 15 }, // Rats
-  { base: 60 * MG, seconds: 25 }, // Raid
-  { base: 80 * MG, seconds: 20 }, // Cave-in
-  { base: 60 * MG, seconds: 25 }, // Interception: as a Raid
-];
-
-const defenseCosts: CostSpec[] = [
-  { base: 30 * MG, seconds: 10 }, // Ferret
-  { base: 40 * MG, seconds: 15 }, // Traps
+  { base: 30 * MG, seconds: 8 }, // Rats
+  { base: 40 * MG, seconds: 12 }, // Raid
+  { base: 40 * MG, seconds: 8 }, // Cave-in
+  { base: 40 * MG, seconds: 12 }, // Interception: as a Raid
 ];
 
 // Race modifiers, in BP.
@@ -103,6 +99,7 @@ const gnomeBuildingRateBP = 10300; // +3 % production from buildings, Burrow exc
 const gnomeAttackCostBP = 12500; // attacks cost 25 % more
 const goblinRateBP = 10000; // total production unchanged
 const dwarfStrongboxBP = 12000; // Strongboxes protect 20 % more
+const dwarfTapBP = 15000; // taps on intruders count half as much again
 const spriteBuildingCostBP = 10800; // buildings cost 8 % more
 
 const strongboxFirstBP = 3000;
@@ -124,8 +121,8 @@ export interface Timings {
   caveInDuration: number;
   attackCooldown: number;
   raidShield: number;
-  hideDuration: number;
-  hideCooldown: number;
+  /** How long thieves take to carry a raid's loot to the bridge. */
+  thievesRun: number;
   sendCooldown: number;
   travelConvoy: number;
 }
@@ -138,19 +135,19 @@ const timings: Timings[] = [
     lobby: 300, countdown: 10,
     travelRats: 16, travelRaid: 20, travelCaveIn: 24,
     ratsDuration: 36, caveInDuration: 32, attackCooldown: 24,
-    raidShield: 24, hideDuration: 16, hideCooldown: 48, sendCooldown: 24, travelConvoy: 20,
+    raidShield: 24, thievesRun: 8, sendCooldown: 24, travelConvoy: 20,
   },
   {
     lobby: 300, countdown: 10,
     travelRats: 24, travelRaid: 32, travelCaveIn: 40,
     ratsDuration: 72, caveInDuration: 60, attackCooldown: 36,
-    raidShield: 48, hideDuration: 24, hideCooldown: 72, sendCooldown: 48, travelConvoy: 32,
+    raidShield: 48, thievesRun: 8, sendCooldown: 48, travelConvoy: 32,
   },
   {
     lobby: 600, countdown: 10,
     travelRats: 30, travelRaid: 45, travelCaveIn: 60,
     ratsDuration: 90, caveInDuration: 75, attackCooldown: 45,
-    raidShield: 75, hideDuration: 30, hideCooldown: 90, sendCooldown: 60, travelConvoy: 45,
+    raidShield: 75, thievesRun: 12, sendCooldown: 60, travelConvoy: 45,
   },
 ];
 
@@ -197,8 +194,8 @@ const heroSpecs: HeroSpec[] = [
   { passiveBase: 1000, passiveStep: 250, duration: 20, cooldown: 90 }, // Engineer
   { passiveBase: 3000, passiveStep: 200, duration: 0, cooldown: 90 }, // Rat Tamer
   { passiveBase: 5000, passiveStep: 1000, duration: 0, cooldown: 120 }, // Pilferer
-  { passiveBase: 5000, passiveStep: 500, duration: 15, cooldown: 120 }, // Sentinel
-  { passiveBase: 5000, passiveStep: 500, duration: 0, cooldown: 90 }, // Ferret Breeder
+  { passiveBase: 5000, passiveStep: 500, duration: 15, cooldown: 120 }, // Sentinel: thieves run longer
+  { passiveBase: 5000, passiveStep: 500, duration: 0, cooldown: 90 }, // Ferret Breeder: taps on intruders count more
 ];
 
 const hireCosts = [150 * MG, 600 * MG, 2400 * MG];
@@ -249,11 +246,63 @@ export function heroCooldown(x: Hero, level: number, l: Length): number {
   return scaled(s.cooldown, lengthScaleBP[l]!, BP - (level - 1) * step);
 }
 
-export function hideCooldown(l: Length, heroes: Heroes): number {
-  let c = timingsFor(l).hideCooldown;
-  const d = heroPassive(Hero.Sentinel, heroes[Hero.Sentinel] ?? 0);
-  if (d > 0) c = div(c * (BP - d), BP);
-  return c;
+// ── Intruders: an attack lands in the target's mine as intruders, chased by tapping ──
+
+export interface IntruderSpec {
+  /** How many intruders the attack brings. */
+  count: number;
+  /** Bounds on the taps each one takes, for a player whose taps count once. */
+  minTaps: number;
+  maxTaps: number;
+}
+
+/** By AttackKind: the Rats, the thieves of a raid, the rocks of a cave-in. */
+const intruderSpecs: IntruderSpec[] = [
+  { count: 6, minTaps: 2, maxTaps: 8 }, // Rats
+  { count: 5, minTaps: 2, maxTaps: 6 }, // Raid: thieves
+  { count: 4, minTaps: 3, maxTaps: 12 }, // Cave-in: rocks
+];
+
+export function intruderSpec(k: AttackKind | number): IntruderSpec {
+  return intruderSpecs[k] ?? fail("unknown attack kind");
+}
+
+/**
+ * Chasing a whole attack costs its target about this share of what the
+ * attack cost, in taps not spent on the crystal: a dear attack brings tough
+ * intruders, and a good Pickaxe makes them easier. At the same price as the
+ * attack, chasing pays only while the intruders would take more: a choice.
+ */
+export const chaseShareBP = 10000;
+
+/** The taps one intruder of an attack that cost `cost` takes, for a target whose click yields `targetClick`. */
+export function intruderTaps(k: AttackKind | number, cost: number, targetClick: number): number {
+  const spec = intruderSpec(k);
+  const taps = div(applyBP(cost, chaseShareBP), Math.max(1, targetClick) * spec.count);
+  return taps < spec.minTaps ? spec.minTaps : taps > spec.maxTaps ? spec.maxTaps : taps;
+}
+
+/** What one tap of this player takes from an intruder, in BP of a tap: double for a Dwarf, more with the Ferret Breeder. */
+export function tapPower(race: Race, heroes: Heroes): number {
+  let p = race === Race.Dwarf ? dwarfTapBP : BP;
+  const f = heroPassive(Hero.FerretBreeder, heroes[Hero.FerretBreeder] ?? 0);
+  if (f > 0) p = applyBP(p, BP + f);
+  return p;
+}
+
+/** How long thieves take to reach the bridge: faster when Goblins send them, longer against a Sentinel. */
+export function thievesRun(l: Length, attacker: Race, defender: Heroes): number {
+  let d = timingsFor(l).thievesRun;
+  if (attacker === Race.Goblin) d = div(d * goblinThievesBP, BP);
+  const s = heroPassive(Hero.Sentinel, defender[Hero.Sentinel] ?? 0);
+  if (s > 0) d = div(d * (BP + s), BP);
+  return d;
+}
+
+/** Splits `total` into `n` shares as equal as can be, the first ones taking the remainder. */
+export function split(total: number, n: number): number[] {
+  const each = div(total, n), rest = total - each * n;
+  return Array.from({ length: n }, (_, i) => each + (i < rest ? 1 : 0));
 }
 
 // ── Production ──
@@ -267,6 +316,8 @@ export interface Effect {
   source: number;
   /** For a cave-in: the building it disabled one copy of. */
   building?: number;
+  /** For Rats: which rat of the wave it is; chasing that rat ends it. */
+  intruder?: number;
 }
 
 export function baseRate(race: Race, buildings: number[], heroes: Heroes): number {
@@ -319,8 +370,6 @@ export function caveIn(race: Race, buildings: number[], disabled: number[], hero
 /** What a cave-in that finds no building gives back to its sender: half its cost. */
 export const caveInRefund = (cost: number) => applyBP(cost, caveInRefundBP);
 
-/** What Traps take from a cave-in's sender and give to the trapped player: half its cost, all of it for a Dwarf. */
-export const trapsPayback = (cost: number, defender: Race) => applyBP(cost, defender === Race.Dwarf ? BP : trapsPaybackBP);
 
 // ── Sending to a teammate ──
 
@@ -401,14 +450,6 @@ export function attackCost(k: AttackKind | number, race: Race, rate: number): nu
   return capCost(cost);
 }
 
-export function defenseCost(k: number, rate: number, heroes: Heroes): number {
-  const spec = defenseCosts[k] ?? fail("unknown defense kind");
-  let cost = priced(spec, rate);
-  const d = heroPassive(Hero.FerretBreeder, heroes[Hero.FerretBreeder] ?? 0);
-  if (k === Ferret && d > 0) cost = applyBP(cost, BP - d);
-  return capCost(cost);
-}
-
 export function strongboxProtection(race: Race, strongboxes: number): number {
   if (strongboxes < 0) fail("negative strongbox count");
   let protection = 0;
@@ -429,12 +470,12 @@ export function strongboxProtection(race: Race, strongboxes: number): number {
 
 export const MaxInFlight = 2;
 const caveInRefundBP = 5000;
-const trapsPaybackBP = 5000;
-const ratsShareBP = 2000;
+const ratsShareBP = 2500;
 const raidShareBP = 2500;
 const raidCapMultiple = 3;
 const goblinRaidLootBP = 15000;
 const goblinTravelBP = 7000;
+const goblinThievesBP = 9200; // Goblin thieves reach the bridge 8 % sooner
 
 export function travel(k: AttackKind | number, race: Race, l: Length): number {
   const t = timingsFor(l);

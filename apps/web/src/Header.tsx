@@ -17,7 +17,8 @@ import { signOut, type Session } from "./session.ts";
 export function myName(session: Session, card: PlayerCard | null): string {
   if (card?.name) return card.name;
   if (!session.account) return "Guest";
-  return card ? `Player #${card.playerId}` : "Player";
+  // A new email account has no player on chain until its first match: its card has number 0.
+  return card?.playerId ? `Player #${card.playerId}` : "Player";
 }
 
 export function Header({
@@ -153,7 +154,7 @@ export function Header({
                   )}
                 </button>
               </li>
-              {account && card && (
+              {account && !!card?.playerId && (
                 <li>
                   <a href={playerPage(card.playerId)} target="_blank" rel="noreferrer" onClick={() => setOpen(false)}>
                     <ChainIcon />

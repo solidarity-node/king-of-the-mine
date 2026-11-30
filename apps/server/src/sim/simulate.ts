@@ -11,7 +11,7 @@
 import { AttackKind, BotLevel, Format, Length, Race, type MatchView } from "@clickerwars/core";
 import { Games, type GameStore } from "../game/games.ts";
 import { decide } from "../bot/brain.ts";
-import { toMove } from "../bot/pool.ts";
+import { toMoves } from "../bot/pool.ts";
 
 const raceNames = ["Gnome", "Goblin", "Dwarf", "Sprite"];
 
@@ -30,8 +30,11 @@ export interface MatchOutcome {
   teams: number[];
   winner: number;
   scores: number[];
-  /** Moves played by each seat, by kind ("attack:2" for a cave-in). */
+  /** Moves played by each seat, by kind ("attack:2" for a cave-in, "chase" counts taps). */
   moves: Array<Record<string, number>>;
+  /** What the attacks each seat sent took, against what they would have taken unchased, in MG. */
+  took: number[];
+  could: number[];
 }
 
 /** Plays one match between bots of the given races (seats in order, teams 0, 1, 0, 1… by halves). */
@@ -47,10 +50,14 @@ export function playMatch(races: Race[], length: Length, random: () => number, l
   for (let i = 1; i < races.length; i++) games.join(id, addresses[i]!, races[i]!, i < perTeam ? 0 : 1);
   const moves = races.map(() => ({}) as Record<string, number>);
   // With levels, the level sets the pace of tapping.
-  const tapping = races.map(() => (levels ? 1 : 0.6 + 0.4 * random()));
+  const tapping = races.map(() => (levels ? 1 : 0.92 + 0.08 * random()));
   const reacting = races.map(() => 0.45 + 0.35 * random());
+  // Without levels, each bot gets a player's reflexes: it notices intruders 1 to 3.5 s after they land, and taps 4 to 7 of them a turn.
+  const reflexes = races.map(() => (levels ? undefined : { react: 1 + 2.5 * random(), chase: 4 + Math.floor(4 * random()) }));
   let view: MatchView = games.view(id);
   const end = () => view.endAt + view.mineGrace + 1;
+  const seen = new Set<number>();
+  const took = races.map(() => 0), could = races.map(() => 0);
   while (view.status !== "settled" && now <= end() + 5) {
     now++;
     view = games.view(id);
@@ -59,23 +66,32 @@ export function playMatch(races: Race[], length: Length, random: () => number, l
       const v = games.view(id);
       const me = v.players?.find((p) => p.seat === i);
       if (!me) continue;
-      const action = decide(v, me, levels?.[i] ?? BotLevel.Hard);
+      const action = decide(v, me, levels?.[i] ?? BotLevel.Hard, reflexes[i]);
       if (action.kind === "mine") action.gems = Math.max(1000, Math.floor(action.gems * tapping[i]!));
-      const move = toMove(action);
-      if (!move) continue;
+      const list = toMoves(action);
+      if (list.length === 0) continue;
       try {
-        games.play(id, addresses[i]!, [move]);
-        const key = move.kind === "attack" ? `attack:${move.attack}` : move.kind;
-        moves[i]![key] = (moves[i]![key] ?? 0) + 1;
+        games.play(id, addresses[i]!, list.slice(0, 16));
+        for (const move of list) {
+          const key = move.kind === "attack" ? `attack:${move.attack}` : move.kind;
+          moves[i]![key] = (moves[i]![key] ?? 0) + (move.kind === "chase" ? move.hits : 1);
+        }
       } catch {
         // refused: the bot tries again later
       }
+    }
+    // What each intrusion took, once it is over (the view keeps it a few seconds).
+    for (const x of view.intrusions ?? []) {
+      if (x.overAt === 0 || seen.has(x.id)) continue;
+      seen.add(x.id);
+      took[x.from]! += x.taken;
+      could[x.from]! += x.potential;
     }
     games.sweep();
     view = games.view(id);
   }
   const summary = view.summary ?? [];
-  return { races, teams: summary.map((p) => p.team), winner: view.winner ?? -1, scores: summary.map((p) => p.score), moves };
+  return { races, teams: summary.map((p) => p.team), winner: view.winner ?? -1, scores: summary.map((p) => p.score), moves, took, could };
 }
 
 function pct(n: number, d: number) {
@@ -104,7 +120,7 @@ export function main() {
   const random = rng(42);
   const wins = [0, 0, 0, 0], played = [0, 0, 0, 0], draws = [0];
   const matrix = raceNames.map(() => raceNames.map(() => ({ wins: 0, games: 0 })));
-  const totals = raceNames.map(() => ({ score: 0, n: 0, moves: {} as Record<string, number> }));
+  const totals = raceNames.map(() => ({ score: 0, n: 0, moves: {} as Record<string, number>, took: 0, could: 0 }));
   const t0 = Date.now();
   for (let a = 0; a < 4; a++) {
     for (let b = 0; b < 4; b++) {
@@ -115,6 +131,8 @@ export function main() {
           if (o.winner === seat) wins[race]!++;
           totals[race]!.score += o.scores[seat] ?? 0;
           totals[race]!.n++;
+          totals[race]!.took += o.took[seat] ?? 0;
+          totals[race]!.could += o.could[seat] ?? 0;
           for (const [m, c] of Object.entries(o.moves[seat]!)) totals[race]!.moves[m] = (totals[race]!.moves[m] ?? 0) + c;
         }
         if (o.winner === -1) draws[0]!++;
@@ -131,14 +149,14 @@ export function main() {
   console.log(`          ${raceNames.map((n) => n.padStart(8)).join("")}`);
   raceNames.forEach((n, a) => console.log(`${n.padEnd(10)}${matrix[a]!.map((c, b) => (a === b ? "       ·" : pct(c.wins, c.games).padStart(8))).join("")}`));
   console.log("\nBy race, over all its matches:");
-  const kinds = ["build", "upgrade", "hire", "levelUp", "useHero", `attack:${AttackKind.Rats}`, `attack:${AttackKind.Raid}`, `attack:${AttackKind.CaveIn}`, "ferret", "traps", "hide", "troll", "mine"];
-  console.log(`${"".padEnd(10)}${"wins".padStart(7)}${"gems".padStart(9)}${kinds.map((k) => k.replace("attack:0", "rats").replace("attack:1", "raids").replace("attack:2", "caveins").padStart(9)).join("")}`);
+  const kinds = ["build", "upgrade", "hire", "levelUp", "useHero", `attack:${AttackKind.Rats}`, `attack:${AttackKind.Raid}`, `attack:${AttackKind.CaveIn}`, "chase", "troll", "mine"];
+  console.log(`${"".padEnd(10)}${"wins".padStart(7)}${"gems".padStart(9)}${kinds.map((k) => k.replace("attack:0", "rats").replace("attack:1", "raids").replace("attack:2", "caveins").padStart(9)).join("")}${"took".padStart(9)}`);
   raceNames.forEach((n, r) => {
     const t = totals[r]!;
     const per = (k: string) => ((t.moves[k] ?? 0) / Math.max(1, t.n)).toFixed(1).padStart(9);
-    console.log(`${n.padEnd(10)}${pct(wins[r]!, played[r]!).padStart(7)}${String(Math.round(t.score / Math.max(1, t.n) / 1000)).padStart(9)}${kinds.map(per).join("")}`);
+    console.log(`${n.padEnd(10)}${pct(wins[r]!, played[r]!).padStart(7)}${String(Math.round(t.score / Math.max(1, t.n) / 1000)).padStart(9)}${kinds.map(per).join("")}${pct(t.took, t.could).padStart(9)}`);
   });
-  console.log("\n(moves are per match; gems is the average final hoard)");
+  console.log("\n(moves are per match, chase in taps; gems is the average final hoard; took is what its attacks took of what they could, unchased)");
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main();

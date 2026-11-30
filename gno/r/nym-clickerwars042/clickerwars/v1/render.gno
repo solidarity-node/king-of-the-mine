@@ -9,9 +9,8 @@ import (
 )
 
 const (
-	recentOnHome    = 20
-	recentForPlayer = 20
-	mg              = 1000 // milli-gems in a gem
+	recentOnHome = 20
+	mg           = 1000 // milli-gems in a gem
 )
 
 // Render shows the results in gnoweb: "" for the latest matches,
@@ -25,6 +24,10 @@ func Render(path string) string {
 		id, err := strconv.ParseUint(strings.TrimPrefix(path, "match/"), 10, 64)
 		if r, ok := getResult(id); err == nil && ok {
 			return renderResult(r)
+		}
+		if err == nil && isRecorded(id) {
+			return "# Match #" + strconv.FormatUint(id, 10) + "\n\n" +
+				"This realm keeps the last " + strconv.Itoa(recentKept) + " results. This one, with its proof, is in the MatchRecorded event of the transaction that recorded it, in the chain's history.\n"
 		}
 		return "# Match not found\n"
 	case strings.HasPrefix(path, "player/"):
@@ -45,20 +48,21 @@ func renderHome() string {
 		"**Two gem mines. 4 minutes. The biggest hoard wins.**\n\n" +
 			"A competitive economy game of gnomes and gem mines: dig your mine, raid your rivals, send rats and cave-ins, guard your gems. " +
 			"The game server referees each match, so playing costs nothing; the result, the ratings and the levels are kept here, on chain.\n\n" +
-			count(results.Size(), "match", "matches") + " on record · " + count(boards[levelBoard].Size(), "ranked player", "ranked players") + "\n\n" +
+			count(int(resultCount), "match", "matches") + " on record · " + count(boards[levelBoard].Size(), "ranked player", "ranked players") + "\n\n" +
 			button(gamePath+":ranking", "See the ranking"),
 	}))
 	if top := podium(0); top != "" {
 		b.WriteString("## Best duellists\n\n" + top)
 	}
 	b.WriteString("## Latest matches\n\n")
-	if results.Size() == 0 {
+	if len(recent) == 0 {
 		b.WriteString("No match yet.\n\n")
 	} else {
-		results.ReverseIterateByOffset(0, recentOnHome, func(_ string, v any) bool {
-			r := v.(*result)
-			b.WriteString("- " + matchLink(r) + " — " + outcome(r) + "\n")
-			return false
+		n := 0
+		latest(func(r *result) bool {
+			b.WriteString("- " + matchLink(r.id, r.format, r.length) + " — " + outcome(r) + "\n")
+			n++
+			return n >= recentOnHome
 		})
 		b.WriteString("\n")
 	}
@@ -123,16 +127,21 @@ func renderPlayer(id uint64) string {
 	}
 	b.WriteString(columns([]string{picture(faceOf(id)), card.String()}))
 	b.WriteString("## Latest matches\n\n")
-	prefix := idKey(id) + "/"
-	n := 0
-	playerResults.ReverseIterate(prefix, prefix+"~", func(key string, _ any) bool {
-		mid, _ := strconv.ParseUint(strings.TrimPrefix(key, prefix), 10, 64)
-		r, _ := getResult(mid)
-		b.WriteString("- " + matchLink(r) + " — " + outcome(r) + "\n")
-		n++
-		return n >= recentForPlayer
-	})
-	if n == 0 {
+	last := p.lastMatches()
+	for _, m := range last {
+		text := "Lost"
+		switch m.outcome {
+		case 1:
+			text = "Won"
+		case 0:
+			text = "Draw"
+		}
+		if m.ranked {
+			text += ", " + signed(m.eloDelta) + " rating"
+		}
+		b.WriteString("- " + matchLink(m.id, m.format, m.length) + " — " + text + ", +" + strconv.FormatInt(m.xp, 10) + " XP\n")
+	}
+	if len(last) == 0 {
 		b.WriteString("No match yet.\n")
 	}
 	return b.String()
@@ -156,9 +165,9 @@ func outcome(r *result) string {
 	return text
 }
 
-func matchLink(r *result) string {
-	id := strconv.FormatUint(r.id, 10)
-	return "[Match #" + id + "](:match/" + id + ") " + formatName(r.format) + " · " + lengthName(r.length)
+func matchLink(matchID uint64, format, length int) string {
+	id := strconv.FormatUint(matchID, 10)
+	return "[Match #" + id + "](:match/" + id + ") " + formatName(format) + " · " + lengthName(length)
 }
 
 func playerLink(id uint64) string {

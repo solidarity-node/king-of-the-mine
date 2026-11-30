@@ -52,8 +52,8 @@ export enum Hero {
   Engineer = 1, // buildings cost less; Automaton clicks 3 times per second
   RatTamer = 2, // Rats divert more; Pack sends a free wave of Rats
   Pilferer = 3, // raids steal more; Wallwalk: the next raid ignores Strongboxes
-  Sentinel = 4, // Hide recharges faster; Return to Sender reflects the next attack
-  FerretBreeder = 5, // Ferrets cost less; Hunt drives out the Rats in the mine
+  Sentinel = 4, // thieves take longer to reach the bridge; Return to Sender reflects the next attack
+  FerretBreeder = 5, // taps on intruders count more; Hunt chases every rat and thief in the mine
 }
 
 /** One hero of a seat, as the realm computed it. */
@@ -75,7 +75,7 @@ export interface HeroView {
   /** Cooldown of the active in seconds; now, then at the next level. */
   cooldown: number;
   cooldownNext: number;
-  /** What the active would give if used now, in MG per second: Overtime, Automaton, Hunt; 0 for the others. */
+  /** What the active would give if used now: Overtime and Automaton, in MG per second; Hunt, the rats and thieves it would chase; 0 for the others. */
   value: number;
 }
 
@@ -90,6 +90,8 @@ export interface Effect {
   source: number;
   /** For a cave-in: the building it disabled one copy of. Absent for Rats and actives. */
   building?: number;
+  /** For Rats: which rat of the wave it is; chasing that rat ends it. */
+  intruder?: number;
 }
 
 /** What a skin dresses: each category is worn on its own, and themes mix. */
@@ -150,12 +152,6 @@ export interface SeatView {
   /** By AttackKind. */
   attackCost: [number, number, number];
   attackReadyAt: [number, number, number];
-  /** A masked attack: what it costs at launch, whatever its kind, and when the next one can leave. */
-  maskedCost: number;
-  maskedReadyAt: number;
-  /** Traps: their price, and how many wait for the next cave-in. */
-  trapsCost: number;
-  traps: number;
   /** When the player can send gems to a teammate again. */
   sendReadyAt: number;
   /** An interception: its price, when the next can leave, and how long it travels. */
@@ -163,10 +159,10 @@ export interface SeatView {
   interceptReadyAt: number;
   interceptTravel: number;
   inFlight: number;
-  ferretCost: number;
-  ferrets: number;
-  hideUntil: number;
-  hideReadyAt: number;
+  /** What one tap of this player takes from an intruder's health, in BP of a tap: 10000 for most, double for a Dwarf, more with the Ferret Breeder. */
+  tapPower: number;
+  /** How long thieves take to reach the bridge from this player's mine, in seconds. */
+  thievesRun: number;
   raidShieldUntil: number;
   effects: Effect[];
   /** Price of the next hero, in MG; 0 when the tavern is full. */
@@ -181,10 +177,7 @@ export interface SeatView {
 
 export interface IncomingAttack {
   id: number;
-  /** The attack; -1 for a masked attack, to anyone but its sender, until it lands. */
-  kind: AttackKind | -1;
-  /** A masked attack: its kind stays secret until it lands. */
-  masked: boolean;
+  kind: AttackKind;
   /** For a convoy, the gems it carries; for an interception, the convoy it goes for. */
   gems?: number;
   convoy?: number;
@@ -192,6 +185,41 @@ export interface IncomingAttack {
   to: number;
   launchedAt: number;
   arriveAt: number;
+}
+
+/**
+ * An attack that landed in a mine: its intruders,
+ * which the mine's player chases by tapping. Rats each eat a share of the
+ * production and give it to the attacker; thieves each carry a share of the
+ * loot to the bridge; rocks stop a building until the last one is chased.
+ */
+export interface IntrusionView {
+  /** The attack's id: chase moves name it. */
+  id: number;
+  kind: AttackKind;
+  /** The seat it works for. */
+  from: number;
+  /** The seat whose mine it is in. */
+  to: number;
+  landedAt: number;
+  /** When the intruders still in the mine leave on their own: rats and rocks give up, thieves cross the bridge. */
+  until: number;
+  /** Each intruder's health left, in BP of a tap (see SeatView.tapPower); 0 once chased. */
+  health: number[];
+  /** An intruder's full health, in BP of a tap. */
+  maxHealth: number;
+  /** When each intruder was chased; 0 while it is in the mine. */
+  chasedAt: number[];
+  /** What each takes: a rat, MG per second; a thief, the MG it carries; a rock, 0. */
+  share: number[];
+  /** A cave-in: the building its rocks stop, and the production it takes while they stand. */
+  building?: number;
+  loss?: number;
+  /** When every intruder was chased or gone; 0 before. */
+  overAt: number;
+  /** What it took from the mine so far, in MG, and what it would have taken left alone. */
+  taken: number;
+  potential: number;
 }
 
 /** What a player can say in a match: a fixed list, so nobody can write anything hurtful. */
@@ -253,16 +281,14 @@ export interface LogEntry {
   at: number;
   what:
     | "rats"
-    | "rats_blocked"
     | "raid"
     | "raid_blocked"
     | "cave_in"
-    | "cave_in_trapped"
     | "cave_in_empty"
     | "send"
     | "convoy"
     | "intercept"
-    | "intercept_trapped"
+    | "raid_escaped"
     | "intercept_missed"
     | "troll_up"
     | "troll_down"
@@ -397,7 +423,8 @@ export interface MatchView {
   ranked: boolean;
   forfeitTeam: number;
   ratsDuration: number;
-  hideDuration: number;
+  /** What chasing a whole attack costs its target, as a share of the attack's price, in basis points: the taps go to intruders, not to the crystal. */
+  chaseShareBP: number;
   raidShieldDuration: number;
   /** How long a cave-in disables a building, in seconds. */
   caveInDuration: number;
@@ -422,6 +449,8 @@ export interface MatchView {
   // Before settlement:
   players?: SeatView[];
   incoming?: IncomingAttack[];
+  /** The attacks that landed, as intruders in a mine, and the last 30 that are over. */
+  intrusions?: IntrusionView[];
   log?: LogEntry[];
   // After settlement:
   winner?: number;

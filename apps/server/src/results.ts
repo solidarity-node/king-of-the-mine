@@ -2,13 +2,16 @@
 // the scores, and the ratings (the realm clickerwars/v1 applies the Elo).
 // One transaction per match, paid by the server key. Addresses the chain has
 // never seen are marked first, in the same transaction, as guests or bots:
-// a guest or a bot is never ranked.
+// a guest or a bot is never ranked. The key of an
+// email account the chain does not know yet is bound to the account's player
+// in that same transaction: signing in wrote nothing on chain.
 //
 // A result that fails to go out is tried again later, with a growing delay:
 // the match is safe in the server's store until the chain has it. One that
 // ran out of gas is tried again with twice the gas, then four times.
 
 import { qevalString, qevalValues, type ChainReader, type KeySigner, type RealmCall } from "@clickerwars/core";
+import type { PendingKey } from "./accounts.ts";
 import type { Games, Recorded } from "./game/games.ts";
 import { end, type MatchState } from "./game/match.ts";
 
@@ -20,6 +23,8 @@ export interface RecorderDeps {
   gasWanted: (m: MatchState) => number;
   /** Called once a match's result is on chain, with its seats' addresses and their player numbers on chain: their levels changed. */
   onRecorded?: (addresses: string[], chainPlayerIds: number[]) => void;
+  /** The email accounts: their keys the chain does not know yet, bound with the result. */
+  accounts?: { pendingOf(address: string): PendingKey | null; bound(address: string, playerId: number): void };
 }
 
 const unmarked = "0";
@@ -61,9 +66,35 @@ export class ResultRecorder {
   private async record(m: MatchState) {
     const { reader, signer, games } = this.deps;
     const { gamePath, playersPath } = reader.config;
-    const calls: RealmCall[] = [];
+    const pendingOf = (s: MatchState["seats"][number]) => (s.bot ? null : (this.deps.accounts?.pendingOf(s.address) ?? null));
+    // A new account (no player yet) with two keys in this match: its player
+    // is made first, with one key, so that both keys join the same player.
+    const seen = new Set<string>();
     for (const s of m.seats) {
+      const p = pendingOf(s);
+      if (!p || p.playerId !== 0) continue;
+      if (!seen.has(p.email)) {
+        seen.add(p.email);
+        continue;
+      }
+      const first = m.seats.find((x) => pendingOf(x)?.email === p.email)!.address;
+      await signer.callMany(playersPath, [
+        { func: "MarkGuest", args: [first] },
+        { func: "BindAddress", args: ["0", first] },
+      ]);
+      const id = await reader.playerIdOf(first);
+      if (id !== null) this.deps.accounts?.bound(first, id);
+    }
+    const calls: RealmCall[] = [];
+    const pending = m.seats.map(pendingOf);
+    for (const [i, s] of m.seats.entries()) {
       if ((await reader.playerIdOf(s.address)) !== null) continue;
+      const p = pending[i];
+      if (p) {
+        // A key of an email account: bind it to the account's player, made by BindAddress(0, …) for a new account.
+        calls.push({ pkgPath: playersPath, func: "MarkGuest", args: [s.address] }, { pkgPath: playersPath, func: "BindAddress", args: [String(p.playerId), s.address] });
+        continue;
+      }
       const mark = qevalValues(await reader.qeval(playersPath, `MarkOf("${s.address}")`))[0]?.[0];
       if (mark === unmarked) calls.push({ pkgPath: playersPath, func: s.bot ? "MarkBot" : "MarkGuest", args: [s.address] });
     }
@@ -75,7 +106,11 @@ export class ResultRecorder {
     } catch (err) {
       if (!(err instanceof Error && err.message.includes("already recorded"))) throw err;
     }
-    const back = await this.readBack(m.id);
+    const back = await this.readBack(m.id, m.seats.length);
+    // Keys bound with this result are no longer pending.
+    pending.forEach((p, i) => {
+      if (p && back.playerIds[i]) this.deps.accounts?.bound(m.seats[i]!.address, back.playerIds[i]!);
+    });
     games.recorded(m.id, back);
     this.deps.onRecorded?.(
       m.seats.map((s) => s.address),
@@ -83,8 +118,15 @@ export class ResultRecorder {
     );
   }
 
-  private async readBack(id: number): Promise<Recorded & { playerIds: number[] }> {
-    const raw = qevalString(await this.deps.reader.qeval(this.deps.reader.config.gamePath, `ResultJSON(${id})`));
+  private async readBack(id: number, seats: number): Promise<Recorded & { playerIds: number[] }> {
+    let raw: string;
+    try {
+      raw = qevalString(await this.deps.reader.qeval(this.deps.reader.config.gamePath, `ResultJSON(${id})`));
+    } catch (err) {
+      // The realm keeps the last 50 results: one recorded long ago is only in its event.
+      if (!(err instanceof Error && err.message.includes("results are kept"))) throw err;
+      return { ranked: false, eloDeltas: Array(seats).fill(0), xp: Array(seats).fill(0), playerIds: [] };
+    }
     const r = JSON.parse(raw) as { ranked: boolean; players: Array<{ playerId: number; eloDelta: number; xp: number }> };
     return { ranked: r.ranked, eloDeltas: r.players.map((p) => p.eloDelta), xp: r.players.map((p) => p.xp), playerIds: r.players.map((p) => p.playerId) };
   }

@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"gno.land/p/nt/avl/v0"
+	"gno.land/p/nt/bptree/v0"
 )
 
 const (
@@ -54,12 +54,15 @@ var (
 	server       address // the server key; empty means none
 	gameRealm    string  // package path of the authorized game realm
 
+	// The indexes are B+ trees: each node holds up to 32 entries, so an
+	// entry costs a few hundred bytes of storage deposit where an AVL node
+	// costs about one kilobyte.
 	nextID       uint64
-	playersByID  avl.Tree // idKey(id) → *player
-	playerOfAddr avl.Tree // address → uint64
-	marks        avl.Tree // address → Mark
-	pendingKeys  avl.Tree // pendingKey(key, id) → true
-	names        avl.Tree // name → uint64
+	playersByID  bptree.BPTree // idKey(id) → *player
+	playerOfAddr bptree.BPTree // address → uint64
+	marks        bptree.BPTree // address → Mark
+	pendingKeys  bptree.BPTree // pendingKey(key, id) → true
+	names        bptree.BPTree // name → uint64
 )
 
 // InitialGameRealm is the game realm authorized at deployment. The admin can

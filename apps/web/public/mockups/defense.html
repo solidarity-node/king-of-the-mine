@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicker Wars · Defend by tapping</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #160f24; --gold: #f2c14e; --gold-hi: #ffd86b; --text: #f4ecff; --muted: #c9b7e6; --mint: #5be0a0; --red: #ff8a7d; }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, a:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+  .page { max-width: 1400px; margin: 0 auto; padding: 28px 20px 80px; }
+  h1 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2rem; color: var(--gold-hi); }
+  .lede { margin: 0 0 8px; max-width: 80ch; color: var(--muted); line-height: 1.45; }
+  .lede b { color: var(--text); }
+  .phones { display: flex; flex-wrap: wrap; gap: 40px 28px; margin-top: 28px; }
+  .option { display: grid; gap: 14px; align-content: start; width: 390px; max-width: 100%; }
+  .option h2 { margin: 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.45rem; color: var(--gold-hi); }
+  .option h2 small { margin-left: 8px; padding: 2px 10px; border-radius: 999px; background: var(--mint); color: var(--ink); font-family: "Fredoka", sans-serif; font-size: 0.8rem; font-weight: 700; vertical-align: middle; }
+  .option > p { margin: 0; line-height: 1.42; color: #e4d8f5; }
+  .pc { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 0.92rem; line-height: 1.35; }
+  .pc li { padding-left: 18px; text-indent: -18px; }
+  .pc .plus::before { content: "+"; display: inline-block; width: 18px; text-indent: 0; color: var(--mint); font-weight: 900; }
+  .pc .minus::before { content: "−"; display: inline-block; width: 18px; text-indent: 0; color: var(--red); font-weight: 900; }
+  .phone { position: relative; width: 390px; max-width: 100%; height: 844px; border: 11px solid #0b0712; border-radius: 54px; overflow: clip; transform: translateZ(0); background: #160f24;
+    box-shadow: 0 0 0 2px #4a3668, 0 0 0 5px #0b0712, 0 26px 70px rgba(0, 0, 0, 0.55); }
+  .phone iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .btn { padding: 8px 14px; border: 2.5px solid var(--ink); border-radius: 12px; background: linear-gradient(#ffd86b, #f2b43e); box-shadow: 0 3px 0 var(--ink); color: var(--ink); font-weight: 700; text-decoration: none; }
+  .btn.ghost { background: none; border-color: rgba(255, 255, 255, 0.25); box-shadow: none; color: var(--muted); }
+  .rules { max-width: 84ch; margin-top: 44px; padding: 16px 20px; border: 2px solid rgba(242, 193, 78, 0.5); border-radius: 18px; background: rgba(20, 12, 34, 0.6); }
+  .rules h2 { margin: 0 0 8px; font-family: "Lilita One", sans-serif; font-weight: 400; color: var(--gold-hi); }
+  .rules ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; line-height: 1.42; }
+  .rules b { color: var(--gold-hi); }
+  .rules p { margin: 10px 0 0; color: var(--muted); line-height: 1.42; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Defend by tapping</h1>
+  <p class="lede">Attacks now land in your mine as intruders: <b>rats</b> that eat your production, <b>thieves</b> who carry your gems to the bridge, <b>rocks</b> that block a building. You chase them by tapping. Every tap on an intruder is a tap you do not put into the crystal: defending costs mining, and nothing stops an attack completely.</p>
+  <p class="lede">Each phone plays the same scripted match against Flint (bot): rats at 8 s, a raid at 28 s, a cave-in at 48 s, then your own rats in Flint's mine. Tap the crystal to mine between attacks. The scene is the game's real 3D arena; flights are shortened to 6 s.</p>
+
+  <div class="phones">
+    <section class="option" aria-labelledby="a-title">
+      <h2 id="a-title">A · Tap the intruders <small>Recommended</small></h2>
+      <p>Each rat, thief and rock shows its health. You tap it where it stands; a tap on the crystal still mines.</p>
+      <div class="phone"><iframe id="frame-tap" src="./defense-play.html?way=tap" title="Way A: tap the intruders"></iframe></div>
+      <div class="row"><button class="btn" data-replay="frame-tap">Play again</button><a class="btn ghost" href="./defense-play.html?way=tap" target="_blank">Full screen</a></div>
+      <ul class="pc">
+        <li class="plus">The most natural on a phone: you touch what you see, as with the troll.</li>
+        <li class="plus">Choosing who to chase first is a real choice: the thieves before they reach the bridge, or the rats that keep eating?</li>
+        <li class="plus">Skill shows: a quick, precise player saves more.</li>
+        <li class="minus">Moving targets next to the crystal: a tap can hit the wrong one. Taps count up to 38 px away, and a tap that hits an intruder never mines.</li>
+        <li class="minus">Small on a small phone when the mine is crowded.</li>
+      </ul>
+    </section>
+
+    <section class="option" aria-labelledby="b-title">
+      <h2 id="b-title">B · One Chase button</h2>
+      <p>A big Chase! button shows while intruders are in your mine. Each tap hits the most urgent one: thieves first, then rats, then rocks.</p>
+      <div class="phone"><iframe id="frame-button" src="./defense-play.html?way=button" title="Way B: one Chase button"></iframe></div>
+      <div class="row"><button class="btn" data-replay="frame-button">Play again</button><a class="btn ghost" href="./defense-play.html?way=button" target="_blank">Full screen</a></div>
+      <ul class="pc">
+        <li class="plus">A big target that never moves: the easiest with one thumb, on any phone.</li>
+        <li class="plus">Nothing to aim, so no tap lost on the crystal by mistake.</li>
+        <li class="minus">Button mashing: the game picks the order, so there is less to decide.</li>
+        <li class="minus">You never touch the rats themselves: the scene matters less.</li>
+      </ul>
+    </section>
+
+    <section class="option" aria-labelledby="c-title">
+      <h2 id="c-title">C · Swipe to sweep</h2>
+      <p>Swipe across your mine: every intruder your finger crosses takes a hit, several at once. A tap on one also works.</p>
+      <div class="phone"><iframe id="frame-swipe" src="./defense-play.html?way=swipe" title="Way C: swipe to sweep"></iframe></div>
+      <div class="row"><button class="btn" data-replay="frame-swipe">Play again</button><a class="btn ghost" href="./defense-play.html?way=swipe" target="_blank">Full screen</a></div>
+      <ul class="pc">
+        <li class="plus">Fast against a group: one swipe across six rats hits all six.</li>
+        <li class="plus">Feels great on a touch screen, with a glowing trail.</li>
+        <li class="minus">Too strong against groups: one sweep can take half the rats' health. Intruders would need more health, and a lone thief gets no harder.</li>
+        <li class="minus">With a mouse it is a drag, and a swipe that starts on the crystal is ambiguous.</li>
+      </ul>
+    </section>
+  </div>
+
+  <section class="rules" aria-labelledby="rules-title">
+    <h2 id="rules-title">The same rules in all three</h2>
+    <ul>
+      <li><b>Taps come from the mining budget</b>: 3 a second on average, as for the troll. The 18 taps that chase six rats are 6 seconds of mining you do not do.</li>
+      <li><b>Rats</b>: 6 rats, 3 taps each. Each eats a sixth of 25 % of your production and gives it to the attacker, for 36 s at most.</li>
+      <li><b>Raid</b>: 5 thieves take 25 % of your unprotected stock and run to the bridge in 8 s. 2 taps each; a thief you catch drops its sack.</li>
+      <li><b>Cave-in</b>: 4 rocks on a building, 5 taps each. It runs again when the last rock goes, or after 32 s.</li>
+      <li><b>Gone</b>: Ferret, Traps, Hide and masked attacks. <b>Kept</b>: the Strongbox, which protects part of the stock from thieves.</li>
+      <li><b>Dwarves</b>: each tap counts double. <b>Ferret Breeder</b>: its Hunt chases every rat and thief at once. <b>Bots</b>: Easy reacts late and taps slowly, Hard reacts at once.</li>
+    </ul>
+    <p>Starting values, to be set with the balance simulator so that an attack pays against a player who looks away, and costs the attacker against one who chases everything.</p>
+  </section>
+</div>
+<script>
+  document.querySelectorAll("[data-replay]").forEach((b) => b.addEventListener("click", () => document.getElementById(b.dataset.replay).contentWindow.location.reload()));
+</script>
+</body>
+</html>

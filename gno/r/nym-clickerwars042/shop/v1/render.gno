@@ -13,20 +13,18 @@ func Render(_ string) string {
 	b.WriteString("**Test mode**: on this testnet, no real money. Wallets pay in test GNOT; other players get items from a demo page.\n\n")
 	b.WriteString("- One euro: " + gnot(rate) + "\n\n")
 	b.WriteString("| Item | Price | In GNOT | Gives |\n|---|---|---|---|\n")
-	items.Iterate("", "", func(_ string, v any) bool {
-		it := v.(*item)
+	for _, it := range items {
 		price, inGnot := "not for sale", "—"
 		if it.cents > 0 {
 			price = euros(it.cents)
 			inGnot = gnot(ugnotOf(it.cents))
 		}
 		gives := "itself"
-		if len(it.contents) > 0 {
-			gives = strings.Join(it.contents, ", ")
+		if it.contents != 0 {
+			gives = strings.Join(idsOf(it.contents, func(id string) string { return id }), ", ")
 		}
 		b.WriteString("| " + it.id + " | " + price + " | " + inGnot + " | " + gives + " |\n")
-		return false
-	})
+	}
 	return b.String()
 }
 

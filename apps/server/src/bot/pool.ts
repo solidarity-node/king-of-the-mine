@@ -98,11 +98,11 @@ export class BotPool {
     for (const bot of this.bots) {
       for (const id of this.games.activeMatchesOf(bot.address)) {
         try {
-          const view = this.games.view(id, bot.address);
+          const view = this.games.view(id);
           const me = view.players?.find((p) => p.playerId === this.games.playerOf(bot.address)?.id);
           if (!me) continue;
-          const move = toMove(decide(view, me, this.levelOf(id)));
-          if (move) this.games.play(id, bot.address, [move]);
+          const moves = toMoves(decide(view, me, this.levelOf(id)));
+          if (moves.length > 0) this.games.play(id, bot.address, moves.slice(0, 16));
         } catch (err) {
           // A move the rules refuse: the bot tries something else next turn.
           console.warn(`bot ${bot.name} in match ${id}: ${err instanceof Error ? err.message : err}`);
@@ -112,37 +112,33 @@ export class BotPool {
   }
 }
 
-export function toMove(a: BotAction): Move | null {
+export function toMoves(a: BotAction): Move[] {
   switch (a.kind) {
     case "mine":
-      return { kind: "mine", gems: a.gems };
+      return [{ kind: "mine", gems: a.gems }];
     case "build":
-      return { kind: "build", building: a.building };
+      return [{ kind: "build", building: a.building }];
     case "upgrade":
-      return { kind: "upgrade", upgrade: a.upgrade };
+      return [{ kind: "upgrade", upgrade: a.upgrade }];
     case "attack":
-      return { kind: "attack", target: a.target, attack: a.attack, masked: a.masked };
-    case "ferret":
-      return { kind: "ferret" };
-    case "traps":
-      return { kind: "traps" };
+      return [{ kind: "attack", target: a.target, attack: a.attack }];
+    case "chase":
+      return a.hits.map((h) => ({ kind: "chase" as const, attack: h.attack, intruder: h.intruder, hits: h.hits }));
     case "send":
-      return { kind: "send", to: a.to, gems: a.gems };
+      return [{ kind: "send", to: a.to, gems: a.gems }];
     case "intercept":
-      return { kind: "intercept", convoy: a.convoy };
+      return [{ kind: "intercept", convoy: a.convoy }];
     case "troll":
-      return { kind: "troll", hits: a.hits };
+      return [{ kind: "troll", hits: a.hits }];
     case "emote":
-      return { kind: "emote", emote: a.emote };
-    case "hide":
-      return { kind: "hide" };
+      return [{ kind: "emote", emote: a.emote }];
     case "hire":
-      return { kind: "hire", hero: a.hero };
+      return [{ kind: "hire", hero: a.hero }];
     case "levelUp":
-      return { kind: "levelUp", hero: a.hero };
+      return [{ kind: "levelUp", hero: a.hero }];
     case "useHero":
-      return { kind: "useHero", hero: a.hero, target: a.target };
+      return [{ kind: "useHero", hero: a.hero, target: a.target }];
     case "wait":
-      return null;
+      return [];
   }
 }

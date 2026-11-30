@@ -4,14 +4,15 @@
 //
 // Premium items are bought on chain, in the shop realm: a wallet pays with
 // Buy, in GNOT; any other player goes through the demo payment page, and the
-// server calls Grant with a hash of the payment (free during the test). The
+// server calls Grant with the number it gave the payment (free during the
+// test). The
 // realm says what each player owns and what a collection costs them. Items
 // bought with nuggets, and what each player wears, stay on this server: a
 // change of skin costs no transaction. The server keeps the last premium
 // items it read for each player, so a match knows their skins and emotes
 // without asking the chain.
 
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { emotes, premiumEmotes, skinCategories, type KeyValueStorage, type ShopItem, type ShopView, type SkinCategory, type Skins } from "@clickerwars/core";
 import type { Challenges } from "./challenges.ts";
 
@@ -100,10 +101,13 @@ const packLooks: Record<string, string[]> = { founder: ["founder-frame", "founde
 /** The shop realm, seen from the server. */
 export interface ShopChain {
   catalog(address: string): Promise<ChainCatalog>;
-  grant(address: string, item: string, paymentHash: string): Promise<void>;
+  /** Grants an item for the payment numbered `payment`, above the realm's last one. */
+  grant(address: string, item: string, payment: number): Promise<void>;
 }
 export interface ChainCatalog {
   rate: number;
+  /** The number of the last payment that gave something on chain. */
+  lastPayment: number;
   items: Array<{ id: string; cents: number; ugnot: number; forSale: boolean; owned: boolean; contents: string[] }>;
 }
 
@@ -113,8 +117,8 @@ interface PlayerShop {
   /** Items bought with nuggets. */
   owned: string[];
   wearing: Partial<Record<SkinCategory, string>>;
-  /** The demo payments: when, what, and the hash sent to the realm. */
-  payments: Array<{ at: number; item: string; id: string; hash: string }>;
+  /** The demo payments: when, what, the server's id of the payment, and the number sent to the realm. */
+  payments: Array<{ at: number; item: string; id: string; n: number }>;
 }
 
 export interface ShopDeps {
@@ -122,8 +126,6 @@ export interface ShopDeps {
   challenges: Challenges;
   /** The shop realm, or null while the chain cannot be reached. */
   chain: () => ShopChain | null;
-  /** The secret of the payment hashes; it stays on the server. */
-  secret: string;
   shopPath: string;
   /** Test mode: the demo payment page gives premium items for free. */
   demo: boolean;
@@ -132,6 +134,9 @@ export interface ShopDeps {
 
 /** Demo payments a player can make in a day. */
 export const demoPerDay = 10;
+
+/** Where the number of the last payment the server gave is kept. */
+const lastPaymentKey = "shop/lastPayment";
 
 export class Shop {
   constructor(private readonly deps: ShopDeps) {}
@@ -162,16 +167,21 @@ export class Shop {
     const chain = this.deps.chain();
     if (!chain) throw new ShopError("the chain cannot be reached; try again in a minute");
     const paymentId = `demo-${randomUUID()}`;
-    const hash = createHash("sha256").update(`${paymentId}|${this.deps.secret}`).digest("hex");
+    // Each payment gets the next number, above the last one the realm saw and
+    // the last one given here, with no wait in between: two purchases at once
+    // get two numbers, and are granted in that order.
+    const onChain = (await chain.catalog("")).lastPayment;
+    const n = Math.max(onChain, Number(this.deps.store.get(lastPaymentKey) ?? 0)) + 1;
+    this.deps.store.set(lastPaymentKey, String(n));
     try {
-      await chain.grant(address, id, hash);
+      await chain.grant(address, id, n);
     } catch (err) {
       // The realm's refusal, such as "you have it already", goes back to the player.
       const refusal = (err instanceof Error ? err.message : String(err)).match(/shop: ([^"\n]+)/);
       if (refusal) throw new ShopError(refusal[1]!.trim());
       throw err;
     }
-    p.payments.push({ at: now, item: id, id: paymentId, hash });
+    p.payments.push({ at: now, item: id, id: paymentId, n });
     p.payments = p.payments.slice(-50);
     this.save(address, p);
     const view = await this.view(address);

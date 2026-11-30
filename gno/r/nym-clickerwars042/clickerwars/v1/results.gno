@@ -3,6 +3,12 @@
 // nothing; once a match is over, the server writes its result here, in one
 // transaction: who played, who won, the scores. This realm then changes the
 // ratings in r/players when the match is ranked.
+//
+// Every byte of state is paid for, so a result is not kept forever
+// here: it goes out in the MatchRecorded event of its transaction, which the
+// chain's history keeps, with its proof. The realm keeps what the game needs
+// (each player's profile, the rankings), the last results for gnoweb, and
+// one bit per match recorded, so that none is recorded twice.
 package clickerwars
 
 import (
@@ -11,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"gno.land/p/nt/avl/v0"
+	"gno.land/p/nt/bptree/v0"
 	"gno.land/p/nym-clickerwars042/elo/v1"
 	"gno.land/r/nym-clickerwars042/players"
 )
@@ -27,6 +33,9 @@ const (
 	// maxBonusXP bounds the experience of a player's challenges in one match;
 	// the game server never sends more.
 	maxBonusXP int64 = 1000
+	// recentKept is how many results this realm keeps, newest last; older
+	// ones are in their MatchRecorded event.
+	recentKept = 50
 )
 
 type resultPlayer struct {
@@ -58,8 +67,10 @@ type result struct {
 var lengthSeconds = [numLengths]int64{240, 480, 900}
 
 var (
-	results       avl.Tree // idKey(match) → *result
-	playerResults avl.Tree // idKey(player) + "/" + idKey(match) → true
+	recent      []string      // the last results, encoded (encodeResult); once full, recent[recentNext] goes next
+	recentNext  int           // the place of the oldest result in recent, once it holds recentKept
+	recorded    bptree.BPTree // idKey(id / 64) → uint64: bit id % 64 is set once match id is recorded
+	resultCount int64         // the matches recorded
 )
 
 // RecordMatch writes the result of a match the game server refereed. Only
@@ -91,7 +102,7 @@ func record(cur realm, id uint64, format, length, winner, forfeitTeam int, start
 	if !validProof(proof) {
 		panic("clickerwars: a proof is 64 hexadecimal digits")
 	}
-	if results.Has(idKey(id)) {
+	if isRecorded(id) {
 		panic("clickerwars: match already recorded")
 	}
 	if format < 0 || format >= numFormats {
@@ -152,16 +163,119 @@ func record(cur realm, id uint64, format, length, winner, forfeitTeam int, start
 
 	for i := range r.players {
 		pl := &r.players[i]
-		p := profileOf(pl.playerID)
-		pl.xp = r.award(&p, pl.team, pl.bonusXP)
-		rerank(&p, pl.playerID, format, r.ranked, isRanked[i])
-		profiles.Set(idKey(pl.playerID), &p)
+		p := profileFor(pl.playerID)
+		pl.xp = r.award(p, pl.team, pl.bonusXP)
+		rerank(p, pl.playerID, format, r.ranked, isRanked[i])
+		p.remember(r, *pl)
 	}
-	results.Set(idKey(id), r)
-	for _, p := range r.players {
-		playerResults.Set(idKey(p.playerID)+"/"+idKey(id), true)
+	markRecorded(id)
+	resultCount++
+	enc := encodeResult(r)
+	keep(enc)
+	// The event keeps the whole result, proof included, in the chain's history.
+	chain.Emit("MatchRecorded", "id", strconv.FormatUint(id, 10), "winner", strconv.Itoa(winner), "ranked", strconv.FormatBool(r.ranked), "result", enc)
+}
+
+func isRecorded(id uint64) bool {
+	v := recorded.Get(idKey(id / 64))
+	return v != nil && v.(uint64)&(uint64(1)<<(id%64)) != 0
+}
+
+func markRecorded(id uint64) {
+	var word uint64
+	if v := recorded.Get(idKey(id / 64)); v != nil {
+		word = v.(uint64)
 	}
-	chain.Emit("MatchRecorded", "id", strconv.FormatUint(id, 10), "winner", strconv.Itoa(winner), "ranked", strconv.FormatBool(r.ranked))
+	recorded.Set(idKey(id/64), word|uint64(1)<<(id%64))
+}
+
+// keep adds an encoded result to the last ones, in place of the oldest once
+// recentKept are kept: the state stops growing.
+func keep(enc string) {
+	if len(recent) < recentKept {
+		recent = append(recent, enc)
+		return
+	}
+	recent[recentNext] = enc
+	recentNext = (recentNext + 1) % recentKept
+}
+
+// latest calls f with the kept results, newest first, until f returns true.
+func latest(f func(r *result) bool) {
+	n := len(recent)
+	if n == 0 {
+		return
+	}
+	newest := (recentNext - 1 + n) % n // recentNext stays 0 until the list is full: the newest is then the last
+	for k := 0; k < n; k++ {
+		if f(decodeResult(recent[(newest-k+n)%n])) {
+			return
+		}
+	}
+}
+
+// encodeResult writes a result on one line, for the event and the last
+// results: "id|format|length|startAt|endedAt|recordedAt|winner|forfeitTeam|
+// ranked|proof|seats", ranked as 1 or 0, the seats separated by ";", each as
+// "playerID,team,race,score,produced,eloDelta,bonusXP,xp".
+func encodeResult(r *result) string {
+	seats := make([]string, len(r.players))
+	for i, p := range r.players {
+		seats[i] = strings.Join([]string{
+			strconv.FormatUint(p.playerID, 10), strconv.Itoa(p.team), strconv.Itoa(p.race),
+			strconv.FormatInt(p.score, 10), strconv.FormatInt(p.produced, 10), strconv.FormatInt(p.eloDelta, 10),
+			strconv.FormatInt(p.bonusXP, 10), strconv.FormatInt(p.xp, 10),
+		}, ",")
+	}
+	ranked := "0"
+	if r.ranked {
+		ranked = "1"
+	}
+	return strings.Join([]string{
+		strconv.FormatUint(r.id, 10), strconv.Itoa(r.format), strconv.Itoa(r.length),
+		strconv.FormatInt(r.startAt, 10), strconv.FormatInt(r.endedAt, 10), strconv.FormatInt(r.recordedAt, 10),
+		strconv.Itoa(r.winner), strconv.Itoa(r.forfeitTeam), ranked, r.proof, strings.Join(seats, ";"),
+	}, "|")
+}
+
+// decodeResult reads a line of encodeResult; this realm wrote it.
+func decodeResult(s string) *result {
+	f := strings.Split(s, "|")
+	r := &result{
+		id:          atou(f[0]),
+		format:      atoi(f[1]),
+		length:      atoi(f[2]),
+		startAt:     atoi64(f[3]),
+		endedAt:     atoi64(f[4]),
+		recordedAt:  atoi64(f[5]),
+		winner:      atoi(f[6]),
+		forfeitTeam: atoi(f[7]),
+		ranked:      f[8] == "1",
+		proof:       f[9],
+	}
+	for _, seat := range strings.Split(f[10], ";") {
+		v := strings.Split(seat, ",")
+		r.players = append(r.players, resultPlayer{
+			playerID: atou(v[0]), team: atoi(v[1]), race: atoi(v[2]), score: atoi64(v[3]),
+			produced: atoi64(v[4]), eloDelta: atoi64(v[5]), bonusXP: atoi64(v[6]), xp: atoi64(v[7]),
+		})
+	}
+	return r
+}
+
+func atou(s string) uint64 {
+	v, _ := strconv.ParseUint(s, 10, 64)
+	return v
+}
+
+func atoi64(s string) int64 {
+	v, _ := strconv.ParseInt(s, 10, 64)
+	return v
+}
+
+func atoi(s string) int {
+	v, _ := strconv.Atoi(s)
+	return v
 }
 
 // parseSeats reads the seats of RecordMatch: n of them, the two teams of
@@ -252,10 +366,14 @@ func idKey(id uint64) string {
 	return strings.Repeat("0", 20-len(s)) + s
 }
 
+// getResult is a result among the last kept.
 func getResult(id uint64) (*result, bool) {
-	v := results.Get(idKey(id))
-	if v == nil {
-		return nil, false
+	prefix := strconv.FormatUint(id, 10) + "|"
+	var found *result
+	for _, enc := range recent {
+		if strings.HasPrefix(enc, prefix) {
+			found = decodeResult(enc)
+		}
 	}
-	return v.(*result), true
+	return found, found != nil
 }

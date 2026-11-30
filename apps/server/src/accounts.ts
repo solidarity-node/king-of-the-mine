@@ -1,7 +1,12 @@
 // Sign-in by email, with a magic link. The player
-// types their email; the server sends a link; opening it on any device binds
-// a fresh key of that device to the player of the email, on chain, with
-// BindAddress, which marks the player Verified: an email player is ranked.
+// types their email; the server sends a link; opening it on any device gives
+// that device a fresh key, which the server notes as a key of the email's
+// account. Signing in writes nothing on chain, so it costs nothing: the key
+// is bound to the account's player on chain, with BindAddress (which marks
+// the player Verified: an email player is ranked), at its first action that
+// needs the chain: the result of its first match, a save of the card, or a
+// purchase. Until then, the server answers for the key with the account's
+// player.
 //
 // The email stays in the server's store, never on chain. A guest who
 // signs up keeps their progress: their guest player becomes the player of
@@ -39,8 +44,20 @@ interface Pending {
 }
 
 interface Account {
+  /** The account's player on chain; 0 until one of its keys is first bound. */
   chainPlayerId: number;
+  /** An address the chain knows for that player, to read what it owns; "" until there is one. */
+  chainAddress?: string;
   createdAt: number;
+}
+
+/** A key of an account that the chain does not know yet: its first action binds it. */
+export interface PendingKey {
+  email: string;
+  /** The account's player on chain, 0 when it has none yet. */
+  playerId: number;
+  /** An address the chain knows for that player, "" when it has none yet. */
+  chainAddress: string;
 }
 
 const guestMark = 1;
@@ -63,6 +80,8 @@ const hash = (token: string) => createHash("sha256").update(token).digest("hex")
 
 export class EmailAccounts {
   private sentAt = new Map<string, number[]>();
+  /** The binds under way, by email: two keys of a new account must not make two players. */
+  private binding = new Map<string, Promise<unknown>>();
 
   constructor(private readonly deps: AccountDeps) {}
 
@@ -87,8 +106,9 @@ export class EmailAccounts {
   }
 
   /**
-   * Finishes a sign-in: the device's fresh key `address` joins the player of
-   * the email, created on the first sign-in. Returns the email.
+   * Finishes a sign-in: the device's fresh key `address` becomes a key of the
+   * email's account, created on the first sign-in. Nothing goes on chain.
+   * Returns the email.
    */
   async finish(address: string, token: unknown): Promise<Result<{ email: string }>> {
     const key = `signin/${hash(String(token ?? ""))}`;
@@ -102,22 +122,76 @@ export class EmailAccounts {
     if ((await chain.playerIdOf(address)) !== null) return { error: "sign in from a fresh key", status: 409 };
 
     const accountKey = `account/${pending.email}`;
-    const saved = store.get(accountKey);
-    let playerId = saved ? (JSON.parse(saved) as Account).chainPlayerId : 0;
-    if (!saved) {
+    if (!store.get(accountKey)) {
       // A guest who signs up keeps their progress, unless their player already belongs to an email.
+      const account: Account = { chainPlayerId: 0, chainAddress: "", createdAt: this.now() };
       const guest = await chain.playerIdOf(pending.from);
-      if (guest !== null && (await chain.markOf(pending.from)) === guestMark && !store.get(`player-email/${guest}`)) playerId = guest;
-    }
-    playerId = await chain.bind(playerId, address);
-    // The link is used up only once the key is bound: a chain that does not answer leaves it valid.
-    store.remove(key);
-    if (!saved) {
-      const account: Account = { chainPlayerId: playerId, createdAt: this.now() };
+      if (guest !== null && (await chain.markOf(pending.from)) === guestMark && !store.get(`player-email/${guest}`)) {
+        account.chainPlayerId = guest;
+        account.chainAddress = pending.from;
+        store.set(`player-email/${guest}`, pending.email);
+      }
       store.set(accountKey, JSON.stringify(account));
-      store.set(`player-email/${playerId}`, pending.email);
     }
+    store.set(`key/${address}`, pending.email);
+    // The link is used up only once the sign-in is done: a chain that does not answer leaves it valid.
+    store.remove(key);
     return { email: pending.email };
+  }
+
+  /** The account of a key the chain does not know yet, or null: a guest's key, or a key already bound. */
+  pendingOf(address: string): PendingKey | null {
+    const email = this.deps.store.get(`key/${address}`);
+    if (!email) return null;
+    const account = this.account(email);
+    return { email, playerId: account?.chainPlayerId ?? 0, chainAddress: account?.chainAddress ?? "" };
+  }
+
+  /** Notes that the chain bound `address` to player `playerId`: the key is no longer pending. */
+  bound(address: string, playerId: number) {
+    const email = this.deps.store.get(`key/${address}`);
+    if (!email) return;
+    const account = this.account(email);
+    if (account) {
+      if (account.chainPlayerId === 0) {
+        account.chainPlayerId = playerId;
+        this.deps.store.set(`player-email/${playerId}`, email);
+      }
+      if (!account.chainAddress) account.chainAddress = address;
+      this.deps.store.set(`account/${email}`, JSON.stringify(account));
+    }
+    this.deps.store.remove(`key/${address}`);
+  }
+
+  /**
+   * Binds a pending key to its account's player on chain, before an action
+   * that needs it there (a save of the card, a purchase). Does nothing for a
+   * key that is not pending. Returns the player's id, or null.
+   */
+  async ensureBound(address: string): Promise<number | null> {
+    const first = this.pendingOf(address);
+    if (!first) return null;
+    // One bind at a time per account: the second key of a new account joins
+    // the player the first one made.
+    const before = this.binding.get(first.email) ?? Promise.resolve();
+    const run = before.catch(() => undefined).then(async () => {
+      const p = this.pendingOf(address);
+      if (!p) return (await this.deps.chain.playerIdOf(address)) ?? null;
+      const id = await this.deps.chain.bind(p.playerId, address);
+      this.bound(address, id);
+      return id;
+    });
+    this.binding.set(first.email, run);
+    try {
+      return await run;
+    } finally {
+      if (this.binding.get(first.email) === run) this.binding.delete(first.email);
+    }
+  }
+
+  private account(email: string): Account | null {
+    const raw = this.deps.store.get(`account/${email}`);
+    return raw ? (JSON.parse(raw) as Account) : null;
   }
 }
 

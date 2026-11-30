@@ -377,18 +377,16 @@ function Journal({ view, myId }: { view: MatchView; myId: number | null }) {
       case "rats":
         if (bounced) return `The rats bounced back: they eat ${perSecond(l.amount)} of ${owner(l.to)} mining, for ${object(l.from)}.`;
         return `${owner(l.from, true)} rats are eating ${owner(l.to)} mining: ${perSecond(l.amount)} for a while.`;
-      case "rats_blocked":
-        return `${owner(l.to, true)} ferret caught ${owner(l.from)} rats.`;
       case "raid":
-        if (bounced) return `The raid bounced back: ${subject(l.from)} stole ${gems(l.amount)} gems from ${object(l.to)}.`;
-        return `${subject(l.from)} raided ${object(l.to)} and stole ${gems(l.amount)} gems.`;
+        if (bounced) return `The raid bounced back: thieves grabbed ${gems(l.amount)} of ${owner(l.to)} gems, for ${object(l.from)}.`;
+        return `${owner(l.from, true)} thieves grabbed ${gems(l.amount)} of ${owner(l.to)} gems and ran for the bridge.`;
+      case "raid_escaped":
+        return `${owner(l.from, true)} thieves got away with ${gems(l.amount)} of ${owner(l.to)} gems.`;
       case "raid_blocked":
         return `${subject(l.to)} ${isMe(l.to) ? "were" : "was"} safe from ${owner(l.from)} raid.`;
       case "cave_in":
         if (bounced) return `The cave-in bounced back: ${owner(l.to)} mine lost ${perSecond(l.amount)} for a while.`;
         return `${owner(l.from, true)} cave-in shut part of ${owner(l.to)} mine: −${perSecond(l.amount)} for a while.`;
-      case "cave_in_trapped":
-        return `${owner(l.to, true)} traps stopped ${owner(l.from)} cave-in: ${gems(l.amount)} gems for ${object(l.to)}.`;
       case "cave_in_empty":
         return `${owner(l.from, true)} cave-in found no mine: ${gems(l.amount)} gems came back.`;
       case "send":
@@ -397,8 +395,6 @@ function Journal({ view, myId }: { view: MatchView; myId: number | null }) {
         return `${owner(l.from, true)} convoy brought ${object(l.to)} ${gems(l.amount)} gems.`;
       case "intercept":
         return `${subject(l.from)} intercepted a convoy to ${object(l.to)} and stole ${gems(l.amount)} gems.`;
-      case "intercept_trapped":
-        return `${owner(l.to, true)} traps stopped ${owner(l.from)} interception.`;
       case "intercept_missed":
         return `${owner(l.from, true)} interception found no convoy.`;
       case "troll_up":
@@ -410,7 +406,7 @@ function Journal({ view, myId }: { view: MatchView; myId: number | null }) {
       case "returned":
         return `${owner(l.to, true)} Sentinel sent ${owner(l.from)} attack back.`;
       case "hunt":
-        return `${owner(l.from, true)} ferrets drove out ${perSecond(l.amount)} of rats.`;
+        return `${owner(l.from, true)} ferrets chased ${l.amount} rats and thieves.`;
       case "surrender":
         return `${subject(l.from)} surrendered.`;
     }

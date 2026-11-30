@@ -338,7 +338,7 @@ export function Lobby({
                     <b>Hire up to 3 heroes</b>: each one helps all the time, and has a power you fire.
                   </li>
                   <li>
-                    <b>Attack</b> with rats, raids and cave-ins; when they attack you, hide, buy a ferret or set traps. In 2 vs 2, send gems to your teammate.
+                    <b>Attack</b> with rats, raids and cave-ins; when they attack you, tap the intruders in your mine to chase them. In 2 vs 2, send gems to your teammate.
                   </li>
                   <li>
                     When time runs out, <b>the player holding the most gems wins</b>. Spent gems do not count.

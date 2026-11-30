@@ -5,27 +5,24 @@ import (
 	"strings"
 )
 
-// CatalogJSON lists every item with its price for addr, for the game server
-// and the app: a collection costs less when addr owns some of its items.
-// With an empty address, the full prices.
+// CatalogJSON lists every item with its price for addr, in the order of the
+// catalogue, for the game server and the app: a collection costs less when
+// addr owns some of its items. With an empty address, the full prices.
+// lastPayment is the number of the last payment that gave something: the
+// game server numbers the next one above it.
 //
-//	{"rate":17000000,"items":[{"id":"lava-crystal","cents":149,"ugnot":2533000,
-//	 "forSale":true,"owned":false,"contents":[]}, …]}
+//	{"rate":17000000,"lastPayment":12,"items":[{"id":"lava-crystal","cents":149,
+//	 "ugnot":2533000,"forSale":true,"owned":false,"contents":[]}, …]}
 func CatalogJSON(addr address) string {
-	var keys []string
+	var bits uint64
 	if addr != "" {
-		keys = ownersOf(addr)
+		bits = ownedBits(ownersOf(addr))
 	}
-	var rows []string
-	items.Iterate("", "", func(_ string, v any) bool {
-		it := v.(*item)
-		cents, why := quote(keys, it)
+	rows := make([]string, 0, len(items))
+	for i, it := range items {
+		cents, why := quote(bits, i)
 		if why != canBuy {
 			cents = it.cents
-		}
-		var contents []string
-		for _, c := range it.contents {
-			contents = append(contents, jStr(c))
 		}
 		rows = append(rows, "{"+strings.Join([]string{
 			jField("id", jStr(it.id)),
@@ -33,25 +30,38 @@ func CatalogJSON(addr address) string {
 			jField("ugnot", strconv.FormatInt(ugnotOf(cents), 10)),
 			jField("forSale", jBool(it.cents > 0)),
 			jField("owned", jBool(why == ownedAlready)),
-			jField("contents", "["+strings.Join(contents, ",")+"]"),
+			jField("contents", "["+strings.Join(idsOf(it.contents, jStr), ",")+"]"),
 		}, ",")+"}")
-		return false
-	})
-	return "{" + jField("rate", strconv.FormatInt(rate, 10)) + "," + jField("items", "["+strings.Join(rows, ",")+"]") + "}"
+	}
+	return "{" + strings.Join([]string{
+		jField("rate", strconv.FormatInt(rate, 10)),
+		jField("lastPayment", strconv.FormatInt(lastPayment, 10)),
+		jField("items", "["+strings.Join(rows, ",")+"]"),
+	}, ",") + "}"
 }
 
-// OwnedJSON lists the items addr owns, bought or granted, in id order:
-// ["frost-crystal","lava-crystal"].
+// OwnedJSON lists the single items addr owns, bought or granted, in the order
+// of the catalogue: ["lava-crystal","frost-crystal"].
 func OwnedJSON(addr address) string {
-	keys := ownersOf(addr)
+	bits := ownedBits(ownersOf(addr))
 	var ids []string
-	items.Iterate("", "", func(id string, v any) bool {
-		if len(v.(*item).contents) == 0 && ownsAny(keys, id) {
-			ids = append(ids, jStr(id))
+	for i, it := range items {
+		if it.contents == 0 && bits&bitOf(i) != 0 {
+			ids = append(ids, jStr(it.id))
 		}
-		return false
-	})
+	}
 	return "[" + strings.Join(ids, ",") + "]"
+}
+
+// idsOf lists the items whose bits are in mask, each written by f.
+func idsOf(mask uint64, f func(string) string) []string {
+	var out []string
+	for i, it := range items {
+		if mask&bitOf(i) != 0 {
+			out = append(out, f(it.id))
+		}
+	}
+	return out
 }
 
 // Rate is the price of one euro in ugnot.

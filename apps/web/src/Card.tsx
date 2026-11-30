@@ -129,7 +129,7 @@ export function CardScreen({
     }
   };
 
-  const name = card?.name || (mine && !card?.ranked ? "Guest" : card ? `Player #${card.playerId}` : "…");
+  const name = card?.name || (mine && !card?.ranked ? "Guest" : card?.playerId ? `Player #${card.playerId}` : card ? "Player" : "…");
   const rating = (f: number) => (card ? number(card.ratings[f] ?? 1000) : "1,000");
   const rank = (b: number) => (card && card.ranks[b]! > 0 ? `#${card.ranks[b]}` : "unranked");
 

@@ -41,7 +41,7 @@ function activeText(h: Hero, v: HeroView): string {
     case Hero.Sentinel:
       return "sends the next attack back";
     case Hero.FerretBreeder:
-      return "chases the rats out";
+      return "chases rats and thieves out";
   }
 }
 
@@ -57,9 +57,9 @@ function passiveHelp(h: Hero, bp: number): string {
     case Hero.Pilferer:
       return `your raids steal ${pct(bp)} more`;
     case Hero.Sentinel:
-      return `hiding recharges ${pct(bp)} faster`;
+      return `thieves take ${pct(bp)} longer to reach the bridge`;
     case Hero.FerretBreeder:
-      return `ferrets cost ${pct(bp)} less`;
+      return `your taps on intruders count ${pct(bp)} more`;
   }
 }
 
@@ -73,17 +73,17 @@ function activeHelp(h: Hero, v: HeroView): string {
     case Hero.RatTamer:
       return "sends a free wave of rats at your opponent, even while your rats recharge";
     case Hero.Pilferer:
-      return "your next raid ignores strongboxes (hiding still stops it)";
+      return "your next raid ignores strongboxes";
     case Hero.Sentinel:
       return `the next attack that lands on you in the next ${seconds(v.duration)} hits its sender instead`;
     case Hero.FerretBreeder:
-      return "drives out the rats eating your mining";
+      return "chases every rat and thief in your mine at once";
   }
 }
 
 const styleName = { economy: "Economy", attack: "Attack", defense: "Defense" } as const;
 
-/** Why the active of hero h cannot be fired now, or null. Actives are free: hiding does not stop them. */
+/** Why the active of hero h cannot be fired now, or null. Actives are free. */
 export function activeWhy({ view, me, target, t }: ActionProps, h: Hero, v: HeroView): string | null {
   if (view.status !== "running") return view.status === "ended" ? "Match over" : "Wait";
   if (v.until > t) return `On · ${seconds(v.until - t)}`;
@@ -95,11 +95,11 @@ export function activeWhy({ view, me, target, t }: ActionProps, h: Hero, v: Hero
       if (!target || target.surrendered) return "No target";
       if (me.inFlight >= 2) return "2 on the way";
       if (t + me.attackTravel[AttackKind.Rats] >= view.endAt) return "Too late";
-      return target.ferrets > 0 ? "Ferret" : null;
+      return null;
     case Hero.Pilferer:
       return me.wallwalk ? "Armed" : null;
     case Hero.FerretBreeder:
-      return v.value > 0 ? null : "No rats";
+      return v.value > 0 ? null : "No intruders";
   }
   return null;
 }

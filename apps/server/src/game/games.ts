@@ -22,14 +22,12 @@ export type Move =
   | { kind: "mine"; gems: number }
   | { kind: "build"; building: number }
   | { kind: "upgrade"; upgrade: number }
-  | { kind: "attack"; target: number; attack: number; masked?: boolean }
-  | { kind: "ferret" }
-  | { kind: "traps" }
+  | { kind: "attack"; target: number; attack: number }
+  | { kind: "chase"; attack: number; intruder: number; hits: number }
   | { kind: "send"; to: number; gems: number; convoy?: boolean }
   | { kind: "intercept"; convoy: number }
   | { kind: "troll"; hits: number }
   | { kind: "emote"; emote: number }
-  | { kind: "hide" }
   | { kind: "hire"; hero: number }
   | { kind: "levelUp"; hero: number }
   | { kind: "useHero"; hero: number; target: number }
@@ -63,7 +61,8 @@ export const isGameError = (err: unknown) => err instanceof M.GameError || err i
 
 const maxOpenListed = 20;
 const maxPlayerListed = 10;
-const maxMoves = 8;
+/** Moves sent together at most: a batch of taps names each intruder tapped, and an attack brings up to six. */
+const maxMoves = 16;
 /** Moves the journal of a match keeps at most: far more than a 15-minute match plays. */
 const maxJournal = 100_000;
 /** Settled and cancelled matches are forgotten after a week; their results stay on chain. */
@@ -196,9 +195,9 @@ export class Games {
     return { proof: m.proof ?? "", lines: [...(m.journal ?? [])] };
   }
 
-  /** The match as `viewer` sees it: a masked attack keeps its kind from everyone but its sender. */
-  view(id: number, viewer?: string): MatchView {
-    const v = M.view(this.match(id), this.clock(), viewer);
+  /** The match as everyone sees it: a player sees the same as the others, races aside while the lobby is open. */
+  view(id: number): MatchView {
+    const v = M.view(this.match(id), this.clock());
     if (v.summary) v.recorded = !this.unrecorded.includes(id);
     return v;
   }
@@ -318,14 +317,10 @@ function apply(m: M.MatchState, address: string, move: Move, t: number): number 
       M.upgrade(m, address, int(move.upgrade), t);
       return 0;
     case "attack":
-      M.attack(m, address, int(move.target), int(move.attack), t, move.masked === true);
+      M.attack(m, address, int(move.target), int(move.attack), t);
       return 0;
-    case "ferret":
-      M.buyDefense(m, address, 0, t);
-      return 0;
-    case "traps":
-      M.buyDefense(m, address, 1, t);
-      return 0;
+    case "chase":
+      return M.chase(m, address, int(move.attack), int(move.intruder), int(move.hits), t);
     case "send":
       return M.send(m, address, int(move.to), int(move.gems), t, move.convoy === true);
     case "intercept":
@@ -335,9 +330,6 @@ function apply(m: M.MatchState, address: string, move: Move, t: number): number 
       return M.hitTroll(m, address, int(move.hits), t);
     case "emote":
       M.emote(m, address, int(move.emote), t);
-      return 0;
-    case "hide":
-      M.hide(m, address, t);
       return 0;
     case "hire":
       M.hireHero(m, address, int(move.hero), t);

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AttackKind, Building, Hero, Upgrade, type ArtName, type MatchView, type SeatView } from "@clickerwars/core";
+import { AttackKind, Building, Hero, Upgrade, type ArtName, type IntrusionView, type MatchView, type SeatView } from "@clickerwars/core";
 import { Art } from "./Art.tsx";
 import { heroActionsReady, heroRows } from "./HeroTiles.tsx";
 import { attackNames, gems, perSecond, seconds } from "./names.ts";
@@ -32,7 +32,6 @@ export type Cant = (cost: number, readyAt?: number) => string | null;
 export function makeCant({ view, me, t, stock }: ActionProps): Cant {
   return (cost, readyAt = 0) => {
     if (view.status !== "running") return view.status === "ended" ? "Match over" : "Wait for the start";
-    if (t < me.hideUntil) return `Hidden ${seconds(me.hideUntil - t)}`;
     if (t < readyAt) return `Ready in ${seconds(readyAt - t)}`;
     if (stock < cost) return `Need ${gems(cost - stock)}`;
     return null;
@@ -80,23 +79,89 @@ function nameOf(view: MatchView, i: number): string {
   return s ? s.name || `Player #${s.playerId}` : "?";
 }
 
-function threatsOf(props: ActionProps, cant: Cant): Threat[] {
+/** The intruders in seat `seat`'s mine at t, and those over in the last seconds, for their result. */
+export const intrusionsIn = (view: MatchView, seat: number, t: number) =>
+  (view.intrusions ?? []).filter((x) => x.to === seat && x.overAt === 0 && t < x.until && x.health.some((h) => h > 0));
+
+/** The intruder to tap first: the thief nearest the bridge, then a rat, then a rock. */
+export function mostUrgent(view: MatchView, seat: number, t: number): { x: IntrusionView; i: number } | null {
+  const order = (x: IntrusionView) => (x.kind === AttackKind.Raid ? 0 : x.kind === AttackKind.Rats ? 1 : 2);
+  const list = intrusionsIn(view, seat, t).sort((a, b) => order(a) - order(b) || a.until - b.until);
+  for (const x of list) {
+    const i = x.health.findIndex((h) => h > 0);
+    if (i >= 0) return { x, i };
+  }
+  return null;
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** What an attack's intruders did, once they are gone: for the defender, or for the attacker. */
+function resultOf(view: MatchView, x: IntrusionView, mine: boolean): Threat {
+  const n = x.health.length, chased = x.chasedAt.filter((c) => c > 0).length;
+  const who = nameOf(view, mine ? x.from : x.to);
+  const art: ArtName = x.kind === AttackKind.Rats ? "rats" : x.kind === AttackKind.Raid ? "raid" : "cave-in";
+  const words = x.kind === AttackKind.Rats ? ["rat", "rats"] : x.kind === AttackKind.Raid ? ["thief", "thieves"] : ["rock", "rocks"];
+  const took = x.kind === AttackKind.CaveIn ? `It cost ${mine ? "you" : "them"} ${gems(x.taken)} gems` : `${mine ? "They took" : "You took"} ${gems(x.taken)} gems`;
+  const text = mine
+    ? chased === n ? `You chased all ${n} ${words[1]}` : chased === 0 ? `${who}'s ${words[1]} got through` : `You chased ${chased} of ${n} ${words[1]}`
+    : `${who} chased ${chased} of your ${plural(n, words[0]!, words[1]!)}`;
+  // Green when it went well for the reader: most intruders chased from their mine, or most of theirs left in the other mine.
+  const wentWell = mine ? chased > n / 2 : chased <= n / 2;
+  return { key: `r${x.id}`, tone: wentWell ? "safe" : "threat", art, text, detail: `${took}; left alone, ${gems(x.potential)}` };
+}
+
+function threatsOf(props: ActionProps): Threat[] {
   const { view, me, t } = props;
   const { client } = props.session;
   const running = view.status === "running";
   const threats: Threat[] = [];
   const sentinel = me.heroes[Hero.Sentinel];
   const breeder = me.heroes[Hero.FerretBreeder];
-  if (running && breeder && breeder.level > 0 && breeder.value > 0) {
+
+  // Intruders in my mine: tap them in the arena; the button taps the most urgent one.
+  const inMine = intrusionsIn(view, me.seat, t);
+  if (running && inMine.length > 0) {
+    const alive = (k: AttackKind) => inMine.filter((x) => x.kind === k).reduce((n, x) => n + x.health.filter((h) => h > 0).length, 0);
+    const rats = alive(AttackKind.Rats), thieves = alive(AttackKind.Raid), rocks = alive(AttackKind.CaveIn);
+    const names = [rats && plural(rats, "rat", "rats"), thieves && plural(thieves, "thief", "thieves"), rocks && plural(rocks, "rock", "rocks")].filter(Boolean);
+    let eat = 0, onTheRun = 0;
+    for (const x of inMine) {
+      x.health.forEach((h, i) => {
+        if (h <= 0) return;
+        if (x.kind === AttackKind.Rats) eat += x.share[i] ?? 0;
+        if (x.kind === AttackKind.Raid) onTheRun += x.share[i] ?? 0;
+      });
+      if (x.kind === AttackKind.CaveIn) eat += x.loss ?? 0;
+    }
+    const urgent = mostUrgent(view, me.seat, t);
+    const taps = urgent ? Math.ceil((urgent.x.health[urgent.i] ?? 0) / Math.max(1, me.tapPower)) : 0;
+    const huntable = rats + thieves;
     threats.push({
-      key: "hunt",
+      key: "intruders",
       tone: "threat",
-      art: "ferret",
-      text: `Rats eat ${perSecond(breeder.value)} of your mining`,
-      help: "Hunt, your Ferret Breeder's button: it drives the rats out of your mine right away, so your mining comes back. Then it recharges.",
-      button: { label: "Hunt", why: breeder.readyAt > t ? `In ${seconds(breeder.readyAt - t)}` : null, run: () => client.useHero(view.id, Hero.FerretBreeder) },
+      art: thieves ? "raid" : rocks && !rats ? "cave-in" : "rats",
+      text: `In your mine: ${names.join(", ")}`,
+      detail: [eat && `−${perSecond(eat)}`, onTheRun && `${gems(onTheRun)} gems running to the bridge`, "tap them!"].filter(Boolean).join(" · "),
+      help:
+        "Tap each intruder in your mine to chase it; its dots are the taps it still takes. A rat eats part of your mining and gives it to the attacker; a thief carries gems to the bridge, and drops them when you catch it; " +
+        "rocks stop a building until the last one is gone. Taps on intruders come from the same 3 taps a second as the crystal: chasing costs mining, so chase what is worth it. " +
+        (breeder && breeder.level > 0 ? "Your Ferret Breeder's Hunt chases every rat and thief at once." : "The Chase button taps the most urgent one."),
+      button:
+        breeder && breeder.level > 0 && huntable > 0 && breeder.readyAt <= t
+          ? { label: `Hunt · ${huntable}`, why: null, run: () => client.useHero(view.id, Hero.FerretBreeder) }
+          : urgent
+            ? { label: `Chase ×${Math.min(3, taps)}`, why: null, run: () => client.chase(view.id, [{ attack: urgent.x.id, intruder: urgent.i, hits: Math.min(3, taps) }]) }
+            : undefined,
     });
   }
+  // What the last attacks did, for a few seconds.
+  for (const x of view.intrusions ?? []) {
+    if (x.overAt === 0 || t - x.overAt > 6) continue;
+    if (x.to === me.seat) threats.push(resultOf(view, x, true));
+    else if (x.from === me.seat) threats.push(resultOf(view, x, false));
+  }
+
   // The tunnel troll: announced, then standing.
   for (const tr of view.trolls ?? []) {
     if (tr.over) continue;
@@ -120,17 +185,6 @@ function threatsOf(props: ActionProps, cant: Cant): Threat[] {
       });
     }
   }
-  for (const e of me.effects) {
-    if (e.building === undefined || e.start > t || t >= e.end) continue;
-    threats.push({
-      key: `c${e.source}`,
-      tone: "threat",
-      art: "cave-in",
-      text: `A cave-in shut one ${buildingNames[e.building] ?? "building"}`,
-      detail: `−${perSecond(-e.delta)} for ${seconds(e.end - t)}`,
-      help: "Rocks block one of your buildings: it mines nothing until they are cleared, on their own. Traps in your mine stop the next cave-in before it falls.",
-    });
-  }
   for (const a of view.incoming ?? []) {
     if (a.to !== me.seat || a.arriveAt <= t) continue;
     const left = seconds(a.arriveAt - t);
@@ -141,22 +195,17 @@ function threatsOf(props: ActionProps, cant: Cant): Threat[] {
     }
     if (a.kind === AttackKind.Intercept) {
       const sender = view.incoming?.find((c) => c.id === a.convoy);
-      threats.push(
-        me.traps > 0
-          ? { key: `a${a.id}`, tone: "safe", art: "traps", text: `Interception in ${left}: your traps stop it` }
-          : {
-              key: `a${a.id}`,
-              tone: "threat",
-              art: "raid",
-              text: `${from} goes for your convoy in ${left}`,
-              detail: `They would steal half: ${gems(Math.floor((sender?.gems ?? 0) / 2))} gems`,
-              help: `${from} sent an interception at the convoy coming to you: if it gets there first, it steals half of it. Traps in your mine stop it.`,
-              button: { label: `Traps · ${gems(me.trapsCost)}`, why: cant(me.trapsCost), run: () => client.buyTraps(view.id) },
-            },
-      );
+      threats.push({
+        key: `a${a.id}`,
+        tone: "threat",
+        art: "raid",
+        text: `${from} goes for your convoy in ${left}`,
+        detail: `They would steal half: ${gems(Math.floor((sender?.gems ?? 0) / 2))} gems`,
+        help: `${from} sent an interception at the convoy coming to you: if it gets there first, it steals half of it.`,
+      });
       continue;
     }
-    const kind = a.kind === -1 ? "Masked attack" : attackNames[a.kind];
+    const kind = attackNames[a.kind];
     if (sentinel && sentinel.level > 0) {
       if (a.arriveAt < sentinel.until) {
         threats.push({ key: `a${a.id}`, tone: "safe", art: "hero-sentinel", text: `${kind} in ${left}: it bounces back to ${from}` });
@@ -175,74 +224,47 @@ function threatsOf(props: ActionProps, cant: Cant): Threat[] {
         continue;
       }
     }
-    if (a.kind === -1) {
-      const early = a.arriveAt - t > view.hideDuration;
-      const why = t < me.hideReadyAt ? `In ${seconds(me.hideReadyAt - t)}` : early ? "Wait" : running ? null : "Match over";
+    if (a.kind === AttackKind.Rats) {
+      const loss = view.players?.[a.from]?.ratsLoss[me.seat] ?? 0;
       threats.push({
         key: `a${a.id}`,
         tone: "threat",
-        art: "hide",
-        text: `Masked attack from ${from} in ${left}`,
-        detail: "Rats, a raid or a cave-in: you will know when it lands",
-        help: `${from} hides which attack is coming. Hiding keeps your gems safe if it is a raid; a ferret (against rats) or traps (against a cave-in) wait in your mine: buy them from the Attack menu, under Defend. Pick what would hurt you most.`,
-        button: { label: "Hide", why, run: () => client.hide(view.id) },
+        art: "rats",
+        text: `Rats from ${from} in ${left}`,
+        detail: `−${perSecond(loss)} until you chase them · get ready to tap`,
+        help: `When they land, six rats run into your mine. Together they eat ${perSecond(loss)} of your mining and bring it to ${from}, for up to ${seconds(view.ratsDuration)}. Tap each rat to chase it: a rat chased stops eating at once.`,
       });
-      continue;
-    }
-    if (a.kind === AttackKind.Rats) {
-      if (me.ferrets > 0) {
-        threats.push({ key: `a${a.id}`, tone: "safe", art: "ferret", text: `Rats in ${left}: your ferret catches them` });
-      } else {
-        const loss = view.players?.[a.from]?.ratsLoss[me.seat] ?? 0;
-        threats.push({
-          key: `a${a.id}`,
-          tone: "threat",
-          art: "rats",
-          text: `Rats from ${from} in ${left}`,
-          detail: `−${perSecond(loss)} for ${seconds(view.ratsDuration)}`,
-          help: `When the rats land, they eat ${perSecond(loss)} of your mining for ${seconds(view.ratsDuration)} and bring it to ${from}. A ferret waits in your mine and catches the next wave of rats, then it is gone: buy it before they arrive. Worth it when it costs less than what the rats would eat.`,
-          button: { label: `Ferret · ${gems(me.ferretCost)}`, why: cant(me.ferretCost), run: () => client.buyFerret(view.id) },
-        });
-      }
       continue;
     }
     if (a.kind === AttackKind.CaveIn) {
       const loss = view.players?.[a.from]?.caveInLoss[me.seat] ?? 0;
-      if (me.traps > 0) {
-        threats.push({ key: `a${a.id}`, tone: "safe", art: "traps", text: `Cave-in in ${left}: your traps catch it` });
-      } else if (loss === 0) {
-        threats.push({ key: `a${a.id}`, tone: "safe", art: "cave-in", text: `Cave-in in ${left}: you have no mine for it to hit` });
-      } else {
-        threats.push({
-          key: `a${a.id}`,
-          tone: "threat",
-          art: "cave-in",
-          text: `Cave-in from ${from} in ${left}`,
-          detail: `−${perSecond(loss)} for ${seconds(view.caveInDuration)}`,
-          help: `When the rocks fall, your best building stops mining for ${seconds(view.caveInDuration)}: −${perSecond(loss)}. Traps wait in your mine and stop the next cave-in; then ${from} pays you half of what it cost (a Dwarf takes all of it). Buy them before it lands.`,
-          button: { label: `Traps · ${gems(me.trapsCost)}`, why: cant(me.trapsCost), run: () => client.buyTraps(view.id) },
-        });
-      }
+      threats.push(
+        loss === 0
+          ? { key: `a${a.id}`, tone: "safe", art: "cave-in", text: `Cave-in in ${left}: you have no mine for it to hit` }
+          : {
+              key: `a${a.id}`,
+              tone: "threat",
+              art: "cave-in",
+              text: `Cave-in from ${from} in ${left}`,
+              detail: `−${perSecond(loss)} until you clear the rocks · get ready to tap`,
+              help: `When the rocks fall, your best building stops mining: −${perSecond(loss)}, for up to ${seconds(view.caveInDuration)}. Tap the rocks: the building runs again as soon as the last one is gone.`,
+            },
+      );
       continue;
     }
     const atRisk = view.players?.[a.from]?.raidLoot[me.seat] ?? 0;
-    if (a.arriveAt < me.hideUntil) {
-      threats.push({ key: `a${a.id}`, tone: "safe", art: "hide", text: `Raid in ${left}: you are hidden` });
-    } else if (a.arriveAt < me.raidShieldUntil) {
-      threats.push({ key: `a${a.id}`, tone: "safe", art: "hide", text: "The raid bounces off your raid shield" });
-    } else {
-      const early = a.arriveAt - t > view.hideDuration;
-      const why = t < me.hideReadyAt ? `In ${seconds(me.hideReadyAt - t)}` : early ? "Wait" : running ? null : "Match over";
-      threats.push({
-        key: `a${a.id}`,
-        tone: "threat",
-        art: "raid",
-        text: `Raid from ${from} in ${left}`,
-        detail: `≈ ${gems(atRisk)} gems at risk${early ? ` · hide when it is ${seconds(view.hideDuration)} away` : ""}`,
-        help: `When the raid lands, ${from} steals about ${gems(atRisk)} of your gems. Hiding keeps all your gems safe from raids for ${seconds(view.hideDuration)}: hide when the raid is less than that away. While hidden you cannot spend, but tapping and hero buttons still work. Hiding does not stop rats, and it takes a while to recharge.`,
-        button: { label: "Hide", why, run: () => client.hide(view.id) },
-      });
-    }
+    threats.push(
+      a.arriveAt < me.raidShieldUntil
+        ? { key: `a${a.id}`, tone: "safe", art: "strongbox", text: "The raid bounces off your raid shield" }
+        : {
+            key: `a${a.id}`,
+            tone: "threat",
+            art: "raid",
+            text: `Raid from ${from} in ${left}`,
+            detail: `≈ ${gems(atRisk)} gems at risk · catch the thieves before the bridge`,
+            help: `When the raid lands, five thieves grab about ${gems(atRisk)} of your gems and run to the bridge: they need ${seconds(me.thievesRun)}. Tap each thief to catch it: it drops its sack in your mine. What reaches the bridge goes to ${from}. Strongboxes keep part of your gems out of their reach.`,
+          },
+    );
   }
   return threats;
 }
@@ -279,7 +301,7 @@ function buildRows(props: ActionProps, cant: Cant): ActionRow[] {
   return rows;
 }
 
-/** The defenses, in the Attack tab next to the attacks: the Strongbox, and what waits in the mine for the next attack. */
+/** The defense bought ahead, in the Attack tab next to the attacks: the Strongbox. Intruders are chased by tapping. */
 function defendRows(props: ActionProps, cant: Cant): SheetItem[] {
   const { view, me } = props;
   const { client } = props.session;
@@ -291,57 +313,23 @@ function defendRows(props: ActionProps, cant: Cant): SheetItem[] {
       art: "strongbox",
       name: "Strongbox",
       what: `Safe from raids: ${pct(me.protection)} → ${pct(me.protectionNext)}`,
-      help: `Keeps part of your gems out of reach of raids, for the whole match: ${pct(me.protection)} now, ${pct(me.protectionNext)} with one more. Each one adds less, up to a limit. It does nothing against rats.`,
+      help: `Keeps part of your gems out of the thieves' reach, for the whole match: ${pct(me.protection)} now, ${pct(me.protectionNext)} with one more. Each one adds less, up to a limit. It does nothing against rats or rocks: those you chase by tapping.`,
       buttons: [{ label: `Buy · ${gems(box)}`, why: me.protectionNext <= me.protection ? "Max" : cant(box), run: () => client.build(view.id, Building.Strongbox) }],
-    },
-    {
-      key: "ferret",
-      art: "ferret",
-      name: me.ferrets ? `Ferret (${me.ferrets})` : "Ferret",
-      what: "Catches the next wave of rats, then it is gone",
-      help: "A ferret waits in your mine and catches the next rats that land, whoever sent them. Handy before a masked attack, or when rats come often.",
-      buttons: [{ label: `Buy · ${gems(me.ferretCost)}`, why: cant(me.ferretCost), run: () => client.buyFerret(view.id) }],
-    },
-    {
-      key: "traps",
-      art: "traps",
-      name: me.traps ? `Traps (${me.traps})` : "Traps",
-      what: "Stop the next cave-in, and its sender pays you",
-      help: "Traps wait in your mine and stop the next cave-in: its sender pays you half of what it cost (a Dwarf takes all of it). Worth it when one big building makes most of your gems.",
-      buttons: [{ label: `Buy · ${gems(me.trapsCost)}`, why: cant(me.trapsCost), run: () => client.buyTraps(view.id) }],
     },
   ];
 }
 
-function attackRows(props: ActionProps, cant: Cant, masked: boolean, toggleMasked: () => void): ActionRow[] {
+function attackRows(props: ActionProps, cant: Cant): ActionRow[] {
   const { view, me, target, t } = props;
   const { client } = props.session;
   if (!target || target.team === me.team || target.surrendered) return [];
   const busy = me.inFlight >= 2 ? "2 on the way" : null;
-  const maskedArrive = t + me.attackTravel[AttackKind.CaveIn];
-  /** The button of an attack: its own price, or the price of a masked attack. */
-  const launch = (kind: AttackKind.Rats | AttackKind.Raid | AttackKind.CaveIn, label: string, cost: number, arrive: number, blocked: string | null) =>
-    masked
-      ? {
-          label: `Masked · ${gems(me.maskedCost)}`,
-          why: cant(me.maskedCost, Math.max(me.attackReadyAt[kind], me.maskedReadyAt)) ?? busy ?? (maskedArrive >= view.endAt ? "Too late" : blocked),
-          run: () => client.attack(view.id, target.seat, kind, true),
-        }
-      : {
-          label: `${label} · ${gems(cost)}`,
-          why: cant(cost, me.attackReadyAt[kind]) ?? busy ?? (arrive >= view.endAt ? "Too late" : blocked),
-          run: () => client.attack(view.id, target.seat, kind),
-        };
-  const maskRow: ActionRow = {
-    key: "masked",
-    art: "hide",
-    name: masked ? "Masked attacks: on" : "Masked attacks: off",
-    what: `They will not know which attack comes · ${gems(me.maskedCost)} each, part of it back when it lands`,
-    help:
-      `A masked attack hides its kind until it lands, so they cannot pick the right defense. It travels as long as a cave-in, and costs ${gems(me.maskedCost)} at launch whatever it is, so your stock says nothing; ` +
-      "when it lands you get back what it did not cost (it costs half as much again as usual). One masked attack at a time, then it recharges.",
-    buttons: [{ label: masked ? "Turn off" : "Turn on", why: null, run: async () => toggleMasked() }],
-  };
+  /** The button of an attack, with why it cannot leave now. */
+  const launch = (kind: AttackKind.Rats | AttackKind.Raid | AttackKind.CaveIn, label: string, cost: number, arrive: number, blocked: string | null) => ({
+    label: `${label} · ${gems(cost)}`,
+    why: cant(cost, me.attackReadyAt[kind]) ?? busy ?? (arrive >= view.endAt ? "Too late" : blocked),
+    run: () => client.attack(view.id, target.seat, kind),
+  });
   const ratsCost = me.attackCost[AttackKind.Rats];
   const ratsArrive = t + me.attackTravel[AttackKind.Rats];
   const ratsLasts = Math.max(0, Math.min(view.ratsDuration, view.endAt - ratsArrive));
@@ -361,24 +349,23 @@ function attackRows(props: ActionProps, cant: Cant, masked: boolean, toggleMaske
       : "They have no mine to hit: half your gems come back",
     help:
       `Rocks fall on ${nameOf(view, target.seat)}'s best building and land in ${seconds(me.attackTravel[AttackKind.CaveIn])}: it stops mining for ${seconds(view.caveInDuration)}, ${perSecond(shut)} less for them. ` +
-      "It brings you nothing, but in a race for the biggest hoard, what they lose counts too. Traps in their mine stop it, and they take half of what it cost you. With no mine to hit, half your gems come back.",
-    buttons: [launch(AttackKind.CaveIn, "Cave-in", caveCost, caveArrive, target.traps > 0 ? "Traps" : null)],
+      "It brings you nothing, but in a race for the biggest hoard, what they lose counts too. They clear the rocks by tapping, and every tap is one they do not mine. With no mine to hit, half your gems come back.",
+    buttons: [launch(AttackKind.CaveIn, "Cave-in", caveCost, caveArrive, null)],
   };
   const interceptions: ActionRow[] = (view.incoming ?? [])
     .filter((c) => c.kind === AttackKind.Convoy && view.players?.[c.to]?.team !== me.team)
     .map((c) => {
-      const to = view.players![c.to]!;
       const arrive = t + me.interceptTravel;
       return {
         key: `intercept${c.id}`,
         art: "raid" as ArtName,
         name: `Intercept ${nameOf(view, c.from)}'s convoy`,
         what: `Steal half: ${gems(Math.floor((c.gems ?? 0) / 2))} gems · lands in ${seconds(me.interceptTravel)}, the convoy in ${seconds(c.arriveAt - t)}`,
-        help: `${nameOf(view, c.from)} is sending ${gems(c.gems ?? 0)} gems to ${nameOf(view, c.to)}. An interception that gets there first steals half of them. Traps in ${nameOf(view, c.to)}'s mine stop it.`,
+        help: `${nameOf(view, c.from)} is sending ${gems(c.gems ?? 0)} gems to ${nameOf(view, c.to)}. An interception that gets there first steals half of them.`,
         buttons: [
           {
             label: `Intercept · ${gems(me.interceptCost)}`,
-            why: cant(me.interceptCost, me.interceptReadyAt) ?? busy ?? (arrive >= c.arriveAt ? "Too late" : to.traps > 0 ? "Traps" : null),
+            why: cant(me.interceptCost, me.interceptReadyAt) ?? busy ?? (arrive >= c.arriveAt ? "Too late" : null),
             run: () => client.intercept(view.id, c.id),
           },
         ],
@@ -386,18 +373,15 @@ function attackRows(props: ActionProps, cant: Cant, masked: boolean, toggleMaske
     });
   return [
     ...interceptions,
-    maskRow,
     {
       key: "rats",
       art: "rats",
       name: "Send rats",
       what: `−${perSecond(drain)} for them, ≈ ${gems(drain * ratsLasts)} for you · lands in ${seconds(me.attackTravel[AttackKind.Rats])}`,
       help:
-        `Rats run to ${nameOf(view, target.seat)} and land in ${seconds(me.attackTravel[AttackKind.Rats])}. Then, for ${seconds(view.ratsDuration)}, they eat ${perSecond(drain)} of their mining and bring it to you. ` +
-        "A ferret in their mine catches them. They see the rats coming, and you can have 2 attacks on the way at once.",
-      buttons: [
-        launch(AttackKind.Rats, "Send", ratsCost, ratsArrive, target.ferrets > 0 ? "Ferret" : null),
-      ],
+        `Six rats run to ${nameOf(view, target.seat)} and land in ${seconds(me.attackTravel[AttackKind.Rats])}. Then, for up to ${seconds(view.ratsDuration)}, they eat ${perSecond(drain)} of their mining and bring it to you. ` +
+        "They see the rats coming and chase them by tapping: each rat chased stops eating, and every tap is one they do not mine. You can have 2 attacks on the way at once.",
+      buttons: [launch(AttackKind.Rats, "Send", ratsCost, ratsArrive, null)],
     },
     {
       key: "raid",
@@ -405,15 +389,15 @@ function attackRows(props: ActionProps, cant: Cant, masked: boolean, toggleMaske
       name: "Raid",
       what: `Steal ≈ ${gems(me.raidLoot[target.seat] ?? 0)} gems · ${me.wallwalk ? "Wallwalk armed" : `lands in ${seconds(me.attackTravel[AttackKind.Raid])}`}`,
       help:
-        `Raiders run to ${nameOf(view, target.seat)} and land in ${seconds(me.attackTravel[AttackKind.Raid])}. They steal part of the gems they hold: about ${gems(me.raidLoot[target.seat] ?? 0)} now. ` +
-        `Their strongboxes keep part of their gems safe, and if they hide when it lands, the raid finds nothing. After a raid lands, they cannot be raided for ${seconds(view.raidShieldDuration)}.`,
+        `Five thieves run to ${nameOf(view, target.seat)} and land in ${seconds(me.attackTravel[AttackKind.Raid])}. They grab part of the gems there, about ${gems(me.raidLoot[target.seat] ?? 0)} now, and run back over the bridge: what gets across is yours. ` +
+        `${nameOf(view, target.seat)} catches thieves by tapping them, and their strongboxes keep part of their gems safe. Thieves must cross before the end. After a raid lands, they cannot be raided for ${seconds(view.raidShieldDuration)}.`,
       buttons: [
         launch(
           AttackKind.Raid,
           "Raid",
           raidCost,
           raidArrive,
-          raidArrive < target.hideUntil ? "Hiding" : raidArrive < target.raidShieldUntil ? "Shield" : null,
+          raidArrive < target.raidShieldUntil ? "Shield" : raidArrive + target.thievesRun >= view.endAt ? "Too late" : null,
         ),
       ],
     },
@@ -461,7 +445,7 @@ function teamRows(props: ActionProps, cant: Cant): SheetItem[] {
       what: `They get ${gems(carry(half))} in ${seconds(view.convoyTravel)} · ${pct(view.convoyFeeBP)} lost · the other team can intercept it`,
       help:
         `A convoy loses only ${pct(view.convoyFeeBP)} on the way, but it takes ${seconds(view.convoyTravel)}, everyone sees it, and the other team can send an interception that steals half of it. ` +
-        `Traps in ${name}'s mine stop an interception. It shares its recharge with the express send.`,
+        "It shares its recharge with the express send.",
       buttons: [convoyButton(half, "½")],
     },
   ];
@@ -533,7 +517,7 @@ function HelpButton({ name, open, onToggle }: { name: string; open: boolean; onT
 /** The attacks coming at me, as red bars that say what to do (green once I am safe). */
 export function Threats(props: ActionProps) {
   const [help, setHelp] = useState<string | null>(null);
-  const threats = threatsOf(props, makeCant(props));
+  const threats = threatsOf(props);
   if (threats.length === 0) return null;
   return (
     <section className="threats" aria-label="Under attack">
@@ -570,12 +554,12 @@ const usable = (rows: SheetItem[]) =>
   rows.filter((r): r is ActionRow => "buttons" in r).reduce((n, r) => n + r.buttons.filter((b) => b.why === null && b.run).length, 0);
 
 /** The four families of actions, with how many can be done now in each. */
-function actionSheets(props: ActionProps, masked = false, toggleMasked: () => void = () => undefined) {
+function actionSheets(props: ActionProps) {
   const cant = makeCant(props);
   const sheets: Record<DockKey, SheetItem[]> = {
     build: buildRows(props, cant),
     heroes: heroRows(props, cant),
-    attack: [...titled("Attack", attackRows(props, cant, masked, toggleMasked)), ...defendRows(props, cant), ...teamRows(props, cant)],
+    attack: [...titled("Attack", attackRows(props, cant)), ...defendRows(props, cant), ...teamRows(props, cant)],
     click: clickRows(props, cant),
   };
   const counts: Record<DockKey, number> = {
@@ -598,8 +582,7 @@ const noTarget = <p className="hint center">Nobody to attack right now.</p>;
 export function ActionDock(props: ActionProps) {
   const [open, setOpen] = useState<DockKey | null>(null);
   const [help, setHelp] = useState<string | null>(null);
-  const [masked, setMasked] = useState(false);
-  const { sheets, counts, title } = actionSheets(props, masked, () => setMasked((x) => !x));
+  const { sheets, counts, title } = actionSheets(props);
 
   return (
     <>

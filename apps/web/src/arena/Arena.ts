@@ -40,11 +40,8 @@ export interface SideState {
   overtime: boolean;
   shielded: boolean;
   automaton: boolean;
-  hidden: boolean;
-  ratsIn: boolean;
-  /** The building a cave-in disabled, or null. */
-  caveIn: "prospector" | "shaft" | "forge" | null;
-  ferret: boolean;
+  /** The intruders in this mine: rats, thieves and rocks. */
+  intruders: IntruderSpot[];
   leads: boolean;
   /** The skins this side wears; absent for the base look. */
   skins?: Skins;
@@ -52,15 +49,33 @@ export interface SideState {
   gesture?: string | null;
 }
 
+/** One intruder in a mine: a rat that eats, a thief that runs to the bridge, a rock on a building. */
+export interface IntruderSpot {
+  /** The attack's id and the intruder's place in it: what a tap names. */
+  attack: number;
+  index: number;
+  kind: "rat" | "thief" | "rock";
+  /** Taps it still takes, and took when it landed: the dots over it. */
+  taps: number;
+  maxTaps: number;
+  /** A thief: how far it is on its way to the bridge, from 0 to 1, and how much of the way it runs per second. */
+  progress: number;
+  speed: number;
+  /** A rock: the building it fell on. */
+  building?: "prospector" | "shaft" | "forge";
+  /** The attacker's look for its attacks. */
+  theme?: string;
+}
+
 export interface FlyingAttack {
   id: number;
-  kind: "rats" | "raid" | "caveIn" | "masked";
+  kind: "rats" | "raid" | "caveIn";
   /** Sent by me (it climbs to the opponent), or coming at me. */
   mine: boolean;
   /** From 0 at launch to 1 at arrival. */
   progress: number;
   label: string;
-  /** The theme of the sender's attacks; a masked attack keeps the base look, or it would give the bluff away. */
+  /** The theme of the sender's attacks. */
   theme?: string;
 }
 
@@ -81,6 +96,8 @@ export interface ArenaCallbacks {
   onHero(hero: number): string;
   /** A tap on the troll; returns the text to float. */
   onTroll(): string;
+  /** A tap on an intruder in my mine: the text to float ("" for none), and whether the tap counted. */
+  onChase(attack: number, index: number): { text: string; counted: boolean };
 }
 
 // The staging, in world units.
@@ -107,7 +124,11 @@ interface Layout {
   forge: Spot[];
   box: Spot[];
   torches: Spot[];
-  ferret: Spot;
+  /** Where the bridge meets the island: intruders come in and thieves go out there. */
+  exit: Spot;
+  /** The two bends of a thief's way from the hoard to the bridge. */
+  thiefPath: [Spot, Spot];
+  intruderScale: number;
 }
 const MY_LAYOUT: Layout = {
   crystal: [0.35, -1.0],
@@ -123,7 +144,9 @@ const MY_LAYOUT: Layout = {
   forge: [[1.3, -2.6, -0.3]],
   box: [[2.75, 0.55, -0.5]],
   torches: [[-2.8, -1.7], [2.9, 1.6]],
-  ferret: [-0.3, 0.9, 0.6],
+  exit: [1.0, -3.2],
+  thiefPath: [[-0.6, 2.1], [2.4, 1.3]],
+  intruderScale: 1.35,
 };
 const THEIR_LAYOUT: Layout = {
   crystal: [0.7, -0.6],
@@ -139,7 +162,9 @@ const THEIR_LAYOUT: Layout = {
   forge: [[1.0, -1.8, 0]],
   box: [[-0.6, -1.9, 0]],
   torches: [[1.9, -1.6]],
-  ferret: [-0.3, 0.6, 0.4],
+  exit: [-0.7, 2.3],
+  thiefPath: [[-1.7, 0.5], [-1.4, 1.8]],
+  intruderScale: 1.05,
 };
 
 interface HeroModel {
@@ -148,6 +173,21 @@ interface HeroModel {
   who: Character;
   tag?: HTMLElement;
   jump: number;
+}
+
+/** An intruder's model on an island, and the dots over it (my island only). */
+interface IntruderModel {
+  spot: IntruderSpot;
+  obj: THREE.Group;
+  pip: HTMLElement | null;
+  /** A rat's next spot; a thief's start, by the hoard. */
+  to: [number, number];
+  /** A thief's progress, run on between two reads of the match. */
+  progress: number;
+  /** A tap's bounce, from 1 down to 0. */
+  bump: number;
+  /** Leaving: from 1 down to 0, then gone; 0 while it stays. */
+  leaving: number;
 }
 
 /** One island with everything that can stand on it. */
@@ -159,22 +199,18 @@ class Side {
   readonly buildings: Record<keyof SideState["buildings"], THREE.Group[]>;
   readonly shield: THREE.Mesh;
   readonly sparkles: THREE.Points;
-  readonly cover: THREE.Mesh;
-  readonly rats: THREE.Group[] = [];
-  readonly rubble: THREE.Group;
-  readonly ferret: THREE.Group;
+  readonly intruders = new Map<string, IntruderModel>();
   miner: Character | null = null;
   minerKind: CharacterKind | null = null;
   heroes: HeroModel[] = [];
   heroKey = "";
   /** The skins it was built with; a change builds the side again. */
   readonly key: string;
-  private ratsTheme = "base";
 
   constructor(
     private readonly kit: Kit,
     readonly layout: Layout,
-    radius: number,
+    readonly radius: number,
     top: string,
     trim: string,
     readonly skins?: Skins,
@@ -206,42 +242,123 @@ class Side {
       new THREE.PointsMaterial({ color: "#ffd86b", size: 0.12, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }),
     );
     this.island.add(this.sparkles);
-    // Hidden: a dark cloud over the hoard.
-    this.cover = kit.mesh(
-      new THREE.SphereGeometry(layout.hoardSize[0] * 1.25, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: "#2a1c40", emissive: "#120b1e", transparent: true, opacity: 0.85, depthWrite: false }),
-      { cast: false },
-    );
-    this.cover.position.set(layout.hoard[0], 0.3, layout.hoard[1]);
-    this.island.add(this.cover);
-    for (let i = 0; i < 3; i++) {
-      const r = kit.rat();
-      r.scale.setScalar(0.8);
-      this.island.add(r);
-      this.rats.push(r);
-    }
-    this.ferret = this.place(kit.ferret(themeOf(skins?.attacks)), layout.ferret, 1.2);
-    this.rubble = this.place(kit.rubble(), [0, 0]);
-    this.rubble.visible = false;
   }
 
-  /** The Rats running in this mine are the attacker's: they wear the theme of the attacker's raiders. */
-  setRatsTheme(theme: string) {
-    if (theme === this.ratsTheme) return;
-    this.ratsTheme = theme;
-    this.rats.forEach((r, i) => {
-      const fresh = this.kit.rat(themeOf(theme));
-      fresh.scale.setScalar(0.8);
-      this.island.remove(r);
-      this.island.add(fresh);
-      this.rats[i] = fresh;
-    });
-  }
-
-  /** Takes the side out of the scene, with the tags of its heroes. */
+  /** Takes the side out of the scene, with the tags of its heroes and the dots of its intruders. */
   remove() {
     this.island.removeFromParent();
     for (const h of this.heroes) h.tag?.remove();
+    for (const m of this.intruders.values()) m.pip?.remove();
+  }
+
+  /** A spot of the island to run to: away from the crystal and the miner. */
+  wanderSpot(): [number, number] {
+    const r = this.radius * 0.8, [cx, cz] = this.layout.crystal, [mx, mz] = this.layout.miner;
+    for (;;) {
+      const x = (this.kit.rand() * 2 - 1) * r, z = (this.kit.rand() * 2 - 1) * r;
+      if (x * x + z * z < r * r && Math.hypot(x - cx, z - cz) > 1.0 && Math.hypot(x - mx, z - mz) > 0.6) return [x, z];
+    }
+  }
+
+  /** Brings the intruders in line with the match: new ones come in at the bridge, gone ones leave. */
+  syncIntruders(spots: IntruderSpot[], overlay: HTMLElement | null) {
+    const seen = new Set<string>();
+    for (const spot of spots) {
+      const key = `${spot.attack}/${spot.index}`;
+      seen.add(key);
+      let m = this.intruders.get(key);
+      if (!m) {
+        const th = themeOf(spot.theme);
+        let obj: THREE.Group;
+        if (spot.kind === "rat") obj = this.kit.rat(th);
+        else if (spot.kind === "rock") obj = this.kit.boulder();
+        else {
+          obj = this.kit.character("goblin", th);
+          const sack = this.kit.raidSack(th);
+          sack.position.set(0, 1.15, -0.1);
+          sack.scale.setScalar(1.4);
+          obj.add(sack);
+        }
+        const scale = this.layout.intruderScale * (spot.kind === "thief" ? 0.62 : spot.kind === "rock" ? 2.1 : 1);
+        obj.scale.multiplyScalar(scale);
+        obj.userData.scale = scale;
+        const [ex, ez] = this.layout.exit;
+        let to: [number, number] = this.wanderSpot();
+        if (spot.kind === "rat") obj.position.set(ex + (this.kit.rand() - 0.5) * 0.8, 0.3, ez + 0.3);
+        else if (spot.kind === "thief") {
+          const [hx, hz] = this.layout.hoard;
+          to = [hx + (this.kit.rand() - 0.5) * 1.2, hz + (this.kit.rand() - 0.5) * 1.2];
+          obj.position.set(to[0], 0.3, to[1]);
+        } else {
+          const [bx, bz] = this.layout[spot.building ?? "prospector"][0] ?? [0, 0];
+          const around: Array<[number, number]> = [[-0.55, 0.5], [0.4, 0.55], [-0.6, -0.35], [0.3, -0.5]];
+          const [ox, oz] = around[spot.index % around.length]!;
+          obj.position.set(bx + ox, 0.3, bz + oz);
+          obj.rotation.y = this.kit.rand() * 6;
+        }
+        this.island.add(obj);
+        let pip: HTMLElement | null = null;
+        if (overlay) {
+          pip = document.createElement("span");
+          overlay.appendChild(pip);
+        }
+        m = { spot, obj, pip, to, progress: spot.progress, bump: 0, leaving: 0 };
+        this.intruders.set(key, m);
+      }
+      if (m.leaving > 0) m.leaving = 0; // a tap the server did not count: it is back
+      if (spot.taps < m.spot.taps) m.bump = 1;
+      if (Math.abs(spot.progress - m.progress) > 0.08) m.progress = spot.progress;
+      m.spot = spot;
+    }
+    for (const [key, m] of this.intruders) if (!seen.has(key) && m.leaving === 0) m.leaving = 1;
+  }
+
+  /** The intruders run, bounce and leave; the dots over mine follow them. */
+  animateIntruders(dt: number, time: number, project: (obj: THREE.Object3D, dy: number, el: HTMLElement) => void, reduced: boolean) {
+    for (const [key, m] of this.intruders) {
+      const o = m.obj, base = o.userData.scale as number;
+      if (m.leaving > 0) {
+        m.leaving -= dt * 2.5;
+        o.scale.setScalar(Math.max(0.001, base * m.leaving));
+        if (m.spot.kind === "rat") o.position.y += dt * 0.6;
+        if (m.pip) m.pip.style.display = "none";
+        if (m.leaving <= 0) {
+          o.removeFromParent();
+          m.pip?.remove();
+          this.intruders.delete(key);
+        }
+        continue;
+      }
+      m.bump = Math.max(0, m.bump - dt * 5);
+      o.scale.setScalar(base * (1 + m.bump * 0.35));
+      if (m.spot.kind === "rat") {
+        const dx = m.to[0] - o.position.x, dz = m.to[1] - o.position.z, d = Math.hypot(dx, dz);
+        if (d < 0.1) m.to = this.wanderSpot();
+        else if (!reduced) {
+          o.position.x += (dx / d) * 1.1 * dt;
+          o.position.z += (dz / d) * 1.1 * dt;
+          o.rotation.y = Math.atan2(dx, dz);
+        }
+      } else if (m.spot.kind === "thief") {
+        m.progress = Math.min(1, m.progress + m.spot.speed * dt);
+        const p = m.progress, q = 1 - p, a = q * q * q, b = 3 * q * q * p, c = 3 * q * p * p, e = p * p * p;
+        const [[c1x, c1z], [c2x, c2z]] = this.layout.thiefPath, [ex, ez] = this.layout.exit;
+        const lane = Math.sin(Math.PI * Math.min(1, p * 1.3)) * ((m.spot.index % 5) - 2) * 0.35;
+        const nx = a * m.to[0] + b * c1x + c * c2x + e * ex + lane, nz = a * m.to[1] + b * c1z + c * c2z + e * ez;
+        if (Math.hypot(nx - o.position.x, nz - o.position.z) > 1e-4) o.rotation.y = Math.atan2(nx - o.position.x, nz - o.position.z);
+        o.position.set(nx, 0.3 + (reduced ? 0 : Math.abs(Math.sin(time * 14 + m.spot.index)) * 0.05), nz);
+      }
+      if (m.pip) {
+        const { taps, maxTaps, kind } = m.spot;
+        const dots = maxTaps <= 6;
+        m.pip.className = `arena-pips ${kind}${dots ? "" : " bar"}`;
+        m.pip.style.display = "";
+        m.pip.innerHTML = dots
+          ? Array.from({ length: maxTaps }, (_, i) => `<i class="${i < taps ? "" : "off"}"></i>`).join("")
+          : `<span class="track"><i style="width:${Math.round((100 * taps) / Math.max(1, maxTaps))}%"></i></span><b>${taps}</b>`;
+        project(o, kind === "thief" ? 1.15 * this.layout.intruderScale : kind === "rock" ? 0.75 : 0.5, m.pip);
+      }
+    }
   }
 
   place<T extends THREE.Object3D>(obj: T, [x, z, ry = 0]: Spot, s = 1): T {
@@ -409,10 +526,12 @@ export class Arena {
     // A side is built again when its player's skins change.
     if (skinsKey(state.me.skins) !== this.me.key) this.me = this.rebuild(this.me, MY_LAYOUT, MY, "#54467c", "#ffd86b", state.me.skins);
     if (state.them && skinsKey(state.them.skins) !== this.them.key) this.them = this.rebuild(this.them, THEIR_LAYOUT, THEIR, "#5e3a58", "#ff7a6b", state.them.skins);
-    this.me.setRatsTheme(state.them?.skins?.attacks ?? "base");
-    this.them.setRatsTheme(state.me.skins?.attacks ?? "base");
     this.me.sync(state.me, this.overlay);
-    if (state.them) this.them.sync(state.them, null);
+    this.me.syncIntruders(state.me.intruders, this.overlay);
+    if (state.them) {
+      this.them.sync(state.them, null);
+      this.them.syncIntruders(state.them.intruders, null);
+    }
     this.them.island.visible = !!state.them;
   }
 
@@ -466,6 +585,27 @@ export class Arena {
     if (this.trollModel.visible && this.raycaster.intersectObject(this.trollModel, true).length > 0) {
       this.trollHit = 1;
       this.float(px, py, this.callbacks.onTroll(), "power");
+      return;
+    }
+    // An intruder in my mine: the nearest within a thumb's reach of the tap, over the crystal and the heroes.
+    let prey: IntruderModel | null = null, best = 40;
+    for (const m of this.me.intruders.values()) {
+      if (m.leaving > 0) continue;
+      for (const dy of m.spot.kind === "thief" ? [0.35, 0.9] : [0.2, 0.55]) {
+        m.obj.getWorldPosition(this.v);
+        this.v.y += dy * this.me.layout.intruderScale;
+        this.v.project(this.camera);
+        const d = Math.hypot(((this.v.x + 1) / 2) * this.width - px, ((1 - this.v.y) / 2) * this.height - py);
+        if (d < best) {
+          best = d;
+          prey = m;
+        }
+      }
+    }
+    if (prey) {
+      const { text, counted } = this.callbacks.onChase(prey.spot.attack, prey.spot.index);
+      if (counted) prey.bump = 1;
+      if (text) this.float(px, py, text, counted ? "power" : "loss");
       return;
     }
     for (const h of this.me.heroes) {
@@ -528,7 +668,6 @@ export class Arena {
   private animateSide(side: Side, s: SideState, time: number, dt: number) {
     side.hoard.userData.fill(s.hoard);
     side.hoard.visible = true;
-    side.cover.visible = s.hidden;
     side.shield.visible = s.shielded;
     if (s.shielded) (side.shield.material as THREE.MeshStandardMaterial).opacity = 0.13 + Math.sin(time * 3) * 0.04;
     side.sparkles.visible = s.overtime || s.automaton;
@@ -543,18 +682,7 @@ export class Arena {
       }
       p.needsUpdate = true;
     }
-    side.ferret.visible = s.ferret;
-    const fallen = s.caveIn ? side.layout[s.caveIn][0] : undefined;
-    side.rubble.visible = !!fallen;
-    if (fallen) side.rubble.position.set(fallen[0], 0.3 + (this.reduced ? 0 : Math.abs(Math.sin(time * 9)) * 0.01), fallen[1]);
-    side.rats.forEach((r, i) => {
-      r.visible = s.ratsIn;
-      if (!s.ratsIn) return;
-      const a = time * 1.6 + (i * Math.PI * 2) / 3;
-      const [hx, hz] = side.layout.hoard;
-      r.position.set(hx + Math.cos(a) * 1.25, 0.3, hz + Math.sin(a) * 1.25);
-      r.rotation.y = -a;
-    });
+    side.animateIntruders(dt, time, (obj, dy, el) => this.project(obj, dy, el), this.reduced);
     side.heroes.forEach((h, i) => {
       this.ring(h.base, h.spot);
       h.jump = Math.max(0, h.jump - dt * 2.5);
@@ -693,8 +821,7 @@ export class Arena {
       seen.add(a.id);
       let model = this.attacks.get(a.id);
       if (!model) {
-        // A masked attack looks like a sack in the base look, whoever sends it.
-        const th = a.kind === "masked" ? undefined : themeOf(a.theme);
+        const th = themeOf(a.theme);
         const obj = a.kind === "rats" ? this.kit.rat(th) : a.kind === "caveIn" ? this.kit.boulder() : this.kit.raidSack(th);
         const tag = document.createElement("span");
         tag.className = `arena-tag ${a.mine ? "out" : "in"}`;

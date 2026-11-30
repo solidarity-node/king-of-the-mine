@@ -29,7 +29,7 @@ describe("GameServer", () => {
 
   it("turns a refusal into a ServerError with the server's message", async () => {
     const fake = (async () => new Response(JSON.stringify({ error: "not enough gems" }), { status: 409 })) as unknown as typeof fetch;
-    await expect(new GameServer("", fake).play(1, [{ kind: "hide" }])).rejects.toMatchObject({ message: "not enough gems", status: 409 });
+    await expect(new GameServer("", fake).play(1, [{ kind: "surrender" }])).rejects.toMatchObject({ message: "not enough gems", status: 409 });
   });
 });
 

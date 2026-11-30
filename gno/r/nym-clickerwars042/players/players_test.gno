@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"gno.land/p/nt/avl/v0"
+	"gno.land/p/nt/bptree/v0"
 	"gno.land/p/nt/testutils/v0"
 	"gno.land/p/nt/uassert/v0"
 )
@@ -32,11 +32,11 @@ func reset() {
 	server = serverAddr
 	gameRealm = testGameRealm
 	nextID = 0
-	playersByID = avl.Tree{}
-	playerOfAddr = avl.Tree{}
-	marks = avl.Tree{}
-	pendingKeys = avl.Tree{}
-	names = avl.Tree{}
+	playersByID = bptree.BPTree{}
+	playerOfAddr = bptree.BPTree{}
+	marks = bptree.BPTree{}
+	pendingKeys = bptree.BPTree{}
+	names = bptree.BPTree{}
 }
 
 // testing.SetRealm applies to the frame that calls it, so each test calls

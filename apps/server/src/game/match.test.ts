@@ -45,7 +45,6 @@ const attack = (m: M.MatchState, who: string, target: number, kind: number) => M
 const hire = (m: M.MatchState, who: string, x: number) => M.hireHero(m, who, x, now);
 const levelUp = (m: M.MatchState, who: string, x: number) => M.levelUpHero(m, who, x, now);
 const useHero = (m: M.MatchState, who: string, x: number, target = -1) => M.useHero(m, who, x, target, now);
-const hide = (m: M.MatchState, who: string) => M.hide(m, who, now);
 const surrender = (m: M.MatchState, who: string) => M.surrender(m, who, now);
 const settle = (m: M.MatchState) => M.settle(m, now);
 
@@ -150,7 +149,7 @@ describe("lobby and lifecycle", () => {
   test("values the app and the bots read", () => {
     const m = duel(Race.Gnome, Race.Goblin);
     const v = view(m);
-    expect([v.ratsDuration, v.hideDuration, v.raidShieldDuration, v.caveInDuration, v.sendFeeBP]).toEqual([36, 16, 24, 32, 2_000]);
+    expect([v.ratsDuration, v.raidShieldDuration, v.caveInDuration, v.sendFeeBP, v.chaseShareBP]).toEqual([36, 24, 32, 2_000, 10_000]);
     expect([v.maxClicksPerSecond, v.mineWindow, v.mineGrace]).toEqual([3, 60, 10]);
     expect(v.endAt - v.startAt).toBe(240);
     expect(seat(m, 0).buildingGain).toEqual([0, 1030, 5150, 30900, 0]); // Gnome: buildings +3 %
@@ -200,10 +199,8 @@ describe("mining and upgrades", () => {
     expect(mine(m, "alice", 100_000)).toBe(32_400); // no more than clicking could mine
     expect(seat(m, 0).stock).toBe(129_800);
 
-    hide(m, "alice");
-    expect(() => M.upgrade(m, "alice", Upgrade.Pickaxe, now)).toThrow("a hidden player cannot spend");
     wait(5);
-    expect(mine(m, "alice", 1_000)).toBe(1_000); // a hidden player can mine
+    expect(mine(m, "alice", 1_000)).toBe(1_000);
     expect(() => M.upgrade(m, "alice", 2, now)).toThrow("unknown upgrade");
 
     wait(100); // the bank holds a minute at most
@@ -228,112 +225,100 @@ describe("mining and upgrades", () => {
   });
 });
 
-describe("attacks and defenses", () => {
-  test("rats divert production", () => {
-    const m = duel(Race.Sprite, Race.Dwarf); // both produce 1 g/s
-    expect(seat(m, 0).ratsLoss).toEqual([0, 200]);
-
-    attack(m, "alice", 1, AttackKind.Rats); // 40 + 15 s × 1 g/s = 55 gems
-    expect(seat(m, 0).stock).toBe(45_000);
+describe("attacks and intruders", () => {
+  test("rats land as six rats, each eating a share until chased or gone", () => {
+    const m = duel(Race.Sprite, Race.Gnome); // both produce 1 g/s; bob's click yields 1 gem
+    expect(seat(m, 0).ratsLoss).toEqual([0, 250]);
+    attack(m, "alice", 1, AttackKind.Rats); // 30 + 8 s × 1 g/s = 38 gems
+    expect(seat(m, 0).stock).toBe(62_000);
     expect(view(m).incoming![0]).toMatchObject({ id: 1, kind: 0, from: 0, to: 1, arriveAt: now + 16 });
     expect(() => attack(m, "alice", 1, AttackKind.Rats)).toThrow("this attack is cooling down");
 
-    wait(16); // the rats arrive; the read applies them
-    expect(seat(m, 0).rate).toBe(1_200);
-    expect(seat(m, 1).rate).toBe(800);
-    expect(log(m)).toContainEqual(expect.objectContaining({ what: "rats", from: 0, to: 1, amount: 200 }));
+    wait(16); // the rats land; the read applies them
+    expect([seat(m, 0).rate, seat(m, 1).rate]).toEqual([1_250, 750]);
+    expect(log(m)).toContainEqual(expect.objectContaining({ what: "rats", from: 0, to: 1, amount: 250 }));
     expect(view(m).incoming).toEqual([]);
+    // 38 gems of attack against a 1-gem click: 6 taps a rat.
+    expect(view(m).intrusions![0]).toMatchObject({
+      id: 1, kind: AttackKind.Rats, from: 0, to: 1, landedAt: now, until: now + 36, maxHealth: 60_000,
+      health: [60_000, 60_000, 60_000, 60_000, 60_000, 60_000], share: [42, 42, 42, 42, 41, 41], overAt: 0,
+    });
 
-    wait(36); // the rats leave
-    expect(seat(m, 0).stock).toBe(104_200); // 45 + 52 s × 1 + 36 s × 0.2
-    expect(seat(m, 1).stock).toBe(144_800); // 100 + 52 s × 1 − 36 s × 0.2
+    wait(36); // nobody chased them: they leave
+    expect(seat(m, 0).stock).toBe(123_000); // 62 + 16 s × 1 + 36 s × 1.25
+    expect(seat(m, 1).stock).toBe(143_000); // 100 + 16 s × 1 + 36 s × 0.75
+    expect(view(m).intrusions![0]).toMatchObject({ overAt: now, taken: 9_000, potential: 9_000 });
   });
 
-  test("a ferret stops the rats", () => {
-    const m = duel(Race.Sprite, Race.Dwarf);
+  test("taps from the mining bank chase a rat out; it stops eating at once", () => {
+    const m = duel(Race.Sprite, Race.Gnome);
     attack(m, "alice", 1, AttackKind.Rats);
-    M.buyDefense(m, "bob", 0, now); // bought during the travel
-    expect(seat(m, 1).ferrets).toBe(1);
-    wait(16);
-    expect(log(m)).toContainEqual(expect.objectContaining({ what: "rats_blocked" }));
-    expect(seat(m, 1).ferrets).toBe(0);
+    wait(16); // bob has 16 s of clicking in his bank: 48 taps
+    expect(() => M.chase(m, "bob", 1, -1, 1, now)).toThrow("unknown intruder");
+    expect(() => M.chase(m, "bob", 1, 0, 0, now)).toThrow("tap at least once");
+    expect(M.chase(m, "bob", 1, 0, 4, now)).toBe(4); // 4 of the 6 taps the first rat takes
+    expect(view(m).intrusions![0]!.health[0]).toBe(20_000);
+    expect(M.chase(m, "bob", 1, 0, 10, now)).toBe(2); // only what it still needs
+    expect(view(m).intrusions![0]!.chasedAt[0]).toBe(now);
+    expect([seat(m, 0).rate, seat(m, 1).rate]).toEqual([1_208, 792]); // its 0.042 g/s come back
+    expect(M.chase(m, "bob", 1, 0, 1, now)).toBe(0); // gone already: a late tap counts for nothing
+    expect(M.chase(m, "alice", 1, 1, 1, now)).toBe(0); // not in her mine
+    expect(seat(m, 1).mineBank).toBe(13_999); // 6 taps: 2 s of clicking
+
+    for (let i = 1; i < 6; i++) M.chase(m, "bob", 1, i, 6, now);
     expect([seat(m, 0).rate, seat(m, 1).rate]).toEqual([1_000, 1_000]);
+    expect(view(m).intrusions![0]).toMatchObject({ overAt: now, taken: 0, potential: 9_000 });
+    expect(m.seats[1]!.tally![M.Stat.Chased]).toBe(6);
+    // The bank holds 3 taps a second: a player who just mined it all has few taps to chase with.
+    expect(seat(m, 1).mineBank).toBe(3_999);
   });
 
-  test("a raid steals the unprotected stock, then a shield holds", () => {
-    const m = duel(Race.Sprite, Race.Dwarf);
+  test("a raid: thieves carry the loot to the bridge, and each one caught drops its sack", () => {
+    const m = duel(Race.Sprite, Race.Gnome);
     expect(seat(m, 0).raidLoot).toEqual([0, 30_000]); // 25 % of bob's 120 gems at arrival
-
-    attack(m, "alice", 1, AttackKind.Raid); // 60 + 25 s × 1 g/s = 85 gems
+    attack(m, "alice", 1, AttackKind.Raid); // 40 + 12 s × 1 g/s = 52 gems
+    expect(seat(m, 0).stock).toBe(48_000);
     wait(20);
-    expect(seat(m, 1).stock).toBe(90_000);
-    expect(seat(m, 0).stock).toBe(65_000); // 15 + 20 + 30
     expect(log(m)).toContainEqual(expect.objectContaining({ what: "raid", from: 0, to: 1, amount: 30_000 }));
+    expect(seat(m, 1).stock).toBe(90_000); // the thieves took 30 gems at once
+    expect(seat(m, 0).stock).toBe(68_000); // the loot is on its way
+    const x = view(m).intrusions![0]!;
+    expect(x).toMatchObject({ kind: AttackKind.Raid, until: now + 8, maxHealth: 60_000, share: [6_000, 6_000, 6_000, 6_000, 6_000] });
     expect(m.events.length).toBe(1); // reads never write
     expect(m.seats[1]!.stock).toBe(100_000);
 
+    // Another raid now would land inside the 24 s shield.
     m.seats[0]!.stock += 1_000_000 * MG;
     m.seats[0]!.cooldowns[1] = 0;
-    attack(m, "alice", 1, AttackKind.Raid); // lands 20 s later, inside the 24 s shield
-    wait(20);
+    attack(m, "alice", 1, AttackKind.Raid);
+
+    M.chase(m, "bob", x.id, 0, 6, now);
+    M.chase(m, "bob", x.id, 1, 6, now); // two thieves caught
+    expect(seat(m, 1).stock).toBe(102_000);
+    wait(8); // the three others cross the bridge
+    expect(log(m)).toContainEqual(expect.objectContaining({ what: "raid_escaped", from: 0, to: 1, amount: 18_000 }));
+    expect(seat(m, 0).stock).toBe(1_000_000_000 + 68_000 - 52_000 + 8_000 + 18_000);
+    expect(view(m).intrusions![0]).toMatchObject({ overAt: now, taken: 18_000, potential: 30_000 });
+    M.resolveUntil(m, now);
+    expect(m.seats[0]!.tally![M.Stat.Stolen]).toBe(18_000);
+    expect(m.seats[1]!.tally![M.Stat.Lost]).toBe(18_000);
+    expect(m.seats[1]!.tally![M.Stat.Chased]).toBe(2);
+
+    wait(12);
     expect(log(m)).toContainEqual(expect.objectContaining({ what: "raid_blocked", from: 0, to: 1 }));
-    expect(seat(m, 1).stock).toBe(110_000); // 90 + 20 s × 1 g/s
   });
 
-  test("the match counts what each player does, for the challenges", () => {
-    const m = duel(Race.Sprite, Race.Dwarf);
+  test("thieves still in the mine at the end drop their sacks", () => {
+    const m = duel(Race.Sprite, Race.Gnome);
+    wait(215);
     attack(m, "alice", 1, AttackKind.Raid);
-    M.buyDefense(m, "bob", 0, now);
-    m.seats[0]!.stock += 1_000 * MG;
-    attack(m, "alice", 1, AttackKind.Rats);
-    wait(20);
-    M.resolveUntil(m, now);
-    const stolen = m.seats[0]!.tally![M.Stat.Stolen]!; // the raid; the rats met the ferret
-    expect(stolen).toBeGreaterThan(0);
-    expect(m.seats[1]!.tally![M.Stat.Lost]).toBe(stolen);
-    expect(m.seats[1]!.tally![M.Stat.Stopped]).toBe(1);
-    mine(m, "bob", 5_000);
-    expect(m.seats[1]!.tally![M.Stat.HandMined]).toBeGreaterThan(0);
-  });
-
-  test("rats count the gems they divert while they run; a Hunt cuts them short", () => {
-    const m = duel(Race.Sprite, Race.Dwarf); // both produce 1 g/s
-    attack(m, "alice", 1, AttackKind.Rats);
-    wait(16 + 36); // they land, then run 36 s at 0.2 g/s
-    M.resolveUntil(m, now);
-    expect(m.seats[0]!.tally![M.Stat.Stolen]).toBe(7_200);
-    expect(m.seats[1]!.tally![M.Stat.Lost]).toBeGreaterThan(0);
-
-    const h = duel(Race.Sprite, Race.Dwarf);
-    give(h, 1, 10_000);
-    hire(h, "bob", Hero.FerretBreeder);
-    attack(h, "alice", 1, AttackKind.Rats);
-    wait(16 + 10);
-    useHero(h, "bob", Hero.FerretBreeder); // after 10 s of rats
-    wait(40);
-    M.resolveUntil(h, now);
-    expect(h.seats[0]!.tally![M.Stat.Stolen]).toBe(2_000);
-  });
-
-  test("hiding stops a raid; the shield after a raid is not counted as stopping one", () => {
-    const m = duel(Race.Sprite, Race.Dwarf);
-    m.seats[0]!.stock += 1_000_000 * MG;
-    attack(m, "alice", 1, AttackKind.Raid);
-    wait(20); // it lands: a 24 s shield
-    m.seats[0]!.cooldowns[1] = 0;
-    attack(m, "alice", 1, AttackKind.Raid);
-    wait(20); // it lands in the shield
-    M.resolveUntil(m, now);
-    expect(log(m)).toContainEqual(expect.objectContaining({ what: "raid_blocked" }));
-    expect(m.seats[1]!.tally?.[M.Stat.Stopped] ?? 0).toBe(0);
-    wait(5); // the shield is over
-    m.seats[0]!.cooldowns[1] = 0;
-    attack(m, "alice", 1, AttackKind.Raid); // lands in 20 s
-    wait(10);
-    hide(m, "bob");
-    wait(11);
-    M.resolveUntil(m, now);
-    expect(m.seats[1]!.tally![M.Stat.Stopped]).toBe(1);
+    wait(20); // it lands 5 s before the end; thieves need 8
+    const loot = view(m).intrusions![0]!.share.reduce((a, b) => a + b, 0);
+    const before = seat(m, 1).stock;
+    wait(5);
+    expect(view(m).status).toBe("ended");
+    expect(seat(m, 1).stock).toBe(before + 5_000 + loot);
+    expect(log(m).some((l) => l.what === "raid_escaped")).toBe(false);
   });
 
   test("a strongbox protects the stock", () => {
@@ -345,18 +330,25 @@ describe("attacks and defenses", () => {
     expect(seat(m, 1).stock).toBe(16_800); // 20 gems, 36 % protected: 25 % of 12.8 is 3.2
   });
 
-  test("hiding blocks raids and spending", () => {
-    const m = duel(Race.Sprite, Race.Dwarf);
-    attack(m, "alice", 1, AttackKind.Raid); // lands at +20
-    wait(10);
-    hide(m, "bob"); // hidden from +10 to +26
-    expect(() => build(m, "bob", Building.Prospector)).toThrow("a hidden player cannot spend");
-    expect(() => hide(m, "bob")).toThrow("hide is cooling down");
-    mine(m, "bob", 1_000); // mining is not spending
-    wait(15);
-    expect(log(m)).toContainEqual(expect.objectContaining({ what: "raid_blocked" }));
-    wait(5);
-    build(m, "bob", Building.Prospector);
+  test("rats count the gems they divert while they run; a Hunt cuts them short", () => {
+    const m = duel(Race.Sprite, Race.Dwarf); // both produce 1 g/s
+    attack(m, "alice", 1, AttackKind.Rats);
+    wait(16 + 36); // they land, then run 36 s at 0.25 g/s
+    M.resolveUntil(m, now);
+    expect(m.seats[0]!.tally![M.Stat.Stolen]).toBe(9_000);
+    expect(m.seats[1]!.tally![M.Stat.Lost]).toBeGreaterThan(0);
+    mine(m, "bob", 5_000);
+    expect(m.seats[1]!.tally![M.Stat.HandMined]).toBeGreaterThan(0);
+
+    const h = duel(Race.Sprite, Race.Dwarf);
+    give(h, 1, 10_000);
+    hire(h, "bob", Hero.FerretBreeder);
+    attack(h, "alice", 1, AttackKind.Rats);
+    wait(16 + 10);
+    useHero(h, "bob", Hero.FerretBreeder); // after 10 s of rats
+    wait(40);
+    M.resolveUntil(h, now);
+    expect(h.seats[0]!.tally![M.Stat.Stolen]).toBe(2_500);
   });
 
   test("attack guards", () => {
@@ -364,34 +356,38 @@ describe("attacks and defenses", () => {
     expect(() => attack(m, "alice", 0, AttackKind.Rats)).toThrow("attack an opponent");
     expect(() => attack(m, "alice", 5, AttackKind.Rats)).toThrow("unknown target");
     expect(() => attack(m, "alice", 1, 9)).toThrow("unknown attack kind");
-    expect(() => M.buyDefense(m, "bob", 2, now)).toThrow("unknown defense");
-    attack(m, "alice", 1, AttackKind.Rats);
-    expect(() => attack(m, "alice", 1, AttackKind.CaveIn)).toThrow("not enough gems"); // 45 left, a cave-in costs 100
-    expect(() => attack(m, "alice", 1, AttackKind.Raid)).toThrow("not enough gems"); // 45 left, a raid costs 85
+    give(m, 0, 30);
+    expect(() => attack(m, "alice", 1, AttackKind.Rats)).toThrow("not enough gems"); // 38
     wait(225); // 15 s before the end, and a raid travels 20 s
     expect(() => attack(m, "alice", 1, AttackKind.Raid)).toThrow("the attack would arrive after the end");
   });
 });
 
-describe("cave-ins and traps", () => {
-  test("a cave-in disables a copy of the most productive building", () => {
+describe("cave-ins and their rocks", () => {
+  test("a cave-in stops a copy of the most productive building until its last rock is chased", () => {
     const m = duel(Race.Sprite, Race.Dwarf);
     give(m, 1, 5_000);
     build(m, "bob", Building.Prospector);
     build(m, "bob", Building.MineShaft); // bob: 1 + 1 + 5 = 7 g/s
     give(m, 0, 1_000);
     expect(seat(m, 0).caveInLoss).toEqual([0, 5_000]); // a Mine Shaft
-    attack(m, "alice", 1, AttackKind.CaveIn); // 80 + 20 s × 1 g/s
-    expect(seat(m, 0).stock).toBe(900_000);
+    attack(m, "alice", 1, AttackKind.CaveIn); // 40 + 8 s × 1 g/s
+    expect(seat(m, 0).stock).toBe(952_000);
     expect(view(m).incoming![0]).toMatchObject({ kind: AttackKind.CaveIn, from: 0, to: 1, arriveAt: now + 24 });
     expect(() => attack(m, "alice", 1, AttackKind.CaveIn)).toThrow("this attack is cooling down");
     wait(24);
-    expect(seat(m, 1).rate).toBe(2_000); // the Mine Shaft is down for 32 s
+    expect(seat(m, 1).rate).toBe(2_000); // the Mine Shaft stops, for 32 s at most
     expect(log(m).at(-1)).toMatchObject({ what: "cave_in", from: 0, to: 1, amount: 5_000 });
     expect(seat(m, 0).caveInLoss[1]).toBe(1_000); // the next would take the Prospector
     expect(seat(m, 1).effects).toEqual([{ start: now, end: now + 32, delta: -5_000, source: 1, building: Building.MineShaft }]);
-    wait(32);
+    // 48 gems against a 1-gem click, over 4 rocks: 12 taps each, the most; a Dwarf's tap counts 1.5.
+    const x = view(m).intrusions![0]!;
+    expect(x).toMatchObject({ kind: AttackKind.CaveIn, building: Building.MineShaft, loss: 5_000, maxHealth: 120_000 });
+    for (const i of [0, 1, 2]) expect(M.chase(m, "bob", x.id, i, 8, now)).toBe(8);
+    expect(seat(m, 1).rate).toBe(2_000); // it runs again only when the last rock goes
+    M.chase(m, "bob", x.id, 3, 8, now);
     expect(seat(m, 1).rate).toBe(7_000);
+    expect(view(m).intrusions![0]).toMatchObject({ overAt: now, taken: 0, potential: 160_000 });
   });
 
   test("a cave-in can drop a mine below a milestone", () => {
@@ -404,36 +400,15 @@ describe("cave-ins and traps", () => {
   test("a cave-in finds no building, and gives half its cost back", () => {
     const m = duel(Race.Gnome, Race.Goblin);
     give(m, 0, 1_000);
-    attack(m, "alice", 1, AttackKind.CaveIn); // (80 + 20) × 1.25 for a Gnome
-    expect(seat(m, 0).stock).toBe(875_000);
+    attack(m, "alice", 1, AttackKind.CaveIn); // (40 + 8) × 1.25 for a Gnome
+    expect(seat(m, 0).stock).toBe(940_000);
     wait(24);
-    expect(log(m).at(-1)).toMatchObject({ what: "cave_in_empty", from: 0, to: 1, amount: 62_500 });
-    expect(seat(m, 0).stock).toBe(961_500); // 875 + 24 s × 1 g/s + 62.5
+    expect(log(m).at(-1)).toMatchObject({ what: "cave_in_empty", from: 0, to: 1, amount: 30_000 });
+    expect(seat(m, 0).stock).toBe(994_000); // 940 + 24 s × 1 g/s + 30
+    expect(view(m).intrusions).toEqual([]);
   });
 
-  test("traps stop a cave-in, and the sender pays the trapped player", () => {
-    const m = duel(Race.Sprite, Race.Dwarf);
-    give(m, 0, 1_000);
-    give(m, 1, 1_000);
-    build(m, "bob", Building.Prospector);
-    expect(seat(m, 1).trapsCost).toBe(70_000); // 40 + 15 s × 2 g/s
-    M.buyDefense(m, "bob", 1, now);
-    expect(seat(m, 1).traps).toBe(1);
-    attack(m, "alice", 1, AttackKind.CaveIn);
-    wait(24);
-    expect(log(m).at(-1)).toMatchObject({ what: "cave_in_trapped", from: 0, to: 1, amount: 100_000 }); // a Dwarf takes the whole cost
-    expect(seat(m, 1).traps).toBe(0);
-    expect(seat(m, 1).rate).toBe(2_000);
-
-    const g = duel(Race.Sprite, Race.Goblin);
-    give(g, 0, 1_000);
-    M.buyDefense(g, "bob", 1, now);
-    attack(g, "alice", 1, AttackKind.CaveIn);
-    wait(24);
-    expect(log(g).at(-1)).toMatchObject({ what: "cave_in_trapped", amount: 50_000 }); // half for the others
-  });
-
-  test("a Hunt drives out rats, not a cave-in", () => {
+  test("a Hunt chases the rats and thieves, not the rocks", () => {
     const m = duel(Race.Sprite, Race.Dwarf);
     give(m, 0, 2_000);
     give(m, 1, 5_000);
@@ -442,8 +417,9 @@ describe("cave-ins and traps", () => {
     attack(m, "alice", 1, AttackKind.CaveIn);
     attack(m, "alice", 1, AttackKind.Rats);
     wait(24);
-    expect(seat(m, 1).heroes[Hero.FerretBreeder]!.value).toBeGreaterThan(0);
+    expect(seat(m, 1).heroes[Hero.FerretBreeder]!.value).toBe(6); // six rats
     useHero(m, "bob", Hero.FerretBreeder);
+    expect(log(m)).toContainEqual(expect.objectContaining({ what: "hunt", from: 1, to: 1, amount: 6 }));
     expect(seat(m, 1).effects.map((e) => e.building)).toEqual([Building.MineShaft]);
   });
 });
@@ -483,32 +459,9 @@ describe("the tunnel troll", () => {
     wait(60);
     wait(5);
     M.hitTroll(m, "alice", 3, now);
-    hide(m, "alice"); // hiding would not help bob
     wait(35); // the troll leaves at 100 s
     expect(log(m).at(-1)).toMatchObject({ what: "troll_pillage", to: 1, amount: 30_000 }); // 15 % of bob's 200 gems
     expect(seat(m, 1).stock).toBe(170_000);
-  });
-});
-
-describe("masked attacks", () => {
-  test("the target does not know which attack comes, until it lands", () => {
-    const m = duel(Race.Sprite, Race.Dwarf);
-    give(m, 0, 1_000);
-    give(m, 1, 400);
-    // A raid, masked: the price of a masked cave-in (1.5 × 100) at launch, whatever the kind.
-    M.attack(m, "alice", 1, AttackKind.Raid, now, true);
-    expect(seat(m, 0).stock).toBe(850_000);
-    const theirs = M.view(m, now, "bob").incoming![0]!;
-    expect(theirs).toMatchObject({ kind: -1, masked: true, arriveAt: now + 24 }); // a cave-in's travel
-    expect(M.view(m, now, "alice").incoming![0]!.kind).toBe(AttackKind.Raid);
-    expect(M.view(m, now).incoming![0]!.kind).toBe(-1); // a reader without a session sees nothing either
-    expect(seat(m, 0).attackReadyAt[AttackKind.Raid]).toBe(0); // nothing tells the kind
-    expect(() => M.attack(m, "alice", 1, AttackKind.Rats, now, true)).toThrow("masked attacks are cooling down");
-    wait(24);
-    // Landed: the raid steals, and alice gets back 150 − 1.5 × 85 = 22.5 gems.
-    expect(log(m).at(-1)).toMatchObject({ what: "raid", from: 0, to: 1 });
-    expect(seat(m, 0).attackReadyAt[AttackKind.Raid]).toBe(now + 24);
-    expect(M.view(m, now, "bob").incoming).toEqual([]);
   });
 });
 
@@ -529,8 +482,6 @@ describe("team play", () => {
     expect(() => M.send(m, "a2", 1, 10_000, now)).toThrow("send only to a teammate");
     expect(() => M.send(m, "a2", 0, 500, now)).toThrow("send 1 gem at least");
     expect(() => M.send(m, "a2", 0, 900_000, now)).toThrow("not enough gems");
-    hide(m, "a2");
-    expect(() => M.send(m, "a2", 0, 10_000, now)).toThrow("a hidden player cannot spend");
   });
 
   test("a convoy is cheaper, but slow, and the other team can intercept it", () => {
@@ -542,31 +493,23 @@ describe("team play", () => {
     give(m, 0, 1_000);
     give(m, 2, 1_000);
     expect(M.send(m, "a1", 1, 500_000, now, true)).toBe(460_000); // 8 % lost
-    const convoy = M.view(m, now, "b1").incoming![0]!;
+    const convoy = M.view(m, now).incoming![0]!;
     expect(convoy).toMatchObject({ kind: AttackKind.Convoy, from: 0, to: 1, gems: 460_000, arriveAt: now + 20 }); // everyone sees it
     expect(() => M.intercept(m, "a2", convoy.id, now)).toThrow("intercept the other team's convoys");
-    M.intercept(m, "b1", convoy.id, now); // as much as a raid: 60 + 25 s × 1 g/s
-    expect(seat(m, 2).stock).toBe(915_000);
+    M.intercept(m, "b1", convoy.id, now); // as much as a raid: 40 + 12 s × 1 g/s
+    expect(seat(m, 2).stock).toBe(948_000);
     expect(M.view(m, now).incoming![0]).toMatchObject({ kind: AttackKind.Intercept, from: 2, to: 1, convoy: convoy.id, arriveAt: now + 10 }); // it lands first
     wait(10);
     expect(log(m).at(-1)).toMatchObject({ what: "intercept", from: 2, to: 1, amount: 230_000 }); // half of it
     wait(10);
     expect(log(m).at(-1)).toMatchObject({ what: "convoy", from: 0, to: 1, amount: 230_000 });
 
-    // Launched too late, an interception cannot catch the convoy; Traps stop one that can.
+    // Launched too late, an interception cannot catch the convoy.
     wait(14);
     M.send(m, "a1", 1, 100_000, now, true);
     const next = M.view(m, now).incoming![0]!.id;
     wait(10);
     expect(() => M.intercept(m, "b2", next, now)).toThrow("too late to catch this convoy");
-    wait(14);
-    M.send(m, "a1", 1, 100_000, now, true);
-    const third = M.view(m, now).incoming![0]!.id;
-    give(m, 1, 1_000);
-    M.buyDefense(m, "a2", 1, now);
-    M.intercept(m, "b2", third, now);
-    wait(10);
-    expect(log(m).at(-1)).toMatchObject({ what: "intercept_trapped", from: 3, to: 1 });
   });
 
   test("in a duel there is nobody to send to", () => {
@@ -579,7 +522,7 @@ describe("surrender", () => {
   test("in a duel, attacks still travelling never land", () => {
     const m = duel(Race.Sprite, Race.Dwarf);
     wait(40);
-    attack(m, "alice", 1, AttackKind.Raid); // 140 − 85 = 55; lands at +60
+    attack(m, "alice", 1, AttackKind.Raid); // 140 − 52 = 88; lands at +60
     wait(10);
     surrender(m, "bob"); // bob leads with 150 gems, but gives up
     expect(view(m).status).toBe("ended");
@@ -589,7 +532,7 @@ describe("surrender", () => {
     settle(m);
     const v = view(m);
     expect(v.winner).toBe(0);
-    expect(v.summary!.map((p) => p.score)).toEqual([65_000, 150_000]); // alice: 55 + 10 s × 1 g/s
+    expect(v.summary!.map((p) => p.score)).toEqual([98_000, 150_000]); // alice: 88 + 10 s × 1 g/s
   });
 
   test("before the start", () => {
@@ -660,9 +603,7 @@ describe("heroes", () => {
     expect(() => useHero(m, "alice", Hero.Pilferer)).toThrow("hire this hero first");
     expect(() => hire(m, "alice", 6)).toThrow("unknown hero");
 
-    hide(m, "alice");
-    expect(() => levelUp(m, "alice", Hero.Foreman)).toThrow("a hidden player cannot spend");
-    useHero(m, "alice", Hero.Sentinel); // an active is not spending
+    useHero(m, "alice", Hero.Sentinel);
     expect(seat(m, 0).heroes[Hero.Sentinel]!.until).toBe(now + 12);
   });
 
@@ -695,9 +636,9 @@ describe("heroes", () => {
     hire(m, "alice", Hero.RatTamer);
     expect(seat(m, 0).ratsLoss).toEqual([0, 300]); // 30 % with the Rat Tamer
 
-    attack(m, "alice", 1, AttackKind.Rats); // 55 gems, and the Rats cool down
+    attack(m, "alice", 1, AttackKind.Rats); // 38 gems, and the Rats cool down
     useHero(m, "alice", Hero.RatTamer, 1); // free, whatever the cooldown
-    expect(seat(m, 0).stock).toBe(9_795_000);
+    expect(seat(m, 0).stock).toBe(9_812_000);
     expect(() => attack(m, "alice", 1, AttackKind.Raid)).toThrow("too many attacks in flight");
 
     wait(16); // both waves land: 30 % of 1 g/s, then 30 % of the 0.7 g/s left
@@ -715,13 +656,13 @@ describe("heroes", () => {
 
     useHero(m, "alice", Hero.Pilferer);
     expect(seat(m, 0).wallwalk).toBe(true);
-    expect(seat(m, 0).raidLoot).toEqual([0, 195_000]); // the Strongbox no longer counts
+    expect(seat(m, 0).raidLoot).toEqual([0, 156_000]); // the Strongbox no longer counts: 195 gems, capped at 3 × 52
     expect(() => useHero(m, "alice", Hero.Pilferer)).toThrow("this hero is recharging");
 
     attack(m, "alice", 1, AttackKind.Raid);
     expect(seat(m, 0).wallwalk).toBe(false);
     wait(20);
-    expect(log(m)).toContainEqual(expect.objectContaining({ what: "raid", from: 0, to: 1, amount: 195_000 }));
+    expect(log(m)).toContainEqual(expect.objectContaining({ what: "raid", from: 0, to: 1, amount: 156_000 }));
   });
 
   test("Return to Sender", () => {
@@ -729,40 +670,45 @@ describe("heroes", () => {
     give(m, 0, 1_000);
     give(m, 1, 10_000);
     hire(m, "bob", Hero.Sentinel);
-    attack(m, "alice", 1, AttackKind.Raid); // 85 gems, lands in 20 s
+    attack(m, "alice", 1, AttackKind.Raid); // 52 gems, lands in 20 s
     wait(10);
     useHero(m, "bob", Hero.Sentinel); // open for 12 s: the raid lands inside
     wait(10);
     expect(log(m)).toContainEqual(expect.objectContaining({ what: "returned", from: 0, to: 1 }));
-    // The raid hits alice instead: 25 % of her 935 gems, for bob.
-    expect(log(m)).toContainEqual(expect.objectContaining({ what: "raid", from: 1, to: 0, amount: 233_750 }));
-    expect(seat(m, 0).stock).toBe(701_250);
-    expect(seat(m, 1).stock).toBe(10_103_750); // 10000 − 150 + 20 s + 233.75
+    // The raid hits alice instead: 25 % of her 968 gems, capped at 3 × 52; the thieves run to bob.
+    expect(log(m)).toContainEqual(expect.objectContaining({ what: "raid", from: 1, to: 0, amount: 156_000 }));
+    expect(view(m).intrusions![0]).toMatchObject({ from: 1, to: 0 });
+    expect(seat(m, 0).stock).toBe(812_000);
+    wait(8);
+    expect(seat(m, 1).stock).toBe(10_034_000); // 10000 − 150 + 28 s + 156
   });
 
   test("Hunt and the Ferret Breeder", () => {
     const m = duel(Race.Sprite, Race.Dwarf);
     give(m, 1, 10_000);
     hire(m, "bob", Hero.FerretBreeder);
-    expect(seat(m, 1).ferretCost).toBe(20_000); // (30 + 10 s × 1 g/s) halved
-    expect(() => useHero(m, "bob", Hero.FerretBreeder)).toThrow("there are no rats to hunt");
+    expect(seat(m, 1).tapPower).toBe(22_500); // a Dwarf's 1.5, and the Ferret Breeder's +50 %
+    expect(() => useHero(m, "bob", Hero.FerretBreeder)).toThrow("there are no rats or thieves to hunt");
 
     attack(m, "alice", 1, AttackKind.Rats);
     wait(16);
-    expect(seat(m, 1).rate).toBe(800);
-    expect(seat(m, 1).heroes[Hero.FerretBreeder]!.value).toBe(200); // a Hunt would give back 0.2 g/s
+    expect(seat(m, 1).rate).toBe(750);
+    expect(seat(m, 1).heroes[Hero.FerretBreeder]!.value).toBe(6); // a Hunt would chase six rats
 
     useHero(m, "bob", Hero.FerretBreeder);
-    expect(log(m)).toContainEqual(expect.objectContaining({ what: "hunt", from: 1, to: 1, amount: 200 }));
+    expect(log(m)).toContainEqual(expect.objectContaining({ what: "hunt", from: 1, to: 1, amount: 6 }));
     expect(seat(m, 1).rate).toBe(1_000);
     expect(seat(m, 0).rate).toBe(1_000); // alice no longer feeds on bob
+    expect(m.seats[1]!.tally![M.Stat.Chased]).toBe(6);
   });
 
-  test("the Sentinel shortens Hide", () => {
+  test("the Sentinel slows the thieves", () => {
     const m = duel(Race.Sprite, Race.Dwarf);
     give(m, 1, 10_000);
     hire(m, "bob", Hero.Sentinel);
-    hide(m, "bob");
-    expect(seat(m, 1).hideReadyAt).toBe(now + 24); // 48 s halved
+    expect(seat(m, 1).thievesRun).toBe(12); // 8 s, half as long again
+    attack(m, "alice", 1, AttackKind.Raid);
+    wait(20);
+    expect(view(m).intrusions![0]!.until).toBe(now + 12);
   });
 });

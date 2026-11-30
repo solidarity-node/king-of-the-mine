@@ -4,20 +4,18 @@
 // divert or a cave-in disable, what a hero's active would give) and only
 // weighs them against costs, as a player reading the screen would.
 
-import { AttackKind, BotLevel, Building, Hero, Race, Upgrade, type MatchView, type SeatView } from "@clickerwars/core";
+import { AttackKind, BotLevel, Building, Hero, Race, Upgrade, type IntrusionView, type MatchView, type SeatView } from "@clickerwars/core";
 
 export type BotAction =
   | { kind: "mine"; gems: number }
   | { kind: "build"; building: Building }
   | { kind: "upgrade"; upgrade: Upgrade }
-  | { kind: "attack"; target: number; attack: AttackKind; masked?: boolean }
-  | { kind: "ferret" }
-  | { kind: "traps" }
+  | { kind: "attack"; target: number; attack: AttackKind }
+  | { kind: "chase"; hits: Array<{ attack: number; intruder: number; hits: number }> }
   | { kind: "send"; to: number; gems: number }
   | { kind: "intercept"; convoy: number }
   | { kind: "troll"; hits: number }
   | { kind: "emote"; emote: number }
-  | { kind: "hide" }
   | { kind: "hire"; hero: Hero }
   | { kind: "levelUp"; hero: Hero }
   | { kind: "useHero"; hero: Hero; target: number }
@@ -37,14 +35,19 @@ const saveEvery = 5;
 /**
  * How each level plays: how fast it taps the
  * crystal (a share of the limit), how much an attack must swing to be worth
- * it, how often it answers an attack, when it starts attacking, and how
+ * it, how often it answers an attack, how many seconds it takes to notice
+ * intruders and how many it taps a turn, when it starts attacking, and how
  * many heroes it hires and levels up.
  */
-const styles: Record<BotLevel, { tapping: number; margin: number; answers: number; calmFor: number; heroes: number; levels: boolean; troll: number }> = {
-  [BotLevel.Easy]: { tapping: 0.45, margin: 3, answers: 0.4, calmFor: 60, heroes: 1, levels: false, troll: 0.35 },
-  [BotLevel.Normal]: { tapping: 0.75, margin: 2, answers: 0.75, calmFor: 20, heroes: 2, levels: true, troll: 0.6 },
-  [BotLevel.Hard]: { tapping: 1, margin: attackMargin, answers: 1, calmFor: 0, heroes: 3, levels: true, troll: 0.7 },
+const styles: Record<
+  BotLevel,
+  { tapping: number; margin: number; answers: number; react: number; chase: number; calmFor: number; heroes: number; levels: boolean; troll: number }
+> = {
+  [BotLevel.Easy]: { tapping: 0.45, margin: 3, answers: 0.4, react: 4, chase: 3, calmFor: 60, heroes: 1, levels: false, troll: 0.35 },
+  [BotLevel.Normal]: { tapping: 0.65, margin: 2, answers: 0.7, react: 2.5, chase: 5, calmFor: 20, heroes: 2, levels: true, troll: 0.6 },
+  [BotLevel.Hard]: { tapping: 1, margin: attackMargin, answers: 1, react: 0.5, chase: 9, calmFor: 0, heroes: 3, levels: true, troll: 0.7 },
 };
+export type BotStyle = (typeof styles)[BotLevel];
 
 /** A number in [0, 1) that changes every second and from seat to seat: the bot's mood. */
 const mood = (t: number, seat: number) => ((Math.sin(t * 12.9898 + seat * 78.233) * 43758.5453) % 1 + 1) % 1;
@@ -57,9 +60,10 @@ export const heroPlan: Record<Race, [Hero, Hero, Hero]> = {
   [Race.Sprite]: [Hero.Foreman, Hero.Engineer, Hero.RatTamer],
 };
 
-export function decide(view: MatchView, me: SeatView, level: BotLevel = BotLevel.Hard): BotAction {
+/** One action for the bot in seat `me`. `tweak` changes its style: the simulator gives each bot reflexes of its own. */
+export function decide(view: MatchView, me: SeatView, level: BotLevel = BotLevel.Hard, tweak?: Partial<BotStyle>): BotAction {
   const t = view.now;
-  const style = styles[level] ?? styles[BotLevel.Hard];
+  const style = { ...(styles[level] ?? styles[BotLevel.Hard]), ...tweak };
   const paced = (a: BotAction | null): BotAction | null =>
     a?.kind === "mine" ? { kind: "mine", gems: Math.max(1000, Math.floor((a.gems * style.tapping) / 1000) * 1000) } : a;
   switch (view.status) {
@@ -79,7 +83,7 @@ export function decide(view: MatchView, me: SeatView, level: BotLevel = BotLevel
   }
 
   if (mood(t, me.seat) < style.answers) {
-    const defense = defend(view, me, t);
+    const defense = defend(view, me, t, style);
     if (defense) return defense;
   }
   // A troll in the tunnel: part of the taps go to it, so as not to be the one it robs.
@@ -93,12 +97,8 @@ export function decide(view: MatchView, me: SeatView, level: BotLevel = BotLevel
   }
   const mine = paced(mineNow(view, me, t));
   if (mine) return mine;
-  // Actives are free: a hidden bot can use them too.
   const active = heroActive(view, me, t);
   if (active) return active;
-
-  const hidden = t < me.hideUntil; // a hidden player cannot spend
-  if (hidden) return { kind: "wait" };
 
   if (t >= view.startAt + style.calmFor) {
     const attack = bestAttack(view, me, t, style.margin);
@@ -134,43 +134,68 @@ function ready(me: SeatView, hero: Hero, t: number): boolean {
   return !!h && h.level > 0 && h.readyAt <= t;
 }
 
-/** Answers the first attack coming at the bot, if answering is worth it. */
-function defend(view: MatchView, me: SeatView, t: number): BotAction | null {
+/** The intrusions in seat `seat`'s mine at t that still have intruders in it. */
+export const intrusionsIn = (view: MatchView, seat: number, t: number) =>
+  (view.intrusions ?? []).filter((x) => x.to === seat && x.overAt === 0 && t < x.until && x.health.some((h) => h > 0));
+
+/** Taps the bot has in hand at t: its bank of clicking time, 3 taps a second of it. */
+function tapsInHand(view: MatchView, me: SeatView, t: number): number {
+  if (me.minedAt < view.startAt) return Math.floor(Math.max(0, t - view.startAt) * view.maxClicksPerSecond);
+  const bank = Math.min(view.mineWindow * 1000, me.mineBank + Math.max(0, t - me.minedAt) * 1000);
+  return Math.floor((bank / 1000) * view.maxClicksPerSecond);
+}
+
+/**
+ * Answers attacks: the Sentinel sends back one about to land, gems move to
+ * a teammate before a big raid (2v2), the Ferret Breeder hunts a crowd, and
+ * the bot taps the intruders in its mine that are worth more than the
+ * mining the taps cost: the thieves first, before they reach the bridge,
+ * then the rats, then rocks it can clear in time.
+ */
+function defend(view: MatchView, me: SeatView, t: number, style: BotStyle): BotAction | null {
   for (const a of view.incoming ?? []) {
-    if (a.to !== me.seat || a.arriveAt <= t) continue;
+    if (a.to !== me.seat || a.arriveAt <= t || a.kind === AttackKind.Convoy || a.kind === AttackKind.Intercept) continue;
     // The Sentinel sends back any attack that lands while the window is open.
     const sentinel = me.heroes[Hero.Sentinel];
     if (sentinel && ready(me, Hero.Sentinel, t) && sentinel.until <= t && a.arriveAt < t + sentinel.duration) {
       return { kind: "useHero", hero: Hero.Sentinel, target: -1 };
     }
-    if (a.kind === AttackKind.Rats) {
-      const loss = (view.players?.[a.from]?.ratsLoss[me.seat] ?? 0) * view.ratsDuration;
-      if (me.ferrets === 0 && me.ferretCost <= me.stock && me.ferretCost < loss && t >= me.hideUntil) {
-        return { kind: "ferret" };
-      }
-      continue;
+    // In 2v2, part of the hoard moves to a teammate the raids leave alone.
+    if (a.kind === AttackKind.Raid && a.arriveAt >= me.raidShieldUntil) {
+      const evacuate = evacuation(view, me, t, view.players?.[a.from]?.raidLoot[me.seat] ?? 0);
+      if (evacuate) return evacuate;
     }
-    if (a.kind === AttackKind.CaveIn) {
-      // Traps pay off when the production the cave-in would take is worth more than they cost.
-      const lasts = Math.min(view.caveInDuration, view.endAt - a.arriveAt);
-      const loss = (view.players?.[a.from]?.caveInLoss[me.seat] ?? 0) * lasts;
-      if (me.traps === 0 && me.trapsCost <= me.stock && me.trapsCost < loss && t >= me.hideUntil) return { kind: "traps" };
-      continue;
-    }
-    // A raid, or a masked attack (it may be a raid): hide if the hiding place covers its arrival and it would hurt.
-    const covered = a.arriveAt < t + view.hideDuration;
-    const alreadySafe = a.arriveAt < me.hideUntil || a.arriveAt < me.raidShieldUntil;
-    const loss = view.players?.[a.from]?.raidLoot[me.seat] ?? 0;
-    if (covered && !alreadySafe && me.hideReadyAt <= t && loss >= 10_000) return { kind: "hide" };
-    // Otherwise, in 2v2, move part of the hoard to a teammate the raids leave alone.
-    const evacuate = evacuation(view, me, t, loss);
-    if (!alreadySafe && evacuate) return evacuate;
   }
-  // Rats already in the mine: the Ferret Breeder drives them out.
-  if (ready(me, Hero.FerretBreeder, t) && (me.heroes[Hero.FerretBreeder]?.value ?? 0) > 0) {
+  const mine = intrusionsIn(view, me.seat, t);
+  if (mine.length === 0) return null;
+  // The Ferret Breeder's Hunt chases every rat and thief at once: worth it on a crowd.
+  if (ready(me, Hero.FerretBreeder, t) && (me.heroes[Hero.FerretBreeder]?.value ?? 0) >= 3) {
     return { kind: "useHero", hero: Hero.FerretBreeder, target: -1 };
   }
-  return null;
+  let budget = Math.min(style.chase, tapsInHand(view, me, t));
+  const tapCost = me.clickGain; // what a tap would have mined
+  const need = (h: number) => Math.ceil(h / Math.max(1, me.tapPower));
+  const hits: Array<{ attack: number; intruder: number; hits: number }> = [];
+  const order = (x: IntrusionView) => (x.kind === AttackKind.Raid ? 0 : x.kind === AttackKind.Rats ? 1 : 2);
+  const noticed = mine.filter((x) => t - x.landedAt >= style.react).sort((a, b) => order(a) - order(b) || a.until - b.until);
+  for (const x of noticed) {
+    const left = x.until - t;
+    if (x.kind === AttackKind.CaveIn) {
+      // Rocks free the building only when the last one goes: tap them all, or none.
+      const all = x.health.reduce((n, h) => n + need(h), 0);
+      if (all * tapCost > (x.loss ?? 0) * left) continue;
+    }
+    x.health.forEach((h, i) => {
+      if (h <= 0 || budget <= 0) return;
+      const n = need(h);
+      const worth = x.kind === AttackKind.Raid ? 2 * x.share[i]! : x.kind === AttackKind.Rats ? 2 * x.share[i]! * left : n * tapCost + 1;
+      if (worth < n * tapCost) return;
+      const k = Math.min(n, budget);
+      budget -= k;
+      hits.push({ attack: x.id, intruder: i, hits: k });
+    });
+  }
+  return hits.length > 0 ? { kind: "chase", hits } : null;
 }
 
 /**
@@ -178,7 +203,7 @@ function defend(view: MatchView, me: SeatView, t: number): BotAction | null {
  * would steal, so that it steals about that much less, for a fee of 20 %.
  */
 function evacuation(view: MatchView, me: SeatView, t: number, loot: number): BotAction | null {
-  if (loot < 20_000 || me.sendReadyAt > t || t < me.hideUntil) return null;
+  if (loot < 20_000 || me.sendReadyAt > t) return null;
   const raided = new Set((view.incoming ?? []).filter((a) => a.kind === AttackKind.Raid && a.arriveAt > t).map((a) => a.to));
   const mate = (view.players ?? []).find((p) => p.team === me.team && p.seat !== me.seat && !p.surrendered && !raided.has(p.seat));
   const gems = Math.floor(Math.min(me.stock - 10_000, 4 * loot) / 1000) * 1000;
@@ -193,9 +218,7 @@ function heroActive(view: MatchView, me: SeatView, t: number): BotAction | null 
   }
   const enemies = (view.players ?? []).filter((p) => p.team !== me.team && !p.surrendered);
   if (ready(me, Hero.RatTamer, t) && me.inFlight < 2 && t + me.attackTravel[AttackKind.Rats] < view.endAt) {
-    const target = enemies
-      .filter((e) => e.ferrets === 0)
-      .sort((a, b) => (me.ratsLoss[b.seat] ?? 0) - (me.ratsLoss[a.seat] ?? 0))[0];
+    const target = enemies.sort((a, b) => (me.ratsLoss[b.seat] ?? 0) - (me.ratsLoss[a.seat] ?? 0))[0];
     if (target && (me.ratsLoss[target.seat] ?? 0) > 0) return { kind: "useHero", hero: Hero.RatTamer, target: target.seat };
   }
   // Wallwalk is worth arming against Strongboxes, just before the next raid.
@@ -224,63 +247,68 @@ function nextLevel(view: MatchView, me: SeatView, t: number): BotAction | null {
   return null;
 }
 
+/**
+ * The share of what an attack would take that a player keeps by chasing the
+ * intruders, judged on the attacks they took in this match; one half before
+ * any. A player who chases everything at once is not worth attacking.
+ */
+export function guardOf(view: MatchView, seat: number): number {
+  let took = 0, could = 0;
+  for (const x of view.intrusions ?? []) {
+    if (x.to !== seat || x.overAt === 0) continue;
+    took += x.taken;
+    could += x.potential;
+  }
+  return could > 0 ? 1 - took / could : 0.5;
+}
+
 function bestAttack(view: MatchView, me: SeatView, t: number, margin = attackMargin): BotAction | null {
   if (me.inFlight >= 2) return null;
   let best: { value: number; action: BotAction } | null = null;
+  let through = 0.5;
+  // An attack is worth what it takes, and the taps a target spends to chase it, which it does not mine.
+  const consider = (value: number, cost: number, action: BotAction) => {
+    value = value * through + (cost * view.chaseShareBP * (1 - through)) / 10_000;
+    if (value < margin * cost) return;
+    if (!best || value - cost > best.value) best = { value: value - cost, action };
+  };
   for (const enemy of view.players ?? []) {
     if (enemy.team === me.team || enemy.surrendered) continue;
+    // What the enemy lets through, by what it did with the attacks it took.
+    through = 1 - guardOf(view, enemy.seat);
 
-    // Raid: steal part of the enemy's unprotected stock.
+    // Raid: thieves take part of the unprotected stock; it counts only if they reach the bridge before the end.
     const raidCost = me.attackCost[AttackKind.Raid];
     const raidArrive = t + me.attackTravel[AttackKind.Raid];
-    if (me.attackReadyAt[AttackKind.Raid] <= t && me.stock >= raidCost && raidArrive < view.endAt) {
-      const blocked = raidArrive < enemy.hideUntil || raidArrive < enemy.raidShieldUntil;
-      const loot = me.raidLoot[enemy.seat] ?? 0;
-      if (!blocked && 2 * loot >= margin * raidCost) {
-        const value = 2 * loot - raidCost;
-        // A target that could hide from a raid it sees coming gets a masked one, when the bot is rich enough.
-        const maskedArrive = t + me.attackTravel[AttackKind.CaveIn];
-        const masked = enemy.hideReadyAt <= raidArrive && me.stock >= 1.5 * me.attackCost[AttackKind.CaveIn] && maskedArrive < view.endAt;
-        if (!best || value > best.value) best = { value, action: { kind: "attack", target: enemy.seat, attack: AttackKind.Raid, masked } };
-      }
+    if (me.attackReadyAt[AttackKind.Raid] <= t && me.stock >= raidCost && raidArrive + enemy.thievesRun < view.endAt && raidArrive >= enemy.raidShieldUntil) {
+      consider(2 * (me.raidLoot[enemy.seat] ?? 0), raidCost, { kind: "attack", target: enemy.seat, attack: AttackKind.Raid });
     }
 
     // Cave-in: take a building out of the enemy's mine for a while; what they lose counts as much as a gain.
     const caveCost = me.attackCost[AttackKind.CaveIn];
     const caveArrive = t + me.attackTravel[AttackKind.CaveIn];
-    if (me.attackReadyAt[AttackKind.CaveIn] <= t && me.stock >= caveCost && caveArrive < view.endAt && enemy.traps === 0) {
+    if (me.attackReadyAt[AttackKind.CaveIn] <= t && me.stock >= caveCost && caveArrive < view.endAt) {
       const lasts = Math.min(view.caveInDuration, view.endAt - caveArrive);
-      const denied = (me.caveInLoss[enemy.seat] ?? 0) * lasts;
-      if (denied >= margin * caveCost) {
-        const value = denied - caveCost;
-        if (!best || value > best.value) best = { value, action: { kind: "attack", target: enemy.seat, attack: AttackKind.CaveIn } };
-      }
+      consider((me.caveInLoss[enemy.seat] ?? 0) * lasts, caveCost, { kind: "attack", target: enemy.seat, attack: AttackKind.CaveIn });
     }
 
-    // Rats: divert part of the enemy's production for a while.
+    // Rats: divert part of the enemy's production for a while; it swings twice what they bring.
     const ratsCost = me.attackCost[AttackKind.Rats];
     const ratsArrive = t + me.attackTravel[AttackKind.Rats];
-    if (me.attackReadyAt[AttackKind.Rats] <= t && me.stock >= ratsCost && ratsArrive < view.endAt && enemy.ferrets === 0) {
+    if (me.attackReadyAt[AttackKind.Rats] <= t && me.stock >= ratsCost && ratsArrive < view.endAt) {
       const lasts = Math.min(view.ratsDuration, view.endAt - ratsArrive);
-      const gain = (me.ratsLoss[enemy.seat] ?? 0) * lasts;
-      if (2 * gain >= margin * ratsCost) {
-        const value = 2 * gain - ratsCost;
-        if (!best || value > best.value) best = { value, action: { kind: "attack", target: enemy.seat, attack: AttackKind.Rats } };
-      }
+      consider(2 * (me.ratsLoss[enemy.seat] ?? 0) * lasts, ratsCost, { kind: "attack", target: enemy.seat, attack: AttackKind.Rats });
     }
   }
   // Interception: half of a convoy of the other team, if the bot can get there first.
   for (const c of view.incoming ?? []) {
     const to = view.players?.[c.to];
-    if (c.kind !== AttackKind.Convoy || !to || to.team === me.team || to.traps > 0) continue;
+    if (c.kind !== AttackKind.Convoy || !to || to.team === me.team) continue;
     if (me.interceptReadyAt > t || me.stock < me.interceptCost || t + me.interceptTravel >= c.arriveAt) continue;
-    const swing = 2 * Math.floor((c.gems ?? 0) / 2); // stolen from them, gained by the bot
-    if (swing >= margin * me.interceptCost) {
-      const value = swing - me.interceptCost;
-      if (!best || value > best.value) best = { value, action: { kind: "intercept", convoy: c.id } };
-    }
+    through = 1; // nobody chases an interception
+    consider(2 * Math.floor((c.gems ?? 0) / 2), me.interceptCost, { kind: "intercept", convoy: c.id }); // stolen from them, gained by the bot
   }
-  return best?.action ?? null;
+  return best ? (best as { action: BotAction }).action : null;
 }
 
 function bestBuilding(view: MatchView, me: SeatView, t: number): BotAction | null {

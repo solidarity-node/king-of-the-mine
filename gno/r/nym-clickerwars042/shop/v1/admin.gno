@@ -15,38 +15,42 @@ func assertAdmin(cur realm) {
 
 // AddItem adds an item at a price in euro cents (0: not for sale yet). For a
 // collection, contents lists the items it gives, separated by commas; a
-// collection cannot hold another collection.
+// collection cannot hold another collection. The catalogue holds at most
+// MaxItems items, which keep their place: an item is never removed, only
+// taken off sale.
 func AddItem(cur realm, id string, cents int64, contents string) {
 	assertAdmin(cur)
 	if !isID(id) {
 		panic("shop: an item id is 1 to 32 lowercase letters, digits and hyphens")
 	}
-	if items.Has(id) {
+	if _, ok := lookupItem(id); ok {
 		panic("shop: this item exists already")
 	}
+	if len(items) >= MaxItems {
+		panic("shop: the catalogue holds at most " + strconv.Itoa(MaxItems) + " items")
+	}
 	assertCents(cents)
-	var list []string
+	var mask uint64
 	if contents != "" {
-		list = strings.Split(contents, ",")
+		list := strings.Split(contents, ",")
 		if len(list) > MaxContents {
 			panic("shop: a collection holds at most " + strconv.Itoa(MaxContents) + " items")
 		}
-		for i, c := range list {
-			inner, ok := lookupItem(c)
+		for _, c := range list {
+			j, ok := lookupItem(c)
 			if !ok {
 				panic("shop: unknown item in the collection: " + c)
 			}
-			if len(inner.contents) > 0 {
+			if items[j].contents != 0 {
 				panic("shop: a collection cannot hold a collection")
 			}
-			for _, d := range list[:i] {
-				if d == c {
-					panic("shop: an item appears twice in the collection")
-				}
+			if mask&bitOf(j) != 0 {
+				panic("shop: an item appears twice in the collection")
 			}
+			mask |= bitOf(j)
 		}
 	}
-	items.Set(id, &item{id: id, cents: cents, contents: list})
+	items = append(items, item{id: id, cents: cents, contents: mask})
 	chain.Emit("ItemAdded", "item", id, "cents", strconv.FormatInt(cents, 10))
 }
 
@@ -55,7 +59,7 @@ func AddItem(cur realm, id string, cents int64, contents string) {
 func SetPrice(cur realm, id string, cents int64) {
 	assertAdmin(cur)
 	assertCents(cents)
-	mustItem(id).cents = cents
+	items[mustItem(id)].cents = cents
 	chain.Emit("PriceSet", "item", id, "cents", strconv.FormatInt(cents, 10))
 }
 
