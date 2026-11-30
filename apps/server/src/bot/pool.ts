@@ -73,8 +73,8 @@ export class BotPool {
     this.storage.set("bots.levels", JSON.stringify(levels));
   }
 
-  /** Seats a bot of `level` in every free seat of an open lobby; returns how many. */
-  async fill(matchId: number, level: BotLevel = BotLevel.Normal): Promise<number> {
+  /** Seats a bot of `level` in every free seat of an open lobby, of `race` or at random; returns how many. */
+  async fill(matchId: number, level: BotLevel = BotLevel.Normal, race?: Race): Promise<number> {
     const view = this.games.view(matchId);
     if (view.status !== "lobby") throw new Error("this match is not an open lobby");
     this.setLevel(matchId, level);
@@ -86,7 +86,7 @@ export class BotPool {
       for (let i = seats.filter((s) => s.team === team).length; i < perTeam; i++) {
         const bot = await this.idle(taken);
         taken.add(bot.address);
-        this.games.join(matchId, bot.address, Math.floor(Math.random() * 4) as Race, team);
+        this.games.join(matchId, bot.address, race ?? (Math.floor(Math.random() * 4) as Race), team);
         added++;
       }
     }

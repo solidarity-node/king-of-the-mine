@@ -5,7 +5,7 @@
 // The state is saved to a JSON file a moment after each change, so that a
 // restart loses at most the last second of play.
 
-import type { Format, Length, MatchView, OpenMatch, PlayerMatch, Race, Skins } from "@clickerwars/core";
+import type { Format, Length, LevelDef, MatchView, OpenMatch, PlayerMatch, Race, Skins } from "@clickerwars/core";
 import { heroLocks, raceLocked } from "../progression.ts";
 import * as M from "./match.ts";
 import { offeredLengths, RuleError } from "./rules.ts";
@@ -136,6 +136,15 @@ export class Games {
     return m.id;
   }
 
+  /** A story level for one player, waiting for its bot: never listed among the open lobbies, never recorded on chain. */
+  createLevel(address: string, race: Race, def: LevelDef): number {
+    const m = M.newLevelMatch(this.nextMatchId + 1, this.clock(), this.joiner(address, race), def);
+    this.nextMatchId = m.id;
+    this.matches.set(m.id, m);
+    this.changed();
+    return m.id;
+  }
+
   join(id: number, address: string, race: Race, team = -1) {
     M.join(this.match(id), this.joiner(address, race), team, this.clock());
     this.changed();
@@ -208,7 +217,7 @@ export class Games {
     const t = this.clock();
     const out: OpenMatch[] = [];
     for (const m of this.matches.values()) {
-      if (M.status(m, t) !== "lobby") continue;
+      if (M.status(m, t) !== "lobby" || m.level) continue;
       out.push(M.openMatchView(m));
       if (out.length >= maxOpenListed) break;
     }
@@ -252,7 +261,8 @@ export class Games {
       if (st === "ended" && t >= M.settleableAt(m)) {
         M.settle(m, t);
         this.onSettle?.(m);
-        this.unrecorded.push(m.id);
+        // A story level stays in the game: its stars are the server's.
+        if (!m.level) this.unrecorded.push(m.id);
         settled.push(m.id);
       }
       const over = st === "settled" || st === "cancelled";

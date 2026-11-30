@@ -8,6 +8,7 @@ import { Coach } from "./Coach.tsx";
 import { Crystal } from "./Crystal.tsx";
 import { HeroQuick } from "./HeroTiles.tsx";
 import { PathChips, PathPick } from "./PathPick.tsx";
+import { LevelResultCard, goalProgress, goalText } from "./Story.tsx";
 import { useMatch, useNow, usePending } from "./hooks.ts";
 import { formatName, gems, lengthName, perSecond, seconds } from "./names.ts";
 import { raceLock, useProfile } from "./Progress.tsx";
@@ -15,7 +16,21 @@ import { RacePicker } from "./RacePicker.tsx";
 import { Results } from "./Results.tsx";
 import { reportClicks, type Session } from "./session.ts";
 
-export function MatchScreen({ session, id, onLeave }: { session: Session; id: number; onLeave: () => void }) {
+export function MatchScreen({
+  session,
+  id,
+  onLeave,
+  onOpen,
+  onStory,
+}: {
+  session: Session;
+  id: number;
+  onLeave: () => void;
+  /** Opens another match: the next story level, or this one again. */
+  onOpen?: (id: number) => void;
+  /** Opens the story map. */
+  onStory?: () => void;
+}) {
   const { client, reader } = session;
   const live = useMatch(reader, id, 1000);
   const pending = usePending(client.queue);
@@ -33,6 +48,7 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
   const [saying, setSaying] = useState(false);
   /** The forks the player left for later: they wait in the Build or Click sheet. */
   const [later, setLater] = useState<number[]>([]);
+  const [starting, setStarting] = useState(false);
   // A read includes the clicks the server credited before it started.
   useEffect(() => batcher.viewRead(live.readAt), [batcher, live.readAt]);
 
@@ -92,6 +108,17 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
   }, [running, batcher]);
 
   if (!view) return <p className="center">{live.error ?? "Loading the match…"}</p>;
+
+  /** Starts a story level, as the race played here, and opens it. */
+  const startLevel = (n: number) => {
+    if (!n || !onOpen) return;
+    setStarting(true);
+    session.server
+      .playLevel(n, me?.race ?? 0)
+      .then(onOpen)
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+      .finally(() => setStarting(false));
+  };
 
   const myStock = me ? stockAt(view, me, t) + unseen : 0;
   const players = view.players ?? [];
@@ -168,6 +195,15 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
               ))}
           </div>
           <div className={`arena-lead ${weLead ? "up" : "down"}`}>{lead}</div>
+          {view.campaign && (
+            <div className="story-goal-chip" aria-live="polite">
+              <small>Level {view.campaign.level} · goal</small>
+              <b>
+                {goalText(view.campaign)}
+                {goalProgress(view.campaign) && <em> · {goalProgress(view.campaign)}</em>}
+              </b>
+            </div>
+          )}
           <ArenaMoment view={view} t={t} />
         </ArenaView>
 
@@ -206,7 +242,7 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
             <>
               <div className="sheet-head">
                 <b>
-                  Match #{view.id} · {formatName(view.format)} · {lengthName(view.length)}
+                  {view.campaign ? `Story · level ${view.campaign.level}` : `Match #${view.id} · ${formatName(view.format)} · ${lengthName(view.length)}`}
                   {view.ranked ? " · ranked" : ""}
                 </b>
                 <button className="btn small" onClick={() => setMenu(false)} aria-label="Close">
@@ -246,7 +282,7 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
         </button>
         <div className="match-title">
           <b>
-            Match #{view.id} · {formatName(view.format)} · {lengthName(view.length)}
+            {view.campaign ? `Story · level ${view.campaign.level}` : `Match #${view.id} · ${formatName(view.format)} · ${lengthName(view.length)}`}
           </b>
           {view.ranked && <span className="chip">ranked</span>}
         </div>
@@ -255,7 +291,18 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
       {sending}
       {failed}
 
-      {view.status === "settled" && <Results view={view} myId={myId} onLeave={onLeave} session={session} before={before.current} />}
+      {view.status === "settled" &&
+        (view.campaign ? (
+          <LevelResultCard
+            c={view.campaign}
+            busy={starting}
+            onNext={() => startLevel(view.campaign!.result?.next ?? 0)}
+            onReplay={() => startLevel(view.campaign!.level)}
+            onMap={onStory ?? onLeave}
+          />
+        ) : (
+          <Results view={view} myId={myId} onLeave={onLeave} session={session} before={before.current} />
+        ))}
       {view.status === "cancelled" && <p className="card center">This lobby closed before it filled.</p>}
 
       {view.status === "lobby" && me && (

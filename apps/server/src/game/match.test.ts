@@ -4,8 +4,9 @@
 // and the countdown starts then.
 
 import { beforeEach, describe, expect, test } from "vitest";
-import { AttackKind, Building, Fork, Format, Hero, Length, Race, Upgrade } from "@clickerwars/core";
+import { AttackKind, Building, Fork, Format, Goal, Hero, Length, OpenPickaxe, Race, Upgrade, type LevelDef } from "@clickerwars/core";
 import * as M from "./match.ts";
+import * as R from "./rules.ts";
 import { MG } from "./rules.ts";
 
 let now = 0;
@@ -786,5 +787,56 @@ describe("paths at milestones", () => {
     expect(seat(m, 0).clickGain).toBe(gain);
     wait(1);
     expect(seat(m, 0).clickGain).toBe(Math.floor((gain * 3) / 2));
+  });
+});
+
+describe("story levels", () => {
+  const def: LevelDef = {
+    n: 1, chapter: 1, name: "First Swing", line: "", race: Race.Gnome, bot: 0, seconds: 120, stock: 50 * MG,
+    open: OpenPickaxe | (1 << Building.Prospector), attacks: 0, botAttacks: 1 << AttackKind.Rats, trolls: 0,
+    goal: Goal.HandMined, target: 20 * MG, stars: [60 * MG, 80 * MG, 1_000 * MG], nuggets: 10, title: "",
+  };
+  const bot = (race: Race): M.Joiner => ({ ...player("bot", race), bot: true });
+
+  test("a level is played alone against a bot, with its own length, stock and rules", () => {
+    const m = M.newLevelMatch(1, now, player("alice", Race.Sprite), def);
+    expect(() => join(m, "bob", Race.Gnome)).toThrow("a story level is played alone, against a bot");
+    M.join(m, bot(Race.Gnome), -1, now);
+    wait(10);
+    expect(view(m).status).toBe("running");
+    expect(view(m).endAt).toBe(now + 120);
+    expect([seat(m, 0).stock, seat(m, 1).stock]).toEqual([50 * MG, 50 * MG]);
+    expect(seat(m, 0).allowed).toEqual({ open: def.open, attacks: 0 });
+    expect(seat(m, 1).allowed).toEqual({ open: def.open, attacks: 1 << AttackKind.Rats });
+    expect(view(m).trolls).toEqual([]);
+    expect(() => build(m, "alice", Building.MineShaft)).toThrow("not open in this level");
+    expect(() => M.upgrade(m, "alice", Upgrade.Instinct, now)).toThrow("not open in this level");
+    expect(() => hire(m, "alice", Hero.Foreman)).toThrow("not open in this level");
+    expect(() => attack(m, "alice", 1, AttackKind.Rats)).toThrow("this attack is not open in this level");
+    expect(() => attack(m, "bot", 0, AttackKind.Raid)).toThrow("this attack is not open in this level");
+    give(m, 0, 1_000);
+    give(m, 1, 1_000);
+    attack(m, "bot", 0, AttackKind.Rats);
+    build(m, "alice", Building.Prospector);
+    expect(view(m).campaign).toMatchObject({ level: 1, name: "First Swing", goal: Goal.HandMined, target: 20 * MG, value: 0, stars: def.stars });
+  });
+
+  test("its result: the goal, then a star for each threshold the hoard reaches", () => {
+    const play = (mined: number) => {
+      const m = M.newLevelMatch(1, now, player("alice", Race.Gnome), def);
+      M.join(m, bot(Race.Gnome), -1, now);
+      wait(10 + 20); // 20 s of clicking in hand
+      mine(m, "alice", mined * MG);
+      expect(view(m).campaign!.value).toBe(mined * MG);
+      wait(100 + R.MineGrace);
+      settle(m);
+      return m.level!.result!;
+    };
+    // 50 gems to start, the mined gems, and 120 s of the Burrow.
+    expect(play(30)).toEqual({ cleared: true, stars: 2, hoard: 200 * MG, value: 30 * MG });
+    expect(play(10)).toEqual({ cleared: false, stars: 0, hoard: 180 * MG, value: 10 * MG });
+    // Two trolls at a quarter and three quarters of the level.
+    const m = M.newLevelMatch(1, now, player("alice", Race.Gnome), { ...def, trolls: 2 });
+    expect(m.trolls!.map((x) => x.offset)).toEqual([30, 90]);
   });
 });

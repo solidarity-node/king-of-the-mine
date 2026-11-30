@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AttackKind, BotLevel, Building, Fork, Hero, Race, Upgrade, type HeroView, type IntrusionView, type MatchView, type SeatView } from "@clickerwars/core";
+import { AttackKind, BotLevel, Building, Fork, Goal, Hero, Race, Upgrade, type HeroView, type IntrusionView, type MatchView, type SeatView } from "@clickerwars/core";
 import { decide } from "./brain.ts";
 
 function hero(over: Partial<HeroView> = {}): HeroView {
@@ -267,6 +267,17 @@ describe("bot brain", () => {
     expect(decide(match([late, enemy()], { now: 1_270 }), late)).toEqual({ kind: "path", fork: Fork.Instinct, path: 2 });
     // The simulator can set the path.
     expect(decide(match([instinct, enemy()]), instinct, BotLevel.Hard, { paths: [0, 0, 2] })).toEqual({ kind: "path", fork: Fork.Instinct, path: 2 });
+  });
+
+  it("in a story level, plays only what the level opens, and attacks as soon as it can pay", () => {
+    const rats = seat({ stock: 200_000, minedAt: 1_010, allowed: { open: 1 << Building.Prospector, attacks: 1 << AttackKind.Rats } });
+    const campaign = { level: 5, name: "Squeak!", goal: Goal.Chase, target: 12, botAttacks: 1, value: 0, stars: [1, 2, 3] as [number, number, number] };
+    const at = (now: number) => match([rats, enemy()], { now, campaign });
+    expect(decide(at(1_000), rats, BotLevel.Easy)).not.toMatchObject({ kind: "attack" }); // 10 s in: calm for 15 s
+    expect(decide(at(1_010), rats, BotLevel.Easy)).toEqual({ kind: "attack", target: 1, attack: AttackKind.Rats });
+    // Nothing to send, and only Prospectors to build: no Mine Shaft, no Strongbox, no hero.
+    const quiet = seat({ stock: 9_000_000, minedAt: 1_010, buildingGain: [0, 1_250, 900_000, 0, 0], allowed: { open: 1 << Building.Prospector, attacks: 0 } });
+    expect(decide(match([quiet, enemy()], { now: 1_010 }), quiet, BotLevel.Hard)).toEqual({ kind: "build", building: Building.Prospector });
   });
 
   it("builds a Guard post after three attacks; an Easy bot builds none", () => {

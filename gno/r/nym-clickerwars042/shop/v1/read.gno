@@ -11,8 +11,8 @@ import (
 // lastPayment is the number of the last payment that gave something: the
 // game server numbers the next one above it.
 //
-//	{"rate":17000000,"lastPayment":12,"items":[{"id":"lava-crystal","cents":149,
-//	 "ugnot":2533000,"forSale":true,"owned":false,"contents":[]}, …]}
+//	{"rate":15000000,"lastPayment":12,"items":[{"id":"lava-crystal","cents":149,
+//	 "ugnot":22350000,"forSale":true,"owned":false,"contents":[]}, …]}
 func CatalogJSON(addr address) string {
 	var bits uint64
 	if addr != "" {
@@ -64,7 +64,7 @@ func idsOf(mask uint64, f func(string) string) []string {
 	return out
 }
 
-// Rate is the price of one euro in ugnot.
+// Rate is the price of one dollar in ugnot.
 func Rate() int64 { return rate }
 
 // Admin is the address that manages the catalogue and the treasury.

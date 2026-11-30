@@ -5,18 +5,18 @@ import (
 	"strings"
 )
 
-// Render shows the catalogue: each item, its price in euros and in GNOT.
+// Render shows the catalogue: each item, its price in dollars and in GNOT.
 func Render(_ string) string {
 	var b strings.Builder
 	b.WriteString("# Clicker Wars — Shop\n\n")
 	b.WriteString("Premium cosmetics of Clicker Wars: they change how the game looks, never how it plays. ")
 	b.WriteString("**Test mode**: on this testnet, no real money. Wallets pay in test GNOT; other players get items from a demo page.\n\n")
-	b.WriteString("- One euro: " + gnot(rate) + "\n\n")
+	b.WriteString("- One dollar: " + gnot(rate) + "\n\n")
 	b.WriteString("| Item | Price | In GNOT | Gives |\n|---|---|---|---|\n")
 	for _, it := range items {
 		price, inGnot := "not for sale", "—"
 		if it.cents > 0 {
-			price = euros(it.cents)
+			price = dollars(it.cents)
 			inGnot = gnot(ugnotOf(it.cents))
 		}
 		gives := "itself"
@@ -28,12 +28,12 @@ func Render(_ string) string {
 	return b.String()
 }
 
-func euros(cents int64) string {
+func dollars(cents int64) string {
 	c := strconv.FormatInt(cents%100, 10)
 	if len(c) == 1 {
 		c = "0" + c
 	}
-	return "€" + strconv.FormatInt(cents/100, 10) + "." + c
+	return "$" + strconv.FormatInt(cents/100, 10) + "." + c
 }
 
 // gnot writes ugnot as GNOT with up to 2 decimals.

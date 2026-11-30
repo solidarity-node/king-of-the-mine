@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { PlayerCard } from "@clickerwars/core";
+import { Race, type PlayerCard } from "@clickerwars/core";
 import { avatarIndex } from "./Avatar.tsx";
 import { CardScreen } from "./Card.tsx";
 import { ChallengesScreen, useChallenges } from "./Challenges.tsx";
@@ -7,6 +7,7 @@ import { Header } from "./Header.tsx";
 import { ShopScreen } from "./Shop.tsx";
 import { Lobby } from "./Lobby.tsx";
 import { MatchScreen } from "./MatchScreen.tsx";
+import { StoryScreen } from "./Story.tsx";
 import { finishEmailSignIn, openSession, welcomed, type Session } from "./session.ts";
 import { Welcome } from "./Welcome.tsx";
 
@@ -23,7 +24,9 @@ export function App() {
   const [cardOf, setCardOf] = useState<{ playerId: number | null } | null>(null);
   const [myCard, setMyCard] = useState<PlayerCard | null>(null);
   // The notice board of the challenges, and the nugget shop.
-  const [screen, setScreen] = useState<"challenges" | "shop" | null>(null);
+  const [screen, setScreen] = useState<"challenges" | "shop" | "story" | null>(null);
+  /** The race picked on the home page, played in the story levels. */
+  const [storyRace, setStoryRace] = useState<Race>(Race.Gnome);
   const [matchId, setMatchId] = useState<number | null>(() => {
     const id = Number(new URLSearchParams(location.search).get("match"));
     return id > 0 ? id : null;
@@ -134,6 +137,17 @@ export function App() {
               />
             ) : showScreen === "challenges" ? (
               <ChallengesScreen session={session} view={challenges.view} onChange={challenges.setView} onBack={() => setScreen(null)} onShop={() => setScreen("shop")} />
+            ) : showScreen === "story" ? (
+              <StoryScreen
+                session={session}
+                race={storyRace}
+                nuggets={challenges.view?.nuggets ?? null}
+                onBack={() => setScreen(null)}
+                onOpen={(id) => {
+                  setScreen(null);
+                  open(id);
+                }}
+              />
             ) : showScreen === "shop" ? (
               <ShopScreen
                 session={session}
@@ -150,9 +164,23 @@ export function App() {
                 onPlayer={openCard}
                 challenges={challenges.view}
                 onChallenges={() => setScreen("challenges")}
+                onStory={(race) => {
+                  setStoryRace(race);
+                  setScreen("story");
+                }}
               />
             ) : (
-              <MatchScreen session={session} id={matchId} onLeave={() => open(null)} />
+              <MatchScreen
+                key={matchId}
+                session={session}
+                id={matchId}
+                onLeave={() => open(null)}
+                onOpen={open}
+                onStory={() => {
+                  open(null);
+                  setScreen("story");
+                }}
+              />
             ))}
         </main>
       </div>

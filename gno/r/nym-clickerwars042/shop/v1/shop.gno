@@ -1,5 +1,5 @@
 // Package shop sells the premium cosmetics of Clicker Wars: skins of the Lava Forge and Frost Cave collections, the
-// Founder pack, emotes. Every item has a price in euro cents; its price in
+// Founder pack, emotes. Every item has a price in US cents; its price in
 // GNOT is that price at the rate the admin sets. Nothing sold here changes a
 // match: it is only a look.
 //
@@ -25,12 +25,12 @@ import (
 )
 
 const (
-	// DefaultRate is the price of one euro in ugnot until the admin sets it:
-	// 17 GNOT, about one euro in November 2026.
-	DefaultRate int64 = 17_000_000
+	// DefaultRate is the price of one dollar in ugnot until the admin sets
+	// it: 15 GNOT, about one dollar in November 2026.
+	DefaultRate int64 = 15_000_000
 	// MinCents is the least a collection costs, even with one item missing.
 	MinCents int64 = 99
-	// MaxCents bounds a price: 100 euros.
+	// MaxCents bounds a price: 100 dollars.
 	MaxCents int64 = 10_000
 	// MaxItems bounds the catalogue: an owner's items are the bits of one
 	// uint64. A later version of the shop can hold more.
@@ -42,7 +42,7 @@ const (
 
 type item struct {
 	id       string
-	cents    int64  // the price in euro cents; 0 when not for sale
+	cents    int64  // the price in US cents; 0 when not for sale
 	contents uint64 // the items a collection gives, one bit per item of the catalogue; 0 for a single item
 }
 
@@ -118,7 +118,7 @@ const (
 	ownedAlready
 )
 
-// quote is what an owner of the items in bits pays for item i, in euro
+// quote is what an owner of the items in bits pays for item i, in US
 // cents, or what stops the purchase. A collection costs its price in
 // proportion to the items still missing, never less than MinCents: nobody
 // pays twice for what they own.

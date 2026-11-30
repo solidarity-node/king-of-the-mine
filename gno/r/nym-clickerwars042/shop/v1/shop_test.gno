@@ -72,21 +72,21 @@ func TestCatalogue(cur realm, t *testing.T) {
 	SetPrice(cross(cur), "frost-crystal", 199)
 	SetRate(cross(cur), 20_000_000)
 	uassert.Equal(t, int64(20_000_000), Rate())
-	uassert.AbortsWithMessage(t, cur, "shop: the rate must be between 100 and 10^12 ugnot per euro", func() {
+	uassert.AbortsWithMessage(t, cur, "shop: the rate must be between 100 and 10^12 ugnot per dollar", func() {
 		SetRate(cross(cur), 99)
 	})
 	uassert.True(t, strings.Contains(CatalogJSON(""), `{"id":"frost-crystal","cents":199,"ugnot":39800000,"forSale":true,"owned":false,"contents":[]}`))
 	uassert.True(t, strings.Contains(CatalogJSON(""), `"contents":["lava-burst","frost-crystal"]`))
-	uassert.True(t, strings.Contains(Render(""), "| frost-crystal | €1.99 | 39.8 GNOT | itself |"))
-	uassert.True(t, strings.Contains(Render(""), "| frost-set | €4.99 | 99.8 GNOT | lava-burst, frost-crystal |"))
+	uassert.True(t, strings.Contains(Render(""), "| frost-crystal | $1.99 | 39.8 GNOT | itself |"))
+	uassert.True(t, strings.Contains(Render(""), "| frost-set | $4.99 | 99.8 GNOT | lava-burst, frost-crystal |"))
 }
 
 func TestBuy(cur realm, t *testing.T) {
 	reset()
 
-	// €1.49 at 17 GNOT per euro: 25.33 GNOT.
+	// $1.49 at 15 GNOT per dollar: 22.35 GNOT.
 	testing.SetRealm(testing.NewUserRealm(alice))
-	testing.SetOriginSend(ugnot(25_330_000))
+	testing.SetOriginSend(ugnot(22_350_000))
 	Buy(cross(cur), "lava-crystal")
 	uassert.Equal(t, `["lava-crystal"]`, OwnedJSON(alice))
 	uassert.AbortsWithMessage(t, cur, "shop: you have it already", func() {
@@ -94,35 +94,35 @@ func TestBuy(cur realm, t *testing.T) {
 	})
 
 	testing.SetOriginSend(ugnot(1))
-	uassert.AbortsWithMessage(t, cur, "shop: send exactly 16830000ugnot", func() {
+	uassert.AbortsWithMessage(t, cur, "shop: send exactly 14850000ugnot", func() {
 		Buy(cross(cur), "lava-burst")
 	})
 	testing.SetOriginSend(nil)
-	uassert.AbortsWithMessage(t, cur, "shop: send exactly 16830000ugnot", func() {
+	uassert.AbortsWithMessage(t, cur, "shop: send exactly 14850000ugnot", func() {
 		Buy(cross(cur), "lava-burst")
 	})
 
-	// The collection costs what is missing: €1.99 × 1.98 / 3.47 = €1.13.
-	uassert.True(t, strings.Contains(CatalogJSON(alice), `{"id":"lava-set","cents":113,"ugnot":19210000,"forSale":true,"owned":false`))
-	uassert.True(t, strings.Contains(CatalogJSON(alice), `{"id":"lava-crystal","cents":149,"ugnot":25330000,"forSale":true,"owned":true`))
-	testing.SetOriginSend(ugnot(19_210_000))
+	// The collection costs what is missing: $1.99 × 1.98 / 3.47 = $1.13.
+	uassert.True(t, strings.Contains(CatalogJSON(alice), `{"id":"lava-set","cents":113,"ugnot":16950000,"forSale":true,"owned":false`))
+	uassert.True(t, strings.Contains(CatalogJSON(alice), `{"id":"lava-crystal","cents":149,"ugnot":22350000,"forSale":true,"owned":true`))
+	testing.SetOriginSend(ugnot(16_950_000))
 	Buy(cross(cur), "lava-set")
 	uassert.Equal(t, `["lava-crystal","lava-burst","lava-island"]`, OwnedJSON(alice))
-	uassert.True(t, strings.Contains(CatalogJSON(alice), `{"id":"lava-set","cents":199,"ugnot":33830000,"forSale":true,"owned":true`))
+	uassert.True(t, strings.Contains(CatalogJSON(alice), `{"id":"lava-set","cents":199,"ugnot":29850000,"forSale":true,"owned":true`))
 	uassert.Equal(t, bitOf(0)|bitOf(1)|bitOf(2), bitsOf("a"+alice.String()), "one number holds what an owner has")
 	uassert.AbortsWithMessage(t, cur, "shop: you have it already", func() {
 		Buy(cross(cur), "lava-set")
 	})
 	testing.SetOriginSend(nil)
 
-	// Never less than €0.99 for a collection.
+	// Never less than $0.99 for a collection.
 	owned = avl.Tree{}
 	owned.Set("a"+alice.String(), bitOf(0)|bitOf(2))
 	uassert.True(t, strings.Contains(CatalogJSON(alice), `{"id":"lava-set","cents":99,`))
 
 	// Off sale.
 	items[1].cents = 0
-	testing.SetOriginSend(ugnot(16_830_000))
+	testing.SetOriginSend(ugnot(14_850_000))
 	uassert.AbortsWithMessage(t, cur, "shop: this item is not for sale", func() {
 		Buy(cross(cur), "lava-burst")
 	})
@@ -137,7 +137,7 @@ func TestBuy(cur realm, t *testing.T) {
 func TestBuyThroughACodeRealm(cur realm, t *testing.T) {
 	reset()
 	testing.SetRealm(testing.NewCodeRealm("gno.land/r/attacker/wrapper"))
-	testing.SetOriginSend(ugnot(25_330_000))
+	testing.SetOriginSend(ugnot(22_350_000))
 	uassert.AbortsWithMessage(t, cur, "shop: Buy must be called directly by a wallet", func() {
 		Buy(cross(cur), "lava-crystal")
 	})

@@ -1,5 +1,6 @@
 import type {
   BotLevel,
+  CampaignView,
   ChallengesView,
   Format,
   Length,
@@ -134,6 +135,17 @@ export class GameServer implements MatchReader {
   /** Today's challenges, the achievements, the nuggets and the looks of the session's player. */
   challenges(): Promise<ChallengesView> {
     return this.request("GET", "/challenges");
+  }
+
+  /** The story mode: the chapters and levels, and the stars of the session's player. */
+  campaign(): Promise<CampaignView> {
+    return this.request("GET", "/campaign");
+  }
+
+  /** Starts story level n, as `race`, against its bot; returns the match. */
+  async playLevel(level: number, race: number): Promise<number> {
+    const out = await this.request<{ id: number }>("POST", "/campaign/play", { level, race });
+    return out.id;
   }
 
   /** Opens the chest of the day, once today's three challenges are done. */

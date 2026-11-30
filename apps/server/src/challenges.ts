@@ -187,10 +187,20 @@ export const lookDefs: readonly LookDef[] = [
   { id: "veteran", kind: "title", name: "Mine Veteran", price: 0 },
   { id: "founder-frame", kind: "frame", name: "Founder frame", price: 0 },
   { id: "founder", kind: "title", name: "Founder", price: 0 },
+  // The titles of the story bosses.
+  { id: "crystal-keeper", kind: "title", name: "Crystal Keeper", price: 0 },
+  { id: "rat-catcher", kind: "title", name: "Rat Catcher", price: 0 },
+  { id: "deep-delver", kind: "title", name: "Deep Delver", price: 0 },
 ];
 
 /** Looks that come with a pack of the shop, not with an achievement. */
-const packLooks: Record<string, string> = { "founder-frame": "the Founder pack", founder: "the Founder pack" };
+const packLooks: Record<string, string> = {
+  "founder-frame": "the Founder pack",
+  founder: "the Founder pack",
+  "crystal-keeper": "the story, level 4",
+  "rat-catcher": "the story, level 8",
+  "deep-delver": "the story, level 12",
+};
 
 const tierNames = ["bronze", "silver", "gold"];
 /** A look still in the game, or "": a look taken out of the game is no longer worn. */
@@ -473,6 +483,14 @@ export class Challenges {
     p.nuggets -= nuggets;
     this.save(address, p);
     return p.nuggets;
+  }
+
+  /** Gives nuggets: the first clear of a story level. */
+  giveNuggets(address: string, nuggets: number) {
+    if (!(nuggets > 0)) return;
+    const p = this.load(address);
+    p.nuggets += Math.floor(nuggets);
+    this.save(address, p);
   }
 
   /** Gives looks that come with a pack of the shop, such as the Founder frame and title. */

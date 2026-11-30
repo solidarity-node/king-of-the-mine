@@ -13,7 +13,7 @@ func assertAdmin(cur realm) {
 	}
 }
 
-// AddItem adds an item at a price in euro cents (0: not for sale yet). For a
+// AddItem adds an item at a price in US cents (0: not for sale yet). For a
 // collection, contents lists the items it gives, separated by commas; a
 // collection cannot hold another collection. The catalogue holds at most
 // MaxItems items, which keep their place: an item is never removed, only
@@ -54,8 +54,8 @@ func AddItem(cur realm, id string, cents int64, contents string) {
 	chain.Emit("ItemAdded", "item", id, "cents", strconv.FormatInt(cents, 10))
 }
 
-// SetPrice changes the price of an item, in euro cents; 0 takes it off sale,
-// as the Founder pack after its first month on mainnet.
+// SetPrice changes the price of an item, in US cents; 0 takes it off sale,
+// as the Founder pack after Season 1 on mainnet.
 func SetPrice(cur realm, id string, cents int64) {
 	assertAdmin(cur)
 	assertCents(cents)
@@ -63,15 +63,15 @@ func SetPrice(cur realm, id string, cents int64) {
 	chain.Emit("PriceSet", "item", id, "cents", strconv.FormatInt(cents, 10))
 }
 
-// SetRate sets the price of one euro in ugnot, as the price of GNOT moves.
+// SetRate sets the price of one dollar in ugnot, as the price of GNOT moves.
 // Every price in GNOT follows.
-func SetRate(cur realm, ugnotPerEuro int64) {
+func SetRate(cur realm, ugnotPerDollar int64) {
 	assertAdmin(cur)
-	if ugnotPerEuro < 100 || ugnotPerEuro > 1_000_000_000_000 {
-		panic("shop: the rate must be between 100 and 10^12 ugnot per euro")
+	if ugnotPerDollar < 100 || ugnotPerDollar > 1_000_000_000_000 {
+		panic("shop: the rate must be between 100 and 10^12 ugnot per dollar")
 	}
-	rate = ugnotPerEuro
-	chain.Emit("RateSet", "ugnot", strconv.FormatInt(ugnotPerEuro, 10))
+	rate = ugnotPerDollar
+	chain.Emit("RateSet", "ugnot", strconv.FormatInt(ugnotPerDollar, 10))
 }
 
 // Withdraw sends ugnot from the treasury to an address: the gas of the

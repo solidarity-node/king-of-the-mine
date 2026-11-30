@@ -32,7 +32,7 @@ const cats: Array<{ id: Cat; name: string }> = [
 ];
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
-const euros = (cents: number) => `€${(cents / 100).toFixed(2)}`;
+const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const gnot = (ugnot: number) => `${(ugnot / 1_000_000).toLocaleString("en-US", { maximumFractionDigits: 2 })} test GNOT`;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -144,7 +144,7 @@ export function ShopScreen({
       return founder && !founder.owned && founder.forSale ? (
         <>
           <button className="fit-price prem" disabled={busy} onClick={() => setPaying(founder)}>
-            Founder pack {euros(founder.cents!)}
+            Founder pack {dollars(founder.cents!)}
             <small>{gnot(founder.ugnot!)}</small>
           </button>
           <button className="fit-price ghost" onClick={() => document.getElementById("fit-sets")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
@@ -211,7 +211,7 @@ export function ShopScreen({
       <>
         <button className="fit-price prem" disabled={busy} onClick={() => setPaying(tried)}>
           {tried.kind === "set" && (tried.contents ?? []).some((id) => item(id)?.owned) ? "Complete · " : ""}
-          {euros(tried.cents!)}
+          {dollars(tried.cents!)}
           <small>{gnot(tried.ugnot!)}</small>
         </button>
         {back}
@@ -312,7 +312,7 @@ export function ShopScreen({
                 <ItemArt item={s} size={44} />
                 <span>
                   {s.name.replace(" collection", "")}
-                  <small>{s.owned ? "Yours · tap to wear it all" : s.forSale ? `Set ${euros(s.cents!)} · ${saving(s, shop)}` : "Prices wait for the chain"}</small>
+                  <small>{s.owned ? "Yours · tap to wear it all" : s.forSale ? `Set ${dollars(s.cents!)} · ${saving(s, shop)}` : "Prices wait for the chain"}</small>
                 </span>
               </button>
             ))}
@@ -321,12 +321,15 @@ export function ShopScreen({
                 <ItemArt item={founder} size={44} />
                 <span>
                   Founder pack
-                  <small>{founder.owned ? "Yours" : founder.forSale ? `${euros(founder.cents!)} · first month only on mainnet` : "Prices wait for the chain"}</small>
+                  <small>{founder.owned ? "Yours" : founder.forSale ? `${dollars(founder.cents!)} · Season 1 only` : "Prices wait for the chain"}</small>
                 </span>
               </button>
             )}
           </div>
-          <p className="shop-hint">Green: yours. Gold: nuggets, earned with challenges. Blue: premium, at a shown price. A skin changes how your mine looks, never how it plays.</p>
+          <p className="shop-hint">
+            Green: yours. Gold: nuggets, earned with challenges. Blue: premium, at a shown price. A skin changes how your mine looks, never how it plays. Your looks are
+            recorded on Gno.land, in your name.
+          </p>
         </>
       )}
       {paying && shop && (
@@ -436,10 +439,10 @@ function PaySheet({ item, shop, wallet, onClose, onPay }: { item: ShopItem; shop
         </div>
         <div className="fit-sum">
           <span>
-            Price <b>{euros(item.cents!)}</b>
+            Price <b>{dollars(item.cents!)}</b>
           </span>
           <span>
-            In test GNOT, at {(shop.rate / 1_000_000).toLocaleString("en-US")} per euro <b>{gnot(item.ugnot!)}</b>
+            In test GNOT, at {(shop.rate / 1_000_000).toLocaleString("en-US")} per dollar <b>{gnot(item.ugnot!)}</b>
           </span>
         </div>
         {wallet ? (
@@ -460,7 +463,7 @@ function PaySheet({ item, shop, wallet, onClose, onPay }: { item: ShopItem; shop
           Not now
         </button>
         <p className="fit-note">
-          Saved on Gno.land, in the shop realm{wallet ? ", signed by your wallet" : "; the game server pays the transaction"}. Test items don't carry over to mainnet; testers get the
+          Your looks are recorded on Gno.land, in your name, in the shop realm{wallet ? ", signed by your wallet" : "; the game server pays the transaction"}. Test items don't carry over to mainnet; testers get the
           Pioneer frame there.
         </p>
       </div>

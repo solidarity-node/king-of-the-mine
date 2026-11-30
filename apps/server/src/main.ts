@@ -22,12 +22,13 @@
 //   MAIL_FROM        the sender of sign-in emails
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { BotLevel, ChainReader, Format, KeySigner, TxQueue, qevalString, qevalValues, type Length, type Profile, type Race, type RankingBoard } from "@clickerwars/core";
+import { BotLevel, ChainReader, Format, KeySigner, TxQueue, qevalString, qevalValues, type Length, type LevelDef, type Profile, type Race, type RankingBoard } from "@clickerwars/core";
 import { GnoJSONRPCProvider, GnoWallet } from "@gnolang/gno-js-client";
 import { TransactionEndpoint } from "@gnolang/tm2-js-client";
 import { EmailAccounts, mailer } from "./accounts.ts";
 import { Sessions, addressPattern } from "./auth.ts";
 import { BotPool } from "./bot/pool.ts";
+import { Campaign, CampaignError, campaignCalls } from "./campaign.ts";
 import { ChallengeError, Challenges } from "./challenges.ts";
 import { Games, NotFound, isGameError, type Move } from "./game/games.ts";
 import { offeredLengths } from "./game/rules.ts";
@@ -52,6 +53,8 @@ const BIND_GAS = 15_000_000;
 const GRANT_GAS = 15_000_000;
 /** Ten items of the shop's catalogue: 7.7 to 11.8 M used. */
 const CATALOGUE_GAS = 25_000_000;
+/** Gas for a batch of campaign chapters and levels, added by the server on gnodev. */
+const CAMPAIGN_GAS = 30_000_000;
 
 const env = process.env;
 const config = {
@@ -59,6 +62,7 @@ const config = {
   gamePath: env.GAME_PATH ?? "gno.land/r/nym-clickerwars042/clickerwars/v1",
   playersPath: env.PLAYERS_PATH ?? "gno.land/r/nym-clickerwars042/players",
   shopPath: env.SHOP_PATH ?? "gno.land/r/nym-clickerwars042/shop/v1",
+  campaignPath: env.CAMPAIGN_PATH ?? "gno.land/r/nym-clickerwars042/campaign/v1",
   // Test mode: the demo payment page gives premium items for free. Off with SHOP_DEMO=0.
   shopDemo: env.SHOP_DEMO !== "0",
   demoBuysPerIpPerHour: env.DEV === "1" ? 1000 : 20,
@@ -136,7 +140,16 @@ const challenges = new Challenges({
   levelOf: (address) => profiles.get(address).level,
   botLevelOf: (id) => pool.levelOf(id),
 });
-games.onSettle = (m) => challenges.settle(m);
+// The story mode: the levels on chain, the stars here.
+const campaign = new Campaign({
+  store: new FileStorage(`${config.dataDir}/campaign.json`),
+  challenges,
+  readChain: async () => qevalString(await reader.qeval(config.campaignPath, "LevelsJSON()")),
+  realm: config.campaignPath,
+  clock: () => games.clock(),
+});
+// A story level counts for the story only: no daily challenge, no result on chain.
+games.onSettle = (m) => (m.level ? campaign.settle(m) : challenges.settle(m));
 // The shop: premium items on chain, the rest and what each player wears here.
 const shop = new Shop({
   store: new FileStorage(`${config.dataDir}/shop.json`),
@@ -230,6 +243,26 @@ async function ensureCatalogue(signer: KeySigner) {
   console.log(`shop: added ${calls.length} items to ${config.shopPath}`);
 }
 
+// On a chain where the server key also deployed the campaign (gnodev), it adds
+// the first campaign itself. Elsewhere the admin adds it with AddChapter and
+// AddLevel; until then the server plays its own copy.
+async function ensureCampaign(signer: KeySigner) {
+  const admin = (await reader.qeval(config.campaignPath, "Admin()")).match(/"(g1[0-9a-z]+)"/)?.[1] ?? "";
+  const now = JSON.parse(qevalString(await reader.qeval(config.campaignPath, "LevelsJSON()"))) as { chapters: string[]; levels: LevelDef[] };
+  const calls = campaignCalls(now);
+  if (calls.length === 0) return;
+  if (admin !== serverAddress) {
+    console.warn(`campaign: ${calls.length} chapters and levels of ${config.campaignPath} differ from the server's; the admin adds or sets them`);
+    return;
+  }
+  for (let i = 0; i < calls.length; i += 6) {
+    const batch = calls.slice(i, i + 6);
+    await queue.enqueue("Add story levels", () => signer.callMany(config.campaignPath, batch, { gasWanted: CAMPAIGN_GAS }));
+  }
+  campaign.forget();
+  console.log(`campaign: added or set ${calls.length} chapters and levels in ${config.campaignPath}`);
+}
+
 /** Connects to the chain; the game runs without it, and results wait until it answers. */
 async function connectChain(): Promise<void> {
   const p = await GnoJSONRPCProvider.create(config.rpcUrl);
@@ -237,6 +270,7 @@ async function connectChain(): Promise<void> {
   const signer = await KeySigner.fromMnemonic(mnemonic!, config.rpcUrl, { defaultGasWanted: config.recordGas, feePerGas: config.feePerGas });
   await ensureServerRole();
   await ensureCatalogue(signer).catch((err) => console.warn(`shop: ${err instanceof Error ? err.message : String(err)}`));
+  await ensureCampaign(signer).catch((err) => console.warn(`campaign: ${err instanceof Error ? err.message : String(err)}`));
   const results = new ResultRecorder({
     games,
     reader,
@@ -458,6 +492,15 @@ async function route(req: IncomingMessage): Promise<[number, unknown]> {
     }
   }
   if (get && path === "/challenges") return [200, challenges.view(caller(req))];
+  if (get && path === "/campaign") return [200, await campaign.view(caller(req))];
+  if (post && path === "/campaign/play") {
+    const me = caller(req);
+    const b = await readJson(req);
+    const def = await campaign.opened(me, num(b.level));
+    const id = games.createLevel(me, num(b.race) as Race, def);
+    await pool.fill(id, def.bot as BotLevel, def.race as Race);
+    return [200, { id }];
+  }
   if (get && path === "/shop") return [200, await shop.view(caller(req))];
   if (post && path === "/shop/demo") {
     const me = caller(req);
@@ -600,7 +643,7 @@ const server = createServer(async (req, res) => {
   } catch (err) {
     if (err instanceof HttpError) return send(res, err.status, { error: err.message });
     if (err instanceof NotFound) return send(res, 404, { error: err.message });
-    if (isGameError(err) || err instanceof ChallengeError || err instanceof ShopError) return send(res, 409, { error: (err as Error).message });
+    if (isGameError(err) || err instanceof ChallengeError || err instanceof ShopError || err instanceof CampaignError) return send(res, 409, { error: (err as Error).message });
     if (err instanceof Error && /bot|lobby/.test(err.message)) return send(res, 409, { error: err.message });
     console.error(err);
     send(res, 500, { error: "server error" });

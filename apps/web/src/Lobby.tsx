@@ -42,6 +42,7 @@ export function Lobby({
   onPlayer,
   challenges,
   onChallenges,
+  onStory,
 }: {
   session: Session;
   onOpen: (id: number) => void;
@@ -51,6 +52,8 @@ export function Lobby({
   /** Today's challenges, on the wooden sign that opens the notice board. */
   challenges?: ChallengesView | null;
   onChallenges?: () => void;
+  /** Opens the story map, to play its levels as the race picked here. */
+  onStory?: (race: Race) => void;
 }) {
   const { client, reader } = session;
   const [format, setFormat] = useState(Format.Duel);
@@ -169,9 +172,16 @@ export function Lobby({
           </button>
         </div>
       ) : (
-        <button className="home-find" disabled={busy || lock > 0} onClick={findPlayer}>
-          Find a player
-        </button>
+        <div className="home-row">
+          <button className="home-find" disabled={busy || lock > 0} onClick={findPlayer}>
+            Find a player
+          </button>
+          {onStory && (
+            <button className="home-find home-story" disabled={lock > 0} onClick={() => onStory(race)}>
+              Story
+            </button>
+          )}
+        </div>
       )}
 
       <div className="home-picks">

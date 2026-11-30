@@ -18,7 +18,7 @@ import type { Challenges } from "./challenges.ts";
 
 export class ShopError extends Error {}
 
-/** One item of the catalogue. Premium items carry a price in euro cents, the same as on chain; the others a price in nuggets. */
+/** One item of the catalogue. Premium items carry a price in US cents, the same as on chain; the others a price in nuggets. */
 export interface ItemDef {
   id: string;
   name: string;
@@ -75,7 +75,7 @@ export const shopItems: readonly ItemDef[] = [
     cents: 499,
     contents: [...skinCategories.map((c) => `${t.id}-${c}`), `${t.id}-gesture`],
   })),
-  { id: "founder", name: "Founder pack", kind: "pack", what: "The title Founder, an animated frame and the Founder crystal. On mainnet, sold the first month only.", cents: 499, contents: ["founder", "founder-frame", "founder-crystal"] },
+  { id: "founder", name: "Founder pack", kind: "pack", what: "The title Founder, an animated frame and the Founder crystal. On sale during Season 1 only: from the mainnet launch until 3 months after.", cents: 359, contents: ["founder", "founder-frame", "founder-crystal"] },
   { id: "founder-crystal", name: "Founder crystal", kind: "skin", category: "crystal", theme: "founder", what: "Gold and violet, from the Founder pack.", packOnly: true },
   ...["phrase-is-that-all", "phrase-gem-rain", "phrase-too-slow", "gesture-dance", "gesture-laugh"].map((id): ItemDef => ({
     id,

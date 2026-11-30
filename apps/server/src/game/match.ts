@@ -13,8 +13,12 @@ import {
   Building,
   Fork,
   Format,
+  Goal,
   Hero,
   Length,
+  OpenHeroes,
+  OpenInstinct,
+  OpenPickaxe,
   Race,
   Upgrade,
   emotes as emoteTexts,
@@ -23,6 +27,8 @@ import {
   type HeroView,
   type IncomingAttack,
   type IntrusionView,
+  type LevelDef,
+  type MatchCampaign,
   type LogEntry,
   type MatchView,
   type OpenMatch,
@@ -117,8 +123,10 @@ export enum Stat {
   Sent,
   /** What attacks, interceptions and trolls took: gems, or for Rats and cave-ins the production per second. Read as "lost something". */
   Lost,
+  /** Gems that thieves carried over the bridge from the player's mine. */
+  RaidLost,
 }
-export const numStats = 7;
+export const numStats = 8;
 
 function count(s: SeatState | undefined, stat: Stat, n: number) {
   if (!s || n <= 0) return;
@@ -171,6 +179,27 @@ export interface MatchState {
   /** The moves applied, one line each (games.ts), and after the settlement their sha256. */
   journal?: string[];
   proof?: string;
+  /** A story level: its length in seconds instead of the format's, the stock each player starts with, and its rules. */
+  seconds?: number;
+  startStock?: number;
+  level?: LevelState;
+}
+
+/**
+ * The rules of a story level in its match: what both
+ * players may build, upgrade and hire, the attacks of the player and of the
+ * bot, the goal, the hoard for 1, 2 and 3 stars, and the result once settled.
+ */
+export interface LevelState {
+  n: number;
+  name: string;
+  open: number;
+  attacks: number;
+  botAttacks: number;
+  goal: Goal;
+  target: number;
+  stars: [number, number, number];
+  result?: { cleared: boolean; stars: number; hoard: number; value: number; first?: boolean; nuggets?: number; title?: string; next?: number; best?: number };
 }
 
 /**
@@ -233,7 +262,7 @@ export interface Joiner {
   emotesOwned?: number[];
 }
 
-function newSeat(j: Joiner, team: number): SeatState {
+function newSeat(j: Joiner, team: number, stock = StartingStock): SeatState {
   return {
     address: j.address,
     playerId: j.playerId,
@@ -241,7 +270,7 @@ function newSeat(j: Joiner, team: number): SeatState {
     team,
     race: j.race,
     bot: j.bot,
-    stock: StartingStock,
+    stock,
     lastUpdate: 0,
     produced: 0,
     buildings: [0, 0, 0, 0, 0, 0],
@@ -295,15 +324,36 @@ export function newMatch(id: number, format: Format, length: Length, t: number, 
   };
 }
 
+/**
+ * A story level against a bot: a 1v1 that the bot joins, with the
+ * level's length, starting stock, trolls and rules. Its timings (travel,
+ * effects) are those of a 4-minute match.
+ */
+export function newLevelMatch(id: number, t: number, creator: Joiner, def: LevelDef): MatchState {
+  if (!Number.isInteger(def.seconds) || def.seconds < 60 || def.seconds > 900) fail("a level lasts 60 to 900 seconds");
+  const m = newMatch(id, Format.Duel, Length.Short, t, creator);
+  m.seconds = def.seconds;
+  m.startStock = def.stock;
+  m.seats[0]!.stock = def.stock;
+  const duration = R.trollDuration(Length.Short);
+  m.trolls = [Math.floor(def.seconds / 4), Math.floor((3 * def.seconds) / 4)]
+    .slice(0, Math.max(0, Math.min(2, def.trolls)))
+    .map((offset) => ({ offset, duration, hp: -1, maxHp: 0, chest: 0, damage: [], over: false }));
+  m.level = { n: def.n, name: def.name, open: def.open, attacks: def.attacks, botAttacks: def.botAttacks, goal: def.goal, target: def.target, stars: [...def.stars] };
+  return m;
+}
+
 // ── Time and status ──
 
 const timings = (m: MatchState) => R.timingsFor(m.length);
+/** How long the match lasts, in seconds: a story level's own length, or the format's. */
+const lengthOf = (m: MatchState) => m.seconds ?? R.secondsOf(m.length);
 export const full = (m: MatchState) => m.seats.length === R.seatsOf(m.format);
 export const start = (m: MatchState) => m.startAt;
 
 export function end(m: MatchState): number {
   if (m.endedAt !== 0) return m.endedAt;
-  return m.startAt === 0 ? 0 : m.startAt + R.secondsOf(m.length);
+  return m.startAt === 0 ? 0 : m.startAt + lengthOf(m);
 }
 
 /** When the match may be settled: MineGrace seconds after the end, so the last gems mined by hand can still be saved. */
@@ -315,7 +365,7 @@ export function status(m: MatchState, t: number): Status {
   if (!full(m)) return t < m.lobbyDeadline ? "lobby" : "cancelled";
   if (m.endedAt !== 0) return "ended";
   if (t < m.startAt) return "starting";
-  if (t < m.startAt + R.secondsOf(m.length)) return "running";
+  if (t < m.startAt + lengthOf(m)) return "running";
   return "ended";
 }
 
@@ -379,7 +429,8 @@ export function join(m: MatchState, j: Joiner, team: number, t: number) {
   if (team === -1) team = teamSize(m, 0) >= perTeam ? 1 : 0;
   if (team !== 0 && team !== 1) fail("team is 0, 1 or -1");
   if (teamSize(m, team) >= perTeam) fail("this team is full");
-  m.seats.push(newSeat(j, team));
+  if (m.level && !j.bot) fail("a story level is played alone, against a bot");
+  m.seats.push(newSeat(j, team, m.startStock ?? StartingStock));
   if (full(m)) m.startAt = t + timings(m).countdown;
 }
 
@@ -529,6 +580,7 @@ function goOut(m: MatchState, x: IntrusionState) {
   x.health.forEach((h, i) => h > 0 && (away += x.share[i]!));
   x.escaped = away;
   if (away === 0) return;
+  count(m.seats[x.to], Stat.RaidLost, away);
   m.seats[x.from]!.stock += away;
   record(m, t, "raid_escaped", x.from, x.to, away);
 }
@@ -760,6 +812,7 @@ function pay(s: SeatState, cost: number) {
 export function build(m: MatchState, address: string, building: number, t: number) {
   const s = begin(m, address, t);
   if (!Number.isInteger(building) || building <= Building.Burrow || building >= R.NumBuildings) fail("unknown building");
+  assertOpen(m, 1 << building);
   const owned = s.buildings[building] ?? 0;
   if (building === Building.GuardPost && owned >= R.MaxGuardPosts) fail(`${R.MaxGuardPosts} Guard posts at most`);
   pay(s, building === Building.GuardPost ? R.guardPostCost(owned, rate(m, s, t)) : R.buildingCost(building, owned, s.race, s.heroes, pathsOf(s)));
@@ -863,6 +916,7 @@ export function hitTroll(m: MatchState, address: string, hits: number, t: number
 export function upgrade(m: MatchState, address: string, u: number, t: number) {
   const s = begin(m, address, t);
   if (!Number.isInteger(u) || u < 0 || u >= R.NumUpgrades) fail("unknown upgrade");
+  assertOpen(m, u === Upgrade.Pickaxe ? OpenPickaxe : OpenInstinct);
   pay(s, R.upgradeCost(u, s.upgrades[u]!));
   s.upgrades[u]!++;
 }
@@ -872,6 +926,7 @@ export function attack(m: MatchState, address: string, target: number, kind: num
   const s = begin(m, address, t);
   const a = attackAction[kind];
   if (a === undefined) fail("unknown attack kind");
+  assertAttack(m, s, kind);
   if (kind === AttackKind.Trap && (!Number.isInteger(setting) || setting < 0 || setting >= R.NumTrapSettings)) fail("unknown trap setting");
   if (t < (s.cooldowns[a!] ?? 0)) fail("this attack is cooling down");
   launch(m, s, target, kind, R.attackCost(kind, s.race, rate(m, s, t)), t, setting);
@@ -938,6 +993,7 @@ export function intercept(m: MatchState, address: string, convoyId: number, t: n
   const convoy = m.events.find((x) => x.id === convoyId && x.kind === AttackKind.Convoy);
   if (!convoy) fail("no such convoy on its way");
   if (m.seats[convoy!.to]!.team === s.team) fail("intercept the other team's convoys");
+  assertAttack(m, s, AttackKind.Intercept);
   if (t < (s.cooldowns[ACTION_INTERCEPT] ?? 0)) fail("interceptions are cooling down");
   if (s.inFlight >= R.MaxInFlight) fail("too many attacks in flight");
   const arrive = t + R.travel(AttackKind.Intercept, s.race, m.length);
@@ -958,6 +1014,7 @@ function checkHero(hero: number): Hero {
 export function hireHero(m: MatchState, address: string, hero: number, t: number) {
   const s = begin(m, address, t);
   const x = checkHero(hero);
+  assertOpen(m, OpenHeroes);
   const need = s.heroLocks?.[x] ?? 0;
   if (need > 0) fail(`reach level ${need} to hire this hero`);
   if (s.heroes[x]! > 0) fail("this hero is already hired");
@@ -999,6 +1056,7 @@ export function useHero(m: MatchState, address: string, hero: number, target: nu
       s.heroUntil[x] = t + d;
       break;
     case Hero.RatTamer:
+      assertAttack(m, s, AttackKind.Rats);
       launch(m, s, target, AttackKind.Rats, 0, t);
       break;
     case Hero.Pilferer:
@@ -1048,6 +1106,89 @@ export function surrender(m: MatchState, address: string, t: number) {
   m.forfeitTeam = s.team;
 }
 
+// ── Story levels ──
+
+/** In a story level, refuses what the level does not open: a building (its bit), an upgrade or the heroes. */
+function assertOpen(m: MatchState, bit: number) {
+  if (m.level && (m.level.open & bit) === 0) fail("not open in this level");
+}
+
+/** In a story level, refuses an attack the seat may not send: the player's and the bot's are set apart. */
+function assertAttack(m: MatchState, s: SeatState, kind: number) {
+  if (!m.level) return;
+  const allowed = s.bot ? m.level.botAttacks : m.level.attacks;
+  if ((allowed & (1 << kind)) === 0) fail("this attack is not open in this level");
+}
+
+/** The player of a story level: the seat that is not the bot. */
+const levelPlayer = (m: MatchState) => m.seats.find((s) => !s.bot) ?? m.seats[0]!;
+
+/** How far the player of a story level is towards its goal, in the goal's unit: MG, a count, or 1 for a win. */
+function levelValue(m: MatchState): number {
+  const lv = m.level!, s = levelPlayer(m), i = indexOf(m, s);
+  const tally = (k: Stat) => s.tally?.[k] ?? 0;
+  switch (lv.goal) {
+    case Goal.HandMined:
+      return tally(Stat.HandMined);
+    case Goal.Prospectors:
+      return s.buildings[Building.Prospector] ?? 0;
+    case Goal.Chase:
+      return tally(Stat.Chased);
+    case Goal.RaidLoss:
+      return tally(Stat.RaidLost);
+    case Goal.Trolls:
+      return (m.trolls ?? []).filter((tr) => tr.over && tr.hp <= 0 && (tr.damage[i] ?? 0) > 0).length;
+    case Goal.WinWithHero:
+      return R.heroCount(s.heroes);
+    default:
+      return m.settled || m.winner >= 0 ? (m.winner === s.team ? 1 : 0) : 0;
+  }
+}
+
+/**
+ * The result of a story level, at the settlement: cleared when the goal is
+ * reached and the hoard is worth at least one star; then a star for each
+ * threshold the hoard reaches.
+ */
+function levelResult(m: MatchState): { cleared: boolean; stars: number; hoard: number; value: number } {
+  const lv = m.level!, s = levelPlayer(m);
+  const won = m.winner === s.team;
+  const value = levelValue(m);
+  let goal: boolean;
+  switch (lv.goal) {
+    case Goal.Win:
+      goal = won;
+      break;
+    case Goal.RaidLoss:
+      goal = value < lv.target;
+      break;
+    case Goal.WinWithHero:
+      goal = won && value >= 1;
+      break;
+    default:
+      goal = value >= lv.target;
+  }
+  const hoard = s.stock;
+  const stars = lv.stars.filter((x) => hoard >= x).length;
+  const cleared = goal && !s.surrendered && stars >= 1;
+  return { cleared, stars: cleared ? stars : 0, hoard, value: lv.goal === Goal.Win ? (won ? 1 : 0) : value };
+}
+
+/** A story level as the match shows it: its goal and how far the player is. */
+function levelView(m: MatchState): MatchCampaign {
+  const lv = m.level!;
+  return {
+    level: lv.n,
+    name: lv.name,
+    goal: lv.goal,
+    target: lv.target,
+    botAttacks: lv.botAttacks,
+    value: levelValue(m),
+    stars: [...lv.stars],
+    ...(lv.result ? { result: { ...lv.result } } : {}),
+  };
+}
+
 // ── Settlement ──
 
 /** Freezes the scores of an ended match and picks the winner. The ratings change on chain, with the result (results.ts). */
@@ -1077,6 +1218,7 @@ export function settle(m: MatchState, t: number) {
     eloDelta: 0,
   }));
   m.events = [];
+  if (m.level) m.level.result = levelResult(m);
   m.settled = true;
   m.proof = createHash("sha256").update((m.journal ?? []).join("\n")).digest("hex");
 }
@@ -1103,6 +1245,7 @@ export function view(m: MatchState, t: number): MatchView {
     forfeitTeam: v.forfeitTeam,
     ratsDuration: tm.ratsDuration,
     finalRushSeconds: R.FinalRushSeconds,
+    ...(v.level ? { campaign: levelView(v) } : {}),
     chaseShareBP: R.chaseShareBP,
     trapSettings: Array.from({ length: R.NumTrapSettings }, (_, i) => R.trapSetting(i, v.length)),
     raidShieldDuration: tm.raidShield,
@@ -1281,6 +1424,7 @@ function seatView(m: MatchState, i: number, s: SeatState, t: number, running: bo
     wallwalk: s.wallwalk,
     heroes: Array.from({ length: R.NumHeroes }, (_, x) => heroView(m, s, x as Hero, pub, t)),
     heroLocks: [...(s.heroLocks ?? [0, 0, 0, 0, 0, 0])],
+    ...(m.level ? { allowed: { open: m.level.open, attacks: s.bot ? m.level.botAttacks : m.level.attacks } } : {}),
   };
 }
 

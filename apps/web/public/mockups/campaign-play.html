@@ -1,0 +1,453 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicker Wars · Story (play)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #160f24; --gold: #f2c14e; --gold-hi: #ffd86b; --text: #f4ecff; --muted: #c9b7e6; --mint: #5be0a0; --red: #ff8a7d; --stone: #3a2d57; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; overflow: hidden; background: #160f24; color: var(--text); font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+  .lilita { font-family: "Lilita One", sans-serif; font-weight: 400; }
+
+  /* The top bar: back, title, stars, nuggets. */
+  .top { position: fixed; top: 0; left: 0; right: 0; z-index: 20; height: 60px; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: linear-gradient(#1d1430 65%, rgba(29, 20, 48, 0)); }
+  .round { flex: 0 0 auto; width: 38px; height: 38px; border: 2.5px solid rgba(242, 193, 78, 0.85); border-radius: 50%; background: rgba(22, 15, 36, 0.8); color: var(--gold-hi); font-weight: 800; font-size: 1.2rem; }
+  .top h1 { flex: 1; margin: 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.45rem; color: var(--gold-hi); text-shadow: 0 2px 0 #000; }
+  .pill { display: flex; align-items: center; gap: 4px; padding: 3px 10px 3px 5px; border: 2.5px solid var(--ink); border-radius: 999px; background: linear-gradient(#ffd86b, #f2b43e); box-shadow: 0 3px 0 var(--ink); color: var(--ink); font-weight: 800; font-size: 0.88rem; }
+  .pill.star-count { background: rgba(22, 15, 36, 0.85); border-color: rgba(242, 193, 78, 0.85); box-shadow: none; color: var(--gold-hi); }
+  .pill svg { width: 18px; height: 18px; }
+
+  .star { display: inline-block; width: 1em; height: 1em; vertical-align: -0.12em; }
+  .star path { fill: #ffd86b; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
+  .star.off path { fill: rgba(255, 255, 255, 0.14); stroke: rgba(22, 15, 36, 0.8); }
+
+  #screen { position: absolute; inset: 0; }
+
+  /* ── Way A: the descent. A path that winds down into the mine, one cave layer per chapter. ── */
+  .descent { position: absolute; inset: 0; overflow-y: auto; overflow-x: hidden; }
+  .world { position: relative; width: 100%; }
+  .band { position: absolute; left: 0; right: 0; overflow: hidden; }
+  .band.c1 { background: radial-gradient(ellipse at 50% 18%, #503678 0%, #2d1f46 55%, #22173a 100%); }
+  .band.c2 { background: radial-gradient(ellipse at 25% 30%, #3e3029 0%, #2a2131 58%, #1f1828 100%); }
+  .band.c3 { background: radial-gradient(ellipse at 75% 25%, #1f3d35 0%, #1a2724 52%, #331812 100%); }
+  .band::before, .band::after { content: ""; position: absolute; left: -10%; right: -10%; height: 34px; background: radial-gradient(ellipse at 50% 0%, rgba(0, 0, 0, 0.45), transparent 70%); }
+  .band::before { top: 0; }
+  .band::after { bottom: 0; transform: scaleY(-1); }
+  .deco { position: absolute; opacity: 0.55; pointer-events: none; }
+  .ledge { position: absolute; z-index: 3; left: 14px; right: 14px; display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 10px; padding: 9px 12px; border: 3px solid var(--ink); border-radius: 18px; background: linear-gradient(#5a4380, #3b2b5c); box-shadow: 0 5px 0 var(--ink); }
+  .ledge img { width: 52px; height: 52px; }
+  .ledge b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.15rem; color: var(--gold-hi); }
+  .ledge small { display: block; font-size: 0.74rem; font-weight: 600; line-height: 1.25; color: #e4d8f5; }
+  .ledge .ch-stars { font-weight: 800; font-size: 0.85rem; color: var(--gold-hi); white-space: nowrap; }
+  .ledge.locked { filter: saturate(0.4) brightness(0.75); }
+  .depth { position: absolute; left: 6px; font-size: 0.64rem; font-weight: 700; color: rgba(201, 183, 230, 0.55); }
+  .trail { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
+  .node { position: absolute; z-index: 4; transform: translate(-50%, -50%); display: grid; place-items: center; width: 64px; height: 64px; padding: 0; border: 3px solid var(--ink); border-radius: 50%; box-shadow: 0 5px 0 var(--ink), inset 0 -7px 0 rgba(0, 0, 0, 0.18); font-family: "Lilita One", sans-serif; font-size: 1.55rem; }
+  .node.done { background: linear-gradient(#ffe38f, #f2b43e); color: var(--ink); }
+  .node.current { background: linear-gradient(#9bf5c8, #3fbf86); color: var(--ink); animation: pulse 1.1s ease-in-out infinite alternate; }
+  .node.locked { background: #3a2d57; color: #8a78a8; border-color: #120c1d; box-shadow: 0 5px 0 #0e0918; }
+  .node.boss { width: 86px; height: 86px; }
+  .node.boss img { width: 66px; height: 66px; }
+  .node.boss.locked img { filter: grayscale(1) brightness(0.55); }
+  .node .lock { font-size: 1.1rem; }
+  .node-stars { position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); display: flex; gap: 1px; font-size: 1rem; white-space: nowrap; }
+  .node-stars .star:nth-child(2) { transform: translateY(-4px); }
+  .node-name { position: absolute; top: calc(100% + 24px); left: 50%; transform: translateX(-50%); padding: 1px 8px; border-radius: 999px; background: rgba(22, 15, 36, 0.8); font-family: "Fredoka", sans-serif; font-size: 0.72rem; font-weight: 700; color: var(--gold-hi); white-space: nowrap; }
+  .play-tag { position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); padding: 2px 9px; border: 2px solid var(--ink); border-radius: 999px; background: var(--mint); color: var(--ink); font-family: "Fredoka", sans-serif; font-size: 0.72rem; font-weight: 800; white-space: nowrap; }
+  @keyframes pulse { to { box-shadow: 0 5px 0 var(--ink), 0 0 0 8px rgba(91, 224, 160, 0.25), inset 0 -7px 0 rgba(0, 0, 0, 0.18); } }
+
+  /* ── Way B: chapter cards, side by side. ── */
+  .cards { position: absolute; top: 60px; left: 0; right: 0; bottom: 34px; display: flex; gap: 12px; padding: 8px 7% 10px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .cards::-webkit-scrollbar { display: none; }
+  .ccard { flex: 0 0 86%; align-self: flex-start; max-height: 100%; scroll-snap-align: center; display: flex; flex-direction: column; gap: 10px; padding: 14px 12px 12px; border: 3px solid var(--ink); border-radius: 24px; box-shadow: 0 6px 0 var(--ink); overflow-y: auto; }
+  .ccard.c1 { background: linear-gradient(170deg, #5a3d86, #2d1f46 60%); }
+  .ccard.c2 { background: linear-gradient(170deg, #5a4436, #2a2131 60%); }
+  .ccard.c3 { background: linear-gradient(170deg, #2f5a4c, #1a2724 60%); }
+  .ccard.locked { filter: saturate(0.5) brightness(0.8); }
+  .ccard-head { display: grid; grid-template-columns: 70px 1fr; gap: 10px; align-items: center; }
+  .ccard-head img { width: 70px; height: 70px; filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.4)); }
+  .ccard-head small { font-size: 0.72rem; font-weight: 700; color: var(--muted); letter-spacing: 0.02em; }
+  .ccard-head b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.4rem; line-height: 1.05; color: var(--gold-hi); }
+  .ccard > p { margin: 0; font-size: 0.82rem; font-weight: 600; line-height: 1.3; color: #e4d8f5; }
+  .progress { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; font-weight: 800; font-size: 0.85rem; color: var(--gold-hi); }
+  .progress i { display: block; height: 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+  .progress i b { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #f2b43e, #ffd86b); }
+  .lrow { display: grid; grid-template-columns: 46px 1fr auto; gap: 10px; align-items: center; width: 100%; padding: 8px 10px; border: 2.5px solid rgba(255, 255, 255, 0.14); border-radius: 16px; background: rgba(0, 0, 0, 0.22); text-align: left; }
+  .lrow.current { border-color: var(--mint); background: rgba(91, 224, 160, 0.12); }
+  .lrow.boss { border-color: rgba(255, 216, 107, 0.6); }
+  .lrow.locked { opacity: 0.55; }
+  .bubble { display: grid; place-items: center; width: 44px; height: 44px; border: 2.5px solid var(--ink); border-radius: 50%; background: linear-gradient(#ffe38f, #f2b43e); color: var(--ink); font-family: "Lilita One", sans-serif; font-size: 1.2rem; box-shadow: 0 3px 0 var(--ink); }
+  .lrow.current .bubble { background: linear-gradient(#9bf5c8, #3fbf86); }
+  .lrow.locked .bubble { background: #3a2d57; color: #8a78a8; }
+  .lrow.boss .bubble { background: #2a1f3d; }
+  .bubble img { width: 38px; height: 38px; }
+  .lrow b { display: block; font-size: 0.95rem; }
+  .lrow small { display: block; font-size: 0.74rem; font-weight: 600; color: var(--muted); }
+  .lrow .side { font-size: 0.95rem; white-space: nowrap; }
+  .lrow .go { padding: 3px 10px; border: 2px solid var(--ink); border-radius: 999px; background: var(--mint); color: var(--ink); font-size: 0.78rem; font-weight: 800; }
+  .dots { position: absolute; left: 0; right: 0; bottom: 12px; display: flex; justify-content: center; gap: 7px; }
+  .dots i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, 0.22); }
+  .dots i.on { background: var(--gold-hi); }
+
+  /* ── Way C: the mine map, every level on one screen. ── */
+  .mine { position: absolute; top: 60px; left: 0; right: 0; bottom: 0; display: grid; grid-template-rows: repeat(3, 1fr); gap: 10px; padding: 6px 12px 14px 44px; background: linear-gradient(#2a1d42, #1d1430 40%, #1a2421 75%, #2a1410); }
+  .shaft { position: absolute; top: 60px; bottom: 0; left: 14px; width: 18px; border-left: 4px solid #6b4a2a; border-right: 4px solid #6b4a2a; background: repeating-linear-gradient(#3a2a1a 0 6px, #2a1d12 6px 22px); }
+  .cabin { position: absolute; left: 7px; z-index: 3; width: 32px; height: 30px; border: 3px solid var(--ink); border-radius: 6px; background: linear-gradient(#ffd86b, #c9952a); box-shadow: 0 3px 0 var(--ink); transition: top 0.6s ease; }
+  .cabin::before { content: ""; position: absolute; left: 50%; bottom: 100%; width: 2px; height: 600px; background: #c9b7e6; opacity: 0.5; }
+  .chamber { position: relative; border: 3px solid var(--ink); border-radius: 42% 58% 46% 54% / 38% 44% 56% 62%; box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.06), 0 5px 0 var(--ink); }
+  .chamber.c1 { background: radial-gradient(ellipse at 50% 40%, #5a3d86, #2d1f46 75%); }
+  .chamber.c2 { background: radial-gradient(ellipse at 50% 40%, #5a4436, #2a2131 75%); border-radius: 56% 44% 60% 40% / 46% 52% 48% 54%; }
+  .chamber.c3 { background: radial-gradient(ellipse at 50% 40%, #2f5a4c, #1a2724 75%); border-radius: 48% 52% 40% 60% / 54% 40% 60% 46%; }
+  .chamber.locked { filter: saturate(0.4) brightness(0.7); }
+  .chamber::before { content: ""; position: absolute; right: 100%; top: 50%; width: 22px; height: 12px; margin-top: -6px; background: #2a1d12; border-top: 3px solid var(--ink); border-bottom: 3px solid var(--ink); }
+  .ch-label { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); padding: 1px 10px; border-radius: 999px; background: rgba(22, 15, 36, 0.75); font-size: 0.74rem; font-weight: 800; color: var(--gold-hi); white-space: nowrap; }
+  .pin { position: absolute; z-index: 2; transform: translate(-50%, -50%); display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 3px solid var(--ink); border-radius: 50%; box-shadow: 0 4px 0 var(--ink); font-family: "Lilita One", sans-serif; font-size: 1.2rem; }
+  .pin.done { background: linear-gradient(#ffe38f, #f2b43e); color: var(--ink); }
+  .pin.current { background: linear-gradient(#9bf5c8, #3fbf86); color: var(--ink); animation: pulse 1.1s ease-in-out infinite alternate; }
+  .pin.locked { background: #3a2d57; color: #8a78a8; border-color: #120c1d; }
+  .pin.boss { width: 64px; height: 64px; background: #2a1f3d; }
+  .pin.boss img { width: 50px; height: 50px; }
+  .pin.boss.locked img { filter: grayscale(1) brightness(0.55); }
+  .pin.boss.done { background: linear-gradient(#ffe38f, #f2b43e); }
+  .pin-stars { position: absolute; top: calc(100% + 2px); left: 50%; transform: translateX(-50%); display: flex; font-size: 0.78rem; white-space: nowrap; }
+
+  /* ── The level sheet and the result, the same in the three ways. ── */
+  .scrim { position: fixed; inset: 0; z-index: 30; background: rgba(10, 6, 18, 0.6); }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; max-height: 92%; overflow-y: auto; padding: 16px 16px 18px; border-top: 3px solid var(--gold); border-radius: 26px 26px 0 0; background: linear-gradient(#2e1f45, #1d1430); box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.6); animation: up 0.22s ease-out; }
+  @keyframes up { from { transform: translateY(40px); opacity: 0; } }
+  .sheet-close { position: absolute; top: 12px; right: 12px; }
+  .sheet small.kicker { font-size: 0.76rem; font-weight: 700; color: var(--muted); }
+  .sheet h2 { margin: 2px 0 2px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.7rem; color: var(--gold-hi); text-shadow: 0 2px 0 #000; }
+  .sheet .line { margin: 0 0 12px; font-size: 0.9rem; font-weight: 600; font-style: italic; color: #e4d8f5; }
+  .foe { display: grid; grid-template-columns: 54px 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 16px; background: rgba(0, 0, 0, 0.25); }
+  .foe img { width: 54px; height: 54px; }
+  .foe b { display: block; }
+  .foe small { color: var(--muted); font-weight: 600; font-size: 0.78rem; }
+  .chip { display: inline-block; padding: 2px 9px; border: 2px solid var(--ink); border-radius: 999px; background: var(--gold-hi); color: var(--ink); font-size: 0.74rem; font-weight: 800; white-space: nowrap; }
+  .chip.Easy { background: var(--mint); }
+  .chip.Normal { background: var(--gold-hi); }
+  .chip.Hard { background: var(--red); }
+  .goal { margin: 10px 0; padding: 10px 12px; border: 3px solid var(--gold); border-radius: 16px; background: rgba(255, 216, 107, 0.08); }
+  .goal small { font-size: 0.72rem; font-weight: 800; color: var(--gold-hi); }
+  .goal b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.35rem; line-height: 1.15; }
+  .thresholds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 4px; }
+  .thresholds > span { display: grid; justify-items: center; gap: 1px; padding: 6px 2px; border-radius: 12px; background: rgba(0, 0, 0, 0.22); font-weight: 800; font-size: 0.9rem; }
+  .thresholds .srow { display: flex; gap: 1px; font-size: 0.95rem; }
+  .hint { margin: 2px 0 10px; font-size: 0.74rem; font-weight: 600; text-align: center; color: var(--muted); }
+  .rules { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .rules span { padding: 3px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); font-size: 0.78rem; font-weight: 700; }
+  .meta { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 12px; font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+  .meta b { color: var(--text); }
+  .big { display: block; width: 100%; padding: 12px; border: 3px solid var(--ink); border-radius: 16px; background: linear-gradient(#ffd86b, #f2b43e); box-shadow: 0 4px 0 var(--ink); color: var(--ink); font-family: "Lilita One", sans-serif; font-size: 1.35rem; }
+  .big:disabled { background: #3a2d57; color: #8a78a8; cursor: default; }
+  .big.green { background: linear-gradient(#9bf5c8, #3fbf86); }
+  .note { margin: 10px 0 0; font-size: 0.72rem; font-weight: 600; text-align: center; color: rgba(201, 183, 230, 0.75); }
+
+  .result { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 18px; background: radial-gradient(ellipse at 50% 35%, rgba(80, 54, 120, 0.99), rgba(14, 9, 24, 0.99) 70%); animation: fade 0.25s ease-out; }
+  @keyframes fade { from { opacity: 0; } }
+  .rcard { width: 100%; display: grid; justify-items: center; gap: 10px; text-align: center; }
+  .rcard h2 { margin: 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2.3rem; color: var(--gold-hi); text-shadow: 0 3px 0 #000; }
+  .rcard h2.miss { color: var(--red); }
+  .rcard .sub { margin: -6px 0 0; font-weight: 700; color: var(--muted); }
+  .rstars { display: flex; align-items: flex-end; gap: 6px; font-size: 3.6rem; }
+  .rstars .star:nth-child(2) { font-size: 4.4rem; }
+  .rstars .star { opacity: 0; transform: scale(0.3) rotate(-30deg); animation: pop 0.35s cubic-bezier(.2, 1.6, .4, 1) forwards; }
+  .rstars .star.off { animation-name: popoff; }
+  .rstars .star:nth-child(1) { animation-delay: 0.25s; }
+  .rstars .star:nth-child(2) { animation-delay: 0.6s; }
+  .rstars .star:nth-child(3) { animation-delay: 0.95s; }
+  @keyframes pop { to { opacity: 1; transform: scale(1) rotate(0); } }
+  @keyframes popoff { to { opacity: 0.5; transform: scale(0.9) rotate(0); } }
+  .meter { position: relative; width: 100%; height: 14px; margin: 18px 0 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); }
+  .meter i { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: linear-gradient(90deg, #f2b43e, #ffd86b); animation: grow 1.1s ease-out both; }
+  @keyframes grow { from { width: 0; } }
+  .meter span { position: absolute; top: -18px; transform: translateX(-50%); font-size: 0.8rem; }
+  .meter em { position: absolute; top: 16px; transform: translateX(-50%); font-style: normal; font-size: 0.7rem; font-weight: 700; color: var(--muted); }
+  .rgoal { width: 100%; margin-top: 6px; padding: 8px 12px; border-radius: 14px; background: rgba(0, 0, 0, 0.3); font-weight: 700; }
+  .rgoal.ok { color: var(--mint); }
+  .rgoal.miss { color: var(--red); }
+  .reward { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .reward .pill { font-size: 1rem; }
+  .reward .title-chip { padding: 4px 12px; border: 2.5px solid var(--gold); border-radius: 999px; background: rgba(255, 216, 107, 0.12); color: var(--gold-hi); font-weight: 800; }
+  .rbuttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; margin-top: 6px; }
+  .rbuttons .big { font-size: 1.1rem; padding: 10px; }
+  .rbuttons .ghost { background: rgba(255, 255, 255, 0.08); color: var(--text); border-color: rgba(255, 255, 255, 0.25); box-shadow: none; }
+  .rbuttons .wide { grid-column: 1 / -1; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .node.current, .pin.current { animation: none; }
+    .rstars .star { animation-duration: 0.01s; animation-delay: 0s !important; }
+    .meter i { animation: none; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <button class="round" aria-label="Back to the home page">‹</button>
+  <h1>Story</h1>
+  <span class="pill star-count" id="starCount"></span>
+  <span class="pill" id="nuggets"></span>
+</header>
+<main id="screen"></main>
+<div id="layer"></div>
+
+<script type="module">
+import { CHAPTERS, LEVELS } from "./campaign-levels.js";
+
+// Three ways to show the campaign: ?way=descent (a path down into the mine),
+// ?way=chapters (one card per chapter), ?way=map (every level on one screen).
+// Tap a level for its sheet; Play shows a result. The first try at a boss is
+// lost, the next wins with 2 stars, a replay brings 3. Mockup only: nothing
+// here is the game's rules.
+const way = ["descent", "chapters", "map"].includes(new URLSearchParams(location.search).get("way")) ? new URLSearchParams(location.search).get("way") : "descent";
+const $ = (id) => document.getElementById(id);
+const STAR = '<svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 5.9 6.5.95-4.7 4.6 1.1 6.45L12 17.45 6.2 20.5l1.1-6.45-4.7-4.6 6.5-.95z"/></svg>';
+const NUGGET = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 15c-1-4 2-8.2 6.2-9.2 3-.8 6 .1 8 2 3 2.4 3.2 6.2 1 8.8-2 2.2-6 3.2-9 3-3-.2-5.4-1.8-6.2-4.6z" fill="#f2c14e" stroke="#160f24" stroke-width="2.2" stroke-linejoin="round"/><path d="M8.6 9.4c1.2-1 2.8-1.6 4.4-1.6" stroke="#fff3c4" stroke-width="2" stroke-linecap="round" fill="none"/></svg>';
+const stars = (n, of = 3) => Array.from({ length: of }, (_, i) => (i < n ? STAR : STAR.replace('class="star"', 'class="star off"'))).join("");
+
+// Where the player is: chapter 1 cleared, level 5 open.
+const best = { 1: 3, 2: 2, 3: 3, 4: 1 };
+const tries = {};
+let nuggets = 140;
+
+const stateOf = (l) => (best[l.n] ? "done" : l.n === 1 || best[l.n - 1] ? "current" : "locked");
+const current = () => LEVELS.find((l) => stateOf(l) === "current") ?? LEVELS.at(-1);
+const chapterStars = (c) => LEVELS.filter((l) => l.ch === c.n).reduce((s, l) => s + (best[l.n] ?? 0), 0);
+const chapterOpen = (c) => LEVELS.some((l) => l.ch === c.n && stateOf(l) !== "locked");
+
+function header() {
+  const total = LEVELS.reduce((s, l) => s + (best[l.n] ?? 0), 0);
+  $("starCount").innerHTML = `${STAR}${total}/${LEVELS.length * 3}`;
+  $("nuggets").innerHTML = `${NUGGET}${nuggets}`;
+}
+
+// ── Way A: the descent ──
+function descent() {
+  const scroll = document.createElement("div");
+  scroll.className = "descent";
+  const world = document.createElement("div");
+  world.className = "world";
+  scroll.appendChild(world);
+  $("screen").replaceChildren(scroll);
+  const w = world.clientWidth;
+  const xs = [0.5, 0.76, 0.5, 0.24];
+  const pts = [];
+  let y = 70;
+  for (const c of CHAPTERS) {
+    const top = y - 10;
+    const ledgeY = y;
+    y += 185;
+    LEVELS.filter((l) => l.ch === c.n).forEach((l, i) => {
+      pts.push({ l, x: (l.boss ? 0.5 : xs[i % 4]) * w, y });
+      y += l.boss ? 150 : 116;
+    });
+    const band = document.createElement("div");
+    band.className = `band c${c.n}`;
+    band.style.top = `${top}px`;
+    band.style.height = `${y - top}px`;
+    band.innerHTML = decoFor(c.n, y - top, w);
+    world.appendChild(band);
+    const ledge = document.createElement("div");
+    ledge.className = `ledge${chapterOpen(c) ? "" : " locked"}`;
+    ledge.style.top = `${ledgeY}px`;
+    ledge.innerHTML = `<img src="/art/${c.art}.svg" alt=""><span><b>Chapter ${c.n} · ${c.name}</b><small>${c.blurb}</small></span><span class="ch-stars">${STAR} ${chapterStars(c)}/12</span>`;
+    world.appendChild(ledge);
+    const depth = document.createElement("span");
+    depth.className = "depth";
+    depth.style.top = `${ledgeY - 18}px`;
+    depth.textContent = c.depth ? `−${c.depth} m` : "Surface";
+    world.appendChild(depth);
+  }
+  world.style.height = `${y + 40}px`;
+  // The trail between the levels: gold where you went, dashed where you have not.
+  const segs = pts.slice(1).map((p, i) => {
+    const a = pts[i], dy = (p.y - a.y) / 2;
+    const open = stateOf(p.l) !== "locked";
+    return `<path d="M${a.x} ${a.y} C${a.x} ${a.y + dy} ${p.x} ${p.y - dy} ${p.x} ${p.y}" fill="none" stroke="${open ? "#ffd86b" : "rgba(201,183,230,.35)"}" stroke-width="${open ? 8 : 5}" stroke-linecap="round" ${open ? "" : 'stroke-dasharray="2 12"'}/>`;
+  });
+  world.insertAdjacentHTML("beforeend", `<svg class="trail" width="${w}" height="${y}" aria-hidden="true">${segs.map((s) => s.replace('fill="none"', 'fill="none" opacity=".35" stroke-width="14"').replace(/stroke="[^"]+"/, 'stroke="#000"')).join("")}${segs.join("")}</svg>`);
+  for (const { l, x, y: py } of pts) {
+    const s = stateOf(l);
+    const b = document.createElement("button");
+    b.className = `node ${s}${l.boss ? " boss" : ""}`;
+    b.style.left = `${x}px`;
+    b.style.top = `${py}px`;
+    b.setAttribute("aria-label", `Level ${l.n}, ${l.name}${s === "locked" ? ", locked" : s === "done" ? `, ${best[l.n]} stars` : ", open"}`);
+    b.innerHTML =
+      (l.boss ? `<img src="/art/${l.foe.art}.svg" alt="">` : s === "locked" ? `<span class="lock">🔒</span>` : l.n) +
+      (s === "done" ? `<span class="node-stars">${stars(best[l.n])}</span>` : "") +
+      (l.boss ? `<span class="node-name">${l.name}</span>` : "") +
+      (s === "current" ? `<span class="play-tag">Play</span>` : "");
+    b.onclick = () => openLevel(l);
+    world.appendChild(b);
+  }
+  const at = pts.find((p) => p.l === current());
+  if (at) scroll.scrollTop = Math.max(0, at.y - scroll.clientHeight * 0.45);
+}
+
+/** A few crystals and stalactites per cave layer. */
+function decoFor(ch, h, w) {
+  const color = ch === 1 ? "#a47bff" : ch === 2 ? "#c9952a" : "#5be0a0";
+  let out = "";
+  for (let i = 0; i < 6; i++) {
+    const x = ((i * 137 + ch * 61) % 100) / 100 * w, y = 60 + ((i * 211 + ch * 97) % 100) / 100 * (h - 120), s = 14 + ((i * 7) % 10);
+    out += `<svg class="deco" style="left:${x}px;top:${y}px" width="${s}" height="${s * 1.6}" viewBox="0 0 10 16"><path d="M5 0 L10 6 L5 16 L0 6 Z" fill="${color}" stroke="#160f24" stroke-width="1"/></svg>`;
+  }
+  if (ch === 3) out += `<div style="position:absolute;left:0;right:0;bottom:0;height:90px;background:linear-gradient(transparent,rgba(255,106,0,.35))"></div>`;
+  return out;
+}
+
+// ── Way B: chapter cards ──
+function chapters() {
+  const box = document.createElement("div");
+  box.className = "cards";
+  const dots = document.createElement("div");
+  dots.className = "dots";
+  for (const c of CHAPTERS) {
+    const card = document.createElement("section");
+    card.className = `ccard c${c.n}${chapterOpen(c) ? "" : " locked"}`;
+    const got = chapterStars(c);
+    card.innerHTML =
+      `<div class="ccard-head"><img src="/art/${c.art}.svg" alt=""><span><small>Chapter ${c.n} · ${c.depth ? `−${c.depth} m` : "surface"}</small><b>${c.name}</b></span></div>` +
+      `<p>${c.blurb}</p><div class="progress"><i><b style="width:${(100 * got) / 12}%"></b></i><span>${STAR} ${got}/12</span></div>`;
+    for (const l of LEVELS.filter((x) => x.ch === c.n)) {
+      const s = stateOf(l);
+      const row = document.createElement("button");
+      row.className = `lrow ${s}${l.boss ? " boss" : ""}`;
+      row.innerHTML =
+        `<span class="bubble">${l.boss ? `<img src="/art/${l.foe.art}.svg" alt="">` : s === "locked" ? "🔒" : l.n}</span>` +
+        `<span><b>${l.boss ? "Boss · " : ""}${l.name}</b><small>${l.goal}</small></span>` +
+        `<span class="side">${s === "done" ? stars(best[l.n]) : s === "current" ? '<span class="go">Play</span>' : ""}</span>`;
+      row.onclick = () => openLevel(l);
+      card.appendChild(row);
+    }
+    box.appendChild(card);
+    dots.appendChild(document.createElement("i"));
+  }
+  $("screen").replaceChildren(box, dots);
+  const here = CHAPTERS.findIndex((c) => c.n === current().ch);
+  const mark = () => {
+    const i = Math.round(box.scrollLeft / (box.children[0].offsetWidth + 12));
+    [...dots.children].forEach((d, j) => d.classList.toggle("on", j === i));
+  };
+  box.scrollLeft = here * (box.children[0].offsetWidth + 12);
+  box.addEventListener("scroll", mark);
+  mark();
+}
+
+// ── Way C: the mine map ──
+function map() {
+  const mine = document.createElement("div");
+  mine.className = "mine";
+  const shaft = document.createElement("div");
+  shaft.className = "shaft";
+  const cabin = document.createElement("div");
+  cabin.className = "cabin";
+  const spots = [[16, 62], [38, 40], [60, 62], [83, 44]];
+  for (const c of CHAPTERS) {
+    const room = document.createElement("section");
+    room.className = `chamber c${c.n}${chapterOpen(c) ? "" : " locked"}`;
+    room.innerHTML = `<span class="ch-label">${c.n} · ${c.name} · ${STAR} ${chapterStars(c)}/12</span>`;
+    LEVELS.filter((l) => l.ch === c.n).forEach((l, i) => {
+      const s = stateOf(l);
+      const pin = document.createElement("button");
+      pin.className = `pin ${s}${l.boss ? " boss" : ""}`;
+      pin.style.left = `${spots[i][0]}%`;
+      pin.style.top = `${spots[i][1]}%`;
+      pin.setAttribute("aria-label", `Level ${l.n}, ${l.name}`);
+      pin.innerHTML = (l.boss ? `<img src="/art/${l.foe.art}.svg" alt="">` : s === "locked" ? "🔒" : l.n) + (s === "done" ? `<span class="pin-stars">${stars(best[l.n])}</span>` : "");
+      pin.onclick = () => openLevel(l);
+      room.appendChild(pin);
+    });
+    mine.appendChild(room);
+  }
+  $("screen").replaceChildren(mine, shaft, cabin);
+  const room = mine.children[current().ch - 1];
+  cabin.style.top = `${60 + room.offsetTop + room.offsetHeight / 2 - 15}px`;
+}
+
+// ── The level sheet ──
+function openLevel(l) {
+  const s = stateOf(l);
+  const c = CHAPTERS[l.ch - 1];
+  const layer = $("layer");
+  layer.innerHTML = `<div class="scrim"></div><section class="sheet" role="dialog" aria-labelledby="lvl-title">
+    <button class="round sheet-close" aria-label="Close">✕</button>
+    <small class="kicker">Level ${l.n} · Chapter ${c.n}, ${c.name}${l.boss ? " · Boss" : ""}</small>
+    <h2 id="lvl-title">${l.name}</h2>
+    <p class="line">${l.line}</p>
+    <div class="foe"><img src="/art/${l.foe.art}.svg" alt=""><span><b>${l.foe.name}</b><small>${l.foe.race}</small></span><span class="chip ${l.bot}">${l.bot} bot</span></div>
+    <div class="goal"><small>To clear it</small><b>${l.goal}</b></div>
+    <div class="thresholds">${l.stars.map((g, i) => `<span><span class="srow">${stars(i + 1, i + 1)}</span>${g.toLocaleString("en-US")}</span>`).join("")}</div>
+    <p class="hint">Stars: your hoard at the end${best[l.n] ? ` · your best: ${best[l.n]} ${best[l.n] > 1 ? "stars" : "star"}` : ""}</p>
+    <div class="rules">${l.rules.map((r) => `<span>${r}</span>`).join("")}</div>
+    <div class="meta"><span>⏱ <b>${l.minutes} min</b></span><span>First clear: <b>+${l.nuggets} nuggets</b>${l.title ? ` and the title <b>${l.title}</b>` : ""}</span></div>
+    <button class="big ${s === "locked" ? "" : "green"}" ${s === "locked" ? "disabled" : ""}>${s === "locked" ? `Clear level ${l.n - 1} first` : s === "done" ? "Play again" : "Play"}</button>
+    <p class="note">Story levels give stars and nuggets, not XP or Elo. Their settings are on Gno.land, in the campaign realm.</p>
+  </section>`;
+  const close = () => (layer.innerHTML = "");
+  layer.querySelector(".scrim").onclick = close;
+  layer.querySelector(".sheet-close").onclick = close;
+  layer.querySelector(".big").onclick = () => s !== "locked" && play(l);
+}
+
+// ── A simulated match, then its result ──
+function play(l) {
+  tries[l.n] = (tries[l.n] ?? 0) + 1;
+  const first = !best[l.n];
+  const lost = l.boss && first && tries[l.n] === 1;
+  const got = lost ? 0 : best[l.n] || tries[l.n] > (l.boss ? 2 : 1) ? 3 : 2;
+  const [a, b, c] = l.stars;
+  const hoard = lost ? Math.round(a * 0.82) : got === 3 ? Math.round(c * 1.08) : Math.round((a + b) / 2 + (b - a) * 0.3);
+  if (!lost) {
+    if (first) nuggets += l.nuggets;
+    best[l.n] = Math.max(best[l.n] ?? 0, got);
+  }
+  const top = Math.round(c * 1.2);
+  const pos = (v) => `${Math.min(100, (100 * v) / top)}%`;
+  const next = LEVELS.find((x) => x.n === l.n + 1);
+  $("layer").innerHTML = `<div class="result" role="dialog" aria-label="Result"><div class="rcard">
+    <h2 class="${lost ? "miss" : ""}">${lost ? "Not yet!" : `Level ${l.n} cleared!`}</h2>
+    <p class="sub">${lost ? `${l.foe.name} won this one. Try again.` : l.name}</p>
+    <div class="rstars">${stars(got)}</div>
+    <div class="meter" aria-label="Your hoard: ${hoard} gems"><i style="width:${pos(hoard)}"></i>${l.stars.map((g, i) => `<span style="left:${pos(g)}">${stars(i + 1, i + 1)}</span><em style="left:${pos(g)}">${g.toLocaleString("en-US")}</em>`).join("")}</div>
+    <p class="sub" style="margin-top:8px">Your hoard: <b style="color:var(--text)">${hoard.toLocaleString("en-US")} gems</b></p>
+    <div class="rgoal ${lost ? "miss" : "ok"}">${lost ? "✗" : "✓"} ${l.goal}</div>
+    ${lost ? "" : first ? `<div class="reward"><span class="pill">${NUGGET}+${l.nuggets}</span>${l.title ? `<span class="title-chip">New title: ${l.title}</span>` : ""}</div>` : `<p class="sub">Best: ${best[l.n]} stars</p>`}
+    <div class="rbuttons">
+      ${lost ? `<button class="big green wide" data-go="again">Try again</button>` : next ? `<button class="big green wide" data-go="next">Next level</button>` : `<button class="big green wide" data-go="map">The end, for now</button>`}
+      <button class="big ghost" data-go="${lost ? "map" : "again"}">${lost ? "Map" : "Replay"}</button>
+      <button class="big ghost" data-go="map">${lost ? "Change level" : "Map"}</button>
+    </div>
+  </div></div>`;
+  $("layer").querySelectorAll("[data-go]").forEach((btn) => {
+    btn.onclick = () => {
+      const go = btn.dataset.go;
+      $("layer").innerHTML = "";
+      render();
+      if (go === "again") openLevel(l);
+      if (go === "next" && next) openLevel(next);
+    };
+  });
+  header();
+}
+
+function render() {
+  header();
+  if (way === "descent") descent();
+  else if (way === "chapters") chapters();
+  else map();
+}
+render();
+addEventListener("resize", render);
+window.mock = { best, play: (n) => play(LEVELS[n - 1]), open: (n) => openLevel(LEVELS[n - 1]) };
+</script>
+</body>
+</html>

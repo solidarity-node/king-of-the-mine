@@ -162,6 +162,8 @@ export interface SeatView {
   paths: number[];
   /** By Fork: whether the player can take a path now (the milestone reached, no path yet). */
   forkOpen: boolean[];
+  /** In a story level: what this seat may build, upgrade and hire (LevelDef.open), and the attacks it may send (bits by AttackKind). */
+  allowed?: { open: number; attacks: number };
   /**
    * By Fork, then path (index 0 for path 1): what the path would give now,
    * in MG. Deep Veins: per second; Cheap Picks: off the next Prospector;
@@ -366,6 +368,93 @@ export interface Profile {
 }
 
 /** How well a bot plays. */
+/** What clears a story level; its target says how much. */
+export enum Goal {
+  /** Win the duel. */
+  Win = 0,
+  /** Mine the target, in MG, by hand. */
+  HandMined = 1,
+  /** Own the target number of Prospectors at the end. */
+  Prospectors = 2,
+  /** Chase the target number of intruders out of your mine. */
+  Chase = 3,
+  /** Lose less than the target, in MG, to raids. */
+  RaidLoss = 4,
+  /** Knock out the target number of trolls. */
+  Trolls = 5,
+  /** Win with at least one hero hired. */
+  WinWithHero = 6,
+}
+
+/** Bits of LevelDef.open beyond the buildings, which take the bit of their number (Prospector 1 to Guard post 5). */
+export const OpenPickaxe = 1 << 8;
+export const OpenInstinct = 1 << 9;
+export const OpenHeroes = 1 << 10;
+
+/**
+ * A level of the story mode, as the campaign realm keeps it: the
+ * bot's race and level, the length, the starting stock (MG), what both
+ * players may build and hire (open), the attacks of the player and of the
+ * bot (bits by AttackKind), the trolls, the goal, the hoard (MG) for 1, 2
+ * and 3 stars, and what the first clear gives.
+ */
+export interface LevelDef {
+  n: number;
+  chapter: number;
+  name: string;
+  line: string;
+  race: number;
+  bot: number;
+  seconds: number;
+  stock: number;
+  open: number;
+  attacks: number;
+  botAttacks: number;
+  trolls: number;
+  goal: Goal;
+  target: number;
+  stars: [number, number, number];
+  nuggets: number;
+  title: string;
+}
+
+/** The story mode for a player: the chapters and levels, and the stars won at each level (0 before it is cleared). */
+export interface CampaignView {
+  chapters: string[];
+  levels: LevelDef[];
+  best: number[];
+  /** Whether the levels were read from the chain; when it does not answer, the server's own copy. */
+  fromChain: boolean;
+  realm: string;
+}
+
+/** A story level in a match: its goal, how far the player is (in the goal's unit), and its result once settled. */
+export interface MatchCampaign {
+  level: number;
+  name: string;
+  goal: Goal;
+  target: number;
+  /** What the bot may send (bits by AttackKind), to name the intruders of the goal. */
+  botAttacks: number;
+  value: number;
+  stars: [number, number, number];
+  result?: LevelResult;
+}
+
+/** How a story level went: cleared or not, the stars (0 to 3), the hoard and the goal's value at the end, and what the first clear gave. */
+export interface LevelResult {
+  cleared: boolean;
+  stars: number;
+  hoard: number;
+  value: number;
+  /** Set by the server's campaign: whether this was the first clear, what it gave, and the level that opens next (0 for none). */
+  first?: boolean;
+  nuggets?: number;
+  title?: string;
+  next?: number;
+  best?: number;
+}
+
 export enum BotLevel {
   Easy = 0,
   Normal = 1,
@@ -463,6 +552,8 @@ export interface MatchView {
   ratsDuration: number;
   /** The last seconds of the match when Final Rush doubles taps. */
   finalRushSeconds: number;
+  /** A story level: its goal, how far the player is, and after the settlement the result. */
+  campaign?: MatchCampaign;
   /** What chasing a whole attack costs its target, as a share of the attack's price, in basis points: the taps go to intruders, not to the crystal. */
   chaseShareBP: number;
   /** The settings of a trap in this match: how much of the target's mining it cuts, in basis points, for how long, and its taps against the base, in basis points. */
@@ -621,7 +712,7 @@ export interface ShopItem {
   contents?: string[];
   what: string;
   owned: boolean;
-  /** Premium: its price for this player, in euro cents and in ugnot (a collection costs only what is missing). */
+  /** Premium: its price for this player, in US cents and in ugnot (a collection costs only what is missing). */
   cents?: number;
   ugnot?: number;
   /** Bought with nuggets instead. */
@@ -635,7 +726,7 @@ export interface ShopView {
   /** The item worn in each category; "" for the base look. */
   wearing: Record<SkinCategory, string>;
   nuggets: number;
-  /** Where wallets buy: the shop realm, and the price of one euro in ugnot. */
+  /** Where wallets buy: the shop realm, and the price of one dollar in ugnot. */
   shopPath: string;
   rate: number;
   /** Test mode: premium items come free from the demo payment page. */

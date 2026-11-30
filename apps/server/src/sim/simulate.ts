@@ -12,6 +12,7 @@ import { AttackKind, BotLevel, Building, Format, Length, Race, type MatchView } 
 import { Games, type GameStore } from "../game/games.ts";
 import { decide } from "../bot/brain.ts";
 import { toMoves } from "../bot/pool.ts";
+import { storyReport } from "./story.ts";
 
 const raceNames = ["Gnome", "Goblin", "Dwarf", "Sprite"];
 
@@ -141,6 +142,7 @@ function levels(perPair: number, length: Length) {
 
 export function main() {
   if (process.argv[2] === "levels") return levels(Number(process.argv[3] ?? 40), Number(process.argv[4] ?? 0) as Length);
+  if (process.argv[2] === "story") return storyReport(Number(process.argv[3] ?? 40), rng(11));
   const perPair = Number(process.argv[2] ?? 30);
   const length = Number(process.argv[3] ?? Length.Short) as Length;
   const random = rng(42);
