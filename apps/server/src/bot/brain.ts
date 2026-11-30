@@ -4,7 +4,7 @@
 // divert or a cave-in disable, what a hero's active would give) and only
 // weighs them against costs, as a player reading the screen would.
 
-import { AttackKind, BotLevel, Building, Hero, Race, Upgrade, type IntrusionView, type MatchView, type SeatView } from "@clickerwars/core";
+import { AttackKind, BotLevel, Building, Fork, Hero, Race, Upgrade, type IntrusionView, type MatchView, type SeatView } from "@clickerwars/core";
 
 export type BotAction =
   | { kind: "mine"; gems: number }
@@ -19,6 +19,7 @@ export type BotAction =
   | { kind: "hire"; hero: Hero }
   | { kind: "levelUp"; hero: Hero }
   | { kind: "useHero"; hero: Hero; target: number }
+  | { kind: "path"; fork: Fork; path: number }
   | { kind: "wait" };
 
 /**
@@ -55,6 +56,8 @@ const styles: Record<
     /** Traps and Guard posts. */
     traps: boolean;
     guards: boolean;
+    /** The path to take at each fork, by Fork; 0 or absent lets the bot weigh them, -1 takes none. The simulator sets it to compare paths. */
+    paths?: number[];
   }
 > = {
   [BotLevel.Easy]: { tapping: 0.45, margin: 3, answers: 0.4, react: 4, chase: 3, calmFor: 60, heroes: 1, levels: false, troll: 0.35, traps: false, guards: false },
@@ -111,6 +114,9 @@ export function decide(view: MatchView, me: SeatView, level: BotLevel = BotLevel
   }
   const mine = paced(mineNow(view, me, t));
   if (mine) return mine;
+  // A path costs nothing: take it as soon as the milestone is reached.
+  const path = pickPath(view, me, t, style);
+  if (path) return path;
   const active = heroActive(view, me, t);
   if (active) return active;
 
@@ -134,6 +140,38 @@ export function decide(view: MatchView, me: SeatView, level: BotLevel = BotLevel
     if (up) return up;
   }
   return { kind: "wait" };
+}
+
+/**
+ * The path to take at the first fork reached, from what each path
+ * gives now (pathGain) and the time left: Deep Veins its gain every second,
+ * Cheap Picks its saving on each Prospector the bot's mining could buy;
+ * Golden Pick and Sharp Instinct their gain on every tap, Steady Hand more
+ * than its gain now, the more so the more time is left, as taps grow with
+ * the mining; Final Rush only on the last taps.
+ */
+function pickPath(view: MatchView, me: SeatView, t: number, style: BotStyle): BotAction | null {
+  const fork = me.forkOpen.findIndex((open) => open);
+  if (fork < 0) return null;
+  const forced = style.paths?.[fork];
+  if (forced === -1) return null;
+  if (forced === 1 || forced === 2) return { kind: "path", fork, path: forced };
+  const left = Math.max(0, view.endAt - t);
+  const taps = view.maxClicksPerSecond * style.tapping;
+  const [one = 0, two = 0] = me.pathGain[fork] ?? [];
+  let first: number, second: number;
+  if (fork === Fork.Prospectors) {
+    const next = me.nextCost[Building.Prospector] ?? 0;
+    first = one * left;
+    second = next > 0 ? (two * me.rate * left) / next : 0;
+  } else if (fork === Fork.Pickaxe) {
+    first = one * taps * left;
+    second = (1 + left / 300) * two * taps * left;
+  } else {
+    first = one * taps * left;
+    second = two * taps * Math.min(left, view.finalRushSeconds);
+  }
+  return { kind: "path", fork, path: second > first ? 2 : 1 };
 }
 
 /** The bot mines by hand at the maximum rate, and saves the gems every few

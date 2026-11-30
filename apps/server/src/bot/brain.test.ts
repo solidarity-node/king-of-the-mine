@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AttackKind, BotLevel, Building, Hero, Race, Upgrade, type HeroView, type IntrusionView, type MatchView, type SeatView } from "@clickerwars/core";
+import { AttackKind, BotLevel, Building, Fork, Hero, Race, Upgrade, type HeroView, type IntrusionView, type MatchView, type SeatView } from "@clickerwars/core";
 import { decide } from "./brain.ts";
 
 function hero(over: Partial<HeroView> = {}): HeroView {
@@ -25,6 +25,7 @@ function seat(over: Partial<SeatView>): SeatView {
     upgrades: [0, 0], upgradeCost: [9e15, 9e15],
     attackCost: [55_000, 85_000, 140_000], attackReadyAt: [0, 0, 0], inFlight: 0, sendReadyAt: 0,
     trapCost: 60_000, trapReadyAt: 0, trapTravel: 16, trapTaps: [],
+    paths: [0, 0, 0], forkOpen: [false, false, false], pathGain: [[0, 0], [0, 0], [0, 0]],
     interceptCost: 85_000, interceptReadyAt: 0, interceptTravel: 10,
     tapPower: 10_000, thievesRun: 8, raidShieldUntil: 0,
     effects: [], hireCost: 150_000, wallwalk: false, heroes: heroes(), heroLocks: [0, 0, 0, 0, 0, 0],
@@ -36,7 +37,7 @@ function match(players: SeatView[], over: Partial<MatchView> = {}): MatchView {
   return {
     id: 1, format: 0, length: 0, status: "running", now: 1_000, createdAt: 0, lobbyDeadline: 0,
     startAt: 990, endAt: 1_290, ranked: false, forfeitTeam: -1,
-    ratsDuration: 45, chaseShareBP: 10_000,
+    ratsDuration: 45, finalRushSeconds: 30, chaseShareBP: 10_000,
     trapSettings: [{ cutBP: 5_000, lasts: 20, tapsBP: 5_000 }, { cutBP: 2_500, lasts: 40, tapsBP: 10_000 }, { cutBP: 1_250, lasts: 80, tapsBP: 15_000 }],
     raidShieldDuration: 30, caveInDuration: 32, sendFeeBP: 2_000, convoyFeeBP: 800, convoyTravel: 20,
     maxClicksPerSecond: 3, mineWindow: 60, mineGrace: 10,
@@ -248,6 +249,24 @@ describe("bot brain", () => {
     expect(decide(match([me, rich]), me)).toEqual({ kind: "attack", target: 1, attack: AttackKind.Trap, setting: 2 });
     expect(decide(match([me, rich]), me, BotLevel.Hard, { traps: false })).not.toMatchObject({ kind: "attack" });
     expect(decide(match([me, rich]), me, BotLevel.Easy, { calmFor: 0 })).not.toMatchObject({ attack: AttackKind.Trap });
+  });
+
+  it("takes a path at a fork reached, from what each path gives and the time left", () => {
+    const fork = (f: number, gain: [number, number], over: Partial<SeatView> = {}) =>
+      seat({ forkOpen: [0, 1, 2].map((i) => i === f), pathGain: [0, 1, 2].map((i) => (i === f ? gain : [0, 0])), ...over });
+    // Deep Veins: +10 g/s for 290 s, against 90 gems off each of the ~10 Prospectors 20 g/s could buy.
+    const veins = fork(Fork.Prospectors, [10_000, 90_000], { rate: 20_000, nextCost: [0, 600_000, 0, 0, 0, 0] });
+    expect(decide(match([veins, enemy()]), veins)).toEqual({ kind: "path", fork: Fork.Prospectors, path: 1 });
+    // Cheap Picks when Prospectors are a small part of the mining.
+    const picks = fork(Fork.Prospectors, [1_000, 90_000], { rate: 60_000, nextCost: [0, 600_000, 0, 0, 0, 0] });
+    expect(decide(match([picks, enemy()]), picks)).toEqual({ kind: "path", fork: Fork.Prospectors, path: 2 });
+    // Sharp Instinct with time left; Final Rush near the end.
+    const instinct = fork(Fork.Instinct, [1_000, 4_000]);
+    expect(decide(match([instinct, enemy()]), instinct)).toEqual({ kind: "path", fork: Fork.Instinct, path: 1 });
+    const late = fork(Fork.Instinct, [1_000, 4_000], { minedAt: 1_270 });
+    expect(decide(match([late, enemy()], { now: 1_270 }), late)).toEqual({ kind: "path", fork: Fork.Instinct, path: 2 });
+    // The simulator can set the path.
+    expect(decide(match([instinct, enemy()]), instinct, BotLevel.Hard, { paths: [0, 0, 2] })).toEqual({ kind: "path", fork: Fork.Instinct, path: 2 });
   });
 
   it("builds a Guard post after three attacks; an Easy bot builds none", () => {

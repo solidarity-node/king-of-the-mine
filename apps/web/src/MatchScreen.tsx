@@ -7,6 +7,7 @@ import { CaveScene } from "./CaveScene.tsx";
 import { Coach } from "./Coach.tsx";
 import { Crystal } from "./Crystal.tsx";
 import { HeroQuick } from "./HeroTiles.tsx";
+import { PathChips, PathPick } from "./PathPick.tsx";
 import { useMatch, useNow, usePending } from "./hooks.ts";
 import { formatName, gems, lengthName, perSecond, seconds } from "./names.ts";
 import { raceLock, useProfile } from "./Progress.tsx";
@@ -30,6 +31,8 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
   const [targetSeat, setTargetSeat] = useState<number | null>(null);
   const [menu, setMenu] = useState(false);
   const [saying, setSaying] = useState(false);
+  /** The forks the player left for later: they wait in the Build or Click sheet. */
+  const [later, setLater] = useState<number[]>([]);
   // A read includes the clicks the server credited before it started.
   useEffect(() => batcher.viewRead(live.readAt), [batcher, live.readAt]);
 
@@ -195,6 +198,7 @@ export function MatchScreen({ session, id, onLeave }: { session: Session; id: nu
           <Threats {...actions} />
         </div>
         <ActionDock {...actions} />
+        <PathPick props={actions} later={later} onLater={(f) => setLater([...later, f])} />
 
         {menu && <div className="sheet-backdrop" onClick={() => setMenu(false)} />}
         <section className={`sheet ${menu ? "open" : ""}`} aria-hidden={!menu} aria-label="Match menu">
@@ -295,6 +299,7 @@ function Score({ seat, stock, name, mine, running }: { seat: SeatView; stock: nu
         <small>
           {name} · {perSecond(running ? seat.rate : 0)}
         </small>
+        <PathChips seat={seat} />
       </span>
     </div>
   );

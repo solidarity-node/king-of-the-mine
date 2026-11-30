@@ -4,7 +4,7 @@
 // and the countdown starts then.
 
 import { beforeEach, describe, expect, test } from "vitest";
-import { AttackKind, Building, Format, Hero, Length, Race, Upgrade } from "@clickerwars/core";
+import { AttackKind, Building, Fork, Format, Hero, Length, Race, Upgrade } from "@clickerwars/core";
 import * as M from "./match.ts";
 import { MG } from "./rules.ts";
 
@@ -178,33 +178,33 @@ describe("mining and upgrades", () => {
     expect(mine(m, "alice", 3_000)).toBe(0); // no clicking time in hand at the start
 
     wait(10); // 10 s of clicking in hand
-    expect(mine(m, "alice", 3_240)).toBe(3_240); // 3 clicks of 1.08 gems (Sprite)
+    expect(mine(m, "alice", 3_195)).toBe(3_195); // 3 clicks of 1.065 gems (Sprite)
     expect(mine(m, "bob", 10_000)).toBe(10_000); // 10 clicks of 1 gem
-    expect(seat(m, 0).stock).toBe(113_240);
+    expect(seat(m, 0).stock).toBe(113_195);
     expect(seat(m, 1).stock).toBe(120_000);
-    expect(seat(m, 0).clickGain).toBe(1_080);
+    expect(seat(m, 0).clickGain).toBe(1_065);
     expect([seat(m, 0).minedAt, seat(m, 0).mineBank]).toEqual([now, 9_000]); // 1 s of 10 used
-    expect(mine(m, "alice", 1_000_000)).toBe(29_160); // the 9 s left: 27 clicks of 1.08 gems
+    expect(mine(m, "alice", 1_000_000)).toBe(28_755); // the 9 s left: 27 clicks of 1.065 gems
     expect(mine(m, "alice", 1_000)).toBe(0);
 
     M.upgrade(m, "alice", Upgrade.Pickaxe, now); // 50 gems
     let me = seat(m, 0);
-    expect(me.stock).toBe(92_400);
+    expect(me.stock).toBe(91_950);
     expect(me.upgrades).toEqual([1, 0]);
     expect(me.upgradeCost).toEqual([80_000, 300_000]);
-    expect(me.clickGain).toBe(2_160);
-    expect(me.clickGainAfter).toEqual([3_240, 2_268]);
+    expect(me.clickGain).toBe(2_130);
+    expect(me.clickGainAfter).toEqual([3_195, 2_236]);
 
     wait(5);
-    expect(mine(m, "alice", 100_000)).toBe(32_400); // no more than clicking could mine
-    expect(seat(m, 0).stock).toBe(129_800);
+    expect(mine(m, "alice", 100_000)).toBe(31_950); // no more than clicking could mine
+    expect(seat(m, 0).stock).toBe(128_900);
 
     wait(5);
     expect(mine(m, "alice", 1_000)).toBe(1_000);
     expect(() => M.upgrade(m, "alice", 2, now)).toThrow("unknown upgrade");
 
     wait(100); // the bank holds a minute at most
-    expect(mine(m, "alice", 1_000_000)).toBe(388_800); // 60 s × 3 clicks × 2.16 gems
+    expect(mine(m, "alice", 1_000_000)).toBe(383_400); // 60 s × 3 clicks × 2.13 gems
     me = seat(m, 0);
     expect(me.mineBank).toBe(0);
   });
@@ -665,7 +665,7 @@ describe("heroes", () => {
 
     hire(m, "alice", Hero.Engineer);
     useHero(m, "alice", Hero.Engineer);
-    expect(seat(m, 0).rate).toBe(6_440); // 3 clicks of 1.08 gems per second
+    expect(seat(m, 0).rate).toBe(6_395); // 3 clicks of 1.065 gems per second
 
     hire(m, "bob", Hero.Foreman);
     expect(() => useHero(m, "bob", Hero.Foreman)).toThrow("build something for the Foreman to boost");
@@ -751,5 +751,40 @@ describe("heroes", () => {
     attack(m, "alice", 1, AttackKind.Raid);
     wait(20);
     expect(view(m).intrusions![0]!.until).toBe(now + 12);
+  });
+});
+
+describe("paths at milestones", () => {
+  test("a path is free, once the milestone is reached, once per fork, and seen by everyone", () => {
+    const m = duel(Race.Sprite, Race.Gnome);
+    give(m, 0, 2_000);
+    expect(() => M.choosePath(m, "alice", Fork.Prospectors, 1, now)).toThrow("reach the milestone first");
+    for (let i = 0; i < 10; i++) build(m, "alice", Building.Prospector);
+    expect(seat(m, 0).forkOpen).toEqual([true, false, false]);
+    expect(seat(m, 0).pathGain[0]![0]).toBe(10_000); // Deep Veins: +10 g/s now
+    const stock = seat(m, 0).stock;
+    expect(() => M.choosePath(m, "alice", 3, 1, now)).toThrow("unknown fork");
+    expect(() => M.choosePath(m, "alice", Fork.Prospectors, 3, now)).toThrow("unknown path");
+    M.choosePath(m, "alice", Fork.Prospectors, 1, now);
+    expect(seat(m, 0).stock).toBe(stock);
+    expect(seat(m, 0).rate).toBe(31_000);
+    expect(seat(m, 1).paths).toEqual([0, 0, 0]);
+    expect(view(m).players![0]!.paths).toEqual([1, 0, 0]); // bob reads it too
+    expect(seat(m, 0).forkOpen).toEqual([false, false, false]);
+    expect(() => M.choosePath(m, "alice", Fork.Prospectors, 2, now)).toThrow("a path was already taken at this milestone");
+  });
+
+  test("Final Rush: taps mine 50 % more in the last 20 seconds only", () => {
+    const m = duel(Race.Goblin, Race.Gnome);
+    give(m, 0, 1_000);
+    M.upgrade(m, "alice", Upgrade.Instinct, now);
+    M.upgrade(m, "alice", Upgrade.Instinct, now);
+    M.choosePath(m, "alice", Fork.Instinct, 2, now);
+    const gain = seat(m, 0).clickGain;
+    expect(view(m).finalRushSeconds).toBe(20);
+    wait(240 - 21);
+    expect(seat(m, 0).clickGain).toBe(gain);
+    wait(1);
+    expect(seat(m, 0).clickGain).toBe(Math.floor((gain * 3) / 2));
   });
 });

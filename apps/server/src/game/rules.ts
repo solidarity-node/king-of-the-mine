@@ -8,7 +8,7 @@
 // integers, rounded towards zero as in Go, so the results are the ones the
 // realm gave.
 
-import { AttackKind, Building, Format, Hero, Length, Race, Upgrade } from "@clickerwars/core";
+import { AttackKind, Building, Fork, Format, Hero, Length, Race, Upgrade } from "@clickerwars/core";
 
 export const MG = 1000;
 export const BP = 10000;
@@ -217,6 +217,42 @@ export function nextMilestone(b: Building, n: number): number {
   return 0;
 }
 
+// ── Paths at milestones ──
+
+/** The path a player took at each fork, by Fork: 0 before the pick, then 1 or 2. */
+export type Paths = readonly number[];
+export const NumForks = 3;
+export const noPaths: Paths = [0, 0, 0];
+/** Deep Veins (Prospectors, path 1): Prospectors mine 50 % more. */
+const deepVeinsBP = 15000;
+/** Cheap Picks (Prospectors, path 2): Prospectors and Mine Shafts cost 15 % less. */
+const cheapPicksBP = 8500;
+/** Golden Pick (Pickaxe, path 1): 1 gem more per tap, a Pickaxe level for free. */
+const goldenPick = 1 * MG;
+/** Steady Hand (Pickaxe, path 2): taps mine 15 % more. */
+const steadyHandBP = 11500;
+/** Sharp Instinct (Instinct, path 1): each Instinct level gives 12.5 % of the production per tap, not 10 %. */
+const sharpInstinctShareBP = 1250;
+/** Final Rush (Instinct, path 2): in the last FinalRushSeconds of the match, taps mine 50 % more. */
+const finalRushBP = 15000;
+export const FinalRushSeconds = 20;
+
+/** Whether a player with these buildings and upgrades has reached fork f: 10 Prospectors (the first milestone), Pickaxe level 3, Instinct level 2. */
+export function forkReached(f: Fork | number, buildings: readonly number[], upgrades: readonly number[]): boolean {
+  if (f === Fork.Prospectors) return (buildings[Building.Prospector] ?? 0) >= milestoneCounts[0]!;
+  if (f === Fork.Pickaxe) return (upgrades[Upgrade.Pickaxe] ?? 0) >= 3;
+  if (f === Fork.Instinct) return (upgrades[Upgrade.Instinct] ?? 0) >= 2;
+  return fail("unknown fork");
+}
+
+const took = (paths: Paths, f: Fork, path: number) => (paths[f] ?? 0) === path;
+
+/** What n copies of building b produce, before the race's and the heroes' modifiers: milestones and Deep Veins included. */
+function output(b: number, n: number, paths: Paths): number {
+  const o = n * buildingSpecs[b]!.rate * milestone(b, n);
+  return b === Building.Prospector && took(paths, Fork.Prospectors, 1) ? mulDiv(o, deepVeinsBP, BP) : o;
+}
+
 // ── Heroes ──
 
 /** The level of each hero of a player, 0 for a hero not hired. */
@@ -365,12 +401,12 @@ export interface Effect {
   intruder?: number;
 }
 
-export function baseRate(race: Race, buildings: number[], heroes: Heroes): number {
+export function baseRate(race: Race, buildings: number[], heroes: Heroes, paths: Paths = noPaths): number {
   let fromBuildings = 0;
   for (let b = Building.Prospector; b <= Building.CrystalForge; b++) {
     const n = buildings[b] ?? 0;
     if (n < 0) fail("negative building count");
-    fromBuildings += n * buildingSpecs[b]!.rate * milestone(b, n);
+    fromBuildings += output(b, n, paths);
   }
   return rateFrom(race, fromBuildings, heroes);
 }
@@ -393,16 +429,15 @@ function rateFrom(race: Race, fromBuildings: number, heroes: Heroes): number {
  * modifiers included. building is -1, and loss 0, for a mine without a
  * building left to disable.
  */
-export function caveIn(race: Race, buildings: number[], disabled: number[], heroes: Heroes): { building: number; loss: number } {
+export function caveIn(race: Race, buildings: number[], disabled: number[], heroes: Heroes, paths: Paths = noPaths): { building: number; loss: number } {
   const active = (b: number) => Math.max(0, (buildings[b] ?? 0) - (disabled[b] ?? 0));
-  const output = (b: number, n: number) => n * buildingSpecs[b]!.rate * milestone(b, n);
   let raw = 0;
-  for (let b = Building.Prospector; b <= Building.CrystalForge; b++) raw += output(b, active(b));
+  for (let b = Building.Prospector; b <= Building.CrystalForge; b++) raw += output(b, active(b), paths);
   let best = -1, bestDrop = 0;
   for (let b = Building.Prospector; b <= Building.CrystalForge; b++) {
     const n = active(b);
     if (n === 0) continue;
-    const drop = output(b, n) - output(b, n - 1);
+    const drop = output(b, n, paths) - output(b, n - 1, paths);
     if (drop >= bestDrop) {
       best = b;
       bestDrop = drop;
@@ -434,8 +469,8 @@ export const convoyCarries = (gems: number) => applyBP(gems, BP - ConvoyFeeBP);
 export const interceptShareBP = 5000;
 
 /** The part of baseRate that comes from buildings, the Burrow excluded: what Overtime doubles. */
-export function buildingsRate(race: Race, buildings: number[], heroes: Heroes): number {
-  return baseRate(race, buildings, heroes) - baseRate(race, [0, 0, 0, 0, 0], heroes);
+export function buildingsRate(race: Race, buildings: number[], heroes: Heroes, paths: Paths = noPaths): number {
+  return baseRate(race, buildings, heroes, paths) - baseRate(race, [0, 0, 0, 0, 0], heroes, paths);
 }
 
 export function rateAt(base: number, effects: Effect[], t: number): number {
@@ -472,7 +507,7 @@ function priced(c: CostSpec, rate: number): number {
   return c.base + c.seconds * rate;
 }
 
-export function buildingCost(b: Building, owned: number, race: Race, heroes: Heroes): number {
+export function buildingCost(b: Building, owned: number, race: Race, heroes: Heroes, paths: Paths = noPaths): number {
   if (b === Building.Burrow) fail("the Burrow cannot be built");
   if (b === Building.GuardPost) fail("a Guard post is priced on production: guardPostCost");
   if (b < 0 || b >= NumBuildings) fail("unknown building");
@@ -486,6 +521,7 @@ export function buildingCost(b: Building, owned: number, race: Race, heroes: Her
   if (race === Race.Sprite) cost = mulDiv(cost, spriteBuildingCostBP, BP);
   const d = heroPassive(Hero.Engineer, heroes[Hero.Engineer] ?? 0);
   if (d > 0) cost = mulDiv(cost, BP - d, BP);
+  if (took(paths, Fork.Prospectors, 2) && (b === Building.Prospector || b === Building.MineShaft)) cost = mulDiv(cost, cheapPicksBP, BP);
   return capCost(cost);
 }
 
@@ -586,7 +622,7 @@ export const MineGrace = 10;
 const clickBase = 1 * MG;
 const pickaxeStep = 1 * MG;
 const instinctShareBP = 1000;
-const spriteClickBP = 10800;
+const spriteClickBP = 10650; // taps mine 6.5 % more (8 % until the paths)
 const dwarfClickBP = 10000;
 
 const upgradeSpecs = [
@@ -594,10 +630,18 @@ const upgradeSpecs = [
   { baseCost: 300 * MG, growth: 20000 }, // Instinct
 ];
 
-export function clickGain(race: Race, pickaxe: number, instinct: number, rate: number): number {
+/**
+ * What one tap on the crystal mines, in MG: the base, the Pickaxe, a share
+ * of the production per Instinct level, then the paths and the race.
+ * `rush` says whether the match is in its last FinalRushSeconds.
+ */
+export function clickGain(race: Race, pickaxe: number, instinct: number, rate: number, paths: Paths = noPaths, rush = false): number {
   if (pickaxe < 0 || instinct < 0) fail("negative upgrade level");
   if (rate < 0) fail("negative production rate");
-  let gain = clickBase + pickaxe * pickaxeStep + applyBP(rate, instinct * instinctShareBP);
+  const share = took(paths, Fork.Instinct, 1) ? sharpInstinctShareBP : instinctShareBP;
+  let gain = clickBase + pickaxe * pickaxeStep + (took(paths, Fork.Pickaxe, 1) ? goldenPick : 0) + applyBP(rate, instinct * share);
+  if (took(paths, Fork.Pickaxe, 2)) gain = applyBP(gain, steadyHandBP);
+  if (rush && took(paths, Fork.Instinct, 2)) gain = applyBP(gain, finalRushBP);
   if (race === Race.Sprite) gain = applyBP(gain, spriteClickBP);
   else if (race === Race.Dwarf) gain = applyBP(gain, dwarfClickBP);
   return gain;

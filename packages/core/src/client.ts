@@ -3,7 +3,7 @@ import { heroActive } from "./heroes.ts";
 import { TxQueue } from "./queue.ts";
 import type { GameServer, Move } from "./server.ts";
 import type { KeyValueStorage } from "./storage.ts";
-import { AttackKind, Building, Format, Hero, Length, Race, Upgrade } from "./types.ts";
+import { AttackKind, Building, Fork, Format, Hero, Length, Race, Upgrade } from "./types.ts";
 
 /**
  * The game as one player sees it. Moves go to the game server, which
@@ -122,6 +122,10 @@ export class GameClient {
   }
   levelUpHero(id: number, hero: Hero) {
     return this.spend(id, `Level up ${Hero[hero]}`, { kind: "levelUp", hero });
+  }
+  /** Takes a path at a fork reached: free, for the rest of the match. */
+  choosePath(id: number, fork: Fork, path: number) {
+    return this.spend(id, "Path", { kind: "path", fork, path });
   }
   /** Fires a hero's active; targetSeat is where the Rat Tamer's Pack goes. */
   useHero(id: number, hero: Hero, targetSeat = -1) {

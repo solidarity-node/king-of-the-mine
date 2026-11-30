@@ -30,6 +30,7 @@ export type Move =
   | { kind: "emote"; emote: number }
   | { kind: "hire"; hero: number }
   | { kind: "levelUp"; hero: number }
+  | { kind: "path"; fork: number; path: number }
   | { kind: "useHero"; hero: number; target: number }
   | { kind: "surrender" };
 
@@ -336,6 +337,9 @@ function apply(m: M.MatchState, address: string, move: Move, t: number): number 
       return 0;
     case "levelUp":
       M.levelUpHero(m, address, int(move.hero), t);
+      return 0;
+    case "path":
+      M.choosePath(m, address, int(move.fork), int(move.path), t);
       return 0;
     case "useHero":
       M.useHero(m, address, int(move.hero), int(move.target ?? -1), t);

@@ -11,6 +11,7 @@
 import {
   AttackKind,
   Building,
+  Fork,
   Format,
   Hero,
   Length,
@@ -93,6 +94,8 @@ export interface SeatState {
   tally?: number[];
   /** The experience the player's challenges earned in this match, sent with the result. */
   bonusXP?: number;
+  /** The path taken at each fork, by Fork: 0 before the pick, then 1 or 2; absent until the first pick. */
+  paths?: number[];
 }
 
 /**
@@ -403,7 +406,7 @@ function producedBy(m: MatchState, s: SeatState, t: number): { amount: number; f
   if (t > e) t = e;
   const last = Math.max(s.lastUpdate, st);
   if (t <= last) return { amount: 0, from: last, until: last };
-  return { amount: R.produced(R.baseRate(s.race, s.buildings, s.heroes), s.effects, last, t), from: last, until: t };
+  return { amount: R.produced(R.baseRate(s.race, s.buildings, s.heroes, pathsOf(s)), s.effects, last, t), from: last, until: t };
 }
 
 function update(m: MatchState, s: SeatState, t: number) {
@@ -633,7 +636,7 @@ function land(m: MatchState, e: EventState, victim: number, winner: number) {
     return;
   }
   if (e.kind === AttackKind.CaveIn) {
-    const { building, loss } = R.caveIn(v.race, v.buildings, disabled(v, t), v.heroes);
+    const { building, loss } = R.caveIn(v.race, v.buildings, disabled(v, t), v.heroes, pathsOf(v));
     if (building < 0) {
       const refund = R.caveInRefund(e.cost);
       w.stock += refund;
@@ -661,7 +664,7 @@ function land(m: MatchState, e: EventState, victim: number, winner: number) {
 }
 
 function intrude(m: MatchState, e: EventState, victim: number, winner: number, until: number, share: number[], cave?: { building: number; loss: number }, tapsBP?: number) {
-  const health = R.intruderTaps(e.kind, e.cost, clickGain(m, m.seats[victim]!, e.arrive), tapsBP) * R.BP;
+  const health = R.intruderTaps(e.kind, e.cost, clickGain(m, m.seats[victim]!, e.arrive, false), tapsBP) * R.BP;
   m.intrusions ??= [];
   m.intrusions.push({
     id: e.id,
@@ -726,12 +729,17 @@ function insertEvent(m: MatchState, e: EventState) {
   m.events.sort((a, b) => a.arrive - b.arrive || a.id - b.id);
 }
 
+/** The paths seat s took. */
+const pathsOf = (s: SeatState): R.Paths => s.paths ?? R.noPaths;
+
 function rate(m: MatchState, s: SeatState, t: number): number {
-  return R.rateAt(R.baseRate(s.race, s.buildings, s.heroes), s.effects, t);
+  return R.rateAt(R.baseRate(s.race, s.buildings, s.heroes, pathsOf(s)), s.effects, t);
 }
 
-function clickGain(m: MatchState, s: SeatState, t: number): number {
-  return R.clickGain(s.race, s.upgrades[Upgrade.Pickaxe]!, s.upgrades[Upgrade.Instinct]!, rate(m, s, t));
+/** What a tap of seat s mines at t; with `rush`, Final Rush counts in the last seconds. Intruders' health leaves it out. */
+function clickGain(m: MatchState, s: SeatState, t: number, rush = true): number {
+  const inRush = rush && t >= end(m) - R.FinalRushSeconds;
+  return R.clickGain(s.race, s.upgrades[Upgrade.Pickaxe]!, s.upgrades[Upgrade.Instinct]!, rate(m, s, t), pathsOf(s), inRush);
 }
 
 // ── Actions ──
@@ -754,8 +762,23 @@ export function build(m: MatchState, address: string, building: number, t: numbe
   if (!Number.isInteger(building) || building <= Building.Burrow || building >= R.NumBuildings) fail("unknown building");
   const owned = s.buildings[building] ?? 0;
   if (building === Building.GuardPost && owned >= R.MaxGuardPosts) fail(`${R.MaxGuardPosts} Guard posts at most`);
-  pay(s, building === Building.GuardPost ? R.guardPostCost(owned, rate(m, s, t)) : R.buildingCost(building, owned, s.race, s.heroes));
+  pay(s, building === Building.GuardPost ? R.guardPostCost(owned, rate(m, s, t)) : R.buildingCost(building, owned, s.race, s.heroes, pathsOf(s)));
   s.buildings[building] = owned + 1;
+}
+
+/**
+ * Takes path `path` (1 or 2) at fork `fork`, for the rest of the
+ * match: free, once the milestone is reached, and once per fork.
+ */
+export function choosePath(m: MatchState, address: string, fork: number, path: number, t: number) {
+  const s = begin(m, address, t);
+  if (!Number.isInteger(fork) || fork < 0 || fork >= R.NumForks) fail("unknown fork");
+  if (path !== 1 && path !== 2) fail("unknown path");
+  if (!R.forkReached(fork, s.buildings, s.upgrades)) fail("reach the milestone first");
+  const paths = [...pathsOf(s)];
+  if (paths[fork] !== 0) fail("a path was already taken at this milestone");
+  paths[fork] = path;
+  s.paths = paths;
 }
 
 /**
@@ -965,7 +988,7 @@ export function useHero(m: MatchState, address: string, hero: number, target: nu
   const d = R.heroDuration(x, level, m.length);
   switch (x) {
     case Hero.Foreman: {
-      const boost = R.buildingsRate(s.race, s.buildings, s.heroes);
+      const boost = R.buildingsRate(s.race, s.buildings, s.heroes, pathsOf(s));
       if (boost === 0) fail("build something for the Foreman to boost");
       s.effects.push({ start: t, end: t + d, delta: boost, source: 0 });
       s.heroUntil[x] = t + d;
@@ -1079,6 +1102,7 @@ export function view(m: MatchState, t: number): MatchView {
     ranked: v.ranked,
     forfeitTeam: v.forfeitTeam,
     ratsDuration: tm.ratsDuration,
+    finalRushSeconds: R.FinalRushSeconds,
     chaseShareBP: R.chaseShareBP,
     trapSettings: Array.from({ length: R.NumTrapSettings }, (_, i) => R.trapSetting(i, v.length)),
     raidShieldDuration: tm.raidShield,
@@ -1180,10 +1204,10 @@ function seatView(m: MatchState, i: number, s: SeatState, t: number, running: bo
       costs.push(0);
       gains.push(0);
     } else {
-      costs.push(b === Building.GuardPost ? R.guardPostCost(n, current) : R.buildingCost(b, n, race, s.heroes));
+      costs.push(b === Building.GuardPost ? R.guardPostCost(n, current) : R.buildingCost(b, n, race, s.heroes, pathsOf(s)));
       const more = [...s.buildings];
       more[b] = n + 1;
-      gains.push(R.baseRate(race, more, s.heroes) - R.baseRate(race, s.buildings, s.heroes));
+      gains.push(R.baseRate(race, more, s.heroes, pathsOf(s)) - R.baseRate(race, s.buildings, s.heroes, pathsOf(s)));
     }
   }
   let ratsCost = 0, raidCost = 0, caveInCost = 0, protection = 0, protectionNext = 0;
@@ -1196,8 +1220,9 @@ function seatView(m: MatchState, i: number, s: SeatState, t: number, running: bo
     raidTravel = R.travel(AttackKind.Raid, race, m.length);
     caveInTravel = R.travel(AttackKind.CaveIn, race, m.length);
     gain = clickGain(m, s, t);
-    pickaxeNext = R.clickGain(race, s.upgrades[Upgrade.Pickaxe]! + 1, s.upgrades[Upgrade.Instinct]!, current);
-    instinctNext = R.clickGain(race, s.upgrades[Upgrade.Pickaxe]!, s.upgrades[Upgrade.Instinct]! + 1, current);
+    const rush = t >= end(m) - R.FinalRushSeconds;
+    pickaxeNext = R.clickGain(race, s.upgrades[Upgrade.Pickaxe]! + 1, s.upgrades[Upgrade.Instinct]!, current, pathsOf(s), rush);
+    instinctNext = R.clickGain(race, s.upgrades[Upgrade.Pickaxe]!, s.upgrades[Upgrade.Instinct]! + 1, current, pathsOf(s), rush);
     ratsCost = R.attackCost(AttackKind.Rats, race, current);
     raidCost = R.attackCost(AttackKind.Raid, race, current);
     caveInCost = R.attackCost(AttackKind.CaveIn, race, current);
@@ -1230,6 +1255,9 @@ function seatView(m: MatchState, i: number, s: SeatState, t: number, running: bo
     caveInLoss: m.seats.map((target) => caveInEstimate(m, s, target, t)),
     clickGain: gain,
     clickGainAfter: [pickaxeNext, instinctNext],
+    paths: [...pathsOf(s)],
+    forkOpen: Array.from({ length: R.NumForks }, (_, f) => running && pathsOf(s)[f] === 0 && R.forkReached(f, s.buildings, s.upgrades)),
+    pathGain: pub ? pathGains(s, current) : Array.from({ length: R.NumForks }, () => [0, 0]),
     minedAt: s.minedAt,
     mineBank: s.mineBank,
     upgrades: [s.upgrades[0]!, s.upgrades[1]!],
@@ -1256,6 +1284,22 @@ function seatView(m: MatchState, i: number, s: SeatState, t: number, running: bo
   };
 }
 
+/** What each path would give seat s now, at production `current`: see SeatView.pathGain. */
+function pathGains(s: SeatState, current: number): number[][] {
+  const paths = pathsOf(s), race = s.race;
+  const pickaxe = s.upgrades[Upgrade.Pickaxe]!, instinct = s.upgrades[Upgrade.Instinct]!;
+  const prospectors = s.buildings[Building.Prospector] ?? 0;
+  const at = (f: Fork, path: number) => paths.map((p, i) => (i === f ? path : p));
+  const tap = (x: R.Paths, rush = false) => R.clickGain(race, pickaxe, instinct, current, x, rush);
+  const mines = (x: R.Paths) => R.baseRate(race, s.buildings, s.heroes, x);
+  const prospector = (x: R.Paths) => R.buildingCost(Building.Prospector, prospectors, race, s.heroes, x);
+  return [
+    [mines(at(Fork.Prospectors, 1)) - mines(at(Fork.Prospectors, 0)), prospector(at(Fork.Prospectors, 0)) - prospector(at(Fork.Prospectors, 2))],
+    [tap(at(Fork.Pickaxe, 1)) - tap(at(Fork.Pickaxe, 0)), tap(at(Fork.Pickaxe, 2)) - tap(at(Fork.Pickaxe, 0))],
+    [tap(at(Fork.Instinct, 1)) - tap(at(Fork.Instinct, 0)), tap(at(Fork.Instinct, 2), true) - tap(at(Fork.Instinct, 0))],
+  ];
+}
+
 /** A hero of seat s: its level and timers, and its passive and active at its level (level 1 before it is hired), then at the next. */
 function heroView(m: MatchState, s: SeatState, x: Hero, pub: boolean, t: number): HeroView {
   const level = s.heroes[x]!;
@@ -1266,7 +1310,7 @@ function heroView(m: MatchState, s: SeatState, x: Hero, pub: boolean, t: number)
     if (x === Hero.Foreman) {
       const h = [...s.heroes];
       h[x] = shown;
-      value = R.buildingsRate(s.race, s.buildings, h);
+      value = R.buildingsRate(s.race, s.buildings, h, pathsOf(s));
     } else if (x === Hero.Engineer) value = R.MaxClicksPerSecond * clickGain(m, s, t);
     else if (x === Hero.FerretBreeder) value = huntable(m, s, t).length;
   }
@@ -1300,7 +1344,7 @@ function trapEstimate(m: MatchState, from: SeatState, to: SeatState, t: number):
   const cost = R.attackCost(AttackKind.Trap, from.race, rate(m, from, t));
   const power = R.tapPower(to.race, to.heroes);
   return Array.from({ length: R.NumTrapSettings }, (_, i) => {
-    const health = R.intruderTaps(AttackKind.Trap, cost, clickGain(m, to, t), R.trapSetting(i, m.length).tapsBP) * R.BP;
+    const health = R.intruderTaps(AttackKind.Trap, cost, clickGain(m, to, t, false), R.trapSetting(i, m.length).tapsBP) * R.BP;
     return Math.ceil(health / power);
   });
 }
@@ -1308,7 +1352,7 @@ function trapEstimate(m: MatchState, from: SeatState, to: SeatState, t: number):
 /** The production a cave-in from `from` would disable in `to`'s mine if it landed now. */
 function caveInEstimate(m: MatchState, from: SeatState, to: SeatState, t: number): number {
   if (from.team === to.team || !racePublic(m)) return 0;
-  return R.caveIn(to.race, to.buildings, disabled(to, t), to.heroes).loss;
+  return R.caveIn(to.race, to.buildings, disabled(to, t), to.heroes, pathsOf(to)).loss;
 }
 
 /** The production a wave of Rats from `from` would divert from `to` if it landed now. */

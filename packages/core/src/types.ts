@@ -37,6 +37,19 @@ export enum Upgrade {
   Instinct = 1, // each click also yields 10 % of the production per second, per level
 }
 
+/**
+ * A fork at a milestone: the player picks one of two paths, for the
+ * rest of the match. Path 1 or 2; 0 before the pick.
+ */
+export enum Fork {
+  /** At 10 Prospectors: 1 Deep Veins, 2 Cheap Picks. */
+  Prospectors = 0,
+  /** At Pickaxe level 3: 1 Golden Pick, 2 Steady Hand. */
+  Pickaxe = 1,
+  /** At Instinct level 2: 1 Sharp Instinct, 2 Final Rush. */
+  Instinct = 2,
+}
+
 /** What crosses the tunnels: the attacks, and the convoys between teammates. */
 export enum AttackKind {
   Rats = 0,
@@ -145,6 +158,16 @@ export interface SeatView {
   clickGain: number;
   /** What one click would yield after one more level of [Pickaxe, Instinct]. */
   clickGainAfter: [number, number];
+  /** By Fork: the path taken, 1 or 2, or 0 before the pick. */
+  paths: number[];
+  /** By Fork: whether the player can take a path now (the milestone reached, no path yet). */
+  forkOpen: boolean[];
+  /**
+   * By Fork, then path (index 0 for path 1): what the path would give now,
+   * in MG. Deep Veins: per second; Cheap Picks: off the next Prospector;
+   * the click paths: per tap (Final Rush: per tap in its last seconds).
+   */
+  pathGain: number[][];
   /** Last time gems mined by hand were credited (Mine); the next save credits at most a minute of clicking since. */
   minedAt: number;
   /** Milliseconds of clicking in hand at minedAt: the bank fills in real time, up to mineWindow seconds. */
@@ -438,6 +461,8 @@ export interface MatchView {
   ranked: boolean;
   forfeitTeam: number;
   ratsDuration: number;
+  /** The last seconds of the match when Final Rush doubles taps. */
+  finalRushSeconds: number;
   /** What chasing a whole attack costs its target, as a share of the attack's price, in basis points: the taps go to intruders, not to the crystal. */
   chaseShareBP: number;
   /** The settings of a trap in this match: how much of the target's mining it cuts, in basis points, for how long, and its taps against the base, in basis points. */

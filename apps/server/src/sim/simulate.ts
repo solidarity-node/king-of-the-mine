@@ -35,11 +35,25 @@ export interface MatchOutcome {
   /** What the attacks each seat sent took, against what they would have taken unchased, in MG. */
   took: number[];
   could: number[];
+  /** The path each seat took at each fork, by Fork: 0 for none. */
+  paths: number[][];
 }
 
 /** Plays one match between bots of the given races (seats in order, teams 0, 1, 0, 1… by halves). */
-/** Traps and Guard posts, as each level uses them; SIM_TRAPS=0 or SIM_GUARDS=0 takes them from every bot. */
-export const options = { traps: process.env.SIM_TRAPS !== "0", guards: process.env.SIM_GUARDS !== "0" };
+/**
+ * Traps and Guard posts, as each level uses them; SIM_TRAPS=0 or SIM_GUARDS=0
+ * takes them from every bot. SIM_PATHS=random makes each bot take its paths
+ * at random, to compare the paths themselves rather than the bot's choice;
+ * SIM_PATHS=0 takes none.
+ */
+export const options = {
+  traps: process.env.SIM_TRAPS !== "0",
+  guards: process.env.SIM_GUARDS !== "0",
+  randomPaths: process.env.SIM_PATHS === "random",
+  noPaths: process.env.SIM_PATHS === "0",
+  /** SIM_PATHS=-1,1,-1: the same paths for every bot, by Fork. */
+  forcedPaths: /^-?\d,-?\d,-?\d$/.test(process.env.SIM_PATHS ?? "") ? process.env.SIM_PATHS!.split(",").map(Number) : null,
+};
 
 export function playMatch(races: Race[], length: Length, random: () => number, levels?: BotLevel[]): MatchOutcome {
   let now = 1_000_000;
@@ -60,11 +74,15 @@ export function playMatch(races: Race[], length: Length, random: () => number, l
     ...(levels ? {} : { react: 1 + 2.5 * random(), chase: 4 + Math.floor(4 * random()) }),
     ...(options.traps ? {} : { traps: false }),
     ...(options.guards ? {} : { guards: false }),
+    ...(options.randomPaths ? { paths: [0, 1, 2].map(() => 1 + Math.floor(random() * 2)) } : {}),
+    ...(options.noPaths ? { paths: [-1, -1, -1] } : {}),
+    ...(options.forcedPaths ? { paths: options.forcedPaths } : {}),
   }));
   let view: MatchView = games.view(id);
   const end = () => view.endAt + view.mineGrace + 1;
   const seen = new Set<number>();
   const took = races.map(() => 0), could = races.map(() => 0);
+  const paths = races.map(() => [0, 0, 0]);
   while (view.status !== "settled" && now <= end() + 5) {
     now++;
     view = games.view(id);
@@ -80,6 +98,7 @@ export function playMatch(races: Race[], length: Length, random: () => number, l
       try {
         games.play(id, addresses[i]!, list.slice(0, 16));
         for (const move of list) {
+          if (move.kind === "path") paths[i]![move.fork] = move.path;
           const key = move.kind === "attack" ? `attack:${move.attack}${move.attack === AttackKind.Trap ? `:${move.setting ?? 0}` : ""}` : move.kind === "build" && move.building === Building.GuardPost ? "guard" : move.kind;
           moves[i]![key] = (moves[i]![key] ?? 0) + (move.kind === "chase" ? move.hits : 1);
         }
@@ -98,7 +117,7 @@ export function playMatch(races: Race[], length: Length, random: () => number, l
     view = games.view(id);
   }
   const summary = view.summary ?? [];
-  return { races, teams: summary.map((p) => p.team), winner: view.winner ?? -1, scores: summary.map((p) => p.score), moves, took, could };
+  return { races, teams: summary.map((p) => p.team), winner: view.winner ?? -1, scores: summary.map((p) => p.score), moves, took, could, paths };
 }
 
 function pct(n: number, d: number) {
@@ -128,6 +147,8 @@ export function main() {
   const wins = [0, 0, 0, 0], played = [0, 0, 0, 0], draws = [0];
   const matrix = raceNames.map(() => raceNames.map(() => ({ wins: 0, games: 0 })));
   const totals = raceNames.map(() => ({ score: 0, n: 0, moves: {} as Record<string, number>, took: 0, could: 0 }));
+  // By fork, then path: how many bots took it, and its wins when the two bots took different paths there.
+  const paths = pathNames.map((names) => names.map(() => ({ taken: 0, duels: 0, wins: 0 })));
   const t0 = Date.now();
   for (let a = 0; a < 4; a++) {
     for (let b = 0; b < 4; b++) {
@@ -143,6 +164,16 @@ export function main() {
           for (const [m, c] of Object.entries(o.moves[seat]!)) totals[race]!.moves[m] = (totals[race]!.moves[m] ?? 0) + c;
         }
         if (o.winner === -1) draws[0]!++;
+        pathNames.forEach((_, f) => {
+          const [p0 = 0, p1 = 0] = [o.paths[0]?.[f], o.paths[1]?.[f]];
+          for (const p of [p0, p1]) if (p > 0) paths[f]![p - 1]!.taken++;
+          if (p0 > 0 && p1 > 0 && p0 !== p1) {
+            for (const [seat, p] of [[0, p0], [1, p1]] as const) {
+              paths[f]![p - 1]!.duels++;
+              if (o.winner === seat) paths[f]![p - 1]!.wins++;
+            }
+          }
+        });
         if (a !== b) {
           matrix[a]![b]!.games++;
           if (o.winner === 0) matrix[a]![b]!.wins++;
@@ -164,6 +195,19 @@ export function main() {
     console.log(`${n.padEnd(10)}${pct(wins[r]!, played[r]!).padStart(7)}${String(Math.round(t.score / Math.max(1, t.n) / 1000)).padStart(9)}${kinds.map(per).join("")}${pct(t.took, t.could).padStart(9)}`);
   });
   console.log("\n(moves are per match, chase in taps; gems is the average final hoard; took is what its attacks took of what they could, unchased)");
+  console.log(`\nPaths${options.randomPaths ? ", taken at random" : ""} (taken: share of the bots; wins: when the two bots took different paths at that fork):`);
+  pathNames.forEach((names, f) =>
+    names.forEach((name, p) => {
+      const x = paths[f]![p]!;
+      console.log(`${name.padEnd(16)}taken ${pct(x.taken, perPair * 32)}   wins ${pct(x.wins, x.duels)} of ${x.duels}`);
+    }),
+  );
 }
+
+const pathNames = [
+  ["Deep Veins", "Cheap Picks"],
+  ["Golden Pick", "Steady Hand"],
+  ["Sharp Instinct", "Final Rush"],
+];
 
 if (import.meta.url === `file://${process.argv[1]}`) main();

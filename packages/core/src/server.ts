@@ -49,6 +49,7 @@ export type Move =
   | { kind: "emote"; emote: number }
   | { kind: "hire"; hero: number }
   | { kind: "levelUp"; hero: number }
+  | { kind: "path"; fork: number; path: number }
   | { kind: "useHero"; hero: number; target: number }
   | { kind: "surrender" };
 

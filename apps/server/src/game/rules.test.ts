@@ -2,7 +2,7 @@
 // p/rules when the matches left the chain.
 
 import { describe, expect, test } from "vitest";
-import { AttackKind, Building, Format, Hero, Length, Race, Upgrade } from "@clickerwars/core";
+import { AttackKind, Building, Fork, Format, Hero, Length, Race, Upgrade } from "@clickerwars/core";
 import * as R from "./rules.ts";
 
 const { Gnome, Goblin, Dwarf, Sprite } = Race;
@@ -81,11 +81,11 @@ describe("rules", () => {
 
   test("clicks", () => {
     expect(R.clickGain(Gnome, 0, 0, 1_000)).toBe(1_000);
-    expect(R.clickGain(Sprite, 0, 0, 1_000)).toBe(1_080); // Sprites: +8 %
+    expect(R.clickGain(Sprite, 0, 0, 1_000)).toBe(1_065); // Sprites: +6.5 %
     expect(R.clickGain(Dwarf, 0, 0, 1_000)).toBe(1_000);
     expect(R.clickGain(Gnome, 2, 0, 1_000)).toBe(3_000);
     expect(R.clickGain(Goblin, 0, 1, 5_000)).toBe(1_500);
-    expect(R.clickGain(Sprite, 1, 1, 1_000)).toBe(2_268); // (1 + 1 + 0.1) × 1.08
+    expect(R.clickGain(Sprite, 1, 1, 1_000)).toBe(2_236); // (1 + 1 + 0.1) × 1.065
     expect(() => R.clickGain(Gnome, 0, 0, -1)).toThrow();
     expect(() => R.clickGain(Gnome, -1, 0, 0)).toThrow();
   });
@@ -277,5 +277,42 @@ describe("heroes", () => {
     expect(R.raidLoot(125_000, 0, Sprite, level(Pilferer, 1), 85_000)).toBe(46_875);
     expect(R.raidLoot(125_000, 0, Goblin, level(Pilferer, 1), 85_000)).toBe(70_312);
     expect(R.raidLoot(10_000_000, 0, Goblin, level(Pilferer, 5), 10_000)).toBe(30_000);
+  });
+});
+
+describe("paths at milestones", () => {
+  const took = (f: Fork, path: number) => [0, 0, 0].map((p, i) => (i === f ? path : p));
+
+  test("the forks open at 10 Prospectors, Pickaxe 3 and Instinct 2", () => {
+    expect(R.forkReached(Fork.Prospectors, buildings({ [Prospector]: 9 }), [0, 0])).toBe(false);
+    expect(R.forkReached(Fork.Prospectors, buildings({ [Prospector]: 10 }), [0, 0])).toBe(true);
+    expect(R.forkReached(Fork.Pickaxe, buildings({}), [2, 0])).toBe(false);
+    expect(R.forkReached(Fork.Pickaxe, buildings({}), [3, 0])).toBe(true);
+    expect(R.forkReached(Fork.Instinct, buildings({}), [0, 2])).toBe(true);
+    expect(() => R.forkReached(3, buildings({}), [9, 9])).toThrow("unknown fork");
+  });
+
+  test("Deep Veins: Prospectors mine 50 % more, cave-ins included; Cheap Picks: Prospectors and Mine Shafts cost 15 % less", () => {
+    const ten = buildings({ [Prospector]: 10 });
+    expect(R.baseRate(Sprite, ten, none())).toBe(21_000); // 10 × 1 × 2 + the Burrow
+    expect(R.baseRate(Sprite, ten, none(), took(Fork.Prospectors, 1))).toBe(31_000);
+    expect(R.baseRate(Sprite, ten, none(), took(Fork.Prospectors, 2))).toBe(21_000);
+    // A cave-in drops them below the milestone: 30 → 13.5 g/s.
+    expect(R.caveIn(Sprite, ten, [0, 0, 0, 0, 0], none(), took(Fork.Prospectors, 1)).loss).toBe(16_500);
+    expect(R.buildingCost(Prospector, 0, Goblin, none(), took(Fork.Prospectors, 2))).toBe(51_000);
+    expect(R.buildingCost(MineShaft, 0, Goblin, none(), took(Fork.Prospectors, 2))).toBe(340_000);
+    expect(R.buildingCost(CrystalForge, 0, Goblin, none(), took(Fork.Prospectors, 2))).toBe(3_000_000);
+    expect(R.buildingCost(Prospector, 0, Goblin, none(), took(Fork.Prospectors, 1))).toBe(60_000);
+  });
+
+  test("Golden Pick adds a gem a tap, Steady Hand 15 %; Sharp Instinct takes 12.5 % of the mining a level, Final Rush adds 50 % to the last taps", () => {
+    expect(R.clickGain(Goblin, 3, 0, 0)).toBe(4_000);
+    expect(R.clickGain(Goblin, 3, 0, 0, took(Fork.Pickaxe, 1))).toBe(5_000);
+    expect(R.clickGain(Goblin, 3, 0, 0, took(Fork.Pickaxe, 2))).toBe(4_600);
+    expect(R.clickGain(Goblin, 0, 2, 10_000)).toBe(3_000);
+    expect(R.clickGain(Goblin, 0, 2, 10_000, took(Fork.Instinct, 1))).toBe(3_500);
+    expect(R.clickGain(Goblin, 0, 2, 10_000, took(Fork.Instinct, 2))).toBe(3_000);
+    expect(R.clickGain(Goblin, 0, 2, 10_000, took(Fork.Instinct, 2), true)).toBe(4_500);
+    expect(R.clickGain(Goblin, 0, 2, 10_000, R.noPaths, true)).toBe(3_000); // the last seconds alone change nothing
   });
 });

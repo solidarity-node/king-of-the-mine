@@ -3,6 +3,7 @@ import { AttackKind, Building, Hero, Upgrade, type ArtName, type IntrusionView, 
 import { Art } from "./Art.tsx";
 import { heroActionsReady, heroRows } from "./HeroTiles.tsx";
 import { attackNames, gems, perSecond, percent, seconds, trapNames } from "./names.ts";
+import { pathRows } from "./PathPick.tsx";
 import type { Session } from "./session.ts";
 
 // The actions of the match screen (option 1 of the mockups): what threatens
@@ -665,10 +666,10 @@ const usable = (rows: SheetItem[]) =>
 function actionSheets(props: ActionProps, trap: TrapChoice) {
   const cant = makeCant(props);
   const sheets: Record<DockKey, SheetItem[]> = {
-    build: buildRows(props, cant),
+    build: [...pathRows(props, "Build"), ...buildRows(props, cant)],
     heroes: heroRows(props, cant),
     attack: [...titled("Attack", attackRows(props, cant, trap)), ...defendRows(props, cant), ...teamRows(props, cant)],
-    click: clickRows(props, cant),
+    click: [...pathRows(props, "Click"), ...clickRows(props, cant)],
   };
   const counts: Record<DockKey, number> = {
     build: usable(sheets.build),

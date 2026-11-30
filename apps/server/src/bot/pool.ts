@@ -138,6 +138,8 @@ export function toMoves(a: BotAction): Move[] {
       return [{ kind: "levelUp", hero: a.hero }];
     case "useHero":
       return [{ kind: "useHero", hero: a.hero, target: a.target }];
+    case "path":
+      return [{ kind: "path", fork: a.fork, path: a.path }];
     case "wait":
       return [];
   }
