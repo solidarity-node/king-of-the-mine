@@ -10,7 +10,7 @@ export type BotAction =
   | { kind: "mine"; gems: number }
   | { kind: "build"; building: Building }
   | { kind: "upgrade"; upgrade: Upgrade }
-  | { kind: "attack"; target: number; attack: AttackKind }
+  | { kind: "attack"; target: number; attack: AttackKind; setting?: number }
   | { kind: "chase"; hits: Array<{ attack: number; intruder: number; hits: number }> }
   | { kind: "send"; to: number; gems: number }
   | { kind: "intercept"; convoy: number }
@@ -36,16 +36,30 @@ const saveEvery = 5;
  * How each level plays: how fast it taps the
  * crystal (a share of the limit), how much an attack must swing to be worth
  * it, how often it answers an attack, how many seconds it takes to notice
- * intruders and how many it taps a turn, when it starts attacking, and how
- * many heroes it hires and levels up.
+ * intruders and how many it taps a turn, when it starts attacking, how
+ * many heroes it hires and levels up, and whether it sets traps and builds
+ * Guard posts (Easy keeps to the first attacks, for new players).
  */
 const styles: Record<
   BotLevel,
-  { tapping: number; margin: number; answers: number; react: number; chase: number; calmFor: number; heroes: number; levels: boolean; troll: number }
+  {
+    tapping: number;
+    margin: number;
+    answers: number;
+    react: number;
+    chase: number;
+    calmFor: number;
+    heroes: number;
+    levels: boolean;
+    troll: number;
+    /** Traps and Guard posts. */
+    traps: boolean;
+    guards: boolean;
+  }
 > = {
-  [BotLevel.Easy]: { tapping: 0.45, margin: 3, answers: 0.4, react: 4, chase: 3, calmFor: 60, heroes: 1, levels: false, troll: 0.35 },
-  [BotLevel.Normal]: { tapping: 0.65, margin: 2, answers: 0.7, react: 2.5, chase: 5, calmFor: 20, heroes: 2, levels: true, troll: 0.6 },
-  [BotLevel.Hard]: { tapping: 1, margin: attackMargin, answers: 1, react: 0.5, chase: 9, calmFor: 0, heroes: 3, levels: true, troll: 0.7 },
+  [BotLevel.Easy]: { tapping: 0.45, margin: 3, answers: 0.4, react: 4, chase: 3, calmFor: 60, heroes: 1, levels: false, troll: 0.35, traps: false, guards: false },
+  [BotLevel.Normal]: { tapping: 0.65, margin: 2, answers: 0.7, react: 2.5, chase: 5, calmFor: 20, heroes: 2, levels: true, troll: 0.6, traps: true, guards: true },
+  [BotLevel.Hard]: { tapping: 1, margin: attackMargin, answers: 1, react: 0.5, chase: 9, calmFor: 0, heroes: 3, levels: true, troll: 0.7, traps: true, guards: true },
 };
 export type BotStyle = (typeof styles)[BotLevel];
 
@@ -101,8 +115,12 @@ export function decide(view: MatchView, me: SeatView, level: BotLevel = BotLevel
   if (active) return active;
 
   if (t >= view.startAt + style.calmFor) {
-    const attack = bestAttack(view, me, t, style.margin);
+    const attack = bestAttack(view, me, t, style.margin, style.traps);
     if (attack) return attack;
+  }
+  if (style.guards) {
+    const guard = guardPost(view, me, t);
+    if (guard) return guard;
   }
   const hired = me.heroes.filter((h) => h.level > 0).length;
   if (hired < style.heroes) {
@@ -176,7 +194,7 @@ function defend(view: MatchView, me: SeatView, t: number, style: BotStyle): BotA
   const tapCost = me.clickGain; // what a tap would have mined
   const need = (h: number) => Math.ceil(h / Math.max(1, me.tapPower));
   const hits: Array<{ attack: number; intruder: number; hits: number }> = [];
-  const order = (x: IntrusionView) => (x.kind === AttackKind.Raid ? 0 : x.kind === AttackKind.Rats ? 1 : 2);
+  const order = (x: IntrusionView) => (x.kind === AttackKind.Raid ? 0 : x.kind === AttackKind.Trap ? 1 : x.kind === AttackKind.Rats ? 2 : 3);
   const noticed = mine.filter((x) => t - x.landedAt >= style.react).sort((a, b) => order(a) - order(b) || a.until - b.until);
   for (const x of noticed) {
     const left = x.until - t;
@@ -188,7 +206,8 @@ function defend(view: MatchView, me: SeatView, t: number, style: BotStyle): BotA
     x.health.forEach((h, i) => {
       if (h <= 0 || budget <= 0) return;
       const n = need(h);
-      const worth = x.kind === AttackKind.Raid ? 2 * x.share[i]! : x.kind === AttackKind.Rats ? 2 * x.share[i]! * left : n * tapCost + 1;
+      const worth =
+        x.kind === AttackKind.Raid ? 2 * x.share[i]! : x.kind === AttackKind.Rats ? 2 * x.share[i]! * left : x.kind === AttackKind.Trap ? x.share[i]! * left : n * tapCost + 1;
       if (worth < n * tapCost) return;
       const k = Math.min(n, budget);
       budget -= k;
@@ -262,7 +281,7 @@ export function guardOf(view: MatchView, seat: number): number {
   return could > 0 ? 1 - took / could : 0.5;
 }
 
-function bestAttack(view: MatchView, me: SeatView, t: number, margin = attackMargin): BotAction | null {
+function bestAttack(view: MatchView, me: SeatView, t: number, margin = attackMargin, traps = false): BotAction | null {
   if (me.inFlight >= 2) return null;
   let best: { value: number; action: BotAction } | null = null;
   let through = 0.5;
@@ -299,6 +318,20 @@ function bestAttack(view: MatchView, me: SeatView, t: number, margin = attackMar
       const lasts = Math.min(view.ratsDuration, view.endAt - ratsArrive);
       consider(2 * (me.ratsLoss[enemy.seat] ?? 0) * lasts, ratsCost, { kind: "attack", target: enemy.seat, attack: AttackKind.Rats });
     }
+    // A trap: it cuts their mining while it stays. Strong ones are cleared sooner, long ones stay: the bot weighs its guess.
+    const trapArrive = t + me.trapTravel;
+    if (traps && me.trapReadyAt <= t && me.stock >= me.trapCost && trapArrive < view.endAt) {
+      const guard = 1 - through;
+      view.trapSettings.forEach((k, setting) => {
+        const lasts = Math.min(k.lasts, view.endAt - trapArrive);
+        const held = Math.min(0.95, guard * Math.sqrt(10_000 / k.tapsBP)); // fewer taps, cleared more
+        const cut = (enemy.rate * k.cutBP) / 10_000;
+        const saved = through;
+        through = 1 - held;
+        consider(cut * lasts, me.trapCost, { kind: "attack", target: enemy.seat, attack: AttackKind.Trap, setting });
+        through = saved;
+      });
+    }
   }
   // Interception: half of a convoy of the other team, if the bot can get there first.
   for (const c of view.incoming ?? []) {
@@ -309,6 +342,18 @@ function bestAttack(view: MatchView, me: SeatView, t: number, margin = attackMar
     consider(2 * Math.floor((c.gems ?? 0) / 2), me.interceptCost, { kind: "intercept", convoy: c.id }); // stolen from them, gained by the bot
   }
   return best ? (best as { action: BotAction }).action : null;
+}
+
+/**
+ * A Guard post for a bot attacked often: one more after every three
+ * attacks it took, up to 3, when it is rich enough and 90 s are left at least.
+ */
+function guardPost(view: MatchView, me: SeatView, t: number): BotAction | null {
+  const cost = me.nextCost[Building.GuardPost] ?? 0;
+  const owned = me.buildings[Building.GuardPost] ?? 0;
+  const taken = (view.intrusions ?? []).filter((x) => x.to === me.seat).length;
+  if (cost <= 0 || owned >= Math.floor(taken / 3) || me.stock < 3 * cost || view.endAt - t < 90) return null;
+  return { kind: "build", building: Building.GuardPost };
 }
 
 function bestBuilding(view: MatchView, me: SeatView, t: number): BotAction | null {

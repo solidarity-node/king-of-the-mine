@@ -43,7 +43,13 @@ const ACTION_RAID = 1;
 const ACTION_CAVEIN = 3;
 const ACTION_SEND = 4;
 const ACTION_INTERCEPT = 6;
-const attackAction = [ACTION_RATS, ACTION_RAID, ACTION_CAVEIN];
+const ACTION_TRAP = 7;
+const attackAction: Partial<Record<number, number>> = {
+  [AttackKind.Rats]: ACTION_RATS,
+  [AttackKind.Raid]: ACTION_RAID,
+  [AttackKind.CaveIn]: ACTION_CAVEIN,
+  [AttackKind.Trap]: ACTION_TRAP,
+};
 const maxLog = 20;
 
 /** A move the rules refuse; its message is shown to the player. */
@@ -126,6 +132,8 @@ export interface EventState {
   launched: number;
   arrive: number;
   wallwalk: boolean;
+  /** A trap: its setting. */
+  setting?: number;
   /** An interception: the convoy it goes for. A convoy carries its gems in `cost`. */
   convoy?: number;
 }
@@ -148,6 +156,8 @@ export interface MatchState {
   events: EventState[]; // attacks in flight, sorted by (arrive, id)
   /** The attacks that landed, as intruders in a mine, until a while after they are gone. */
   intrusions?: IntrusionState[];
+  /** The last second the Guard posts tapped. */
+  guardTick?: number;
   nextEventId: number;
   log: LogEntry[];
   summary: SummaryPlayer[] | null;
@@ -190,6 +200,8 @@ export interface IntrusionState {
   loss?: number;
   /** What the thieves who reached the bridge carried away. */
   escaped?: number;
+  /** A trap: its setting. */
+  setting?: number;
   /** When it was over, every intruder chased or gone; 0 before. */
   overAt: number;
 }
@@ -229,7 +241,7 @@ function newSeat(j: Joiner, team: number): SeatState {
     stock: StartingStock,
     lastUpdate: 0,
     produced: 0,
-    buildings: [0, 0, 0, 0, 0],
+    buildings: [0, 0, 0, 0, 0, 0],
     effects: [],
     cooldowns: [0, 0, 0, 0, 0],
     raidShieldUntil: 0,
@@ -334,6 +346,9 @@ function record(m: MatchState, at: number, what: LogEntry["what"], from: number,
       count(by, Stat.CaveIns, 1);
       count(victim, Stat.Lost, amount);
       break;
+    case "trap":
+      count(victim, Stat.Lost, amount);
+      break;
     case "intercept":
       count(by, Stat.Intercepts, 1);
       count(victim, Stat.Lost, amount);
@@ -416,9 +431,16 @@ export function resolveUntil(m: MatchState, t: number) {
     const arrive = m.events[0]?.arrive ?? Infinity;
     const troll = nextTroll(m);
     const out = nextLeave(m);
-    if (Math.min(arrive, troll.at, out?.until ?? Infinity) > t) break;
-    if (out && out.until <= arrive && out.until <= troll.at) {
+    const guard = nextGuardTick(m);
+    const first = Math.min(arrive, troll.at, out?.until ?? Infinity, guard);
+    if (first > t) break;
+    // At the same second: intruders leave, then Guard posts tap, then a troll moves, then attacks land.
+    if (out && out.until === first) {
       goOut(m, out);
+      continue;
+    }
+    if (guard === first) {
+      guardTick(m, first);
       continue;
     }
     if (troll.at <= arrive) {
@@ -448,6 +470,44 @@ export function resolveUntil(m: MatchState, t: number) {
 
 /** How many intrusions over a match keeps, the latest ones. */
 const keepIntrusions = 30;
+
+/** The next second Guard posts tap: one after the last tap, or after an intrusion lands in a guarded mine. */
+function nextGuardTick(m: MatchState): number {
+  let best = Infinity;
+  for (const x of m.intrusions ?? []) {
+    if (x.overAt !== 0 || (m.seats[x.to]!.buildings[Building.GuardPost] ?? 0) === 0 || !x.health.some((h) => h > 0)) continue;
+    const at = Math.max(m.guardTick ?? 0, x.landed) + 1;
+    if (at < x.until && at < best) best = at;
+  }
+  return best;
+}
+
+/** Each Guard post taps the most urgent intruder in its mine once. */
+function guardTick(m: MatchState, t: number) {
+  for (const s of m.seats) update(m, s, t);
+  m.guardTick = t;
+  m.seats.forEach((s, seat) => {
+    for (let n = s.buildings[Building.GuardPost] ?? 0; n > 0; n--) {
+      const prey = mostUrgent(m, seat, t);
+      if (!prey) return;
+      prey.x.health[prey.i] = Math.max(0, prey.x.health[prey.i]! - R.guardTapBP);
+      if (prey.x.health[prey.i] === 0) chaseOut(m, prey.x, prey.i, t);
+    }
+  });
+}
+
+/** The intruder to chase first in seat `seat`'s mine: the thief nearest the bridge, the strongest trap, a rat, then a rock. */
+function mostUrgent(m: MatchState, seat: number, t: number): { x: IntrusionState; i: number } | null {
+  const rank = (x: IntrusionState) => (x.kind === AttackKind.Raid ? 0 : x.kind === AttackKind.Trap ? 1 : x.kind === AttackKind.Rats ? 2 : 3);
+  const list = (m.intrusions ?? [])
+    .filter((x) => x.to === seat && x.overAt === 0 && t < x.until)
+    .sort((a, b) => rank(a) - rank(b) || (a.kind === AttackKind.Trap ? b.share[0]! - a.share[0]! : a.until - b.until));
+  for (const x of list) {
+    const i = x.health.findIndex((h) => h > 0);
+    if (i >= 0) return { x, i };
+  }
+  return null;
+}
 
 /** The intrusion whose intruders leave first, if any is still on. */
 function nextLeave(m: MatchState): IntrusionState | null {
@@ -547,6 +607,17 @@ function land(m: MatchState, e: EventState, victim: number, winner: number) {
   const v = m.seats[victim]!, w = m.seats[winner]!, sender = m.seats[e.from]!;
   const t = e.arrive;
   const n = R.intruderSpec(e.kind).count;
+  if (e.kind === AttackKind.Trap) {
+    // A trap cuts the target's mining while it stays; it brings its sender nothing.
+    const k = R.trapSetting(e.setting ?? 0, m.length);
+    const cut = R.applyBP(rate(m, v, t), k.cutBP);
+    record(m, t, "trap", winner, victim, cut);
+    if (cut <= 0) return;
+    const until = t + k.lasts;
+    v.effects.push({ start: t, end: until, delta: -cut, source: e.id, intruder: 0 });
+    intrude(m, e, victim, winner, until, [cut], undefined, k.tapsBP);
+    return;
+  }
   if (e.kind === AttackKind.Rats) {
     const x = R.ratsDiversion(rate(m, v, t), sender.heroes);
     record(m, t, "rats", winner, victim, x);
@@ -589,8 +660,8 @@ function land(m: MatchState, e: EventState, victim: number, winner: number) {
   intrude(m, e, victim, winner, t + R.thievesRun(m.length, sender.race, v.heroes), R.split(loot, n));
 }
 
-function intrude(m: MatchState, e: EventState, victim: number, winner: number, until: number, share: number[], cave?: { building: number; loss: number }) {
-  const health = R.intruderTaps(e.kind, e.cost, clickGain(m, m.seats[victim]!, e.arrive)) * R.BP;
+function intrude(m: MatchState, e: EventState, victim: number, winner: number, until: number, share: number[], cave?: { building: number; loss: number }, tapsBP?: number) {
+  const health = R.intruderTaps(e.kind, e.cost, clickGain(m, m.seats[victim]!, e.arrive), tapsBP) * R.BP;
   m.intrusions ??= [];
   m.intrusions.push({
     id: e.id,
@@ -604,6 +675,7 @@ function intrude(m: MatchState, e: EventState, victim: number, winner: number, u
     chasedAt: share.map(() => 0),
     share,
     ...(cave ?? {}),
+    ...(e.kind === AttackKind.Trap ? { setting: e.setting ?? 0 } : {}),
     overAt: 0,
   });
 }
@@ -618,7 +690,7 @@ function chaseOut(m: MatchState, x: IntrusionState, i: number, t: number) {
   x.chasedAt[i] = t;
   count(victim, Stat.Chased, 1);
   const last = x.health.every((h) => h === 0);
-  if (x.kind === AttackKind.Rats) {
+  if (x.kind === AttackKind.Rats || x.kind === AttackKind.Trap) {
     for (const s of m.seats) for (const e of s.effects) if (e.source === x.id && e.intruder === i && e.end > t) e.end = t;
   } else if (x.kind === AttackKind.Raid) {
     victim.stock += x.share[i]!;
@@ -680,8 +752,10 @@ function pay(s: SeatState, cost: number) {
 export function build(m: MatchState, address: string, building: number, t: number) {
   const s = begin(m, address, t);
   if (!Number.isInteger(building) || building <= Building.Burrow || building >= R.NumBuildings) fail("unknown building");
-  pay(s, R.buildingCost(building, s.buildings[building]!, s.race, s.heroes));
-  s.buildings[building]!++;
+  const owned = s.buildings[building] ?? 0;
+  if (building === Building.GuardPost && owned >= R.MaxGuardPosts) fail(`${R.MaxGuardPosts} Guard posts at most`);
+  pay(s, building === Building.GuardPost ? R.guardPostCost(owned, rate(m, s, t)) : R.buildingCost(building, owned, s.race, s.heroes));
+  s.buildings[building] = owned + 1;
 }
 
 /**
@@ -770,18 +844,19 @@ export function upgrade(m: MatchState, address: string, u: number, t: number) {
   s.upgrades[u]!++;
 }
 
-/** Sends an attack. Everyone sees it on its way: its kind, its target and when it lands. */
-export function attack(m: MatchState, address: string, target: number, kind: number, t: number) {
+/** Sends an attack; a trap with its setting. Everyone sees it on its way: its kind, its target and when it lands. */
+export function attack(m: MatchState, address: string, target: number, kind: number, t: number, setting = 0) {
   const s = begin(m, address, t);
-  if (kind !== AttackKind.Rats && kind !== AttackKind.Raid && kind !== AttackKind.CaveIn) fail("unknown attack kind");
-  const a = attackAction[kind]!;
-  if (t < (s.cooldowns[a] ?? 0)) fail("this attack is cooling down");
-  launch(m, s, target, kind, R.attackCost(kind, s.race, rate(m, s, t)), t);
-  s.cooldowns[a] = t + timings(m).attackCooldown;
+  const a = attackAction[kind];
+  if (a === undefined) fail("unknown attack kind");
+  if (kind === AttackKind.Trap && (!Number.isInteger(setting) || setting < 0 || setting >= R.NumTrapSettings)) fail("unknown trap setting");
+  if (t < (s.cooldowns[a!] ?? 0)) fail("this attack is cooling down");
+  launch(m, s, target, kind, R.attackCost(kind, s.race, rate(m, s, t)), t, setting);
+  s.cooldowns[a!] = t + timings(m).attackCooldown;
 }
 
 /** Sends an attack from seat s to the seat `target`. A raid carries the Pilferer's Wallwalk when it is armed. */
-function launch(m: MatchState, s: SeatState, target: number, kind: AttackKind, cost: number, t: number) {
+function launch(m: MatchState, s: SeatState, target: number, kind: AttackKind, cost: number, t: number, setting = 0) {
   if (!Number.isInteger(target) || target < 0 || target >= m.seats.length) fail("unknown target");
   if (m.seats[target]!.team === s.team) fail("attack an opponent");
   if (s.inFlight >= R.MaxInFlight) fail("too many attacks in flight");
@@ -791,6 +866,7 @@ function launch(m: MatchState, s: SeatState, target: number, kind: AttackKind, c
   s.inFlight++;
   m.nextEventId++;
   const e: EventState = { id: m.nextEventId, kind, from: indexOf(m, s), to: target, cost, launched: t, arrive, wallwalk: false };
+  if (kind === AttackKind.Trap) e.setting = setting;
   if (kind === AttackKind.Raid && s.wallwalk) {
     e.wallwalk = true;
     s.wallwalk = false;
@@ -1004,6 +1080,7 @@ export function view(m: MatchState, t: number): MatchView {
     forfeitTeam: v.forfeitTeam,
     ratsDuration: tm.ratsDuration,
     chaseShareBP: R.chaseShareBP,
+    trapSettings: Array.from({ length: R.NumTrapSettings }, (_, i) => R.trapSetting(i, v.length)),
     raidShieldDuration: tm.raidShield,
     caveInDuration: tm.caveInDuration,
     sendFeeBP: R.SendFeeBP,
@@ -1022,6 +1099,7 @@ export function view(m: MatchState, t: number): MatchView {
     mineWindow: R.MineWindow,
     mineGrace: R.MineGrace,
     maxHeroes: R.MaxHeroes,
+    maxGuardPosts: R.MaxGuardPosts,
     maxHeroLevel: R.MaxHeroLevel,
   };
   out.emotes = (v.emotes ?? []).filter((e) => t - e.at < 15).map((e) => ({ ...e }));
@@ -1037,6 +1115,7 @@ export function view(m: MatchState, t: number): MatchView {
     (e): IncomingAttack => ({
       id: e.id,
       kind: e.kind,
+      ...(e.setting !== undefined ? { setting: e.setting } : {}),
       ...(e.kind === AttackKind.Convoy ? { gems: e.cost } : {}),
       ...(e.convoy !== undefined ? { convoy: e.convoy } : {}),
       from: e.from,
@@ -1055,7 +1134,7 @@ function intrusionView(m: MatchState, x: IntrusionState, t: number): IntrusionVi
   const stop = Math.min(end(m) || Infinity, x.until);
   const now = Math.min(t, stop);
   let taken = 0, potential = 0;
-  if (x.kind === AttackKind.Rats) {
+  if (x.kind === AttackKind.Rats || x.kind === AttackKind.Trap) {
     x.share.forEach((d, i) => {
       taken += d * Math.max(0, Math.min(now, x.chasedAt[i] || Infinity) - x.landed);
       potential += d * Math.max(0, stop - x.landed);
@@ -1080,6 +1159,7 @@ function intrusionView(m: MatchState, x: IntrusionState, t: number): IntrusionVi
     chasedAt: [...x.chasedAt],
     share: [...x.share],
     ...(x.building !== undefined ? { building: x.building, loss: x.loss ?? 0 } : {}),
+    ...(x.setting !== undefined ? { setting: x.setting } : {}),
     overAt: x.overAt,
     taken,
     potential,
@@ -1092,7 +1172,7 @@ function seatView(m: MatchState, i: number, s: SeatState, t: number, running: bo
   const current = rate(m, s, t);
   const buildings: number[] = [], costs: number[] = [], milestones: number[] = [], nextMilestones: number[] = [], gains: number[] = [];
   for (let b = Building.Burrow; b < R.NumBuildings; b++) {
-    const n = b === Building.Burrow ? 1 : s.buildings[b]!;
+    const n = b === Building.Burrow ? 1 : (s.buildings[b] ?? 0);
     buildings.push(n);
     milestones.push(R.milestone(b, n));
     nextMilestones.push(R.nextMilestone(b, n));
@@ -1100,9 +1180,9 @@ function seatView(m: MatchState, i: number, s: SeatState, t: number, running: bo
       costs.push(0);
       gains.push(0);
     } else {
-      costs.push(R.buildingCost(b, s.buildings[b]!, race, s.heroes));
+      costs.push(b === Building.GuardPost ? R.guardPostCost(n, current) : R.buildingCost(b, n, race, s.heroes));
       const more = [...s.buildings];
-      more[b]!++;
+      more[b] = n + 1;
       gains.push(R.baseRate(race, more, s.heroes) - R.baseRate(race, s.buildings, s.heroes));
     }
   }
@@ -1157,6 +1237,10 @@ function seatView(m: MatchState, i: number, s: SeatState, t: number, running: bo
     attackCost: [ratsCost, raidCost, caveInCost],
     attackReadyAt: [s.cooldowns[ACTION_RATS]!, s.cooldowns[ACTION_RAID]!, s.cooldowns[ACTION_CAVEIN] ?? 0],
     sendReadyAt: s.cooldowns[ACTION_SEND] ?? 0,
+    trapCost: pub ? R.attackCost(AttackKind.Trap, race, current) : 0,
+    trapReadyAt: s.cooldowns[ACTION_TRAP] ?? 0,
+    trapTravel: pub ? R.travel(AttackKind.Trap, race, m.length) : 0,
+    trapTaps: m.seats.map((target) => trapEstimate(m, s, target, t)),
     interceptCost: pub ? R.attackCost(AttackKind.Intercept, race, current) : 0,
     interceptReadyAt: s.cooldowns[ACTION_INTERCEPT] ?? 0,
     interceptTravel: pub ? R.travel(AttackKind.Intercept, race, m.length) : 0,
@@ -1210,6 +1294,17 @@ function raidEstimate(m: MatchState, from: SeatState, to: SeatState, t: number):
   return R.raidLoot(to.stock + more, protection, from.race, from.heroes, cost);
 }
 
+/** The taps `to` would need to clear a trap from `from` set now, for each setting: as its health is set when it lands. */
+function trapEstimate(m: MatchState, from: SeatState, to: SeatState, t: number): number[] {
+  if (from.team === to.team || !racePublic(m)) return [];
+  const cost = R.attackCost(AttackKind.Trap, from.race, rate(m, from, t));
+  const power = R.tapPower(to.race, to.heroes);
+  return Array.from({ length: R.NumTrapSettings }, (_, i) => {
+    const health = R.intruderTaps(AttackKind.Trap, cost, clickGain(m, to, t), R.trapSetting(i, m.length).tapsBP) * R.BP;
+    return Math.ceil(health / power);
+  });
+}
+
 /** The production a cave-in from `from` would disable in `to`'s mine if it landed now. */
 function caveInEstimate(m: MatchState, from: SeatState, to: SeatState, t: number): number {
   if (from.team === to.team || !racePublic(m)) return 0;
@@ -1233,7 +1328,8 @@ function nextChange(m: MatchState, s: SeatState, t: number): number {
     earlier(e.end);
   }
   if (m.events.length > 0) earlier(m.events[0]!.arrive);
-  // Thieves reaching the bridge bring their attacker gems.
+  // Guard posts chase rats and traps; thieves reaching the bridge bring their attacker gems.
+  earlier(nextGuardTick(m));
   const me = indexOf(m, s);
   for (const x of m.intrusions ?? []) if (x.overAt === 0 && x.kind === AttackKind.Raid && x.from === me) earlier(x.until);
   return next;

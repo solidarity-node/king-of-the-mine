@@ -41,7 +41,7 @@ export type Move =
   | { kind: "mine"; gems: number }
   | { kind: "build"; building: number }
   | { kind: "upgrade"; upgrade: number }
-  | { kind: "attack"; target: number; attack: number }
+  | { kind: "attack"; target: number; attack: number; setting?: number }
   | { kind: "chase"; attack: number; intruder: number; hits: number }
   | { kind: "send"; to: number; gems: number; convoy?: boolean }
   | { kind: "intercept"; convoy: number }

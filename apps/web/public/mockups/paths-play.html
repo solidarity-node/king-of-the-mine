@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en" class="in-cave">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicker Wars · Paths at milestones (play)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<!-- The real styles of the game, served by Vite. -->
+<link rel="stylesheet" href="/src/styles.css">
+<style>
+  body { overflow: hidden; }
+  .cave-fill { position: fixed; inset: 0; z-index: -1; background: radial-gradient(ellipse at 50% 20%, #2b1d42, #160f24 70%); }
+  :root { --steady: #ffd86b; --expand: #5be0a0; --taps: #c9a8ff; --late: #ff9f5a; --hoard: #7fd3ff; }
+
+  /* A path's style. */
+  .tag { display: inline-block; padding: 1px 8px; border: 2px solid #160f24; border-radius: 999px; font-size: 0.68rem; font-weight: 800; color: #160f24; vertical-align: 1px; }
+  .tag.Steady { background: var(--steady); }
+  .tag.Expand { background: var(--expand); }
+  .tag.Taps { background: var(--taps); }
+  .tag.Late { background: var(--late); }
+  .tag.Hoard { background: var(--hoard); }
+
+  /* The paths each player took, under their score: the opponent sees yours. */
+  .chosen { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+  .chosen span { padding: 0 6px; border-radius: 999px; font-size: 0.62rem; font-weight: 800; color: #160f24; }
+  .chosen span.Steady { background: var(--steady); }
+  .chosen span.Expand { background: var(--expand); }
+  .chosen span.Taps { background: var(--taps); }
+  .chosen span.Late { background: var(--late); }
+  .chosen span.Hoard { background: var(--hoard); }
+
+  /* Way A: the choice comes up at the milestone. */
+  .pick-scrim { position: fixed; inset: 0; z-index: 40; background: rgba(10, 6, 18, 0.55); }
+  .pick { position: fixed; left: 10px; right: 10px; bottom: 84px; z-index: 41; padding: 14px 12px 12px; border: 3px solid #f2c14e; border-radius: 22px; background: linear-gradient(#2e1f45, #1d1430); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6); color: #f4ecff; animation: pick-in 0.25s ease-out; }
+  @keyframes pick-in { from { transform: translateY(30px); opacity: 0; } }
+  .pick h3 { margin: 0; text-align: center; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.45rem; color: #ffd86b; text-shadow: 0 2px 0 #000; }
+  .pick > p { margin: 4px 0 10px; text-align: center; font-size: 0.82rem; font-weight: 600; color: #c9b7e6; }
+  .pick-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .pick-card { display: grid; justify-items: center; align-content: start; gap: 6px; padding: 12px 8px; border: 3px solid #160f24; border-radius: 16px; background: rgba(255, 255, 255, 0.07); box-shadow: 0 3px 0 #000; color: inherit; text-align: center; cursor: pointer; font: inherit; }
+  .pick-card.Steady { border-color: var(--steady); }
+  .pick-card.Expand { border-color: var(--expand); }
+  .pick-card.Taps { border-color: var(--taps); }
+  .pick-card.Late { border-color: var(--late); }
+  .pick-card.Hoard { border-color: var(--hoard); }
+  .pick-card:active { transform: translateY(2px); box-shadow: none; }
+  .pick-card img { width: 46px; height: 46px; }
+  .pick-card b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.1rem; line-height: 1.1; }
+  .pick-card small { font-size: 0.78rem; font-weight: 600; line-height: 1.3; color: #e4d8f5; }
+  .pick-later { display: block; margin: 10px auto 0; padding: 4px 10px; border: 0; background: none; color: #c9b7e6; font: inherit; font-weight: 700; font-size: 0.82rem; text-decoration: underline; cursor: pointer; }
+  .pick-them { margin-top: 8px; font-size: 0.75rem; font-weight: 700; text-align: center; color: #c9b7e6; }
+
+  /* Ways B and C: a fork inside a row, or in the paths sheet. */
+  .fork { grid-column: 1 / -1; display: grid; gap: 6px; padding: 8px; border: 2px dashed rgba(255, 216, 107, 0.6); border-radius: 12px; background: rgba(255, 216, 107, 0.07); }
+  .fork-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.8rem; font-weight: 800; color: #ffd86b; }
+  .fork-head small { color: #c9b7e6; font-weight: 700; }
+  .fork-options { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .fork-option { display: grid; gap: 3px; padding: 7px 8px; border: 2px solid rgba(255, 255, 255, 0.2); border-radius: 10px; background: rgba(0, 0, 0, 0.2); color: inherit; text-align: left; font: inherit; cursor: pointer; }
+  .fork-option b { font-size: 0.86rem; }
+  .fork-option small { font-size: 0.72rem; font-weight: 600; line-height: 1.25; color: #c9b7e6; }
+  .fork-option:not(:disabled):hover, .fork-option.on { border-color: #ffd86b; }
+  .fork-option.on { background: rgba(255, 216, 107, 0.16); }
+  .fork-option.off { opacity: 0.38; }
+  .fork-option:disabled { cursor: default; }
+  .fork.locked { border-style: solid; border-color: rgba(255, 255, 255, 0.14); background: none; }
+  .fork.locked .fork-head { color: #c9b7e6; }
+  .fork.locked .fork-option { opacity: 0.6; }
+  .progress { display: inline-block; width: 54px; height: 6px; margin-left: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.15); overflow: hidden; vertical-align: 1px; }
+  .progress i { display: block; height: 100%; background: #ffd86b; }
+  .dock .star { position: absolute; top: 2px; right: calc(50% - 26px); width: 22px; height: 22px; display: grid; place-items: center; border: 2px solid #000; border-radius: 50%; background: #ffd86b; color: #160f24; font-size: 0.75rem; animation: chase-pulse 0.7s ease-in-out infinite alternate; }
+  @keyframes chase-pulse { to { filter: brightness(1.25); } }
+  .paths-sheet .sheet-head small { font-size: 0.78rem; color: #c9b7e6; }
+
+  .toast { position: fixed; left: 50%; top: 118px; z-index: 45; transform: translateX(-50%); padding: 8px 14px; border: 3px solid #160f24; border-radius: 999px; background: #ffd86b; color: #160f24; font-family: "Lilita One", sans-serif; font-size: 1rem; white-space: nowrap; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); animation: pick-in 0.25s ease-out; }
+  .replay { position: fixed; right: 10px; top: 112px; z-index: 30; padding: 6px 10px; border: 2px solid rgba(242, 193, 78, 0.75); border-radius: 999px; background: rgba(22, 15, 36, 0.75); color: #ffd86b; font: inherit; font-weight: 800; font-size: 0.78rem; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="cave-fill"></div>
+<div class="app">
+  <main>
+    <div class="match cave arena-mode with-dock">
+      <div class="arena" id="arena">
+        <div class="arena-tags" id="tags"></div>
+        <div class="arena-overlay">
+          <div class="arena-hud">
+            <button class="arena-round" aria-label="Back to the home page">‹</button>
+            <span class="arena-timer">⏱ 2:12</span>
+            <button class="arena-round" aria-label="Say something">…</button>
+            <button class="arena-round" aria-label="Match menu">?</button>
+          </div>
+          <div class="arena-lead up">You lead +64</div>
+        </div>
+      </div>
+      <div class="arena-lower">
+        <div class="arena-scores">
+          <div class="arena-score me"><img class="art" src="/art/gnome-tinkerer.svg" width="30" height="30" alt=""><span><b>742</b><small>You · 21.4/s</small><span class="chosen" id="mine"></span></span></div>
+          <div class="arena-score them"><img class="art" src="/art/goblin-raider.svg" width="30" height="30" alt=""><span><b>678</b><small>Flint (bot) · 19/s</small><span class="chosen"><span class="Expand">Cheap Picks</span></span></span></div>
+        </div>
+      </div>
+      <section class="sheet" id="sheet" aria-label="Actions"></section>
+      <nav class="dock" aria-label="Actions">
+        <div class="dock-inner">
+          <button data-tab="build"><img class="art" src="/art/prospector.svg" width="30" height="30" alt=""><span>Build</span></button>
+          <button><img class="art" src="/art/hero-foreman.svg" width="30" height="30" alt=""><span>Heroes 1/3</span></button>
+          <button><img class="art" src="/art/raid.svg" width="30" height="30" alt=""><span>Attack</span></button>
+          <button data-tab="click"><img class="art" src="/art/gem.svg" width="30" height="30" alt=""><span>Click</span></button>
+        </div>
+      </nav>
+    </div>
+  </main>
+</div>
+
+<script type="module">
+// Paths at milestones: when a player reaches a milestone of a building, or a
+// level of a click upgrade, they pick one of two paths for the rest of the
+// match, free. Both paths are economy, in two styles (steady or late, flat or
+// growing, buildings or taps); the opponent sees which. Three ways to show the choice: ?way=popup, row or tree.
+// The scene is the game's real arena; nothing here is the game's rules.
+import { Arena } from "/src/arena/Arena.ts";
+
+const way = ["popup", "row", "tree"].includes(new URLSearchParams(location.search).get("way")) ? new URLSearchParams(location.search).get("way") : "popup";
+const $ = (id) => document.getElementById(id);
+
+/** Every fork: where it is, what the player has toward it, and its two paths. */
+const FORKS = [
+  { key: "prospector-10", thing: "Prospector", art: "prospector", at: 10, have: 10, unit: "Prospectors", kind: "build", options: [
+    { name: "Deep Veins", tag: "Steady", art: "gem", effect: "Prospectors mine 50 % more." },
+    { name: "Cheap Picks", tag: "Expand", art: "prospector", effect: "Prospectors and Mine Shafts cost 15 % less." } ] },
+  { key: "prospector-25", thing: "Prospector", art: "prospector", at: 25, have: 10, unit: "Prospectors", kind: "build", options: [
+    { name: "Swarm", tag: "Expand", art: "prospector", effect: "Prospectors cost 25 % less." },
+    { name: "Gem Dust", tag: "Taps", art: "sprite-swarm", effect: "Each Prospector adds 0.2 gem to every tap." } ] },
+  { key: "shaft-10", thing: "Mine Shaft", art: "mine-shaft", at: 10, have: 4, unit: "Mine Shafts", kind: "build", options: [
+    { name: "Deep Shafts", tag: "Steady", art: "mine-shaft", effect: "Mine Shafts mine 50 % more." },
+    { name: "Last Shift", tag: "Late", art: "mine-shaft", effect: "In the last minute, Mine Shafts mine three times as much." } ] },
+  { key: "forge-10", thing: "Crystal Forge", art: "crystal-forge", at: 10, have: 1, unit: "Crystal Forges", kind: "build", options: [
+    { name: "Blazing Forge", tag: "Steady", art: "crystal-forge", effect: "Crystal Forges mine 50 % more." },
+    { name: "Refinery", tag: "Taps", art: "gem", effect: "Each Crystal Forge adds 3 gems to every tap." } ] },
+  { key: "box-3", thing: "Strongbox", art: "strongbox", at: 3, have: 1, unit: "Strongboxes", kind: "build", options: [
+    { name: "Savings", tag: "Hoard", art: "gem", effect: "The gems your Strongboxes protect grow 1 % every 15 s." },
+    { name: "Treasure Count", tag: "Late", art: "strongbox", effect: "At the end, the gems your Strongboxes protect count 15 % more." } ] },
+  { key: "pickaxe-3", thing: "Pickaxe", art: "gem", at: 3, have: 3, unit: "levels", kind: "click", options: [
+    { name: "Golden Pick", tag: "Taps", art: "gem", effect: "+2 gems per tap: best early." },
+    { name: "Steady Hand", tag: "Steady", art: "gem", effect: "Taps mine 25 % more: best late, as taps grow." } ] },
+  { key: "pickaxe-6", thing: "Pickaxe", art: "gem", at: 6, have: 3, unit: "levels", kind: "click", options: [
+    { name: "Troll Breaker", tag: "Taps", art: "troll", effect: "Your hits on the troll count triple: its chest is yours." },
+    { name: "Deep Reserve", tag: "Hoard", art: "gem", effect: "Your tap reserve holds 90 s, not 60: no tap lost when you look away." } ] },
+  { key: "instinct-2", thing: "Instinct", art: "sprite-swarm", at: 2, have: 1, unit: "levels", kind: "click", options: [
+    { name: "Sharp Instinct", tag: "Steady", art: "sprite-swarm", effect: "Each Instinct level adds 15 % of your mining to a tap, not 10 %." },
+    { name: "Final Rush", tag: "Late", art: "gem", effect: "In the last 30 s, your taps mine twice as much." } ] },
+];
+const chosen = {}; // fork key → path name
+const ready = (f) => f.have >= f.at;
+
+// ── The arena, as a backdrop ──
+const arena = new Arena($("arena"), $("tags"), { onMine: () => "+4", onHero: () => "", onTroll: () => "", onChase: () => ({ text: "", counted: false }) });
+const side = (miner, buildings, leads) => ({ miner, hoard: leads ? 1 : 0.8, buildings, heroes: [], overtime: false, shielded: false, automaton: false, intruders: [], leads });
+arena.update({ me: side("gnome", { prospector: 5, shaft: 2, forge: 1, box: 1 }, true), them: side("goblin", { prospector: 2, shaft: 1, forge: 0, box: 1 }, false), attacks: [], troll: null, open: true });
+
+// ── Shared pieces ──
+function toast(text) {
+  const t = document.createElement("div");
+  t.className = "toast";
+  t.textContent = text;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2200);
+}
+function choose(f, name) {
+  chosen[f.key] = name;
+  const o = f.options.find((x) => x.name === name);
+  toast(`${o.name}: ${o.effect.split(":")[0].replace(/\.$/, "")}`);
+  renderChosen();
+  render();
+}
+function renderChosen() {
+  $("mine").innerHTML = FORKS.filter((f) => chosen[f.key]).map((f) => {
+    const o = f.options.find((x) => x.name === chosen[f.key]);
+    return `<span class="${o.tag}">${o.name}</span>`;
+  }).join("");
+}
+const tag = (t) => `<span class="tag ${t}">${t}</span>`;
+function forkHTML(f, compact = false) {
+  const pick = chosen[f.key];
+  const open = ready(f) && !pick;
+  const head = pick
+    ? `<span>${f.thing} · ${f.at} ${f.unit}: path taken</span>`
+    : open
+      ? `<span>${f.at} ${f.unit}! Pick a path</span><small>free · they will see it</small>`
+      : `<span>At ${f.at} ${f.unit}<span class="progress"><i style="width:${Math.round((100 * f.have) / f.at)}%"></i></span></span><small>${f.have}/${f.at}</small>`;
+  const opts = f.options.map((o) => {
+    const cls = pick ? (pick === o.name ? "on" : "off") : "";
+    return `<button class="fork-option ${o.tag} ${cls}" data-fork="${f.key}" data-name="${o.name}" ${open ? "" : "disabled"}><b>${o.name} ${tag(o.tag)}</b><small>${o.effect}</small></button>`;
+  }).join("");
+  return `<div class="fork ${open || pick ? "" : "locked"}"><div class="fork-head">${head}</div><div class="fork-options">${opts}</div></div>`;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest(".fork-option");
+  if (!b || b.disabled) return;
+  choose(FORKS.find((f) => f.key === b.dataset.fork), b.dataset.name);
+});
+
+// ── Way A: the choice comes up when the milestone is reached ──
+function popup(f) {
+  const scrim = document.createElement("div");
+  scrim.className = "pick-scrim";
+  const box = document.createElement("div");
+  box.className = "pick";
+  box.innerHTML = `<h3>${f.kind === "click" ? `${f.thing} level ${f.at}!` : `${f.at} ${f.unit}!`}</h3>
+    <p>Pick a path for the rest of the match. It is free, and ${"Flint"} will see it.</p>
+    <div class="pick-cards">${f.options.map((o) => `<button class="pick-card ${o.tag}" data-name="${o.name}"><img src="/art/${o.art}.svg" alt="">${tag(o.tag)}<b>${o.name}</b><small>${o.effect}</small></button>`).join("")}</div>
+    <div class="pick-them">Flint took <b>Cheap Picks</b>: they will build fast.</div>
+    <button class="pick-later">Decide later, in Build</button>`;
+  const close = () => { scrim.remove(); box.remove(); };
+  box.querySelectorAll(".pick-card").forEach((c) => c.addEventListener("click", () => { close(); choose(f, c.dataset.name); if (f.key === "prospector-10") setTimeout(() => popup(FORKS.find((x) => x.key === "pickaxe-3")), 2600); }));
+  box.querySelector(".pick-later").addEventListener("click", close);
+  document.body.append(scrim, box);
+}
+
+// ── Ways B and C: the sheet ──
+let tab = way === "tree" ? "paths" : "build";
+function render() {
+  const sheet = $("sheet");
+  if (way === "popup") return;
+  sheet.classList.add("open");
+  let rows = "";
+  if (tab === "paths") {
+    const things = (kind) => [...new Set(FORKS.filter((f) => f.kind === kind).map((f) => f.thing))];
+    const group = (kind, title) =>
+      `<h4 class="arows-title">${title}</h4>` +
+      things(kind).map((thing) => {
+        const forks = FORKS.filter((f) => f.thing === thing);
+        const f0 = forks[0];
+        return `<div class="arow"><img class="art" src="/art/${f0.art}.svg" width="40" height="40" alt=""><span class="arow-text"><b>${thing}</b><small>${f0.kind === "click" ? `level ${f0.have}` : `${f0.have} ${f0.unit}`} now</small></span><span></span>${forks.map((f) => forkHTML(f)).join("")}</div>`;
+      }).join("");
+    sheet.className = "sheet open paths-sheet";
+    sheet.innerHTML = `<div class="sheet-head"><b>Paths <small>· the next milestones, and what each can bring</small></b><button class="btn small">✕</button></div><div class="arows">${group("build", "Buildings")}${group("click", "Clicks")}</div>`;
+    return;
+  }
+  const forksOf = (thing) => FORKS.filter((f) => f.thing === thing && (ready(f) || chosen[f.key] || FORKS.filter((x) => x.thing === thing && !chosen[x.key])[0] === f));
+  const row = (art, name, what, price, thing, best) => `<div class="arow ${best ? "best" : ""}"><img class="art" src="/art/${art}.svg" width="40" height="40" alt=""><span class="arow-text"><b>${name}${best ? '<small class="badge">Best</small>' : ""}</b><small>${what}</small></span><span class="arow-buttons"><button class="buy">Buy · ${price}</button></span>${forksOf(thing).map((f) => forkHTML(f)).join("")}</div>`;
+  if (tab === "build") {
+    sheet.innerHTML = `<div class="sheet-head"><b>Build</b><button class="btn small">✕</button></div><div class="arows">
+      ${row("prospector", "Prospector (10)", "+2.06 / s · back in 33 s · ×2 at 10", "246", "Prospector", true)}
+      ${row("mine-shaft", "Mine Shaft (4)", "+5.15 / s · back in 136 s · 6 more → ×2", "700", "Mine Shaft", false)}
+      ${row("crystal-forge", "Crystal Forge (1)", "+30.9 / s · back in 112 s", "3,450", "Crystal Forge", false)}
+    </div>`;
+  } else {
+    sheet.innerHTML = `<div class="sheet-head"><b>Click</b><button class="btn small">✕</button></div><div class="arows">
+      ${row("gem", "Better pickaxe (3)", "Per tap: 4.0 → 5.0 gems", "205", "Pickaxe", false)}
+      ${row("sprite-swarm", "Miner's instinct (1)", "Per tap: 4.0 → 6.1 gems · grows with your mining", "600", "Instinct", false)}
+    </div>`;
+  }
+  // A star on the dock where a path waits.
+  document.querySelectorAll(".dock [data-tab]").forEach((b) => {
+    b.classList.toggle("on", b.dataset.tab === tab);
+    b.querySelector(".star")?.remove();
+    const waiting = FORKS.some((f) => f.kind === b.dataset.tab && ready(f) && !chosen[f.key]);
+    if (waiting) b.insertAdjacentHTML("beforeend", '<b class="star">★</b>');
+  });
+}
+document.querySelectorAll(".dock [data-tab]").forEach((b) => b.addEventListener("click", () => { if (way === "row") { tab = b.dataset.tab; render(); } }));
+
+// ── Start ──
+const replay = document.createElement("button");
+replay.className = "replay";
+replay.textContent = "Again";
+replay.onclick = () => location.reload();
+document.body.appendChild(replay);
+if (way === "popup") setTimeout(() => { toast("10th Prospector: ×2!"); setTimeout(() => popup(FORKS[0]), 900); }, 600);
+else render();
+window.mock = { arena, chosen, render: () => arena.frame() };
+</script>
+</body>
+</html>

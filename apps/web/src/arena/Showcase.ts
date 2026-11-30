@@ -73,7 +73,7 @@ export class Showcase {
     put(k.mineShaft(building), 1.5, -0.9, 1.1, -0.4);
     put(k.strongbox(building), 1.6, 0.8, 1.2, -0.6);
     put(k.crystalForge(building), -1.2, -1.3, 0.9, 0.3);
-    this.miner = put(k.character(miner, themeOf(skins.mascot)), -0.6, 0.6, 1.25, 0.3);
+    this.miner = put(k.character(miner, themeOf(skins.mascot), themeOf(skins.pickaxe)), -0.6, 0.6, 1.25, 0.3);
     const base = put(k.pedestal(), 0.75, 1.25, 1.05, -0.2);
     const hero = k.character("foreman", themeOf(skins.heroes));
     hero.position.y = 0.15;

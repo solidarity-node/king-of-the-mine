@@ -42,6 +42,7 @@ const categoryNames: Record<SkinCategory, string> = {
   burst: "tap burst",
   island: "island",
   mascot: "mascot",
+  pickaxe: "pickaxe",
   attacks: "raiders",
   buildings: "buildings",
   heroes: "heroes",
@@ -51,12 +52,13 @@ const categoryWhat: Record<SkinCategory, string> = {
   burst: "What flies from the crystal when you tap it.",
   island: "The ground of your mine.",
   mascot: "Your miner, by the crystal.",
+  pickaxe: "The pickaxe in your miner's hands. Only a look: it mines no more than another.",
   attacks: "Your Rats, raid sacks and Ferret: they stay rats and sacks, so everyone knows what comes.",
   buildings: "Prospectors, Mine Shafts, the Forge and the Strongbox.",
   heroes: "A look for the heroes you hire; everyone still knows who is who.",
 };
-const skinCents: Record<SkinCategory, number> = { crystal: 149, burst: 99, island: 99, mascot: 99, attacks: 99, buildings: 99, heroes: 99 };
-const mossNuggets: Record<SkinCategory, number> = { crystal: 500, burst: 300, island: 600, mascot: 400, attacks: 500, buildings: 700, heroes: 800 };
+const skinCents: Record<SkinCategory, number> = { crystal: 149, burst: 99, island: 99, mascot: 99, pickaxe: 99, attacks: 99, buildings: 99, heroes: 99 };
+const mossNuggets: Record<SkinCategory, number> = { crystal: 500, burst: 300, island: 600, mascot: 400, pickaxe: 400, attacks: 500, buildings: 700, heroes: 800 };
 
 /** The catalogue. Premium ids and prices must match the shop realm (ensureCatalog adds them on a local chain). */
 export const shopItems: readonly ItemDef[] = [

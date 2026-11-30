@@ -121,7 +121,7 @@ export function toMoves(a: BotAction): Move[] {
     case "upgrade":
       return [{ kind: "upgrade", upgrade: a.upgrade }];
     case "attack":
-      return [{ kind: "attack", target: a.target, attack: a.attack }];
+      return [{ kind: "attack", target: a.target, attack: a.attack, ...(a.setting !== undefined ? { setting: a.setting } : {}) }];
     case "chase":
       return a.hits.map((h) => ({ kind: "chase" as const, attack: h.attack, intruder: h.intruder, hits: h.hits }));
     case "send":

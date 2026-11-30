@@ -35,13 +35,15 @@ export interface SideState {
   miner: CharacterKind;
   /** How big the hoard is, from 0 to 1. */
   hoard: number;
-  buildings: { prospector: number; shaft: number; forge: number; box: number };
+  buildings: { prospector: number; shaft: number; forge: number; box: number; guard: number };
   heroes: HeroSpot[];
   overtime: boolean;
   shielded: boolean;
   automaton: boolean;
-  /** The intruders in this mine: rats, thieves and rocks. */
+  /** The intruders in this mine: rats, thieves, traps and rocks. */
   intruders: IntruderSpot[];
+  /** Whether its Guard posts are tapping intruders now. */
+  guarding?: boolean;
   leads: boolean;
   /** The skins this side wears; absent for the base look. */
   skins?: Skins;
@@ -49,12 +51,16 @@ export interface SideState {
   gesture?: string | null;
 }
 
-/** One intruder in a mine: a rat that eats, a thief that runs to the bridge, a rock on a building. */
+/** One intruder in a mine: a rat that eats, a thief that runs to the bridge, a trap that cuts the mining, a rock on a building. */
 export interface IntruderSpot {
   /** The attack's id and the intruder's place in it: what a tap names. */
   attack: number;
   index: number;
-  kind: "rat" | "thief" | "rock";
+  kind: "rat" | "thief" | "trap" | "rock";
+  /** A trap: its setting (0 Jaw trap, 1 glue, 2 brambles). */
+  setting?: number;
+  /** A short text before its dots: a trap's cut. */
+  label?: string;
   /** Taps it still takes, and took when it landed: the dots over it. */
   taps: number;
   maxTaps: number;
@@ -69,7 +75,9 @@ export interface IntruderSpot {
 
 export interface FlyingAttack {
   id: number;
-  kind: "rats" | "raid" | "caveIn";
+  kind: "rats" | "raid" | "caveIn" | "trap";
+  /** A trap: its setting. */
+  setting?: number;
   /** Sent by me (it climbs to the opponent), or coming at me. */
   mine: boolean;
   /** From 0 at launch to 1 at arrival. */
@@ -123,6 +131,8 @@ interface Layout {
   shaft: Spot[];
   forge: Spot[];
   box: Spot[];
+  /** The Guard posts, at the island's rim. */
+  guard: Spot[];
   torches: Spot[];
   /** Where the bridge meets the island: intruders come in and thieves go out there. */
   exit: Spot;
@@ -143,6 +153,7 @@ const MY_LAYOUT: Layout = {
   shaft: [[2.0, -1.6, -0.4], [2.95, -0.45, -0.8]],
   forge: [[1.3, -2.6, -0.3]],
   box: [[2.75, 0.55, -0.5]],
+  guard: [[1.2, 2.75, -0.3], [-1.1, 2.8, 0.3], [-2.65, 1.45, 0.5]],
   torches: [[-2.8, -1.7], [2.9, 1.6]],
   exit: [1.0, -3.2],
   thiefPath: [[-0.6, 2.1], [2.4, 1.3]],
@@ -161,6 +172,7 @@ const THEIR_LAYOUT: Layout = {
   shaft: [[1.8, -0.5, 0.3]],
   forge: [[1.0, -1.8, 0]],
   box: [[-0.6, -1.9, 0]],
+  guard: [[-1.85, 1.35, 0.4], [2.1, 0.3, -0.4], [-0.2, 0.8, 0]],
   torches: [[1.9, -1.6]],
   exit: [-0.7, 2.3],
   thiefPath: [[-1.7, 0.5], [-1.4, 1.8]],
@@ -226,6 +238,7 @@ class Side {
       shaft: layout.shaft.map((p) => this.place(kit.mineShaft(building), p)),
       forge: layout.forge.map((p) => this.place(kit.crystalForge(building), p)),
       box: layout.box.map((p) => this.place(kit.strongbox(building), p)),
+      guard: layout.guard.map((p) => this.place(kit.guardPost(building), p, 0.8)),
     };
     this.shield = kit.mesh(
       new THREE.SphereGeometry(radius * 1.02, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2),
@@ -272,6 +285,7 @@ class Side {
         let obj: THREE.Group;
         if (spot.kind === "rat") obj = this.kit.rat(th);
         else if (spot.kind === "rock") obj = this.kit.boulder();
+        else if (spot.kind === "trap") obj = this.kit.trap(spot.setting ?? 0);
         else {
           obj = this.kit.character("goblin", th);
           const sack = this.kit.raidSack(th);
@@ -279,7 +293,7 @@ class Side {
           sack.scale.setScalar(1.4);
           obj.add(sack);
         }
-        const scale = this.layout.intruderScale * (spot.kind === "thief" ? 0.62 : spot.kind === "rock" ? 2.1 : 1);
+        const scale = this.layout.intruderScale * (spot.kind === "thief" ? 0.62 : spot.kind === "rock" ? 2.1 : spot.kind === "trap" ? 1.15 : 1);
         obj.scale.multiplyScalar(scale);
         obj.userData.scale = scale;
         const [ex, ez] = this.layout.exit;
@@ -289,6 +303,10 @@ class Side {
           const [hx, hz] = this.layout.hoard;
           to = [hx + (this.kit.rand() - 0.5) * 1.2, hz + (this.kit.rand() - 0.5) * 1.2];
           obj.position.set(to[0], 0.3, to[1]);
+        } else if (spot.kind === "trap") {
+          // A trap stays where it fell, on open ground.
+          obj.position.set(to[0], 0.3, to[1]);
+          obj.rotation.y = this.kit.rand() * 6;
         } else {
           const [bx, bz] = this.layout[spot.building ?? "prospector"][0] ?? [0, 0];
           const around: Array<[number, number]> = [[-0.55, 0.5], [0.4, 0.55], [-0.6, -0.35], [0.3, -0.5]];
@@ -349,14 +367,16 @@ class Side {
         o.position.set(nx, 0.3 + (reduced ? 0 : Math.abs(Math.sin(time * 14 + m.spot.index)) * 0.05), nz);
       }
       if (m.pip) {
-        const { taps, maxTaps, kind } = m.spot;
+        const { taps, maxTaps, kind, label } = m.spot;
         const dots = maxTaps <= 6;
         m.pip.className = `arena-pips ${kind}${dots ? "" : " bar"}`;
         m.pip.style.display = "";
-        m.pip.innerHTML = dots
-          ? Array.from({ length: maxTaps }, (_, i) => `<i class="${i < taps ? "" : "off"}"></i>`).join("")
-          : `<span class="track"><i style="width:${Math.round((100 * taps) / Math.max(1, maxTaps))}%"></i></span><b>${taps}</b>`;
-        project(o, kind === "thief" ? 1.15 * this.layout.intruderScale : kind === "rock" ? 0.75 : 0.5, m.pip);
+        m.pip.innerHTML =
+          (label ? `<b class="cut">${label}</b>` : "") +
+          (dots
+            ? Array.from({ length: maxTaps }, (_, i) => `<i class="${i < taps ? "" : "off"}"></i>`).join("")
+            : `<span class="track"><i style="width:${Math.round((100 * taps) / Math.max(1, maxTaps))}%"></i></span><b>${taps}</b>`);
+        project(o, kind === "thief" ? 1.15 * this.layout.intruderScale : kind === "rock" ? 0.75 : kind === "trap" ? 0.55 : 0.5, m.pip);
       }
     }
   }
@@ -373,7 +393,7 @@ class Side {
   sync(state: SideState, overlay: HTMLElement | null) {
     if (state.miner !== this.minerKind) {
       if (this.miner) this.island.remove(this.miner);
-      this.miner = this.place(this.kit.character(state.miner, themeOf(this.skins?.mascot)), this.layout.miner, this.layout.minerScale);
+      this.miner = this.place(this.kit.character(state.miner, themeOf(this.skins?.mascot), themeOf(this.skins?.pickaxe)), this.layout.miner, this.layout.minerScale);
       this.minerKind = state.miner;
     }
     const key = state.heroes.map((h) => h.kind).join(",");
@@ -683,6 +703,16 @@ export class Arena {
       p.needsUpdate = true;
     }
     side.animateIntruders(dt, time, (obj, dy, el) => this.project(obj, dy, el), this.reduced);
+    // Guard posts tap once a second while intruders are in their mine: the spear jabs, the lantern flashes.
+    const jab = s.guarding && !this.reduced ? time % 1 : 1;
+    for (const g of side.buildings.guard) {
+      if (!g.visible) continue;
+      const u = g.userData as { spear: THREE.Group; lanternMat: THREE.MeshBasicMaterial; light: THREE.PointLight };
+      const k = jab < 0.25 ? Math.sin((jab / 0.25) * Math.PI) : 0;
+      u.spear.rotation.x = 0.7 + k * 0.9;
+      u.lanternMat.color.set(s.guarding ? (k > 0.3 ? "#ffffff" : "#bfeaff") : "#9fe0ff");
+      u.light.intensity = s.guarding ? 1.8 + k * 2 : 1.2;
+    }
     side.heroes.forEach((h, i) => {
       this.ring(h.base, h.spot);
       h.jump = Math.max(0, h.jump - dt * 2.5);
@@ -822,7 +852,9 @@ export class Arena {
       let model = this.attacks.get(a.id);
       if (!model) {
         const th = themeOf(a.theme);
-        const obj = a.kind === "rats" ? this.kit.rat(th) : a.kind === "caveIn" ? this.kit.boulder() : this.kit.raidSack(th);
+        const obj =
+          a.kind === "rats" ? this.kit.rat(th) : a.kind === "caveIn" ? this.kit.boulder() : a.kind === "trap" ? this.kit.trap(a.setting ?? 0) : this.kit.raidSack(th);
+        if (a.kind === "trap") obj.scale.setScalar(0.7);
         const tag = document.createElement("span");
         tag.className = `arena-tag ${a.mine ? "out" : "in"}`;
         this.overlay.appendChild(tag);

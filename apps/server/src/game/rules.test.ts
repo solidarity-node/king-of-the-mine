@@ -141,6 +141,22 @@ describe("rules", () => {
     expect(R.split(3, 5)).toEqual([1, 1, 1, 0, 0]);
   });
 
+  test("traps and Guard posts", () => {
+    expect(R.attackCost(AttackKind.Trap, Goblin, 2_000)).toBe(39_000); // 25 + 7 s × 2 g/s
+    expect(R.travel(AttackKind.Trap, Gnome, Short)).toBe(16);
+    expect(R.trapSetting(0, Short)).toEqual({ cutBP: 5_000, lasts: 20, tapsBP: 5_000 });
+    expect(R.trapSetting(2, Medium)).toEqual({ cutBP: 1_250, lasts: 160, tapsBP: 15_000 });
+    expect(() => R.trapSetting(3, Short)).toThrow();
+    // A trap is one intruder: 60 gems at 1 gem a click is 60 taps, capped at 12, then by its setting.
+    expect(R.intruderTaps(AttackKind.Trap, 60_000, 1_000)).toBe(12);
+    expect(R.intruderTaps(AttackKind.Trap, 60_000, 1_000, 5_000)).toBe(6);
+    expect(R.intruderTaps(AttackKind.Trap, 60_000, 1_000, 15_000)).toBe(18);
+    expect(R.guardPostCost(0, 2_000)).toBe(80_000); // 50 + 15 s × 2 g/s
+    expect(R.guardPostCost(1, 2_000)).toBe(144_000);
+    expect(R.guardPostCost(3, 2_000)).toBe(0); // 3 at most
+    expect(() => R.buildingCost(Building.GuardPost, 0, Gnome, none())).toThrow();
+  });
+
   test("strongbox protection", () => {
     expect(R.strongboxProtection(Gnome, 0)).toBe(0);
     expect(R.strongboxProtection(Gnome, 1)).toBe(3_000);

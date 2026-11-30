@@ -24,6 +24,7 @@ function seat(over: Partial<SeatView>): SeatView {
     clickGain: 1_000, clickGainAfter: [2_000, 1_100], minedAt: 997, mineBank: 0,
     upgrades: [0, 0], upgradeCost: [9e15, 9e15],
     attackCost: [55_000, 85_000, 140_000], attackReadyAt: [0, 0, 0], inFlight: 0, sendReadyAt: 0,
+    trapCost: 60_000, trapReadyAt: 0, trapTravel: 16, trapTaps: [],
     interceptCost: 85_000, interceptReadyAt: 0, interceptTravel: 10,
     tapPower: 10_000, thievesRun: 8, raidShieldUntil: 0,
     effects: [], hireCost: 150_000, wallwalk: false, heroes: heroes(), heroLocks: [0, 0, 0, 0, 0, 0],
@@ -35,9 +36,11 @@ function match(players: SeatView[], over: Partial<MatchView> = {}): MatchView {
   return {
     id: 1, format: 0, length: 0, status: "running", now: 1_000, createdAt: 0, lobbyDeadline: 0,
     startAt: 990, endAt: 1_290, ranked: false, forfeitTeam: -1,
-    ratsDuration: 45, chaseShareBP: 10_000, raidShieldDuration: 30, caveInDuration: 32, sendFeeBP: 2_000, convoyFeeBP: 800, convoyTravel: 20,
+    ratsDuration: 45, chaseShareBP: 10_000,
+    trapSettings: [{ cutBP: 5_000, lasts: 20, tapsBP: 5_000 }, { cutBP: 2_500, lasts: 40, tapsBP: 10_000 }, { cutBP: 1_250, lasts: 80, tapsBP: 15_000 }],
+    raidShieldDuration: 30, caveInDuration: 32, sendFeeBP: 2_000, convoyFeeBP: 800, convoyTravel: 20,
     maxClicksPerSecond: 3, mineWindow: 60, mineGrace: 10,
-    maxHeroes: 3, maxHeroLevel: 5,
+    maxHeroes: 3, maxHeroLevel: 5, maxGuardPosts: 3,
     players, incoming: [], intrusions: [], log: [], ...over,
   };
 }
@@ -237,6 +240,22 @@ describe("bot brain", () => {
     const moves = [1_000, 1_001, 1_002, 1_003, 1_004, 1_005, 1_006, 1_007].map((now) => decide(match([me, enemy()], { now, trolls: [troll] }), me).kind);
     expect(moves).toContain("troll");
     expect(moves).toContain("mine");
+  });
+
+  it("sets a trap, the setting that would cost them most; an Easy bot sets none", () => {
+    const me = seat({ stock: 200_000, nextCost: [0, 0, 0, 0, 0, 0] });
+    const rich = enemy({ rate: 30_000 });
+    expect(decide(match([me, rich]), me)).toEqual({ kind: "attack", target: 1, attack: AttackKind.Trap, setting: 2 });
+    expect(decide(match([me, rich]), me, BotLevel.Hard, { traps: false })).not.toMatchObject({ kind: "attack" });
+    expect(decide(match([me, rich]), me, BotLevel.Easy, { calmFor: 0 })).not.toMatchObject({ attack: AttackKind.Trap });
+  });
+
+  it("builds a Guard post after three attacks; an Easy bot builds none", () => {
+    const me = seat({ stock: 200_000, nextCost: [0, 0, 0, 0, 0, 50_000], buildings: [1, 0, 0, 0, 0, 0] });
+    const past = [1, 2, 3].map((id) => intrusion({ id, overAt: 990 }));
+    expect(decide(match([me, enemy()], { intrusions: past }), me)).toEqual({ kind: "build", building: Building.GuardPost });
+    expect(decide(match([me, enemy()], { intrusions: past.slice(0, 2) }), me)).not.toMatchObject({ building: Building.GuardPost });
+    expect(decide(match([me, enemy()], { intrusions: past }), me, BotLevel.Easy)).not.toMatchObject({ building: Building.GuardPost });
   });
 
   it("never attacks a teammate", () => {

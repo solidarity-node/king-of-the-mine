@@ -152,8 +152,8 @@ describe("lobby and lifecycle", () => {
     expect([v.ratsDuration, v.raidShieldDuration, v.caveInDuration, v.sendFeeBP, v.chaseShareBP]).toEqual([36, 24, 32, 2_000, 10_000]);
     expect([v.maxClicksPerSecond, v.mineWindow, v.mineGrace]).toEqual([3, 60, 10]);
     expect(v.endAt - v.startAt).toBe(240);
-    expect(seat(m, 0).buildingGain).toEqual([0, 1030, 5150, 30900, 0]); // Gnome: buildings +3 %
-    expect(seat(m, 1).buildingGain).toEqual([0, 1000, 5000, 30000, 0]);
+    expect(seat(m, 0).buildingGain).toEqual([0, 1030, 5150, 30900, 0, 0]); // Gnome: buildings +3 %
+    expect(seat(m, 1).buildingGain).toEqual([0, 1000, 5000, 30000, 0, 0]);
     expect(seat(m, 0).attackTravel).toEqual([16, 20, 24]);
     expect(seat(m, 1).attackTravel).toEqual([11, 14, 16]); // Goblins travel 30 % faster
     expect(seat(m, 0).protection).toBe(0);
@@ -424,6 +424,47 @@ describe("cave-ins and their rocks", () => {
   });
 });
 
+describe("traps and Guard posts", () => {
+  test("a trap cuts the target's mining while it stays; chasing it ends the cut", () => {
+    const m = duel(Race.Sprite, Race.Gnome); // both produce 1 g/s
+    expect(() => M.attack(m, "alice", 1, AttackKind.Trap, now, 3)).toThrow("unknown trap setting");
+    M.attack(m, "alice", 1, AttackKind.Trap, now, 0); // a Jaw trap: 25 + 7 s × 1 g/s
+    expect(seat(m, 0).stock).toBe(68_000);
+    expect(view(m).incoming![0]).toMatchObject({ kind: AttackKind.Trap, setting: 0, arriveAt: now + 16 });
+    // What alice's next trap would take bob to clear, by setting; nothing for her own seat.
+    expect(view(m).players![0]!.trapTaps).toEqual([[], [6, 12, 18]]);
+    wait(16);
+    expect([seat(m, 0).rate, seat(m, 1).rate]).toEqual([1_000, 500]); // −50 %, and nothing for alice
+    expect(log(m).at(-1)).toMatchObject({ what: "trap", from: 0, to: 1, amount: 500 });
+    // 32 gems against a 1-gem click: 32 taps, capped at 12, halved for a Jaw trap.
+    expect(view(m).intrusions![0]).toMatchObject({ kind: AttackKind.Trap, setting: 0, until: now + 20, maxHealth: 60_000, share: [500] });
+    wait(4);
+    expect(M.chase(m, "bob", 1, 0, 9, now)).toBe(6);
+    expect(seat(m, 1).rate).toBe(1_000);
+    expect(view(m).intrusions![0]).toMatchObject({ overAt: now, taken: 2_000, potential: 10_000 });
+  });
+
+  test("a Guard post taps the most urgent intruder once a second; 3 at most, priced on production", () => {
+    const m = duel(Race.Sprite, Race.Gnome);
+    give(m, 1, 10_000);
+    expect(seat(m, 1).nextCost[Building.GuardPost]).toBe(65_000); // 50 + 15 s × 1 g/s
+    build(m, "bob", Building.GuardPost);
+    expect(seat(m, 1).buildings[Building.GuardPost]).toBe(1);
+    attack(m, "alice", 1, AttackKind.Trap); // a Jaw trap: 6 taps
+    wait(16);
+    expect(view(m).intrusions![0]!.health).toEqual([60_000]);
+    wait(3);
+    expect(view(m).intrusions![0]!.health).toEqual([30_000]); // one tap a second
+    wait(3);
+    expect(view(m).intrusions![0]).toMatchObject({ health: [0], overAt: now });
+    expect(seat(m, 1).rate).toBe(1_000);
+    build(m, "bob", Building.GuardPost);
+    build(m, "bob", Building.GuardPost);
+    expect(seat(m, 1).nextCost[Building.GuardPost]).toBe(0);
+    expect(() => build(m, "bob", Building.GuardPost)).toThrow("3 Guard posts at most");
+  });
+});
+
 describe("the tunnel troll", () => {
   const withTrolls = () => {
     const m = M.newMatch(1, Format.Duel, Length.Short, now, player("alice", Race.Gnome));
@@ -572,8 +613,8 @@ describe("heroes", () => {
     let me = seat(m, 0);
     expect([view(m).maxHeroes, view(m).maxHeroLevel]).toEqual([3, 5]);
     expect(me.hireCost).toBe(150_000);
-    expect(me.milestone).toEqual([1, 1, 1, 1, 1]);
-    expect(me.nextMilestone).toEqual([0, 10, 10, 10, 0]);
+    expect(me.milestone).toEqual([1, 1, 1, 1, 1, 1]);
+    expect(me.nextMilestone).toEqual([0, 10, 10, 10, 0, 0]);
     // Before hiring, a hero shows its level-1 values: the Foreman's Overtime.
     expect(me.heroes[0]).toEqual({
       level: 0, readyAt: 0, until: 0, levelCost: 0, passive: 1000, passiveNext: 1500,

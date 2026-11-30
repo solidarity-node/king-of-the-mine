@@ -4,7 +4,7 @@ import type { ActionProps } from "./ActionTiles.tsx";
 import type { Arena, ArenaState, HeroSpot, IntruderSpot, SideState } from "./arena/Arena.ts";
 import type { CharacterKind } from "./arena/models.ts";
 import { activeWhy, fireActive } from "./HeroTiles.tsx";
-import { gems, seconds } from "./names.ts";
+import { gems, percent, seconds, trapNames } from "./names.ts";
 
 // The arena of the match screen: the 3D scene (arena/Arena.ts), loaded only
 // when a match opens, with the HTML on top of it (the bar, the lead, the
@@ -62,8 +62,10 @@ function side(seat: SeatView, hoard: number, leads: boolean, t: number, why: ((h
       shaft: seat.buildings[Building.MineShaft] ?? 0,
       forge: seat.buildings[Building.CrystalForge] ?? 0,
       box: seat.buildings[Building.Strongbox] ?? 0,
+      guard: seat.buildings[Building.GuardPost] ?? 0,
     },
     heroes: spots,
+    guarding: (seat.buildings[Building.GuardPost] ?? 0) > 0 && intruders.length > 0,
     overtime: running(seat, Hero.Foreman, t),
     automaton: running(seat, Hero.Engineer, t),
     shielded: running(seat, Hero.Sentinel, t),
@@ -85,6 +87,7 @@ const attackWord: Record<AttackKind, string> = {
   [AttackKind.CaveIn]: "cave-in",
   [AttackKind.Intercept]: "interception",
   [AttackKind.Convoy]: "convoy",
+  [AttackKind.Trap]: "trap",
 };
 
 const buildingName: Record<number, "prospector" | "shaft" | "forge"> = {
@@ -122,7 +125,8 @@ function intrudersOf(view: MatchView, seat: SeatView, t: number, chases: Map<str
   const power = Math.max(1, seat.tapPower);
   for (const x of view.intrusions ?? []) {
     if (x.to !== seat.seat || x.overAt !== 0 || t >= x.until) continue;
-    const kind = x.kind === AttackKind.Rats ? "rat" : x.kind === AttackKind.Raid ? "thief" : "rock";
+    const kind = x.kind === AttackKind.Rats ? "rat" : x.kind === AttackKind.Raid ? "thief" : x.kind === AttackKind.Trap ? "trap" : "rock";
+    const cut = x.kind === AttackKind.Trap ? view.trapSettings?.[x.setting ?? 0]?.cutBP : undefined;
     const span = Math.max(1, x.until - x.landedAt);
     const theme = view.players?.[x.from]?.skins?.attacks;
     x.health.forEach((h, i) => {
@@ -137,6 +141,7 @@ function intrudersOf(view: MatchView, seat: SeatView, t: number, chases: Map<str
         progress: kind === "thief" ? Math.max(0, Math.min(1, (t - x.landedAt) / span)) : 0,
         speed: kind === "thief" ? 1 / span : 0,
         ...(x.building !== undefined ? { building: buildingName[x.building] ?? "prospector" } : {}),
+        ...(kind === "trap" ? { setting: x.setting ?? 0, ...(cut ? { label: `−${percent(cut)}` } : {}) } : {}),
         ...(theme ? { theme } : {}),
       });
     });
@@ -176,10 +181,12 @@ function arenaState({ props, theirStock, weLead }: ArenaInput, chases: Map<strin
     .filter((a) => a.arriveAt > t && (a.to === me.seat || (target && a.from === me.seat && a.to === target.seat)))
     .map((a) => ({
       id: a.id,
-      kind: a.kind === AttackKind.Rats ? ("rats" as const) : a.kind === AttackKind.Raid ? ("raid" as const) : ("caveIn" as const),
+      kind:
+        a.kind === AttackKind.Rats ? ("rats" as const) : a.kind === AttackKind.Raid ? ("raid" as const) : a.kind === AttackKind.Trap ? ("trap" as const) : ("caveIn" as const),
+      ...(a.kind === AttackKind.Trap ? { setting: a.setting ?? 0 } : {}),
       mine: a.from === me.seat,
       progress: Math.max(0, Math.min(1, (t - a.launchedAt) / Math.max(1, a.arriveAt - a.launchedAt))),
-      label: `${a.from === me.seat ? "Your" : "Their"} ${attackWord[a.kind]} ${seconds(a.arriveAt - t)}`,
+      label: `${a.from === me.seat ? "Your" : "Their"} ${a.kind === AttackKind.Trap ? (trapNames[a.setting ?? 0] ?? "trap").toLowerCase() : attackWord[a.kind]} ${seconds(a.arriveAt - t)}`,
       // The sender's raiders' skin.
       theme: view.players?.find((p) => p.seat === a.from)?.skins?.attacks,
     }));

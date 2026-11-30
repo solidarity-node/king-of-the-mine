@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicker Wars · Traps and Guard posts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #160f24; --gold-hi: #ffd86b; --text: #f4ecff; --muted: #c9b7e6; --mint: #5be0a0; --red: #ff8a7d; }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, a:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+  .page { max-width: 1400px; margin: 0 auto; padding: 28px 20px 80px; }
+  h1 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2rem; color: var(--gold-hi); }
+  .lede { margin: 0 0 8px; max-width: 82ch; color: var(--muted); line-height: 1.45; }
+  .lede b { color: var(--text); }
+  .phones { display: flex; flex-wrap: wrap; gap: 40px 28px; margin-top: 28px; }
+  .option { display: grid; gap: 14px; align-content: start; width: 390px; max-width: 100%; }
+  .option h2 { margin: 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.45rem; color: var(--gold-hi); }
+  .option h2 small { margin-left: 8px; padding: 2px 10px; border-radius: 999px; background: var(--mint); color: var(--ink); font-family: "Fredoka", sans-serif; font-size: 0.8rem; font-weight: 700; vertical-align: middle; }
+  .option > p { margin: 0; line-height: 1.42; color: #e4d8f5; }
+  .pc { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 0.92rem; line-height: 1.35; }
+  .pc li { padding-left: 18px; text-indent: -18px; }
+  .pc .plus::before { content: "+"; display: inline-block; width: 18px; text-indent: 0; color: var(--mint); font-weight: 900; }
+  .pc .minus::before { content: "−"; display: inline-block; width: 18px; text-indent: 0; color: var(--red); font-weight: 900; }
+  .phone { position: relative; width: 390px; max-width: 100%; height: 844px; border: 11px solid #0b0712; border-radius: 54px; overflow: clip; transform: translateZ(0); background: #160f24;
+    box-shadow: 0 0 0 2px #4a3668, 0 0 0 5px #0b0712, 0 26px 70px rgba(0, 0, 0, 0.55); }
+  .phone iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .btn { padding: 8px 14px; border: 2.5px solid var(--ink); border-radius: 12px; background: linear-gradient(#ffd86b, #f2b43e); box-shadow: 0 3px 0 var(--ink); color: var(--ink); font-weight: 700; text-decoration: none; }
+  .btn.ghost { background: none; border-color: rgba(255, 255, 255, 0.25); box-shadow: none; color: var(--muted); }
+  .rules { max-width: 90ch; margin-top: 44px; padding: 16px 20px; border: 2px solid rgba(242, 193, 78, 0.5); border-radius: 18px; background: rgba(20, 12, 34, 0.6); line-height: 1.45; }
+  .rules h2 { margin: 0 0 8px; font-family: "Lilita One", sans-serif; font-weight: 400; color: var(--gold-hi); }
+  .rules ul { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 6px; }
+  .rules b { color: var(--gold-hi); }
+  table { border-collapse: collapse; margin: 6px 0 12px; font-size: 0.92rem; }
+  th, td { padding: 7px 12px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); text-align: left; }
+  th { color: var(--muted); font-size: 0.8rem; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Traps and Guard posts</h1>
+  <p class="lede"><b>Traps</b> are a fourth attack. A trap lands in their mine and cuts their mining while it stays; it brings you nothing, unlike rats, but it costs less. You pick a <b>setting</b>: strong and short, or weak and long. They clear it by tapping, like any intruder: a strong trap is quick to clear, a long one is thorny.</p>
+  <p class="lede"><b>The Guard post</b> is a defense you build: it taps the most urgent intruder in your mine for you, once a second, up to 3 posts. It does not stop big attacks alone: it lets you keep tapping the crystal.</p>
+
+  <div class="phones">
+    <section class="option" aria-labelledby="a-title">
+      <h2 id="a-title">A · Three trap rows</h2>
+      <p>The Attack sheet lists the Jaw trap, the Glue trap and the Brambles as three rows. Set one, and watch Flint clear it.</p>
+      <div class="phone"><iframe id="frame-rows" src="./traps-play.html?view=rows" title="Way A: three trap rows"></iframe></div>
+      <div class="row"><button class="btn" data-replay="frame-rows">Play again</button><a class="btn ghost" href="./traps-play.html?view=rows" target="_blank">Full screen</a></div>
+      <ul class="pc">
+        <li class="plus">Each trap is one tap away, with its numbers.</li>
+        <li class="minus">Three more rows in a sheet that has six already.</li>
+      </ul>
+    </section>
+
+    <section class="option" aria-labelledby="b-title">
+      <h2 id="b-title">B · One row, a setting <small>Recommended</small></h2>
+      <p>One "Set a trap" row with a three-way setting: how hard it cuts against how many taps it takes to clear.</p>
+      <div class="phone"><iframe id="frame-setting" src="./traps-play.html?view=setting" title="Way B: one row and a setting"></iframe></div>
+      <div class="row"><button class="btn" data-replay="frame-setting">Play again</button><a class="btn ghost" href="./traps-play.html?view=setting" target="_blank">Full screen</a></div>
+      <ul class="pc">
+        <li class="plus">The choice reads as a trade-off: the two bars show cut against taps.</li>
+        <li class="plus">The sheet stays short; the setting is remembered for the next trap.</li>
+        <li class="minus">One more tap to change the setting before setting a trap.</li>
+      </ul>
+    </section>
+
+    <section class="option" aria-labelledby="c-title">
+      <h2 id="c-title">C · When traps land on you, with a Guard post</h2>
+      <p>Flint sets a Jaw trap, then Brambles, then Glue in your mine. Your Guard post taps them once a second; tap them too. Buy more posts from the Attack sheet, under Defend.</p>
+      <div class="phone"><iframe id="frame-defend" src="./traps-play.html?view=defend" title="Way C: traps on you, with a Guard post"></iframe></div>
+      <div class="row"><button class="btn" data-replay="frame-defend">Play again</button><a class="btn ghost" href="./traps-play.html?view=defend" target="_blank">Full screen</a></div>
+      <ul class="pc">
+        <li class="plus">The Guard post clears a Jaw trap alone in 6 s, Brambles in 18 s: it helps, it does not decide.</li>
+        <li class="plus">A defense for a busy player, that costs gems rather than attention.</li>
+        <li class="minus">Too many posts would make defense easy again: 3 at most, and dearer each time.</li>
+      </ul>
+    </section>
+  </div>
+
+  <section class="rules" aria-labelledby="rules-title">
+    <h2 id="rules-title">Starting values</h2>
+    <table>
+      <thead><tr><th>Trap</th><th>Cut</th><th>For</th><th>Taps to clear</th></tr></thead>
+      <tbody>
+        <tr><td>Jaw trap</td><td>−50 %</td><td>20 s</td><td>6 (half)</td></tr>
+        <tr><td>Glue trap</td><td>−25 %</td><td>40 s</td><td>12</td></tr>
+        <tr><td>Brambles</td><td>−12.5 %</td><td>80 s</td><td>18 (thorny)</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><b>The same harm left alone</b> (half of 20 s of their mining), the same price: 25 + 7 s of your mining. A Jaw trap pays against a player who looks away; Brambles against one who does not bother to clear them.</li>
+      <li><b>Taps to clear</b> grow with the price against their click, from 3 to 12, then ×0.5 for a Jaw trap and ×1.5 for Brambles. The table shows a mid-match mine.</li>
+      <li><b>Traps add up</b>, and count among your 2 attacks on the way. Durations ×2 in an 8-minute match, ×2.5 in 15 minutes.</li>
+      <li><b>Guard post</b>: 50 gems + 15 s of your mining, then ×1.8 each, 3 at most. Each one taps the most urgent intruder once a second, at no cost to your taps.</li>
+      <li>Values set with the balance simulator, against bots with players' reflexes: 46 to 54 % wins per race in 4 minutes.</li>
+    </ul>
+  </section>
+</div>
+<script>
+  document.querySelectorAll("[data-replay]").forEach((b) => b.addEventListener("click", () => document.getElementById(b.dataset.replay).contentWindow.location.reload()));
+</script>
+</body>
+</html>

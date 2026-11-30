@@ -164,7 +164,7 @@ describe("the shop", () => {
     const calls = catalogueCalls(new Set());
     const at = (id: string) => calls.findIndex((c) => c[0] === id);
     expect(at("lava-set")).toBeGreaterThan(at("lava-heroes"));
-    expect(calls.find((c) => c[0] === "lava-set")![2]).toBe("lava-crystal,lava-burst,lava-island,lava-mascot,lava-attacks,lava-buildings,lava-heroes,lava-gesture");
+    expect(calls.find((c) => c[0] === "lava-set")![2]).toBe("lava-crystal,lava-burst,lava-island,lava-mascot,lava-pickaxe,lava-attacks,lava-buildings,lava-heroes,lava-gesture");
     expect(calls.find((c) => c[0] === "founder")).toEqual(["founder", "499", ""]);
     expect(calls.some((c) => c[0].startsWith("moss") || c[0] === "founder-crystal")).toBe(false);
     expect(catalogueCalls(new Set(calls.map((c) => c[0])))).toEqual([]);

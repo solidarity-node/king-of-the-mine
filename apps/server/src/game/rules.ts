@@ -13,7 +13,7 @@ import { AttackKind, Building, Format, Hero, Length, Race, Upgrade } from "@clic
 export const MG = 1000;
 export const BP = 10000;
 
-export const NumBuildings = 5;
+export const NumBuildings = 6;
 export const NumUpgrades = 2;
 export const NumHeroes = 6;
 export const NumRaces = 4;
@@ -77,7 +77,28 @@ const buildingSpecs: BuildingSpec[] = [
   { baseCost: 400 * MG, growth: 11500, rate: 5 * MG }, // Mine Shaft
   { baseCost: 3000 * MG, growth: 11500, rate: 30 * MG }, // Crystal Forge
   { baseCost: 100 * MG, growth: 15000, rate: 0 }, // Strongbox
+  { baseCost: 0, growth: 0, rate: 0 }, // Guard post: priced on production, guardPostCost
 ];
+
+/** Guard posts a player can build. */
+export const MaxGuardPosts = 3;
+
+/**
+ * A Guard post's price follows its owner's production, as an attack's does:
+ * a fixed price would weigh nothing once the mine has grown.
+ */
+const guardPostSpec: CostSpec = { base: 50 * MG, seconds: 15 };
+const guardPostGrowthBP = 18000;
+
+export function guardPostCost(owned: number, rate: number): number {
+  if (owned < 0) fail("negative building count");
+  if (owned >= MaxGuardPosts) return 0;
+  let cost = priced(guardPostSpec, rate);
+  for (let i = 0; i < owned; i++) cost = mulDiv(cost, guardPostGrowthBP, BP);
+  return capCost(cost);
+}
+/** What a Guard post's tap takes from an intruder, once a second: one plain tap. */
+export const guardTapBP = 10000;
 
 interface CostSpec {
   base: number; // MG
@@ -87,12 +108,34 @@ interface CostSpec {
 // Lowered with the simulator on 30 November, when attacks became intruders
 // that their target chases by tapping: 40 + 15 s, 60 + 25 s and
 // 80 + 20 s of production before.
-const attackCosts: CostSpec[] = [
-  { base: 30 * MG, seconds: 8 }, // Rats
-  { base: 40 * MG, seconds: 12 }, // Raid
-  { base: 40 * MG, seconds: 8 }, // Cave-in
-  { base: 40 * MG, seconds: 12 }, // Interception: as a Raid
+const attackCosts: Partial<Record<number, CostSpec>> = {
+  [AttackKind.Rats]: { base: 30 * MG, seconds: 8 },
+  [AttackKind.Raid]: { base: 40 * MG, seconds: 12 },
+  [AttackKind.CaveIn]: { base: 40 * MG, seconds: 8 },
+  [AttackKind.Intercept]: { base: 40 * MG, seconds: 12 }, // as a Raid
+  [AttackKind.Trap]: { base: 25 * MG, seconds: 7 },
+};
+
+/**
+ * The settings of a trap: how much of the target's mining it cuts,
+ * for how long in a 4-minute match, and its taps against the base. Left
+ * alone, each takes the same; a strong one is quick to clear, a long one
+ * thorny.
+ */
+const trapSettings = [
+  { cutBP: 5000, lasts: 20, tapsBP: 5000 }, // Jaw trap
+  { cutBP: 2500, lasts: 40, tapsBP: 10000 }, // Glue trap
+  { cutBP: 1250, lasts: 80, tapsBP: 15000 }, // Brambles
 ];
+/** Traps last longer in longer matches, as the Rats do. */
+const trapLengthBP = [10000, 20000, 25000];
+
+export const NumTrapSettings = trapSettings.length;
+
+export function trapSetting(setting: number, l: Length): { cutBP: number; lasts: number; tapsBP: number } {
+  const k = trapSettings[setting] ?? fail("unknown trap setting");
+  return { ...k, lasts: div(k.lasts * (trapLengthBP[l] ?? fail("unknown length")), BP) };
+}
 
 // Race modifiers, in BP.
 const gnomeBuildingRateBP = 10300; // +3 % production from buildings, Burrow excluded
@@ -256,12 +299,13 @@ export interface IntruderSpec {
   maxTaps: number;
 }
 
-/** By AttackKind: the Rats, the thieves of a raid, the rocks of a cave-in. */
-const intruderSpecs: IntruderSpec[] = [
-  { count: 6, minTaps: 2, maxTaps: 8 }, // Rats
-  { count: 5, minTaps: 2, maxTaps: 6 }, // Raid: thieves
-  { count: 4, minTaps: 3, maxTaps: 12 }, // Cave-in: rocks
-];
+/** By AttackKind: the Rats, the thieves of a raid, the rocks of a cave-in, the trap. */
+const intruderSpecs: Partial<Record<number, IntruderSpec>> = {
+  [AttackKind.Rats]: { count: 6, minTaps: 2, maxTaps: 8 },
+  [AttackKind.Raid]: { count: 5, minTaps: 2, maxTaps: 6 },
+  [AttackKind.CaveIn]: { count: 4, minTaps: 3, maxTaps: 12 },
+  [AttackKind.Trap]: { count: 1, minTaps: 3, maxTaps: 12 }, // then times its setting's taps
+};
 
 export function intruderSpec(k: AttackKind | number): IntruderSpec {
   return intruderSpecs[k] ?? fail("unknown attack kind");
@@ -275,11 +319,12 @@ export function intruderSpec(k: AttackKind | number): IntruderSpec {
  */
 export const chaseShareBP = 10000;
 
-/** The taps one intruder of an attack that cost `cost` takes, for a target whose click yields `targetClick`. */
-export function intruderTaps(k: AttackKind | number, cost: number, targetClick: number): number {
+/** The taps one intruder of an attack that cost `cost` takes, for a target whose click yields `targetClick`; a trap's setting then scales them. */
+export function intruderTaps(k: AttackKind | number, cost: number, targetClick: number, tapsBP = BP): number {
   const spec = intruderSpec(k);
   const taps = div(applyBP(cost, chaseShareBP), Math.max(1, targetClick) * spec.count);
-  return taps < spec.minTaps ? spec.minTaps : taps > spec.maxTaps ? spec.maxTaps : taps;
+  const bounded = taps < spec.minTaps ? spec.minTaps : taps > spec.maxTaps ? spec.maxTaps : taps;
+  return Math.max(1, div(bounded * tapsBP, BP));
 }
 
 /** What one tap of this player takes from an intruder, in BP of a tap: double for a Dwarf, more with the Ferret Breeder. */
@@ -429,6 +474,7 @@ function priced(c: CostSpec, rate: number): number {
 
 export function buildingCost(b: Building, owned: number, race: Race, heroes: Heroes): number {
   if (b === Building.Burrow) fail("the Burrow cannot be built");
+  if (b === Building.GuardPost) fail("a Guard post is priced on production: guardPostCost");
   if (b < 0 || b >= NumBuildings) fail("unknown building");
   if (owned < 0) fail("negative building count");
   const s = buildingSpecs[b]!;
@@ -483,6 +529,7 @@ export function travel(k: AttackKind | number, race: Race, l: Length): number {
   if (k === AttackKind.Rats) d = t.travelRats;
   else if (k === AttackKind.Raid) d = t.travelRaid;
   else if (k === CaveIn) d = t.travelCaveIn;
+  else if (k === AttackKind.Trap) d = t.travelRats;
   else if (k === AttackKind.Intercept) d = div(t.travelConvoy, 2); // half a convoy's: launched early enough, it gets there first
   else if (k === AttackKind.Convoy) return t.travelConvoy;
   else return fail("unknown attack kind");

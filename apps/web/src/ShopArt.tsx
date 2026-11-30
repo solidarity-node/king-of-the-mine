@@ -80,6 +80,20 @@ function gnome(t: string, x: number, y: number, s: number, ring: boolean) {
     <path d="M${x - 16 * s} ${y - 46 * s} L${x} ${y - 82 * s} L${x + 16 * s} ${y - 46 * s} Z" fill="#e05a4f" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>${collar[t] ?? ""}`;
 }
 
+function pickaxe(t: string, x: number, y: number, s: number) {
+  const k = pal(t);
+  const head = t === "base" || t === "founder" ? "#b8c4d2" : t === "lava" ? "#ff8a2a" : t === "frost" ? "#9fe6ff" : "#7d8f68";
+  const handle = t === "lava" ? "#2b1f26" : t === "frost" ? "#e8fbff" : k.wood;
+  let extra = "";
+  if (t === "lava") extra = `<circle cx="${x - 20 * s}" cy="${y - 34 * s}" r="${4 * s}" fill="#ffd08a" stroke="#ff5a1f" stroke-width="2"/><circle cx="${x + 18 * s}" cy="${y - 44 * s}" r="${3.5 * s}" fill="#ffd08a" stroke="#ff5a1f" stroke-width="2"/>`;
+  if (t === "frost") extra = `<path d="M${x - 30 * s} ${y - 26 * s} l-6 10 l8 -2z M${x + 26 * s} ${y - 50 * s} l10 -4 l-6 8z" fill="#ffffff" stroke="${INK}" stroke-width="1.8"/>`;
+  if (t === "moss") extra = `<ellipse cx="${x - 2 * s}" cy="${y - 8 * s}" rx="${8 * s}" ry="${3 * s}" fill="#3bb37f" stroke="${INK}" stroke-width="1.5" transform="rotate(-30 ${x - 2 * s} ${y - 8 * s})"/>`;
+  return `<circle cx="${x}" cy="${y - 30 * s}" r="${40 * s}" fill="${k.glow}" opacity="0.22"/>
+    <path d="M${x - 22 * s} ${y + 12 * s} L${x + 14 * s} ${y - 40 * s}" stroke="${INK}" stroke-width="${10 * s}" stroke-linecap="round"/>
+    <path d="M${x - 22 * s} ${y + 12 * s} L${x + 14 * s} ${y - 40 * s}" stroke="${handle}" stroke-width="${6 * s}" stroke-linecap="round"/>
+    <path d="M${x - 30 * s} ${y - 24 * s} Q${x - 6 * s} ${y - 62 * s} ${x + 34 * s} ${y - 50 * s} Q${x + 2 * s} ${y - 48 * s} ${x - 30 * s} ${y - 24 * s} Z" fill="${head}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>${extra}`;
+}
+
 function rat(t: string, x: number, y: number, s: number) {
   const acc: Record<string, string> = {
     lava: `<path d="M${x + 6 * s} ${y - 12 * s} q8 -8 16 0z" fill="#2b1f26" stroke="${INK}" stroke-width="2"/>`,
@@ -131,6 +145,7 @@ export function itemArt(item: Pick<ShopItem, "id" | "kind" | "category" | "theme
         burst: `${crystal(t, 40, 76, 0.4)}${burst(t, 40, 40)}`,
         island: `<g transform="translate(-64 -64) scale(0.65)">${island(t, 160, 150, 120)}</g>${crystal(t, 40, 38, 0.3)}`,
         mascot: gnome(t, 40, 74, 0.8, false),
+        pickaxe: pickaxe(t, 40, 64, 0.85),
         attacks: `${rat(t, 26, 60, 0.8)}${sack(t, 58, 46, 0.75)}`,
         buildings: shaft(t, 40, 76),
         heroes: gnome(t, 40, 72, 0.8, true),

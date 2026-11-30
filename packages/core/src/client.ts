@@ -93,9 +93,9 @@ export class GameClient {
   upgrade(id: number, upgrade: Upgrade) {
     return this.spend(id, Upgrade[upgrade], { kind: "upgrade", upgrade });
   }
-  /** Sends an attack: everyone sees it on its way. */
-  attack(id: number, targetSeat: number, kind: AttackKind) {
-    return this.spend(id, AttackKind[kind], { kind: "attack", target: targetSeat, attack: kind });
+  /** Sends an attack, a trap with its setting: everyone sees it on its way. */
+  attack(id: number, targetSeat: number, kind: AttackKind, setting?: number) {
+    return this.spend(id, AttackKind[kind], { kind: "attack", target: targetSeat, attack: kind, ...(setting === undefined ? {} : { setting }) });
   }
   /** Taps intruders in the player's mine: taps taken from the same reserve as mining. Several intruders go in one request. */
   chase(id: number, hits: Array<{ attack: number; intruder: number; hits: number }>) {

@@ -3,7 +3,7 @@ import { skinCategories, type SkinCategory, type Skins } from "@clickerwars/core
 // The themes of the shop's skins: a
 // palette, materials and accessories on the same shapes. A skin changes the
 // style, never the information: Rats stay grey rats, a raid stays a sack, a
-// hero keeps its hat and its ring.
+// hero keeps its hat and its ring, the miner's pickaxe stays a pickaxe.
 // "base" is the look of the game; "founder" only dresses the crystal.
 
 export type Decor = "none" | "lava" | "snow" | "moss";
@@ -17,6 +17,8 @@ export interface Theme {
   /** What the miner and the heroes wear on top of their own clothes: a collar, and something on the shoulders. */
   dress: { collar: string | null; glow: string | null; shoulders: "none" | "spikes" | "crystals" | "leaves" };
   rats: "none" | "helmet" | "scarf" | "leaf";
+  /** The pickaxe in the miner's hands: its handle, its head, a glow, and what decorates it. */
+  pickaxe: { handle: string; head: string | null; glow: string | null; decor: Decor };
 }
 
 const base: Theme = {
@@ -26,6 +28,7 @@ const base: Theme = {
   burst: { color: "#a47bff", emissive: "#6a2fd0", shape: "gem" },
   dress: { collar: null, glow: null, shoulders: "none" },
   rats: "none",
+  pickaxe: { handle: "#8a5a35", head: null, glow: null, decor: "none" },
 };
 
 export const THEMES: Record<string, Theme> = {
@@ -37,6 +40,7 @@ export const THEMES: Record<string, Theme> = {
     burst: { color: "#ffb347", emissive: "#ff5a00", shape: "ember" },
     dress: { collar: "#b8321f", glow: "#ff6a00", shoulders: "spikes" },
     rats: "helmet",
+    pickaxe: { handle: "#2b1f26", head: "#ff8a2a", glow: "#ff5a00", decor: "lava" },
   },
   frost: {
     crystal: { color: "#c8f6ff", emissive: "#2aa7d6", light: "#8fe3ff", base: "#7fb6dc" },
@@ -45,6 +49,7 @@ export const THEMES: Record<string, Theme> = {
     burst: { color: "#ffffff", emissive: "#7fe0ff", shape: "flake" },
     dress: { collar: "#f4fbff", glow: null, shoulders: "crystals" },
     rats: "scarf",
+    pickaxe: { handle: "#e8fbff", head: "#9fe6ff", glow: "#2aa7d6", decor: "snow" },
   },
   moss: {
     crystal: { color: "#86e8ad", emissive: "#1f9e5a", light: "#6be09a", base: "#3b5a3a" },
@@ -53,6 +58,7 @@ export const THEMES: Record<string, Theme> = {
     burst: { color: "#6be09a", emissive: "#1f9e5a", shape: "leaf" },
     dress: { collar: "#3bb37f", glow: null, shoulders: "leaves" },
     rats: "leaf",
+    pickaxe: { handle: "#6b4a2a", head: "#7d8f68", glow: null, decor: "moss" },
   },
   founder: { ...base, crystal: { color: "#ffd86b", emissive: "#a05cff", light: "#ffcf6b", base: "#3a2d57" } },
 };

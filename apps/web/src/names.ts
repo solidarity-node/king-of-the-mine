@@ -28,7 +28,16 @@ export const attackNames: Record<AttackKind, string> = {
   [AttackKind.CaveIn]: "Cave-in",
   [AttackKind.Intercept]: "Interception",
   [AttackKind.Convoy]: "Convoy",
+  [AttackKind.Trap]: "Trap",
 };
+
+/** A share in basis points as a percent, with one decimal when it is not whole: "50 %", "12.5 %". */
+export function percent(bp: number): string {
+  return `${bp % 100 === 0 ? bp / 100 : (bp / 100).toFixed(1)} %`;
+}
+
+/** The trap settings, by setting: strong and short, in between, weak and long. */
+export const trapNames = ["Jaw trap", "Glue trap", "Brambles"];
 
 export function formatName(f: Format): string {
   return f === Format.Teams ? "2v2" : "1v1";

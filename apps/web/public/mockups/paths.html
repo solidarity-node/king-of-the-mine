@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicker Wars · Paths at milestones</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #160f24; --gold: #f2c14e; --gold-hi: #ffd86b; --text: #f4ecff; --muted: #c9b7e6; --mint: #5be0a0; --red: #ff8a7d; --eco: #ffd86b; --def: #7fd3ff; --atk: #ff8a7d; }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, a:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+  .page { max-width: 1400px; margin: 0 auto; padding: 28px 20px 80px; }
+  h1 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2rem; color: var(--gold-hi); }
+  .lede { margin: 0 0 8px; max-width: 82ch; color: var(--muted); line-height: 1.45; }
+  .lede b { color: var(--text); }
+  .phones { display: flex; flex-wrap: wrap; gap: 40px 28px; margin-top: 28px; }
+  .option { display: grid; gap: 14px; align-content: start; width: 390px; max-width: 100%; }
+  .option h2 { margin: 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.45rem; color: var(--gold-hi); }
+  .option h2 small { margin-left: 8px; padding: 2px 10px; border-radius: 999px; background: var(--mint); color: var(--ink); font-family: "Fredoka", sans-serif; font-size: 0.8rem; font-weight: 700; vertical-align: middle; }
+  .option > p { margin: 0; line-height: 1.42; color: #e4d8f5; }
+  .pc { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 0.92rem; line-height: 1.35; }
+  .pc li { padding-left: 18px; text-indent: -18px; }
+  .pc .plus::before { content: "+"; display: inline-block; width: 18px; text-indent: 0; color: var(--mint); font-weight: 900; }
+  .pc .minus::before { content: "−"; display: inline-block; width: 18px; text-indent: 0; color: var(--red); font-weight: 900; }
+  .phone { position: relative; width: 390px; max-width: 100%; height: 844px; border: 11px solid #0b0712; border-radius: 54px; overflow: clip; transform: translateZ(0); background: #160f24;
+    box-shadow: 0 0 0 2px #4a3668, 0 0 0 5px #0b0712, 0 26px 70px rgba(0, 0, 0, 0.55); }
+  .phone iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .btn { padding: 8px 14px; border: 2.5px solid var(--ink); border-radius: 12px; background: linear-gradient(#ffd86b, #f2b43e); box-shadow: 0 3px 0 var(--ink); color: var(--ink); font-weight: 700; text-decoration: none; }
+  .btn.ghost { background: none; border-color: rgba(255, 255, 255, 0.25); box-shadow: none; color: var(--muted); }
+
+  .forks { margin-top: 44px; }
+  .forks h2 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.6rem; color: var(--gold-hi); }
+  .forks > p { margin: 0 0 14px; max-width: 82ch; color: var(--muted); line-height: 1.45; }
+  table { width: 100%; max-width: 1100px; border-collapse: collapse; font-size: 0.92rem; }
+  th, td { padding: 9px 10px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); text-align: left; vertical-align: top; line-height: 1.35; }
+  th { color: var(--muted); font-weight: 700; font-size: 0.8rem; }
+  td b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.02rem; }
+  .tag { display: inline-block; margin-left: 6px; padding: 0 8px; border: 2px solid var(--ink); border-radius: 999px; font-size: 0.68rem; font-weight: 800; color: var(--ink); vertical-align: 2px; }
+  .tag.Steady { background: #ffd86b; }
+  .tag.Expand { background: #5be0a0; }
+  .tag.Taps { background: #c9a8ff; }
+  .tag.Late { background: #ff9f5a; }
+  .tag.Hoard { background: #7fd3ff; }
+  .when { white-space: nowrap; color: var(--gold-hi); font-weight: 700; }
+  .note { max-width: 82ch; margin-top: 30px; padding: 14px 18px; border: 2px solid rgba(242, 193, 78, 0.5); border-radius: 16px; background: rgba(20, 12, 34, 0.6); line-height: 1.45; }
+  .note h3 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; color: var(--gold-hi); }
+  .note ul { margin: 0; padding-left: 20px; display: grid; gap: 5px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Paths at milestones</h1>
+  <p class="lede">When you reach a milestone of a building (10 Prospectors, 10 Mine Shafts…) or a level of a click upgrade, you <b>pick one of two paths</b> for the rest of the match. It is free. <b>Both paths are economy</b>, in different styles: <b>steady</b> or <b>late</b>, <b>expand</b> faster, lean on your <b>taps</b>, or <b>hoard</b>. The right pick depends on how long is left, on your race and on how you play, and <b>your opponent sees it</b>.</p>
+  <p class="lede">Each phone shows the same moment in the real match screen: you just bought your 10th Prospector, and your Pickaxe is at level 3. Flint (bot) took Cheap Picks. Tap a path to pick it.</p>
+
+  <div class="phones">
+    <section class="option" aria-labelledby="a-title">
+      <h2 id="a-title">A · The choice comes up <small>Recommended</small></h2>
+      <p>At the milestone, two big cards slide up over the match. Pick one, or decide later in Build.</p>
+      <div class="phone"><iframe id="frame-popup" src="./paths-play.html?way=popup" title="Way A: the choice comes up"></iframe></div>
+      <div class="row"><button class="btn" data-replay="frame-popup">Play again</button><a class="btn ghost" href="./paths-play.html?way=popup" target="_blank">Full screen</a></div>
+      <ul class="pc">
+        <li class="plus">A moment you feel: the milestone becomes a reward, not a number.</li>
+        <li class="plus">Big cards with art: easy to read and to tap on a phone.</li>
+        <li class="plus">It shows what the opponent took, at the moment you need it.</li>
+        <li class="minus">It covers the match for a few seconds; "Decide later" keeps the game moving during an attack.</li>
+      </ul>
+    </section>
+
+    <section class="option" aria-labelledby="b-title">
+      <h2 id="b-title">B · In the Build and Click rows</h2>
+      <p>The path waits under its building's row, with a star on the dock. The next fork shows ahead, with its progress.</p>
+      <div class="phone"><iframe id="frame-row" src="./paths-play.html?way=row" title="Way B: in the rows"></iframe></div>
+      <div class="row"><button class="btn" data-replay="frame-row">Play again</button><a class="btn ghost" href="./paths-play.html?way=row" target="_blank">Full screen</a></div>
+      <ul class="pc">
+        <li class="plus">Never in the way: you pick when you open Build or Click.</li>
+        <li class="plus">The next fork is in sight: "6 more Mine Shafts: Deep Shafts or Minecarts".</li>
+        <li class="minus">Easy to miss in the heat of a match, even with the star.</li>
+        <li class="minus">Longer rows in an already busy sheet.</li>
+      </ul>
+    </section>
+
+    <section class="option" aria-labelledby="c-title">
+      <h2 id="c-title">C · A Paths sheet</h2>
+      <p>One sheet lists every fork, buildings then clicks: the ones you can pick now, and the ones ahead with their progress.</p>
+      <div class="phone"><iframe id="frame-tree" src="./paths-play.html?way=tree" title="Way C: a Paths sheet"></iframe></div>
+      <div class="row"><button class="btn" data-replay="frame-tree">Play again</button><a class="btn ghost" href="./paths-play.html?way=tree" target="_blank">Full screen</a></div>
+      <ul class="pc">
+        <li class="plus">The whole plan at a glance: you can aim for a path from the start.</li>
+        <li class="plus">Good for learning what each building can become.</li>
+        <li class="minus">One more sheet, and a dense one, for a 4-minute match.</li>
+        <li class="minus">It needs its own button somewhere.</li>
+      </ul>
+    </section>
+  </div>
+
+  <section class="forks" aria-labelledby="forks-title">
+    <h2 id="forks-title">The eight forks</h2>
+    <p>Starting values, to tune with the balance simulator. In a 4-minute match, a player reaches about 10 Prospectors, Pickaxe 3 and Instinct 2; the other forks come in 8-minute matches.</p>
+    <table>
+      <thead><tr><th>When</th><th>One path</th><th>The other</th></tr></thead>
+      <tbody>
+        <tr><td class="when">10 Prospectors</td><td><b>Deep Veins</b><span class="tag Steady">Steady</span><br>Prospectors mine 50 % more.</td><td><b>Cheap Picks</b><span class="tag Expand">Expand</span><br>Prospectors and Mine Shafts cost 15 % less.</td></tr>
+        <tr><td class="when">25 Prospectors</td><td><b>Swarm</b><span class="tag Expand">Expand</span><br>Prospectors cost 25 % less.</td><td><b>Gem Dust</b><span class="tag Taps">Taps</span><br>Each Prospector adds 0.2 gem to every tap.</td></tr>
+        <tr><td class="when">10 Mine Shafts</td><td><b>Deep Shafts</b><span class="tag Steady">Steady</span><br>Mine Shafts mine 50 % more.</td><td><b>Last Shift</b><span class="tag Late">Late</span><br>In the last minute, Mine Shafts mine three times as much.</td></tr>
+        <tr><td class="when">10 Crystal Forges</td><td><b>Blazing Forge</b><span class="tag Steady">Steady</span><br>Crystal Forges mine 50 % more.</td><td><b>Refinery</b><span class="tag Taps">Taps</span><br>Each Crystal Forge adds 3 gems to every tap.</td></tr>
+        <tr><td class="when">3 Strongboxes</td><td><b>Savings</b><span class="tag Hoard">Hoard</span><br>The gems your Strongboxes protect grow 1 % every 15 s.</td><td><b>Treasure Count</b><span class="tag Late">Late</span><br>At the end, the gems your Strongboxes protect count 15 % more.</td></tr>
+        <tr><td class="when">Pickaxe level 3</td><td><b>Golden Pick</b><span class="tag Taps">Taps</span><br>+2 gems per tap: best early.</td><td><b>Steady Hand</b><span class="tag Steady">Steady</span><br>Taps mine 25 % more: best late, as taps grow.</td></tr>
+        <tr><td class="when">Pickaxe level 6</td><td><b>Troll Breaker</b><span class="tag Taps">Taps</span><br>Your hits on the troll count triple: its chest is yours.</td><td><b>Deep Reserve</b><span class="tag Hoard">Hoard</span><br>Your tap reserve holds 90 s, not 60: no tap lost when you look away.</td></tr>
+        <tr><td class="when">Instinct level 2</td><td><b>Sharp Instinct</b><span class="tag Steady">Steady</span><br>Each Instinct level adds 15 % of your mining to a tap, not 10 %.</td><td><b>Final Rush</b><span class="tag Late">Late</span><br>In the last 30 s, your taps mine twice as much.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="note" aria-labelledby="why-title">
+    <h3 id="why-title">Why it adds strategy</h3>
+    <ul>
+      <li><b>No best pick</b>: a flat bonus wins early, a growing one late; Late paths pay only if you get there; Taps paths pay only if you keep tapping.</li>
+      <li><b>Timing</b>: reaching 10 Prospectors at 1:00 or at 3:30 does not call for the same path.</li>
+      <li><b>Different matches</b>: two Gnomes no longer play the same build, and you see which plan your opponent follows.</li>
+      <li><b>Bots</b> pick with a simple rule: Late paths when little time is left, Taps paths when they tap a lot, Steady otherwise. The simulator then checks that no path always wins.</li>
+    </ul>
+  </section>
+</div>
+<script>
+  document.querySelectorAll("[data-replay]").forEach((b) => b.addEventListener("click", () => document.getElementById(b.dataset.replay).contentWindow.location.reload()));
+</script>
+</body>
+</html>

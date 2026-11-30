@@ -22,6 +22,7 @@ const cats: Array<{ id: Cat; name: string }> = [
   { id: "burst", name: "Tap burst" },
   { id: "island", name: "Island" },
   { id: "mascot", name: "Mascot" },
+  { id: "pickaxe", name: "Pickaxe" },
   { id: "attacks", name: "Raiders" },
   { id: "buildings", name: "Buildings" },
   { id: "heroes", name: "Heroes" },

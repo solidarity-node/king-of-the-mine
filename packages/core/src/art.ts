@@ -46,6 +46,7 @@ export const buildingArt: Record<Building, ArtName> = {
   [Building.MineShaft]: "mine-shaft",
   [Building.CrystalForge]: "crystal-forge",
   [Building.Strongbox]: "strongbox",
+  [Building.GuardPost]: "hero-sentinel",
 };
 
 export const heroArt: Record<Hero, ArtName> = {
@@ -63,4 +64,5 @@ export const attackArt: Record<AttackKind, ArtName> = {
   [AttackKind.CaveIn]: "cave-in",
   [AttackKind.Intercept]: "raid",
   [AttackKind.Convoy]: "gem",
+  [AttackKind.Trap]: "traps",
 };

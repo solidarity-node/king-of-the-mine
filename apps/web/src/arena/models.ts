@@ -175,11 +175,59 @@ export function createKit(seedStart = 7) {
     pivot.add(at(mesh(new THREE.CapsuleGeometry(r, len, 4, 8), material), 0, -len / 2, 0));
     return pivot;
   }
-  function pickaxe() {
+  /** A pickaxe: steel on wood in the base look; a skin of the shop changes its handle, its head and what decorates it. */
+  function pickaxe(t: Theme = base) {
+    const p = t.pickaxe;
     const g = new THREE.Group();
-    g.add(at(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 6), mat("#8a5a35")), 0, 0.35, 0));
-    g.add(at(mesh(new THREE.TorusGeometry(0.22, 0.04, 6, 12, Math.PI * 0.9), steel()), 0, 0.62, 0));
+    g.name = "pickaxe";
+    g.add(at(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 6), mat(p.handle)), 0, 0.35, 0));
+    const head = p.head
+      ? mat(p.head, { metalness: p.decor === "snow" ? 0.1 : 0.5, roughness: 0.35, ...(p.glow ? { emissive: p.glow, emissiveIntensity: p.decor === "lava" ? 1.4 : 0.5 } : {}) })
+      : steel();
+    g.add(at(mesh(new THREE.TorusGeometry(0.22, 0.04, 6, 12, Math.PI * 0.9), head), 0, 0.62, 0));
+    if (p.decor === "lava") {
+      // Embers along the head, and a hot band on the handle.
+      for (const a of [0.5, 1.4, 2.3]) g.add(at(mesh(new THREE.OctahedronGeometry(0.035, 0), mat("#ffd08a", { emissive: "#ff7a00", emissiveIntensity: 2 })), Math.cos(a) * 0.22, 0.62 + Math.sin(a) * 0.22, 0));
+      g.add(at(mesh(new THREE.TorusGeometry(0.035, 0.012, 6, 10), mat("#ff8a2a", { emissive: "#ff5a00", emissiveIntensity: 1.2 })), 0, 0.5, 0));
+    } else if (p.decor === "snow") {
+      // Ice crystals at both points of the head.
+      for (const s of [-1, 1]) {
+        const ice = at(mesh(new THREE.OctahedronGeometry(0.06, 0), crystalOf(t)), s * 0.21, 0.6, 0);
+        ice.scale.set(0.7, 1.4, 0.7);
+        g.add(ice);
+      }
+    } else if (p.decor === "moss") {
+      // Leaves around the handle, moss on the head.
+      for (const y of [0.22, 0.42]) {
+        const leaf = at(mesh(new THREE.SphereGeometry(0.05, 8, 6), mat("#3bb37f")), 0.04, y, 0);
+        leaf.scale.set(1.6, 0.35, 1);
+        g.add(leaf);
+      }
+      g.add(at(mesh(new THREE.SphereGeometry(0.06, 8, 6), mat("#4f9a4a", { roughness: 0.95 })), 0, 0.84, 0));
+    }
     return g;
+  }
+
+  /** Puts the pickaxe of theme t in a character's hands; a flying swarm carries a small one when a skin is worn. */
+  function dressPickaxe(c: Character, t: Theme) {
+    if (t.pickaxe.head === null) return;
+    let old: THREE.Object3D | undefined;
+    c.traverse((o) => {
+      if (!old && o.name === "pickaxe") old = o;
+    });
+    const fresh = pickaxe(t);
+    if (old?.parent) {
+      fresh.position.copy(old.position);
+      fresh.rotation.copy(old.rotation);
+      fresh.scale.copy(old.scale);
+      old.parent.add(fresh);
+      old.removeFromParent();
+    } else if (c.userData.flying) {
+      fresh.position.set(0.1, 0.55, 0.15);
+      fresh.rotation.z = 0.5;
+      fresh.scale.setScalar(0.6);
+      c.add(fresh);
+    }
   }
   function body({ skin, tunic, legs = "#6d4426", beard = true, beardColor = "#f4efe6" }: { skin: string; tunic: string; legs?: string; beard?: boolean; beardColor?: string }) {
     const g = new THREE.Group() as Character;
@@ -637,6 +685,85 @@ export function createKit(seedStart = 7) {
     for (const [x, y, z, r] of rocks) g.add(at(mesh(roughen(new THREE.DodecahedronGeometry(r, 0), 0.03), stone), x, y, z));
     return g;
   }
+  /** A trap set in a mine, by setting: 0 a Jaw trap, 1 a puddle of glue, 2 a tangle of brambles. */
+  function trap(setting: number) {
+    const g = new THREE.Group();
+    if (setting === 1) {
+      const goo = mat("#c9d64a", { roughness: 0.3, emissive: "#4a5a00", emissiveIntensity: 0.3 });
+      const pool = at(mesh(new THREE.SphereGeometry(0.32, 16, 8), goo, { receive: true }), 0, 0.02, 0);
+      pool.scale.set(1, 0.16, 0.78);
+      const shine = at(mesh(new THREE.SphereGeometry(0.08, 10, 6), mat("#eef7a0", { roughness: 0.2 }), { cast: false }), -0.1, 0.065, -0.06);
+      shine.scale.set(1.4, 0.2, 0.6);
+      g.add(pool, shine);
+      for (const [x, z, r] of [[0.28, 0.12, 0.07], [-0.26, 0.16, 0.06], [0.08, -0.25, 0.05]] as const) g.add(at(mesh(new THREE.SphereGeometry(r, 8, 6), goo), x, 0.03, z));
+      for (const [x, z] of [[0.1, 0.08], [-0.05, 0.14]] as const) g.add(at(mesh(new THREE.SphereGeometry(0.035, 8, 6), mat("#f4ffb0", { roughness: 0.1 }), { cast: false }), x, 0.07, z));
+    } else if (setting === 2) {
+      const stem = mat("#6b8f3a", { roughness: 0.8 });
+      const thorn = mat("#efe6cf");
+      for (let i = 0; i < 3; i++) {
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-0.34, 0.03, 0.02),
+          new THREE.Vector3(-0.14, 0.26, -0.04),
+          new THREE.Vector3(0.08, 0.1, 0.05),
+          new THREE.Vector3(0.32, 0.22, -0.02),
+        ]);
+        const branch = new THREE.Group();
+        branch.add(mesh(new THREE.TubeGeometry(curve, 16, 0.032, 6), stem));
+        for (let k = 1; k < 8; k++) {
+          const p = curve.getPointAt(k / 8);
+          const spike = at(mesh(new THREE.ConeGeometry(0.016, 0.08, 5), thorn), p.x, p.y + 0.03, p.z);
+          spike.rotation.z = (k % 2 ? 1 : -1) * 0.7;
+          branch.add(spike);
+        }
+        const berry = curve.getPointAt(0.55);
+        branch.add(at(mesh(new THREE.SphereGeometry(0.045, 8, 6), mat("#b8325a", { emissive: "#5a0a20", emissiveIntensity: 0.4 })), berry.x, berry.y + 0.05, berry.z));
+        branch.rotation.y = (i * Math.PI) / 3;
+        g.add(branch);
+      }
+    } else {
+      const steel = mat("#9fb3c8", { metalness: 0.7, roughness: 0.35 });
+      g.add(at(mesh(new THREE.CylinderGeometry(0.27, 0.29, 0.04, 16), mat("#6f7f92", { metalness: 0.6, roughness: 0.4 }), { receive: true }), 0, 0.02, 0));
+      for (const side of [-1, 1]) {
+        const jaw = new THREE.Group();
+        jaw.add(mesh(new THREE.TorusGeometry(0.24, 0.03, 6, 18, Math.PI), steel));
+        for (let k = 1; k < 7; k++) {
+          const a = (k * Math.PI) / 7;
+          const tooth = at(mesh(new THREE.ConeGeometry(0.025, 0.09, 5), steel), Math.cos(a) * 0.2, Math.sin(a) * 0.2, 0);
+          tooth.rotation.z = a + Math.PI / 2;
+          jaw.add(tooth);
+        }
+        jaw.position.y = 0.04;
+        jaw.rotation.x = side * 0.6;
+        g.add(jaw);
+      }
+      g.add(at(mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.03, 12), mat("#f2c14e", { metalness: 0.6, roughness: 0.3 })), 0, 0.05, 0));
+    }
+    return g;
+  }
+  /** A Guard post: a small lookout on stilts, with a lantern and a spear that taps the intruders. */
+  function guardPost(t: Theme = base) {
+    const g = new THREE.Group();
+    const wood = mat(t.buildings.wood), plank = mat(t.buildings.plank);
+    for (const [x, z] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]] as const) g.add(at(mesh(new THREE.CylinderGeometry(0.03, 0.036, 0.72, 6), wood), x, 0.36, z));
+    g.add(at(mesh(new THREE.BoxGeometry(0.5, 0.06, 0.5), plank, { receive: true }), 0, 0.73, 0));
+    for (const [x, z] of [[-0.21, -0.21], [0.21, -0.21], [-0.21, 0.21], [0.21, 0.21]] as const) g.add(at(mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.36, 5), wood), x, 0.94, z));
+    const roof = at(mesh(new THREE.ConeGeometry(0.4, 0.3, 4), mat("#3a6f9a", { roughness: 0.7 })), 0, 1.26, 0);
+    roof.rotation.y = Math.PI / 4;
+    g.add(roof);
+    const lanternMat = new THREE.MeshBasicMaterial({ color: "#9fe0ff" });
+    const light = at(new THREE.PointLight("#7fd3ff", 1.2, 2.4, 1.8), 0, 0.95, 0);
+    g.add(at(mesh(new THREE.SphereGeometry(0.07, 10, 8), lanternMat, { cast: false }), 0, 0.98, 0), light);
+    // The spear leans out of the lookout; it jabs when the post taps.
+    const spear = new THREE.Group();
+    spear.add(at(mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.8, 5), wood), 0, 0.4, 0));
+    spear.add(at(mesh(new THREE.ConeGeometry(0.04, 0.14, 6), mat("#dfe8f2", { metalness: 0.8, roughness: 0.25 })), 0, 0.86, 0));
+    spear.position.set(0.16, 0.76, 0.12);
+    spear.rotation.x = 0.7;
+    g.add(spear);
+    buildingDecor(g, t, 1.4, 0.3);
+    g.userData = { spear, lanternMat, light };
+    return g;
+  }
   function ferret(t: Theme = base) {
     const g = new THREE.Group();
     const fb = at(mesh(new THREE.CapsuleGeometry(0.09, 0.34, 4, 8), mat("#f4efe6")), 0, 0.12, 0);
@@ -656,9 +783,11 @@ export function createKit(seedStart = 7) {
     island,
     crystalCluster,
     hoard,
-    character: (kind: CharacterKind, t: Theme = base) => {
+    /** A character in theme t; `pick`, the theme of the pickaxe in its hands (the miner's own skin). */
+    character: (kind: CharacterKind, t: Theme = base, pick: Theme = base) => {
       const c = BUILD[kind]();
       dress(c, t);
+      dressPickaxe(c, pick);
       return c;
     },
     crystalOf,
@@ -674,6 +803,8 @@ export function createKit(seedStart = 7) {
     raidSack,
     boulder,
     rubble,
+    trap,
+    guardPost,
     troll,
     ferret,
   };

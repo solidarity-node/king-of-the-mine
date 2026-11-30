@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en" class="in-cave">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicker Wars · Traps and Guard posts (play)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<!-- The real styles of the game, served by Vite. -->
+<link rel="stylesheet" href="/src/styles.css">
+<style>
+  body { overflow: hidden; }
+  .cave-fill { position: fixed; inset: 0; z-index: -1; background: radial-gradient(ellipse at 50% 20%, #2b1d42, #160f24 70%); }
+
+  /* A trap set in a mine, drawn over the scene, with the taps it still takes. */
+  .trap { position: absolute; z-index: 4; display: grid; justify-items: center; gap: 2px; transform: translate(-50%, -80%); pointer-events: auto; cursor: pointer; touch-action: manipulation; }
+  .trap svg, .trap img { width: 46px; height: 46px; filter: drop-shadow(0 3px 0 #000); transition: transform 0.08s; }
+  .trap.bump svg, .trap.bump img { transform: scale(1.2); }
+  .trap.theirs { pointer-events: none; }
+  .trap.theirs svg, .trap.theirs img { width: 30px; height: 30px; }
+  .trap .pill { display: flex; align-items: center; gap: 4px; padding: 1px 6px; border: 2px solid #ff7a6b; border-radius: 999px; background: rgba(40, 10, 10, 0.9); color: #ffe1dc; font-size: 0.66rem; font-weight: 800; white-space: nowrap; }
+  .trap .pill i { display: inline-block; width: 36px; height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.15); overflow: hidden; }
+  .trap .pill i b { display: block; height: 100%; background: #ff7a6b; }
+  .trap.gone { opacity: 0; transform: translate(-50%, -120%) scale(0.6); transition: all 0.4s; }
+
+  /* The Guard post: its timer, over it. */
+  .guard-tag { position: absolute; z-index: 4; display: flex; align-items: center; gap: 5px; padding: 2px 8px 2px 3px; border: 2px solid #7fd3ff; border-radius: 999px; background: rgba(10, 26, 44, 0.9); color: #dff4ff; font-size: 0.68rem; font-weight: 800; transform: translate(-50%, -100%); pointer-events: none; white-space: nowrap; }
+  .guard-tag .ring { width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(#7fd3ff var(--p, 0%), rgba(255, 255, 255, 0.15) 0); }
+
+  /* The trap rows (way A) and the setting (way B). */
+  .setting { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .setting button { display: grid; gap: 2px; padding: 7px 4px; border: 2px solid rgba(255, 255, 255, 0.2); border-radius: 12px; background: rgba(0, 0, 0, 0.2); color: inherit; font: inherit; text-align: center; cursor: pointer; }
+  .setting button.on { border-color: #ffd86b; background: rgba(255, 216, 107, 0.16); }
+  .setting b { font-size: 0.82rem; }
+  .setting small { font-size: 0.68rem; font-weight: 700; color: #c9b7e6; line-height: 1.2; }
+  .meter { display: inline-grid; grid-template-columns: repeat(5, 6px); gap: 2px; vertical-align: middle; margin-left: 4px; }
+  .meter i { height: 6px; border-radius: 2px; background: rgba(255, 255, 255, 0.18); }
+  .meter i.on { background: #ff8a7d; }
+  .meter.taps i.on { background: #7fd3ff; }
+
+  .toast { position: fixed; left: 50%; top: 118px; z-index: 45; transform: translateX(-50%); max-width: calc(100% - 20px); padding: 8px 14px; border: 3px solid #160f24; border-radius: 16px; background: #ffd86b; color: #160f24; font-weight: 800; font-size: 0.85rem; text-align: center; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); }
+  .replay { position: fixed; right: 10px; top: 112px; z-index: 30; padding: 6px 10px; border: 2px solid rgba(242, 193, 78, 0.75); border-radius: 999px; background: rgba(22, 15, 36, 0.75); color: #ffd86b; font: inherit; font-weight: 800; font-size: 0.78rem; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="cave-fill"></div>
+<div class="app">
+  <main>
+    <div class="match cave arena-mode with-dock">
+      <div class="arena" id="arena">
+        <div class="arena-tags" id="tags"></div>
+        <div class="arena-overlay">
+          <div class="arena-hud">
+            <button class="arena-round" aria-label="Back to the home page">‹</button>
+            <span class="arena-timer" id="timer">⏱ 2:40</span>
+            <button class="arena-round" aria-label="Say something">…</button>
+            <button class="arena-round" aria-label="Match menu">?</button>
+          </div>
+          <div class="arena-lead up" id="lead">You lead +40</div>
+        </div>
+      </div>
+      <div class="arena-lower">
+        <div class="arena-scores">
+          <div class="arena-score me"><img class="art" src="/art/gnome-tinkerer.svg" width="30" height="30" alt=""><span><b id="myStock">520</b><small id="myRate">You · 20/s</small></span></div>
+          <div class="arena-score them"><img class="art" src="/art/goblin-raider.svg" width="30" height="30" alt=""><span><b id="theirStock">480</b><small id="theirRate">Flint (bot) · 20/s</small></span></div>
+        </div>
+        <section class="threats" id="threats"></section>
+      </div>
+      <section class="sheet" id="sheet" aria-label="Attack"></section>
+      <nav class="dock" aria-label="Actions">
+        <div class="dock-inner">
+          <button><img class="art" src="/art/prospector.svg" width="30" height="30" alt=""><span>Build</span></button>
+          <button><img class="art" src="/art/hero-foreman.svg" width="30" height="30" alt=""><span>Heroes 1/3</span></button>
+          <button id="attackTab"><img class="art" src="/art/raid.svg" width="30" height="30" alt=""><span>Attack</span></button>
+          <button><img class="art" src="/art/gem.svg" width="30" height="30" alt=""><span>Click</span></button>
+        </div>
+      </nav>
+    </div>
+  </main>
+</div>
+
+<script type="module">
+// Traps (a fourth attack) and the Guard post (a defense you build), in the
+// game's real arena. ?view=rows: three trap rows in the Attack sheet;
+// ?view=setting: one Traps row with a setting; ?view=defend: traps land in
+// your mine, and your Guard post taps them for you while you tap too.
+// Starting values; nothing here is the game's rules.
+import { Arena } from "/src/arena/Arena.ts";
+
+const view = ["rows", "setting", "defend"].includes(new URLSearchParams(location.search).get("view")) ? new URLSearchParams(location.search).get("view") : "rows";
+const $ = (id) => document.getElementById(id);
+const arenaEl = $("arena"), tagsEl = $("tags");
+
+const glue = `<svg viewBox="0 0 64 64"><ellipse cx="32" cy="44" rx="26" ry="11" fill="#c9d64a" stroke="#160f24" stroke-width="3"/><ellipse cx="24" cy="40" rx="7" ry="3" fill="#eef7a0"/><path d="M14 44 q-2 8 4 10 M46 46 q4 6 0 10" stroke="#c9d64a" stroke-width="5" stroke-linecap="round" fill="none"/><path d="M14 44 q-2 8 4 10 M46 46 q4 6 0 10" stroke="#160f24" stroke-width="1.5" fill="none"/></svg>`;
+const brambles = `<svg viewBox="0 0 64 64"><path d="M6 48 q14 -22 26 -6 q12 16 26 -10" fill="none" stroke="#160f24" stroke-width="9" stroke-linecap="round"/><path d="M6 48 q14 -22 26 -6 q12 16 26 -10" fill="none" stroke="#6b8f3a" stroke-width="5" stroke-linecap="round"/><path d="M14 36 l-4 -6 M24 30 l2 -7 M34 44 l6 4 M46 40 l2 -7 M54 30 l6 -2" stroke="#160f24" stroke-width="3" stroke-linecap="round"/><circle cx="40" cy="26" r="5" fill="#b8325a" stroke="#160f24" stroke-width="2"/></svg>`;
+const jaws = `<img src="/art/traps.svg" alt="">`;
+
+/** The three settings: the same price, the same harm left alone; strong ones are quick to clear, long ones thorny. */
+const TRAPS = [
+  { id: "jaws", name: "Jaw trap", art: jaws, cut: 50, lasts: 20, taps: 6, about: "Strong and short: hurts at once, but quick to clear." },
+  { id: "glue", name: "Glue trap", art: glue, cut: 25, lasts: 40, taps: 12, about: "In between." },
+  { id: "brambles", name: "Brambles", art: brambles, cut: 12.5, lasts: 80, taps: 18, about: "Weak and long: thorny, many taps to clear." },
+];
+const PRICE = 92; // 25 + 7 s of 9.6 gems/s
+const GUARD = { price: 194, taps: 1, every: 1 };
+
+let t = 0, myRate = 20, theirRate = 20, myStock = 520, theirStock = 480;
+let chosen = 0;
+const live = []; // traps set in a mine: { trap, mine, x, z, left, until, el }
+let guards = view === "defend" ? 1 : 0, guardTimer = 0;
+
+const arena = new Arena(arenaEl, tagsEl, { onMine: () => { myStock += 4; return "+4"; }, onHero: () => "", onTroll: () => "", onChase: () => ({ text: "", counted: false }) });
+const side = (miner, buildings, leads) => ({ miner, hoard: leads ? 1 : 0.85, buildings, heroes: [], overtime: false, shielded: false, automaton: false, intruders: [], leads });
+const flying = [];
+function sync() {
+  arena.update({
+    me: side("gnome", { prospector: 5, shaft: 2, forge: 0, box: 1 }, myStock >= theirStock),
+    them: side("goblin", { prospector: 2, shaft: 1, forge: 0, box: 1 }, theirStock > myStock),
+    attacks: flying.map((a) => ({ id: a.id, kind: "caveIn", mine: a.mine, progress: Math.min(1, (t - a.at) / 6), label: `${a.mine ? "Your" : "Their"} ${a.trap.name.toLowerCase()} ${Math.max(0, Math.ceil(a.at + 6 - t))} s` })),
+    troll: null,
+    open: true,
+  });
+}
+sync();
+
+// A Guard post on my island, by the hoard, when I have one.
+let guardModel = null, guardTag = null;
+function placeGuard() {
+  if (guardModel || guards === 0) return;
+  const base = arena.kit.pedestal();
+  base.position.set(0.3, 0.3, 2.35);
+  base.scale.setScalar(1.1);
+  const who = arena.kit.character("sentinel");
+  who.position.y = 0.15;
+  base.add(who);
+  arena.me.island.add(base);
+  guardModel = base;
+  guardTag = document.createElement("span");
+  guardTag.className = "guard-tag";
+  tagsEl.appendChild(guardTag);
+}
+
+const V = arena.v.clone();
+function screenOf(island, x, z, dy) {
+  V.set(x, 0.3 + dy, z);
+  island.localToWorld(V);
+  V.project(arena.camera);
+  return [((V.x + 1) / 2) * arena.width, ((1 - V.y) / 2) * arena.height];
+}
+function floatAt(x, y, text, cls = "power") {
+  const f = document.createElement("span");
+  f.className = `arena-float ${cls}`;
+  f.textContent = text;
+  f.style.left = `${x}px`;
+  f.style.top = `${y - 30}px`;
+  tagsEl.appendChild(f);
+  setTimeout(() => f.remove(), 900);
+}
+function toast(text) {
+  const el = document.createElement("div");
+  el.className = "toast";
+  el.textContent = text;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 3200);
+}
+
+/** A trap lands in a mine. */
+function land(trap, mine) {
+  const spots = mine ? [[-0.9, 1.0], [1.3, 1.4], [-1.9, 0.4]] : [[-0.8, 0.9], [1.0, 0.6], [0.2, 1.4]];
+  const [x, z] = spots[live.filter((l) => l.mine === mine).length % spots.length];
+  const el = document.createElement("div");
+  el.className = `trap ${mine ? "" : "theirs"}`;
+  el.innerHTML = `${trap.art}<span class="pill">−${trap.cut} % <i><b></b></i></span>`;
+  tagsEl.appendChild(el);
+  const l = { trap, mine, x, z, left: trap.taps, landed: t, until: t + trap.lasts, el, gone: false };
+  if (mine) el.addEventListener("pointerdown", (e) => { e.stopPropagation(); hit(l, "tap"); });
+  live.push(l);
+}
+function hit(l, by) {
+  if (l.gone) return;
+  l.left--;
+  l.el.classList.add("bump");
+  setTimeout(() => l.el.classList.remove("bump"), 90);
+  const [x, y] = screenOf(l.mine ? arena.me.island : arena.them.island, l.x, l.z, 0.4);
+  if (by === "guard") floatAt(x, y, "Guard!", "power");
+  if (l.left <= 0) clear(l, `${by === "guard" ? "Your Guard post" : l.mine ? "You" : "Flint"} cleared the ${l.trap.name.toLowerCase()} after ${t - l.landed} s of its ${l.trap.lasts}.`);
+}
+function clear(l, why) {
+  l.gone = true;
+  l.el.classList.add("gone");
+  setTimeout(() => l.el.remove(), 450);
+  if (why) toast(why);
+}
+
+// ── The sheets ──
+const tapsMeter = (n) => `<span class="meter taps">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= Math.ceil(n / 4) ? "on" : ""}"></i>`).join("")}</span>`;
+const cutMeter = (n) => `<span class="meter">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= Math.round(n / 10) ? "on" : ""}"></i>`).join("")}</span>`;
+function sheet() {
+  const s = $("sheet");
+  if (view === "defend") {
+    s.innerHTML = `<div class="sheet-head"><b>Attack</b><button class="btn small" id="close">✕</button></div><div class="arows">
+      <h4 class="arows-title">Defend</h4>
+      <div class="arow"><img class="art" src="/art/hero-sentinel.svg" width="40" height="40" alt=""><span class="arow-text"><b>Guard post (${guards})</b><small>Taps the most urgent intruder in your mine for you, once a second each · up to 3</small></span><span class="arow-buttons"><button class="buy" id="buyGuard">Buy · ${Math.round(GUARD.price * 1.8 ** guards)}</button></span></div>
+      <div class="arow"><img class="art" src="/art/strongbox.svg" width="40" height="40" alt=""><span class="arow-text"><b>Strongbox</b><small>Safe from thieves: 30 % → 45 %</small></span><span class="arow-buttons"><button class="buy">Buy · 150</button></span></div>
+    </div>`;
+    $("buyGuard").onclick = () => { if (guards < 3) { guards++; placeGuard(); sheet(); toast(guards === 1 ? "A Guard post: it taps an intruder once a second." : `${guards} Guard posts: ${guards} taps a second.`); } };
+    $("close").onclick = () => s.classList.remove("open");
+    return;
+  }
+  const row = (i) => {
+    const k = TRAPS[i];
+    return `<div class="arow"><span style="width:40px;height:40px;display:grid;place-items:center">${k.art.replace("<svg", '<svg width="40" height="40"').replace("<img", '<img width="40" height="40"')}</span><span class="arow-text"><b>${k.name}</b><small>−${k.cut} % of their mining for ${k.lasts} s · ${k.taps} taps to clear</small></span><span class="arow-buttons"><button class="buy" data-set="${i}">Set · ${PRICE}</button></span></div>`;
+  };
+  const traps = view === "rows"
+    ? TRAPS.map((_, i) => row(i)).join("")
+    : `<div class="arow"><span style="width:40px;height:40px;display:grid;place-items:center">${TRAPS[chosen].art.replace("<svg", '<svg width="40" height="40"').replace("<img", '<img width="40" height="40"')}</span><span class="arow-text"><b>Set a trap</b><small>${TRAPS[chosen].about}</small></span><span class="arow-buttons"><button class="buy" data-set="${chosen}">Set · ${PRICE}</button></span>
+        <div class="setting">${TRAPS.map((k, i) => `<button class="${i === chosen ? "on" : ""}" data-pick="${i}"><b>${k.name}</b><small>−${k.cut} % · ${k.lasts} s ${cutMeter(k.cut)}</small><small>${k.taps} taps ${tapsMeter(k.taps)}</small></button>`).join("")}</div></div>`;
+  s.innerHTML = `<div class="sheet-head"><b>Attack</b><button class="btn small" id="close">✕</button></div><div class="arows">
+    <h4 class="arows-title">Attack</h4>
+    <div class="arow"><img class="art" src="/art/rats.svg" width="40" height="40" alt=""><span class="arow-text"><b>Send rats</b><small>−5.00 / s for them, ≈ 180 for you · lands in 16 s</small></span><span class="arow-buttons"><button class="buy">Send · 190</button></span></div>
+    <div class="arow"><img class="art" src="/art/raid.svg" width="40" height="40" alt=""><span class="arow-text"><b>Raid</b><small>Steal ≈ 84 gems · lands in 20 s</small></span><span class="arow-buttons"><button class="buy">Raid · 280</button></span></div>
+    ${traps}
+    <div class="arow"><img class="art" src="/art/cave-in.svg" width="40" height="40" alt=""><span class="arow-text"><b>Cave-in</b><small>−5.00 / s for them for 32 s · lands in 24 s</small></span><span class="arow-buttons"><button class="buy">Cave-in · 200</button></span></div>
+  </div>`;
+  s.querySelectorAll("[data-pick]").forEach((b) => (b.onclick = () => { chosen = Number(b.dataset.pick); sheet(); }));
+  s.querySelectorAll("[data-set]").forEach((b) => (b.onclick = () => {
+    const trap = TRAPS[Number(b.dataset.set)];
+    if (flying.some((a) => a.mine)) return toast("One trap on its way at a time, in this mockup.");
+    myStock -= PRICE;
+    flying.push({ id: Date.now(), trap, mine: true, at: t });
+    s.classList.remove("open");
+    toast(`${trap.name} set: it lands in 6 s.`);
+  }));
+  $("close").onclick = () => s.classList.remove("open");
+}
+$("attackTab").onclick = () => { sheet(); $("sheet").classList.toggle("open"); };
+
+// ── The loop ──
+const plan = view === "defend" ? [{ at: 1, trap: TRAPS[0] }, { at: 14, trap: TRAPS[2] }, { at: 30, trap: TRAPS[1] }] : [];
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  step(dt);
+  requestAnimationFrame(frame);
+}
+let acc = 0;
+function step(dt) {
+  t += dt;
+  for (const p of plan) if (!p.done && t >= p.at) { p.done = true; flying.push({ id: p.at, trap: p.trap, mine: false, at: t }); }
+  for (const a of flying.slice()) if (t >= a.at + 6) { flying.splice(flying.indexOf(a), 1); land(a.trap, !a.mine); }
+  // Flint clears your traps at a bot's pace: two taps a second, after 3 s.
+  acc += dt;
+  if (acc >= 0.5) {
+    acc = 0;
+    for (const l of live) if (!l.gone && !l.mine && t - l.landed > 3) hit(l, "bot");
+  }
+  // Guard posts tap the most urgent trap in my mine.
+  if (guards > 0) {
+    guardTimer += dt;
+    if (guardTimer >= GUARD.every) {
+      guardTimer = 0;
+      const prey = live.filter((l) => l.mine && !l.gone).sort((a, b) => b.trap.cut - a.trap.cut)[0];
+      for (let g = 0; g < guards && prey && !prey.gone; g++) hit(prey, "guard");
+    }
+  }
+  for (const l of live) if (!l.gone && t >= l.until) clear(l, `The ${l.trap.name.toLowerCase()} ran its full ${l.trap.lasts} s.`);
+  const cut = (mine) => live.filter((l) => !l.gone && l.mine === mine).reduce((n, l) => n + l.trap.cut, 0);
+  myRate = 20 * (1 - Math.min(100, cut(true)) / 100);
+  theirRate = 20 * (1 - Math.min(100, cut(false)) / 100);
+  myStock += myRate * dt;
+  theirStock += theirRate * dt;
+  draw();
+}
+let lastSync = 0, lastPanel = 0;
+function draw() {
+  for (const l of live) {
+    if (l.gone) continue;
+    const [x, y] = screenOf(l.mine ? arena.me.island : arena.them.island, l.x, l.z, 0.2);
+    l.el.style.left = `${x}px`;
+    l.el.style.top = `${y}px`;
+    l.el.querySelector(".pill b").style.width = `${(100 * l.left) / l.trap.taps}%`;
+  }
+  if (guardModel && guardTag) {
+    const [x, y] = screenOf(arena.me.island, 0.3, 2.35, 1.9);
+    guardTag.style.left = `${x}px`;
+    guardTag.style.top = `${y}px`;
+    guardTag.innerHTML = `<span class="ring" style="--p:${Math.round(100 * guardTimer)}%"></span>Guard post${guards > 1 ? ` ×${guards}` : ""}`;
+  }
+  const now = performance.now();
+  if (now - lastSync > 100) { lastSync = now; sync(); }
+  if (now - lastPanel > 200) {
+    lastPanel = now;
+    $("myStock").textContent = Math.floor(myStock);
+    $("theirStock").textContent = Math.floor(theirStock);
+    $("myRate").textContent = `You · ${myRate.toFixed(1).replace(/\.0$/, "")}/s`;
+    $("theirRate").textContent = `Flint (bot) · ${theirRate.toFixed(1).replace(/\.0$/, "")}/s`;
+    const gap = Math.floor(myStock) - Math.floor(theirStock);
+    $("lead").className = `arena-lead ${gap >= 0 ? "up" : "down"}`;
+    $("lead").textContent = gap >= 0 ? `You lead +${gap}` : `Flint leads +${-gap}`;
+    const mine = live.filter((l) => l.mine && !l.gone);
+    const coming = flying.filter((a) => !a.mine);
+    $("threats").innerHTML = mine.length
+      ? `<div class="threat-bar threat"><img class="art" src="/art/traps.svg" width="34" height="34" alt=""><span class="threat-text"><b>In your mine: ${mine.map((l) => l.trap.name.toLowerCase()).join(", ")}</b><small>−${Math.min(100, cut(true))} % of your mining · tap them${guards ? ", your Guard post helps" : ""}</small></span></div>`
+      : coming.length
+        ? `<div class="threat-bar threat"><img class="art" src="/art/traps.svg" width="34" height="34" alt=""><span class="threat-text"><b>${coming[0].trap.name} from Flint in ${Math.max(0, Math.ceil(coming[0].at + 6 - t))} s</b><small>−${coming[0].trap.cut} % for ${coming[0].trap.lasts} s · ${coming[0].trap.taps} taps to clear</small></span></div>`
+        : "";
+  }
+}
+function cut(mine) { return live.filter((l) => !l.gone && l.mine === mine).reduce((n, l) => n + l.trap.cut, 0); }
+
+const replay = document.createElement("button");
+replay.className = "replay";
+replay.textContent = "Again";
+replay.onclick = () => location.reload();
+document.body.appendChild(replay);
+if (view === "defend") placeGuard();
+else { sheet(); $("sheet").classList.add("open"); }
+requestAnimationFrame(frame);
+window.mock = { arena, live, step: (s) => { for (let i = 0; i < s * 20; i++) step(0.05); }, render: () => arena.frame() };
+</script>
+</body>
+</html>

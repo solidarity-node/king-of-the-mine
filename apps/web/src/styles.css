@@ -1164,6 +1164,91 @@ html.in-cave body {
   color: #f4ecff;
 }
 
+/* A row's setting (a trap's): three options, each with how hard it cuts and how many taps clear it. */
+.setting {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.setting button {
+  display: grid;
+  gap: 2px;
+  min-height: 44px;
+  padding: 7px 4px;
+  border: 2px solid rgba(35, 26, 46, 0.25);
+  border-radius: 12px;
+  background: rgba(35, 26, 46, 0.05);
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.setting button.on {
+  border-color: var(--ink);
+  background: var(--sun);
+}
+
+.setting b {
+  font-size: 0.82rem;
+}
+
+.setting small {
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.meter {
+  display: inline-grid;
+  grid-template-columns: repeat(5, 6px);
+  gap: 2px;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+
+.meter i {
+  height: 6px;
+  border-radius: 2px;
+  background: rgba(35, 26, 46, 0.18);
+}
+
+.meter.cut i.on {
+  background: #e0574a;
+}
+
+.meter.taps i.on {
+  background: #3a8fd0;
+}
+
+.cave .setting button {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.cave .setting button.on {
+  border-color: #ffd86b;
+  background: rgba(255, 216, 107, 0.16);
+}
+
+.cave .setting small {
+  color: #c9b7e6;
+}
+
+.cave .meter i {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.cave .meter.cut i.on {
+  background: #ff8a7d;
+}
+
+.cave .meter.taps i.on {
+  background: #7fd3ff;
+}
+
 /* ── End of the match (Results.tsx): Victory or Defeat, big ── */
 .result-hero {
   position: relative;
@@ -2237,6 +2322,11 @@ html.in-cave body {
   font-size: 0.72rem;
   line-height: 1;
   color: #fff;
+}
+
+.arena-pips b.cut {
+  margin-right: 2px;
+  color: #ffe1dc;
 }
 
 .arena-pips.thief {

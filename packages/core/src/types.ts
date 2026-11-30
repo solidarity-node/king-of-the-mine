@@ -28,6 +28,8 @@ export enum Building {
   MineShaft = 2,
   CrystalForge = 3,
   Strongbox = 4,
+  /** Taps the most urgent intruder in its mine once a second; 3 at most. */
+  GuardPost = 5,
 }
 
 export enum Upgrade {
@@ -44,6 +46,8 @@ export enum AttackKind {
   Intercept = 3,
   /** Gems on their way to a teammate: not an attack. */
   Convoy = 4,
+  /** A trap set in the target's mine: it cuts their mining while it stays, by its setting. */
+  Trap = 5,
 }
 
 /** The heroes of the tavern. */
@@ -95,7 +99,7 @@ export interface Effect {
 }
 
 /** What a skin dresses: each category is worn on its own, and themes mix. */
-export const skinCategories = ["crystal", "burst", "island", "mascot", "attacks", "buildings", "heroes"] as const;
+export const skinCategories = ["crystal", "burst", "island", "mascot", "pickaxe", "attacks", "buildings", "heroes"] as const;
 export type SkinCategory = (typeof skinCategories)[number];
 /** The theme each category wears: "base" for the look of the game, or "lava", "frost", "moss", "founder". */
 export type Skins = Record<SkinCategory, string>;
@@ -154,6 +158,12 @@ export interface SeatView {
   attackReadyAt: [number, number, number];
   /** When the player can send gems to a teammate again. */
   sendReadyAt: number;
+  /** A trap: its price, when the next can leave, and how long it travels. */
+  trapCost: number;
+  trapReadyAt: number;
+  trapTravel: number;
+  /** By target seat, then by setting: the taps a trap set now would take that player to clear (empty for teammates). */
+  trapTaps: number[][];
   /** An interception: its price, when the next can leave, and how long it travels. */
   interceptCost: number;
   interceptReadyAt: number;
@@ -178,6 +188,8 @@ export interface SeatView {
 export interface IncomingAttack {
   id: number;
   kind: AttackKind;
+  /** For a trap, its setting: 0 Jaw trap, 1 Glue trap, 2 Brambles. */
+  setting?: number;
   /** For a convoy, the gems it carries; for an interception, the convoy it goes for. */
   gems?: number;
   convoy?: number;
@@ -215,6 +227,8 @@ export interface IntrusionView {
   /** A cave-in: the building its rocks stop, and the production it takes while they stand. */
   building?: number;
   loss?: number;
+  /** A trap: its setting. */
+  setting?: number;
   /** When every intruder was chased or gone; 0 before. */
   overAt: number;
   /** What it took from the mine so far, in MG, and what it would have taken left alone. */
@@ -289,6 +303,7 @@ export interface LogEntry {
     | "convoy"
     | "intercept"
     | "raid_escaped"
+    | "trap"
     | "intercept_missed"
     | "troll_up"
     | "troll_down"
@@ -425,6 +440,8 @@ export interface MatchView {
   ratsDuration: number;
   /** What chasing a whole attack costs its target, as a share of the attack's price, in basis points: the taps go to intruders, not to the crystal. */
   chaseShareBP: number;
+  /** The settings of a trap in this match: how much of the target's mining it cuts, in basis points, for how long, and its taps against the base, in basis points. */
+  trapSettings: Array<{ cutBP: number; lasts: number; tapsBP: number }>;
   raidShieldDuration: number;
   /** How long a cave-in disables a building, in seconds. */
   caveInDuration: number;
@@ -445,6 +462,8 @@ export interface MatchView {
   /** Seconds after the end when the last mined gems can still be saved; Settle waits for them. */
   mineGrace: number;
   maxHeroes: number;
+  /** How many Guard posts a player can build. */
+  maxGuardPosts: number;
   maxHeroLevel: number;
   // Before settlement:
   players?: SeatView[];

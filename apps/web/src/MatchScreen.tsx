@@ -387,6 +387,9 @@ function Journal({ view, myId }: { view: MatchView; myId: number | null }) {
       case "cave_in":
         if (bounced) return `The cave-in bounced back: ${owner(l.to)} mine lost ${perSecond(l.amount)} for a while.`;
         return `${owner(l.from, true)} cave-in shut part of ${owner(l.to)} mine: −${perSecond(l.amount)} for a while.`;
+      case "trap":
+        if (bounced) return `The trap bounced back: it cuts ${perSecond(l.amount)} of ${owner(l.to)} mining, for a while.`;
+        return `${owner(l.from, true)} trap landed in ${owner(l.to)} mine: −${perSecond(l.amount)} while it stays.`;
       case "cave_in_empty":
         return `${owner(l.from, true)} cave-in found no mine: ${gems(l.amount)} gems came back.`;
       case "send":

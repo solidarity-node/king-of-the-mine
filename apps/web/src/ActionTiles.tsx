@@ -2,7 +2,7 @@ import { useState } from "react";
 import { AttackKind, Building, Hero, Upgrade, type ArtName, type IntrusionView, type MatchView, type SeatView } from "@clickerwars/core";
 import { Art } from "./Art.tsx";
 import { heroActionsReady, heroRows } from "./HeroTiles.tsx";
-import { attackNames, gems, perSecond, seconds } from "./names.ts";
+import { attackNames, gems, perSecond, percent, seconds, trapNames } from "./names.ts";
 import type { Session } from "./session.ts";
 
 // The actions of the match screen (option 1 of the mockups): what threatens
@@ -56,6 +56,16 @@ export interface ActionRow {
   help: string;
   best?: boolean;
   buttons: ActionButton[];
+  /** A setting to pick before the action, shown under the row: a trap's. */
+  setting?: RowSetting;
+}
+
+/** A setting of three or so options, each with two lines and their meters out of 5. */
+export interface RowSetting {
+  label: string;
+  options: Array<{ name: string; lines: Array<{ text: string; meter: number; tone: "cut" | "taps" }> }>;
+  chosen: number;
+  pick: (i: number) => void;
 }
 
 export type SheetItem = ActionRow | { title: string };
@@ -83,10 +93,12 @@ function nameOf(view: MatchView, i: number): string {
 export const intrusionsIn = (view: MatchView, seat: number, t: number) =>
   (view.intrusions ?? []).filter((x) => x.to === seat && x.overAt === 0 && t < x.until && x.health.some((h) => h > 0));
 
-/** The intruder to tap first: the thief nearest the bridge, then a rat, then a rock. */
+/** The intruder to tap first: the thief nearest the bridge, then the strongest trap, a rat, a rock. */
 export function mostUrgent(view: MatchView, seat: number, t: number): { x: IntrusionView; i: number } | null {
-  const order = (x: IntrusionView) => (x.kind === AttackKind.Raid ? 0 : x.kind === AttackKind.Rats ? 1 : 2);
-  const list = intrusionsIn(view, seat, t).sort((a, b) => order(a) - order(b) || a.until - b.until);
+  const order = (x: IntrusionView) => (x.kind === AttackKind.Raid ? 0 : x.kind === AttackKind.Trap ? 1 : x.kind === AttackKind.Rats ? 2 : 3);
+  const list = intrusionsIn(view, seat, t).sort(
+    (a, b) => order(a) - order(b) || (a.kind === AttackKind.Trap ? (b.share[0] ?? 0) - (a.share[0] ?? 0) : a.until - b.until),
+  );
   for (const x of list) {
     const i = x.health.findIndex((h) => h > 0);
     if (i >= 0) return { x, i };
@@ -100,6 +112,15 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 function resultOf(view: MatchView, x: IntrusionView, mine: boolean): Threat {
   const n = x.health.length, chased = x.chasedAt.filter((c) => c > 0).length;
   const who = nameOf(view, mine ? x.from : x.to);
+  if (x.kind === AttackKind.Trap) {
+    const name = (trapNames[x.setting ?? 0] ?? "trap").toLowerCase();
+    const text = mine
+      ? chased ? `You cleared ${who}'s ${name}` : `${who}'s ${name} wore off`
+      : chased ? `${who} cleared your ${name}` : `Your ${name} wore off`;
+    // Green when it went well for the reader: cleared in their mine, or left to run in the other.
+    const wentWell = mine ? chased > 0 : chased === 0;
+    return { key: `r${x.id}`, tone: wentWell ? "safe" : "threat", art: "traps", text, detail: `It cost ${mine ? "you" : "them"} ${gems(x.taken)} gems; left alone, ${gems(x.potential)}` };
+  }
   const art: ArtName = x.kind === AttackKind.Rats ? "rats" : x.kind === AttackKind.Raid ? "raid" : "cave-in";
   const words = x.kind === AttackKind.Rats ? ["rat", "rats"] : x.kind === AttackKind.Raid ? ["thief", "thieves"] : ["rock", "rocks"];
   const took = x.kind === AttackKind.CaveIn ? `It cost ${mine ? "you" : "them"} ${gems(x.taken)} gems` : `${mine ? "They took" : "You took"} ${gems(x.taken)} gems`;
@@ -123,13 +144,19 @@ function threatsOf(props: ActionProps): Threat[] {
   const inMine = intrusionsIn(view, me.seat, t);
   if (running && inMine.length > 0) {
     const alive = (k: AttackKind) => inMine.filter((x) => x.kind === k).reduce((n, x) => n + x.health.filter((h) => h > 0).length, 0);
-    const rats = alive(AttackKind.Rats), thieves = alive(AttackKind.Raid), rocks = alive(AttackKind.CaveIn);
-    const names = [rats && plural(rats, "rat", "rats"), thieves && plural(thieves, "thief", "thieves"), rocks && plural(rocks, "rock", "rocks")].filter(Boolean);
+    const rats = alive(AttackKind.Rats), thieves = alive(AttackKind.Raid), rocks = alive(AttackKind.CaveIn), traps = alive(AttackKind.Trap);
+    const names = [
+      thieves && plural(thieves, "thief", "thieves"),
+      traps && plural(traps, "trap", "traps"),
+      rats && plural(rats, "rat", "rats"),
+      rocks && plural(rocks, "rock", "rocks"),
+    ].filter(Boolean);
+    const guards = me.buildings[Building.GuardPost] ?? 0;
     let eat = 0, onTheRun = 0;
     for (const x of inMine) {
       x.health.forEach((h, i) => {
         if (h <= 0) return;
-        if (x.kind === AttackKind.Rats) eat += x.share[i] ?? 0;
+        if (x.kind === AttackKind.Rats || x.kind === AttackKind.Trap) eat += x.share[i] ?? 0;
         if (x.kind === AttackKind.Raid) onTheRun += x.share[i] ?? 0;
       });
       if (x.kind === AttackKind.CaveIn) eat += x.loss ?? 0;
@@ -140,12 +167,19 @@ function threatsOf(props: ActionProps): Threat[] {
     threats.push({
       key: "intruders",
       tone: "threat",
-      art: thieves ? "raid" : rocks && !rats ? "cave-in" : "rats",
+      art: thieves ? "raid" : traps ? "traps" : rocks && !rats ? "cave-in" : "rats",
       text: `In your mine: ${names.join(", ")}`,
-      detail: [eat && `−${perSecond(eat)}`, onTheRun && `${gems(onTheRun)} gems running to the bridge`, "tap them!"].filter(Boolean).join(" · "),
+      detail: [
+        eat && `−${perSecond(eat)}`,
+        onTheRun && `${gems(onTheRun)} gems running to the bridge`,
+        guards ? `tap them, your Guard post${guards > 1 ? "s help" : " helps"}` : "tap them!",
+      ]
+        .filter(Boolean)
+        .join(" · "),
       help:
         "Tap each intruder in your mine to chase it; its dots are the taps it still takes. A rat eats part of your mining and gives it to the attacker; a thief carries gems to the bridge, and drops them when you catch it; " +
-        "rocks stop a building until the last one is gone. Taps on intruders come from the same 3 taps a second as the crystal: chasing costs mining, so chase what is worth it. " +
+        "a trap cuts your mining while it stays; rocks stop a building until the last one is gone. Taps on intruders come from the same 3 taps a second as the crystal: chasing costs mining, so chase what is worth it. " +
+        (guards ? `Your Guard post${guards > 1 ? "s tap" : " taps"} the most urgent one once a second${guards > 1 ? " each" : ""}, without taking your taps. ` : "") +
         (breeder && breeder.level > 0 ? "Your Ferret Breeder's Hunt chases every rat and thief at once." : "The Chase button taps the most urgent one."),
       button:
         breeder && breeder.level > 0 && huntable > 0 && breeder.readyAt <= t
@@ -236,6 +270,19 @@ function threatsOf(props: ActionProps): Threat[] {
       });
       continue;
     }
+    if (a.kind === AttackKind.Trap) {
+      const k = view.trapSettings[a.setting ?? 0];
+      const name = trapNames[a.setting ?? 0] ?? "Trap";
+      threats.push({
+        key: `a${a.id}`,
+        tone: "threat",
+        art: "traps",
+        text: `${name} from ${from} in ${left}`,
+        detail: k ? `−${percent(k.cutBP)} of your mining for ${seconds(k.lasts)} · get ready to tap` : "get ready to tap",
+        help: `When it lands, the ${name.toLowerCase()} cuts ${k ? percent(k.cutBP) : "part"} of your mining while it stays, for up to ${k ? seconds(k.lasts) : "a while"}. Tap it to clear it: it stops cutting at once. Guard posts tap it for you.`,
+      });
+      continue;
+    }
     if (a.kind === AttackKind.CaveIn) {
       const loss = view.players?.[a.from]?.caveInLoss[me.seat] ?? 0;
       threats.push(
@@ -301,11 +348,14 @@ function buildRows(props: ActionProps, cant: Cant): ActionRow[] {
   return rows;
 }
 
-/** The defense bought ahead, in the Attack tab next to the attacks: the Strongbox. Intruders are chased by tapping. */
+/** The defenses bought ahead, in the Attack tab next to the attacks: the Strongbox and the Guard post. Intruders are chased by tapping. */
 function defendRows(props: ActionProps, cant: Cant): SheetItem[] {
   const { view, me } = props;
   const { client } = props.session;
   const box = me.nextCost[Building.Strongbox] ?? 0;
+  const guards = me.buildings[Building.GuardPost] ?? 0;
+  const guardCost = me.nextCost[Building.GuardPost] ?? 0;
+  const full = guards >= view.maxGuardPosts;
   return [
     { title: "Defend" },
     {
@@ -316,10 +366,28 @@ function defendRows(props: ActionProps, cant: Cant): SheetItem[] {
       help: `Keeps part of your gems out of the thieves' reach, for the whole match: ${pct(me.protection)} now, ${pct(me.protectionNext)} with one more. Each one adds less, up to a limit. It does nothing against rats or rocks: those you chase by tapping.`,
       buttons: [{ label: `Buy · ${gems(box)}`, why: me.protectionNext <= me.protection ? "Max" : cant(box), run: () => client.build(view.id, Building.Strongbox) }],
     },
+    {
+      key: "guard",
+      art: "hero-sentinel",
+      name: guards ? `Guard post (${guards})` : "Guard post",
+      what: full
+        ? `Taps intruders for you: ${guards} a second · ${view.maxGuardPosts} at most`
+        : `Taps intruders for you: ${guards} → ${guards + 1} a second · up to ${view.maxGuardPosts}`,
+      help:
+        "A Guard post taps the most urgent intruder in your mine for you, once a second: thieves first, then traps, rats and rocks. Its taps are not yours, so you keep mining while it works. " +
+        `Alone it does not stop a big attack: it helps you clear it. ${view.maxGuardPosts} at most; each one costs more than the last, and the price grows with your mining.`,
+      buttons: [{ label: full ? "Max" : `Buy · ${gems(guardCost)}`, why: full ? "Max" : cant(guardCost), run: () => client.build(view.id, Building.GuardPost) }],
+    },
   ];
 }
 
-function attackRows(props: ActionProps, cant: Cant): ActionRow[] {
+/** The trap setting the player picked, kept for the next trap. */
+export interface TrapChoice {
+  chosen: number;
+  pick: (i: number) => void;
+}
+
+function attackRows(props: ActionProps, cant: Cant, trap: TrapChoice): ActionRow[] {
   const { view, me, target, t } = props;
   const { client } = props.session;
   if (!target || target.team === me.team || target.surrendered) return [];
@@ -340,6 +408,45 @@ function attackRows(props: ActionProps, cant: Cant): ActionRow[] {
   const caveArrive = t + me.attackTravel[AttackKind.CaveIn];
   const caveLasts = Math.max(0, Math.min(view.caveInDuration, view.endAt - caveArrive));
   const shut = me.caveInLoss[target.seat] ?? 0;
+  const settings = view.trapSettings ?? [];
+  const chosen = Math.min(trap.chosen, Math.max(0, settings.length - 1));
+  const k = settings[chosen];
+  const taps = me.trapTaps?.[target.seat] ?? [];
+  const most = Math.max(1, ...taps);
+  const trapArrive = t + me.trapTravel;
+  const trapLasts = k ? Math.max(0, Math.min(k.lasts, view.endAt - trapArrive)) : 0;
+  const trapCut = k ? Math.floor((target.rate * k.cutBP) / 10_000) : 0;
+  const trapRow: ActionRow | null = k
+    ? {
+        key: "trap",
+        art: "traps",
+        name: "Set a trap",
+        what: `${trapNames[chosen]}: ≈ −${perSecond(trapCut)} for them for ${seconds(trapLasts)} · lands in ${seconds(me.trapTravel)}`,
+        help:
+          `A trap lands in ${nameOf(view, target.seat)}'s mine in ${seconds(me.trapTravel)} and cuts their mining while it stays. It brings you nothing, but it costs less than rats. ` +
+          `Pick its setting: ${settings.map((x, i) => `${trapNames[i]}, −${percent(x.cutBP)} for ${seconds(x.lasts)}${taps[i] ? ` and ${taps[i]} taps to clear` : ""}`).join("; ")}. ` +
+          "Left alone, they all do about the same harm: a strong trap pays against a player who looks away, a long one against a player who leaves it. Their Guard posts tap it too.",
+        buttons: [
+          {
+            label: `Set · ${gems(me.trapCost)}`,
+            why: cant(me.trapCost, me.trapReadyAt) ?? busy ?? (trapArrive >= view.endAt ? "Too late" : null),
+            run: () => client.attack(view.id, target.seat, AttackKind.Trap, chosen),
+          },
+        ],
+        setting: {
+          label: "Trap setting",
+          chosen,
+          pick: trap.pick,
+          options: settings.map((x, i) => ({
+            name: trapNames[i] ?? `Trap ${i + 1}`,
+            lines: [
+              { text: `−${percent(x.cutBP)} · ${seconds(x.lasts)}`, meter: Math.max(1, Math.round(x.cutBP / 1000)), tone: "cut" as const },
+              { text: taps[i] ? `${taps[i]} taps` : "taps", meter: taps[i] ? Math.max(1, Math.round((5 * taps[i]) / most)) : 0, tone: "taps" as const },
+            ],
+          })),
+        },
+      }
+    : null;
   const caveIn: ActionRow = {
     key: "cavein",
     art: "cave-in",
@@ -401,6 +508,7 @@ function attackRows(props: ActionProps, cant: Cant): ActionRow[] {
         ),
       ],
     },
+    ...(trapRow ? [trapRow] : []),
     caveIn,
   ];
 }
@@ -554,12 +662,12 @@ const usable = (rows: SheetItem[]) =>
   rows.filter((r): r is ActionRow => "buttons" in r).reduce((n, r) => n + r.buttons.filter((b) => b.why === null && b.run).length, 0);
 
 /** The four families of actions, with how many can be done now in each. */
-function actionSheets(props: ActionProps) {
+function actionSheets(props: ActionProps, trap: TrapChoice) {
   const cant = makeCant(props);
   const sheets: Record<DockKey, SheetItem[]> = {
     build: buildRows(props, cant),
     heroes: heroRows(props, cant),
-    attack: [...titled("Attack", attackRows(props, cant)), ...defendRows(props, cant), ...teamRows(props, cant)],
+    attack: [...titled("Attack", attackRows(props, cant, trap)), ...defendRows(props, cant), ...teamRows(props, cant)],
     click: clickRows(props, cant),
   };
   const counts: Record<DockKey, number> = {
@@ -578,11 +686,55 @@ function actionSheets(props: ActionProps) {
 
 const noTarget = <p className="hint center">Nobody to attack right now.</p>;
 
+const TRAP_KEY = "cw.trapSetting";
+function loadTrapSetting(): number {
+  try {
+    const n = Number(localStorage.getItem(TRAP_KEY));
+    return Number.isInteger(n) && n >= 0 ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** The options of a row's setting, as a row of buttons with their meters. */
+function SettingPicker({ setting }: { setting: RowSetting }) {
+  return (
+    <div className="setting" role="radiogroup" aria-label={setting.label}>
+      {setting.options.map((o, i) => (
+        <button key={o.name} role="radio" aria-checked={i === setting.chosen} className={i === setting.chosen ? "on" : ""} onClick={() => setting.pick(i)}>
+          <b>{o.name}</b>
+          {o.lines.map((l) => (
+            <small key={l.tone}>
+              {l.text}
+              {l.meter > 0 && (
+                <span className={`meter ${l.tone}`} aria-hidden="true">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <i key={n} className={n <= l.meter ? "on" : ""} />
+                  ))}
+                </span>
+              )}
+            </small>
+          ))}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /** The dock at the bottom of the screen, and the sheet it opens. */
 export function ActionDock(props: ActionProps) {
   const [open, setOpen] = useState<DockKey | null>(null);
   const [help, setHelp] = useState<string | null>(null);
-  const { sheets, counts, title } = actionSheets(props);
+  const [trapSetting, setTrapSetting] = useState(loadTrapSetting);
+  const pickTrap = (i: number) => {
+    setTrapSetting(i);
+    try {
+      localStorage.setItem(TRAP_KEY, String(i));
+    } catch {
+      // The setting is only kept for this match.
+    }
+  };
+  const { sheets, counts, title } = actionSheets(props, { chosen: trapSetting, pick: pickTrap });
 
   return (
     <>
@@ -615,6 +767,7 @@ export function ActionDock(props: ActionProps) {
                       <small>{r.what}</small>
                     </span>
                     <Buttons buttons={r.buttons} act={props.act} />
+                    {r.setting && <SettingPicker setting={r.setting} />}
                     {help === r.key && <p className="action-help">{r.help}</p>}
                   </div>
                 ),

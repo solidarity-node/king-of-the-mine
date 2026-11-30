@@ -22,7 +22,7 @@ export type Move =
   | { kind: "mine"; gems: number }
   | { kind: "build"; building: number }
   | { kind: "upgrade"; upgrade: number }
-  | { kind: "attack"; target: number; attack: number }
+  | { kind: "attack"; target: number; attack: number; setting?: number }
   | { kind: "chase"; attack: number; intruder: number; hits: number }
   | { kind: "send"; to: number; gems: number; convoy?: boolean }
   | { kind: "intercept"; convoy: number }
@@ -317,7 +317,7 @@ function apply(m: M.MatchState, address: string, move: Move, t: number): number 
       M.upgrade(m, address, int(move.upgrade), t);
       return 0;
     case "attack":
-      M.attack(m, address, int(move.target), int(move.attack), t);
+      M.attack(m, address, int(move.target), int(move.attack), t, move.setting === undefined ? 0 : int(move.setting));
       return 0;
     case "chase":
       return M.chase(m, address, int(move.attack), int(move.intruder), int(move.hits), t);

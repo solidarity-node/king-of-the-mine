@@ -15,7 +15,7 @@ beforeEach(() => {
 describe("games", () => {
   test("a player brings the skins they wear and the emotes they own from the shop", () => {
     const g = newGames();
-    const lava = { crystal: "lava", burst: "lava", island: "base", mascot: "base", attacks: "base", buildings: "base", heroes: "frost" };
+    const lava = { crystal: "lava", burst: "lava", island: "base", mascot: "base", pickaxe: "lava", attacks: "base", buildings: "base", heroes: "frost" };
     g.seatExtras = (address) => (address === "alice" ? { skins: lava, emotesOwned: [9] } : {});
     const id = g.create("alice", Format.Duel, Length.Short, Race.Gnome);
     g.join(id, "bob", Race.Goblin);
