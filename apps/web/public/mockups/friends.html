@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicker Wars · Friends</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #160f24; --gold: #f2c14e; --gold-hi: #ffd86b; --text: #f4ecff; --muted: #c9b7e6; --mint: #5be0a0; --rose: #ff8a7d; --off: #6f6488; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #120c1d; color: var(--text); font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible, input:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+  .page { max-width: 1240px; margin: 0 auto; padding: 24px 16px 60px; }
+  .page > h1 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2rem; color: var(--gold-hi); }
+  .page > p { max-width: 74ch; margin: 0 0 8px; color: var(--muted); line-height: 1.45; }
+  .back { color: var(--gold-hi); }
+  h2.part { margin: 34px 0 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.5rem; color: var(--gold-hi); }
+  .ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 24px; margin-top: 14px; }
+  .way > h3 { margin: 0 0 2px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.3rem; color: var(--gold-hi); }
+  .way > p { margin: 0 0 8px; min-height: 4.2em; color: var(--muted); font-size: .9rem; line-height: 1.38; }
+  .try { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+  .try button { padding: 5px 10px; border: 2px dashed rgba(201, 183, 230, .5); border-radius: 999px; background: transparent; font-size: .78rem; font-weight: 600; color: var(--muted); }
+
+  .phone { position: relative; width: 100%; max-width: 380px; height: 760px; overflow: hidden; border: 6px solid #07040c; border-radius: 36px; background: radial-gradient(ellipse at 50% 15%, #43306a 0%, #261a3e 55%, #1b1230 100%); box-shadow: 0 18px 40px rgba(0, 0, 0, .45); }
+  .scroll { position: absolute; inset: 0; overflow-y: auto; scrollbar-width: none; }
+  .scroll::-webkit-scrollbar { display: none; }
+  .pad { padding: 0 12px 18px; }
+  .row { display: flex; align-items: center; gap: 6px; }
+  .between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .lil { font-family: "Lilita One", sans-serif; font-weight: 400; }
+  .muted { color: var(--muted); }
+  .small { font-size: .74rem; font-weight: 600; }
+
+  .head { padding: 10px 12px 0; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; padding: 4px 12px 4px 4px; border: 2.5px solid rgba(242, 193, 78, .85); border-radius: 999px; background: rgba(22, 15, 36, .82); font-weight: 700; font-size: .85rem; }
+  .pill img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
+  .pill.shop { padding: 6px 12px; border-color: var(--ink); background: linear-gradient(#ffd86b, #f2b43e); box-shadow: 0 3px 0 var(--ink); color: var(--ink); }
+  .ic { position: relative; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 2.5px solid rgba(242, 193, 78, .85); border-radius: 50%; background: rgba(22, 15, 36, .82); }
+  .ic svg { width: 22px; height: 22px; }
+  .badge { position: absolute; top: -5px; right: -6px; min-width: 19px; height: 19px; padding: 0 5px; border: 2px solid var(--ink); border-radius: 999px; background: var(--rose); color: var(--ink); font-size: .68rem; font-weight: 700; line-height: 15px; text-align: center; }
+  .badge.on { left: -6px; right: auto; background: var(--mint); }
+
+  .framed { margin: 8px 12px 0; overflow: hidden; border: 3px solid var(--ink); border-radius: 20px; box-shadow: 0 5px 0 var(--ink); }
+  .framed img { display: block; width: 100%; height: 120px; object-fit: cover; object-position: 50% 40%; }
+  .btn { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 11px 16px; border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 4px 0 var(--ink); text-align: left; color: var(--ink); }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+  .btn b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.3rem; line-height: 1.1; }
+  .btn small { font-size: .74rem; font-weight: 600; opacity: .8; }
+  .btn .go { font-family: "Lilita One", sans-serif; font-size: 1.6rem; }
+  .gold { background: linear-gradient(#ffe38f, #f2b43e); }
+  .mint { background: linear-gradient(#9bf5c8, #3fbf86); }
+  .mini { padding: 6px 12px; border: 2.5px solid var(--ink); border-radius: 999px; box-shadow: 0 3px 0 var(--ink); font-weight: 700; font-size: .8rem; color: var(--ink); white-space: nowrap; }
+  .mini.gold { background: linear-gradient(#ffe38f, #f2b43e); }
+  .mini.mint { background: linear-gradient(#9bf5c8, #3fbf86); }
+  .mini.ghost { border-color: rgba(242, 193, 78, .6); box-shadow: none; background: rgba(22, 15, 36, .5); color: var(--text); }
+
+  .mode { margin-top: 12px; padding: 12px; border: 3px solid var(--ink); border-radius: 20px; box-shadow: 0 5px 0 var(--ink); }
+  .mode.on-line { background: linear-gradient(#5a4380, #3b2b5c); }
+  .mode.story { background: linear-gradient(#2f5a4f, #1f3b36); }
+  .mode.friends { background: linear-gradient(#6a3a5c, #3f2340); }
+  .mode h4 { margin: 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.3rem; color: var(--gold-hi); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 10px; }
+  .chips button { padding: 6px 10px; border: 2px solid rgba(242, 193, 78, .5); border-radius: 999px; background: rgba(22, 15, 36, .35); font-size: .76rem; font-weight: 600; color: var(--muted); }
+  .chips button.on { background: var(--gold-hi); border-color: var(--ink); color: var(--ink); }
+  .stub { margin-top: 12px; padding: 14px 12px; border: 2px dashed rgba(201, 183, 230, .3); border-radius: 16px; color: var(--muted); font-size: .78rem; text-align: center; }
+
+  /* A friend's face, with the ring of their status */
+  .face { display: block; position: relative; width: 52px; height: 52px; flex: 0 0 auto; }
+  .face img { width: 100%; height: 100%; border: 3px solid var(--off); border-radius: 50%; object-fit: cover; background: #2a1d42; }
+  .face.online img { border-color: var(--mint); }
+  .face.match img { border-color: var(--gold-hi); }
+  .face.off img { filter: saturate(.45) brightness(.8); }
+  .face i { position: absolute; right: -1px; bottom: -1px; width: 15px; height: 15px; border: 2.5px solid var(--ink); border-radius: 50%; background: var(--off); }
+  .face.online i { background: var(--mint); }
+  .face.match i { background: var(--gold-hi); }
+  .face.sm { width: 40px; height: 40px; }
+  .face.sm img { border-width: 2.5px; }
+  .face.sm i { width: 12px; height: 12px; border-width: 2px; }
+
+  .strip { display: flex; gap: 10px; margin: 10px -12px 0; padding: 2px 12px 4px; overflow-x: auto; scrollbar-width: none; }
+  .strip::-webkit-scrollbar { display: none; }
+  .tok { display: grid; justify-items: center; gap: 3px; width: 58px; padding: 0; border: 0; background: none; font-size: .68rem; font-weight: 600; color: var(--text); }
+  .tok .nm { display: block; width: 58px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+  .tok.sel .face img { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+  .tok.new .plus { display: grid; place-items: center; width: 52px; height: 52px; border: 3px dashed rgba(242, 193, 78, .7); border-radius: 50%; font-family: "Lilita One", sans-serif; font-size: 1.6rem; color: var(--gold-hi); }
+  .picked { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px; border-radius: 14px; background: rgba(22, 15, 36, .45); }
+  .picked .who { flex: 1; min-width: 0; }
+  .picked .who b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.05rem; }
+  .acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+  .req { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 8px 10px; border: 2px solid rgba(255, 138, 125, .6); border-radius: 14px; background: rgba(22, 15, 36, .4); font-size: .8rem; }
+  .req .who { flex: 1; min-width: 0; line-height: 1.25; }
+
+  /* An invitation that arrives */
+  .invite { display: flex; align-items: center; gap: 10px; margin: 8px 12px 0; padding: 10px; border: 3px solid var(--ink); border-radius: 18px; background: linear-gradient(#ffe38f, #f2b43e); box-shadow: 0 4px 0 var(--ink); color: var(--ink); animation: drop .35s ease-out; }
+  .invite .who { flex: 1; min-width: 0; line-height: 1.2; }
+  .invite .who b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.05rem; }
+  .invite .who small { display: block; font-size: .74rem; font-weight: 600; }
+  .invite .x { width: 30px; height: 30px; padding: 0; border: 0; background: none; font-size: 1.2rem; font-weight: 700; color: var(--ink); }
+  @keyframes drop { from { transform: translateY(-14px); opacity: 0; } }
+  .modal { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; padding: 24px; background: rgba(10, 6, 18, .7); }
+  .modal .card { width: 100%; padding: 18px 16px 16px; border: 3px solid var(--ink); border-radius: 24px; background: linear-gradient(#5a4380, #2e2148); box-shadow: 0 6px 0 var(--ink); text-align: center; animation: pop .3s ease-out; }
+  .modal .card .face { width: 84px; height: 84px; margin: 0 auto 8px; }
+  .modal .card h4 { margin: 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.5rem; color: var(--gold-hi); }
+  .modal .card p { margin: 4px 0 14px; color: var(--muted); font-size: .86rem; }
+  .modal .card .btn + .btn, .modal .card .btn + .link { margin-top: 10px; }
+  .link { display: block; width: 100%; padding: 6px; border: 0; background: none; font-weight: 600; font-size: .84rem; color: var(--muted); }
+  @keyframes pop { from { transform: scale(.9); opacity: 0; } }
+
+  .more { margin-top: 16px; border: 3px solid var(--ink); border-radius: 18px; overflow: hidden; background: rgba(22, 15, 36, .45); }
+  .more button { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; padding: 11px 12px; border: 0; border-top: 2px solid rgba(242, 193, 78, .18); background: transparent; text-align: left; font-weight: 600; }
+  .more button:first-child { border-top: 0; }
+  .more svg { width: 24px; height: 24px; flex: 0 0 auto; }
+  .more small { margin-left: auto; color: var(--muted); font-size: .74rem; }
+  .more .badge { position: static; margin-left: auto; }
+
+  /* The friends sheet */
+  .sheet { position: absolute; inset: 0; z-index: 5; display: flex; flex-direction: column; background: linear-gradient(#3b2b5c, #1f1535); animation: slide .28s ease-out; }
+  @keyframes slide { from { transform: translateX(30px); opacity: 0; } }
+  .sheet .top { display: flex; align-items: center; gap: 8px; padding: 14px 12px 6px; }
+  .sheet .top h4 { flex: 1; margin: 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.5rem; color: var(--gold-hi); }
+  .sheet .close { width: 36px; height: 36px; padding: 0; border: 2.5px solid rgba(242, 193, 78, .85); border-radius: 50%; background: rgba(22, 15, 36, .8); font-weight: 700; }
+  .sheet .body { flex: 1; overflow-y: auto; padding: 4px 12px 18px; scrollbar-width: none; }
+  .tabs { display: flex; gap: 4px; margin: 4px 12px 6px; padding: 4px; border: 2.5px solid var(--ink); border-radius: 999px; background: rgba(22, 15, 36, .6); }
+  .tabs button { flex: 1; position: relative; padding: 7px 4px; border: 0; border-radius: 999px; background: none; font-weight: 700; font-size: .82rem; color: var(--muted); }
+  .tabs button.on { background: var(--gold-hi); color: var(--ink); }
+  .tabs .badge { top: -7px; right: 2px; }
+  .add { display: flex; gap: 6px; margin: 6px 0 12px; }
+  .add input { flex: 1; min-width: 0; padding: 9px 12px; border: 2.5px solid rgba(242, 193, 78, .7); border-radius: 14px; background: rgba(22, 15, 36, .7); font-weight: 600; }
+  .add input::placeholder { color: #8a78a8; }
+  .found { margin: -4px 0 12px; padding: 8px 10px; border-radius: 14px; background: rgba(91, 224, 160, .14); font-size: .8rem; font-weight: 600; color: #bff5da; }
+  .found.no { background: rgba(255, 138, 125, .14); color: #ffd0c9; }
+  .group { margin: 10px 2px 6px; font-size: .74rem; font-weight: 700; color: var(--muted); }
+  .line { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-bottom: 2px solid rgba(242, 193, 78, .12); }
+  .line .who { flex: 1; min-width: 0; line-height: 1.2; }
+  .line .who b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.02rem; }
+  .line .who small { display: block; font-size: .72rem; font-weight: 600; color: var(--muted); }
+  .line .who small.on { color: var(--mint); }
+  .line .who small.match { color: var(--gold-hi); }
+  .line.me { margin: 0 -6px; padding: 8px 12px; border-radius: 12px; background: rgba(255, 216, 107, .16); }
+  .rank { width: 26px; text-align: center; font-family: "Lilita One", sans-serif; font-size: 1.1rem; color: var(--gold-hi); }
+  .elo { font-family: "Lilita One", sans-serif; font-size: 1.1rem; }
+  .empty { margin-top: 30px; text-align: center; color: var(--muted); font-size: .86rem; line-height: 1.45; }
+
+  /* The player's card */
+  .pcard { margin: 14px 12px 0; padding: 16px; border: 3px solid var(--ink); border-radius: 22px; background: linear-gradient(#5a4380, #2e2148); box-shadow: 0 5px 0 var(--ink); text-align: center; }
+  .pcard .face { width: 96px; height: 96px; margin: 0 auto 6px; }
+  .pcard h4 { margin: 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.7rem; color: var(--gold-hi); }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 12px 0; }
+  .stats div { padding: 8px 4px; border-radius: 12px; background: rgba(22, 15, 36, .45); font-size: .7rem; font-weight: 600; color: var(--muted); }
+  .stats b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.2rem; color: var(--text); }
+  .state { margin-top: 8px; font-size: .78rem; font-weight: 600; color: var(--muted); }
+
+  /* The private match waiting for a friend */
+  .wait { margin: 14px 12px 0; padding: 16px; border: 3px solid var(--ink); border-radius: 22px; background: linear-gradient(#6a3a5c, #3f2340); box-shadow: 0 5px 0 var(--ink); }
+  .seats { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin: 14px 0; text-align: center; font-weight: 600; font-size: .82rem; }
+  .seats .face { width: 72px; height: 72px; margin: 0 auto 4px; }
+  .vs { font-family: "Lilita One", sans-serif; font-size: 1.6rem; color: var(--gold-hi); }
+  .ghost-seat { display: grid; place-items: center; width: 72px; height: 72px; margin: 0 auto 4px; border: 3px dashed rgba(255, 216, 107, .7); border-radius: 50%; font-family: "Lilita One", sans-serif; font-size: 1.4rem; color: var(--gold-hi); animation: breathe 1.6s ease-in-out infinite; }
+  @keyframes breathe { 50% { opacity: .45; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+
+  .note-box { margin-top: 28px; padding: 14px 16px; border: 2px solid rgba(201, 183, 230, .3); border-radius: 16px; color: var(--muted); font-size: .92rem; line-height: 1.5; max-width: 86ch; }
+  .note-box b { color: var(--text); }
+  .note-box ul { margin: 6px 0 0; padding-left: 20px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <p><a class="back" href="./index.html">← All mockups</a></p>
+  <h1>Friends</h1>
+  <p>What you chose: add a friend by their name or from their card, a request they accept, the list kept on the server. With friends you see who is online, you invite them to a match only for you, and you compare yourselves in a ranking of friends. Three places for friends on the home page, then the screens all three share. Everything can be tapped.</p>
+
+  <h2 class="part">Where friends live on the home page</h2>
+  <div class="ways">
+    <section class="way" data-way="a">
+      <h3>A · A Friends panel</h3>
+      <p>A third panel under Online: your friends' faces in a row, green when online, gold in a match. Tap one to invite them. Requests show in the panel.</p>
+      <div class="try"><button data-invite>An invite arrives</button></div>
+      <div class="phone"></div>
+    </section>
+    <section class="way" data-way="b">
+      <h3>B · With friends, in Online</h3>
+      <p>Online gets a third choice, With friends: the friends online appear, you tick who to invite, and the big button sends it. The list and the requests sit in the bottom list.</p>
+      <div class="try"><button data-invite>An invite arrives</button></div>
+      <div class="phone"></div>
+    </section>
+    <section class="way" data-way="c">
+      <h3>C · A button in the header</h3>
+      <p>The home page stays as it is. A friends button in the header, with how many are online and a red dot for requests, opens the friends sheet.</p>
+      <div class="try"><button data-invite>An invite arrives</button></div>
+      <div class="phone"></div>
+    </section>
+  </div>
+
+  <h2 class="part">The same in all three</h2>
+  <div class="ways">
+    <section class="way" data-way="sheet">
+      <h3>The friends sheet</h3>
+      <p>Add by name at the top. Three tabs: your friends with their status and an Invite button, the requests to accept, and the ranking among friends.</p>
+      <div class="phone"></div>
+    </section>
+    <section class="way" data-way="card">
+      <h3>A player's card</h3>
+      <p>From the ranking or the end of a match. Add friend, then Request sent, then Friends with Invite. Tap the button to go through the states.</p>
+      <div class="phone"></div>
+    </section>
+    <section class="way" data-way="wait">
+      <h3>The match only for you</h3>
+      <p>After Invite: the seats wait for your friend, nobody else can take them. It closes after 5 minutes, like any lobby. Tap the empty seat to see them arrive.</p>
+      <div class="phone"></div>
+    </section>
+  </div>
+
+  <div class="note-box">
+    <b>How it would work, in all three.</b>
+    <ul>
+      <li><b>Names.</b> Your name is the one on the chain (3 to 16 letters, unique). A guest has no name yet: Friends first asks them to choose one, so others can find them.</li>
+      <li><b>Online.</b> The server notes when you last used the app: green is "in the last minute", gold is "in a match", otherwise "Seen 3 h ago".</li>
+      <li><b>Invites</b> appear while the app is open, within a few seconds; no phone notification for now. An invite you don't answer disappears when the match closes.</li>
+      <li><b>2 vs 2.</b> Invite one friend to your team, and bots or players take the other seats; or invite three friends.</li>
+      <li><b>Kept on the server</b>, in Postgres, private and free: nothing about friends goes on the chain. Your friends follow you on all your keys, like your progress.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+const INK = "#160f24";
+const S = `stroke="${INK}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"`;
+const img = (k) => `./race-art/${k}.webp`;
+const me = { name: "ruby_digger", race: "growers", lv: 8, elo: 1112, elo2: 1040 };
+const friends = [
+  { name: "flint", race: "golems", lv: 12, status: "online", elo: 1268, elo2: 1190 },
+  { name: "mossy", race: "growers", lv: 9, status: "online", elo: 1131, elo2: 1205 },
+  { name: "pip_42", race: "wisps", lv: 7, status: "match", left: "2:10 left", elo: 1054, elo2: 998 },
+  { name: "gemqueen", race: "slimes", lv: 15, status: "off", seen: "Seen 3 h ago", elo: 1340, elo2: 1288 },
+  { name: "tunnel_rat", race: "slimes", lv: 4, status: "off", seen: "Seen yesterday", elo: 1003, elo2: 1012 },
+];
+const request = { name: "crystalkid", race: "wisps", lv: 3 };
+const statusOf = (f) => (f.status === "online" ? "Online" : f.status === "match" ? `In a match · ${f.left}` : f.seen);
+const face = (f, cls = "") => `<span class="face ${f.status ?? ""} ${cls}"><img src="${img(f.race)}" alt=""><i></i></span>`;
+const icon = {
+  ranking: `<svg viewBox="0 0 24 24"><path d="M7 3 H17 V9 Q17 14 12 14 Q7 14 7 9 Z" fill="#f2c14e" ${S}/><path d="M12 14 V18 M8 21 H16 M7 5 H3 Q3 10 7 10 M17 5 H21 Q21 10 17 10" fill="none" stroke="#f2c14e" stroke-width="2" stroke-linecap="round"/></svg>`,
+  matches: `<svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3" fill="#c9b7e6" ${S}/><path d="M8 8 H16 M8 12 H16 M8 16 H13" ${S}/></svg>`,
+  help: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#5be0a0" ${S}/><path d="M9.5 9.5 Q9.5 6.5 12 6.5 Q14.5 6.5 14.5 9 Q14.5 11 12 12 V13.5 M12 17 V17.2" fill="none" ${S}/></svg>`,
+  friend: `<svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3.5" fill="#ffd86b" ${S}/><circle cx="16" cy="8" r="3.5" fill="#ff8a7d" ${S}/><path d="M2 20 Q2 13 8 13 Q14 13 14 20 M10 20 Q10 13 16 13 Q22 13 22 20" fill="none" stroke="#e7dcfa" stroke-width="2" stroke-linecap="round"/></svg>`,
+  join: `<svg viewBox="0 0 24 24"><path d="M4 12 H16 M11 6 L17 12 L11 18" fill="none" stroke="#ffd86b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 4 V20" stroke="#c9b7e6" stroke-width="2.6" stroke-linecap="round"/></svg>`,
+};
+const online = friends.filter((f) => f.status !== "off").length;
+const header = (extra = "") => `<div class="head between"><span class="pill"><img src="${img(me.race)}" alt="">${me.name} · Lv ${me.lv}</span><span class="row">${extra}<span class="pill shop">Shop</span></span></div>`;
+const hero = `<div class="framed"><img src="/art/home-race.webp" alt="Cave creatures race up a slope of gems toward a giant crystal"></div>`;
+const crewStub = `<div class="stub">Your crew: the four races, as today</div>`;
+const storyPanel = `<div class="mode story"><div class="between"><h4>Story</h4><span class="small" style="color:#d7efe6">★ 3 / 36</span></div><button class="btn mint" style="margin-top:10px"><span><b>Level 2 · Dig In</b><small>Six Prospectors in 2:30</small></span><span class="go">›</span></button></div>`;
+const inviteBanner = (f) => `<div class="invite">${face(f, "sm")}<span class="who"><b>${f.name} invites you</b><small>1 vs 1 · 4 min · only for you two</small></span><button class="mini mint" data-join>Join</button><button class="x" data-no aria-label="No thanks">✕</button></div>`;
+const inviteModal = (f) => `<div class="modal"><div class="card">${face(f)}<h4>${f.name} invites you</h4><p>1 vs 1 · 4 min · a match only for you two</p><button class="btn gold" data-join><span><b>Join</b><small>Play as your race</small></span><span class="go">›</span></button><button class="link" data-no>Not now</button></div></div>`;
+const joined = (f) => `<div class="modal"><div class="card">${face(f)}<h4>Joining ${f.name}…</h4><p>The match screen opens here, the countdown starts when you're both in.</p><button class="link" data-no>Close</button></div></div>`;
+
+/** The friends sheet: add by name, then three tabs. Shared by C, by "See all" in A and B, and shown alone. */
+function sheetHTML(st, withClose) {
+  const tab = st.tab ?? "friends";
+  const reqs = st.accepted ? 0 : 1;
+  let body = "";
+  if (tab === "friends") {
+    const typed = st.typed ?? "";
+    const found = typed.length === 0 ? "" : typed === "gemqueen" || friends.some((f) => f.name === typed) ? `<div class="found">${typed} is already your friend.</div>` : typed.length < 3 ? "" : st.sent === typed ? `<div class="found">Request sent to ${typed}. They'll see it next time they open the app.</div>` : /^[a-z0-9_]{3,16}$/.test(typed) ? `<div class="found">${typed} · Lv 6 · Rock Golems <button class="mini mint" data-send style="margin-left:6px">Send request</button></div>` : `<div class="found no">A name has 3 to 16 letters, numbers or _.</div>`;
+    const list = [...friends, ...(st.accepted ? [{ ...request, status: "online", elo: 980, elo2: 1000 }] : [])];
+    const on = list.filter((f) => f.status !== "off"), off = list.filter((f) => f.status === "off");
+    const line = (f) => `<div class="line">${face(f, "sm")}<span class="who"><b>${f.name}</b><small class="${f.status === "online" ? "on" : f.status}">Lv ${f.lv} · ${statusOf(f)}</small></span>${f.status === "online" ? `<button class="mini gold" data-invite-f="${f.name}">${st.invited === f.name ? "Invited ✓" : "Invite"}</button>` : f.status === "match" ? `<button class="mini ghost">Watch</button>` : ""}</div>`;
+    body = `<form class="add" data-add><input value="${typed}" placeholder="Add a friend by name" aria-label="Friend's name" autocomplete="off" spellcheck="false"><button class="mini gold" type="submit">Find</button></form>${found}
+      <p class="group">Online · ${on.length}</p>${on.map(line).join("")}<p class="group">Offline · ${off.length}</p>${off.map(line).join("")}`;
+  } else if (tab === "requests") {
+    body = st.accepted
+      ? `<p class="empty">No request right now.<br>Tell your friends your name: <b style="color:var(--text)">${me.name}</b></p>`
+      : `<p class="group">For you</p><div class="line">${face(request, "sm")}<span class="who"><b>${request.name}</b><small>Lv ${request.lv} · Spark Wisps · 2 min ago</small></span><button class="mini mint" data-accept>Accept</button><button class="mini ghost" data-accept>Decline</button></div>
+         <p class="group">Sent by you</p><div class="line">${face({ name: "lava_lou", race: "golems" }, "sm")}<span class="who"><b>lava_lou</b><small>Waiting for an answer</small></span><button class="mini ghost">Cancel</button></div>`;
+  } else {
+    const board = st.board ?? "1v1";
+    const key = board === "2v2" ? "elo2" : board === "lv" ? "lv" : "elo";
+    const rows = [...friends, { ...me, me: true }].sort((a, b) => b[key] - a[key]);
+    body = `<div class="chips" data-board>${["1v1", "2v2", "lv"].map((b) => `<button class="${b === board ? "on" : ""}" data-b="${b}">${b === "lv" ? "Level" : b === "1v1" ? "1 vs 1" : "2 vs 2"}</button>`).join("")}</div>
+      ${rows.map((f, i) => `<div class="line ${f.me ? "me" : ""}"><span class="rank">${i + 1}</span>${face(f.me ? { ...f, status: "online" } : f, "sm")}<span class="who"><b>${f.me ? `${f.name} (you)` : f.name}</b><small>${f.me ? "" : statusOf(f)}</small></span><span class="elo">${key === "lv" ? `Lv ${f.lv}` : f[key]}</span></div>`).join("")}
+      <p class="empty" style="margin-top:14px">${(() => { const i = rows.findIndex((r) => r.me); return `You are ${i + 1}${["st", "nd", "rd"][i] ?? "th"} of ${rows.length}.${i > 0 ? ` Beat ${rows[i - 1].name} to climb.` : ""}`; })()}</p>`;
+  }
+  return `<div class="sheet"><div class="top"><h4>Friends</h4>${withClose ? `<button class="close" data-close aria-label="Close">✕</button>` : ""}</div>
+    <div class="tabs">${[["friends", "Friends"], ["requests", "Requests"], ["ranking", "Ranking"]].map(([k, n]) => `<button class="${k === tab ? "on" : ""}" data-tab="${k}">${n}${k === "requests" && reqs ? `<span class="badge">${reqs}</span>` : ""}</button>`).join("")}</div>
+    <div class="body">${body}</div></div>`;
+}
+/** Wires the sheet's controls; `st` is the phone's state, `render` draws it again. */
+function wireSheet(phone, st, render) {
+  phone.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => ((st.tab = b.dataset.tab), render())));
+  phone.querySelectorAll("[data-b]").forEach((b) => b.addEventListener("click", () => ((st.board = b.dataset.b), render())));
+  phone.querySelectorAll("[data-accept]").forEach((b) => b.addEventListener("click", () => ((st.accepted = true), render())));
+  phone.querySelectorAll("[data-invite-f]").forEach((b) => b.addEventListener("click", () => ((st.invited = b.dataset.inviteF), render())));
+  phone.querySelector("[data-send]")?.addEventListener("click", () => ((st.sent = st.typed), render()));
+  const form = phone.querySelector("[data-add]");
+  if (form) {
+    const input = form.querySelector("input");
+    form.addEventListener("submit", (e) => (e.preventDefault(), (st.typed = input.value.trim().toLowerCase()), render()));
+    if (st.focus) (input.focus(), input.setSelectionRange(input.value.length, input.value.length), (st.focus = false));
+  }
+  phone.querySelector("[data-close]")?.addEventListener("click", () => ((st.sheet = false), render()));
+}
+/** The invite controls above a phone, and the answers inside it. */
+function wireInvite(section, phone, st, render) {
+  section.querySelector("[data-invite]").onclick = () => ((st.invite = "flint"), (st.joined = false), (st.sheet = false), render());
+  phone.querySelectorAll("[data-join]").forEach((b) => b.addEventListener("click", () => ((st.joined = true), render())));
+  phone.querySelectorAll("[data-no]").forEach((b) => b.addEventListener("click", () => ((st.invite = null), (st.joined = false), render())));
+}
+const friendOf = (n) => friends.find((f) => f.name === n);
+
+// ── A · a Friends panel ──
+{
+  const section = document.querySelector('[data-way="a"]'), phone = section.querySelector(".phone");
+  const st = { pick: "flint", accepted: false, invite: null };
+  const render = () => {
+    const p = friendOf(st.pick);
+    const list = [...friends].sort((a, b) => (a.status === "off") - (b.status === "off"));
+    phone.innerHTML = `<div class="scroll">${header()}
+      ${st.invite && !st.joined ? inviteBanner(friendOf(st.invite)) : ""}
+      ${hero}<div class="pad">${crewStub}
+        <div class="mode on-line"><div class="between"><h4>Online</h4><span class="small muted">Ranked from level 5</span></div><button class="btn gold" style="margin-top:10px"><span><b>Find a player</b><small>1 vs 1 · 4 min</small></span><span class="go">›</span></button></div>
+        <div class="mode friends"><div class="between"><h4>Friends</h4><span class="small" style="color:#bff5da">${online} online</span></div>
+          ${st.accepted ? "" : `<div class="req">${face(request, "sm")}<span class="who"><b>${request.name}</b> wants to be friends</span><button class="mini mint" data-accept>Accept</button><button class="mini ghost" data-accept aria-label="Decline">✕</button></div>`}
+          <div class="strip"><button class="tok new" data-sheet><span class="plus">+</span><span class="nm">Add</span></button>${list.map((f) => `<button class="tok ${f.name === st.pick ? "sel" : ""}" data-pick="${f.name}">${face(f)}<span class="nm">${f.name}</span></button>`).join("")}</div>
+          <div class="picked">${face(p, "sm")}<span class="who"><b>${p.name}</b><span class="small muted">Lv ${p.lv} · ${statusOf(p)}</span></span></div>
+          <div class="acts">${p.status === "online" ? `<button class="mini gold" data-inv>${st.invited === p.name ? "Invited ✓" : "Invite 1 vs 1"}</button><button class="mini gold">Team up 2 vs 2</button>` : p.status === "match" ? `<button class="mini ghost">Watch their match</button>` : `<span class="small muted" style="padding:6px 0">Invite them when they're online</span>`}<button class="mini ghost">Card</button></div>
+          <button class="link" data-sheet data-tab-to="ranking" style="margin-top:6px">Ranking of friends · you're 4th of 6 ›</button>
+        </div>
+        ${storyPanel}</div></div>
+      ${st.sheet ? sheetHTML(st, true) : ""}${st.joined ? joined(friendOf(st.invite)) : ""}`;
+    phone.querySelectorAll("[data-pick]").forEach((b) => b.addEventListener("click", () => ((st.pick = b.dataset.pick), render())));
+    phone.querySelector("[data-inv]")?.addEventListener("click", () => ((st.invited = st.pick), render()));
+    phone.querySelectorAll("[data-sheet]").forEach((b) => b.addEventListener("click", () => ((st.sheet = true), (st.tab = b.dataset.tabTo ?? "friends"), (st.focus = !b.dataset.tabTo), render())));
+    wireSheet(phone, st, render);
+    wireInvite(section, phone, st, render);
+  };
+  render();
+}
+
+// ── B · With friends, in Online ──
+{
+  const section = document.querySelector('[data-way="b"]'), phone = section.querySelector(".phone");
+  const st = { who: "friends", ticked: ["flint"], sentTo: null, accepted: false, invite: null };
+  const render = () => {
+    const on = friends.filter((f) => f.status === "online");
+    const choice = st.who === "friends"
+      ? `<div style="margin:0 0 10px">${on.map((f) => `<label class="line" style="cursor:pointer">${face(f, "sm")}<span class="who"><b>${f.name}</b><small class="on">Lv ${f.lv} · Online</small></span><input type="checkbox" data-tick="${f.name}" ${st.ticked.includes(f.name) ? "checked" : ""} style="width:22px;height:22px;accent-color:#f2c14e"></label>`).join("")}
+          <p class="small muted" style="margin:8px 0 0">${friends.length - on.length} more not online now · <button class="link" data-sheet style="display:inline;width:auto;padding:0;color:var(--gold-hi)">See all</button></p></div>
+         ${st.sentTo ? `<button class="btn gold" data-cancel><span><b>Waiting for ${st.sentTo}…</b><small>4:52 left · tap to cancel</small></span><span class="go">⏳</span></button>` : `<button class="btn gold" data-send-inv ${st.ticked.length ? "" : "disabled style='opacity:.5'"}><span><b>${st.ticked.length ? `Invite ${st.ticked.join(" and ")}` : "Tick a friend"}</b><small>${st.ticked.length > 1 ? "2 vs 2 · 4 min · you choose the teams" : "1 vs 1 · 4 min · only for you two"}</small></span><span class="go">›</span></button>`}`
+      : `<button class="btn gold"><span><b>${st.who === "bots" ? "Play vs bots" : "Find a player"}</b><small>${st.who === "bots" ? "Starts at once" : "Bots fill the seats after 30 s"}</small></span><span class="go">›</span></button>`;
+    phone.innerHTML = `<div class="scroll">${header()}${hero}<div class="pad">${crewStub}
+        <div class="mode on-line"><div class="between"><h4>Online</h4><span class="small muted">Ranked from level 5</span></div>
+          <div class="chips">${[["players", "Vs players"], ["bots", "Vs bots"], ["friends", "With friends"]].map(([k, n]) => `<button class="${k === st.who ? "on" : ""}" data-who="${k}">${n}</button>`).join("")}<button class="on">4 min</button><button>8 min</button></div>
+          ${choice}</div>
+        ${storyPanel}
+        <div class="more"><button data-sheet>${icon.friend}Friends${st.accepted ? `<small>${online} online</small>` : `<span class="badge">1 request</span>`}</button><button>${icon.ranking}Ranking<small>World and friends</small></button><button>${icon.matches}My matches</button><button>${icon.help}How to play</button></div>
+      </div></div>
+      ${st.sheet ? sheetHTML(st, true) : ""}${st.invite ? (st.joined ? joined(friendOf(st.invite)) : inviteModal(friendOf(st.invite))) : ""}`;
+    phone.querySelectorAll("[data-who]").forEach((b) => b.addEventListener("click", () => ((st.who = b.dataset.who), render())));
+    phone.querySelectorAll("[data-tick]").forEach((b) => b.addEventListener("change", () => ((st.ticked = b.checked ? [...st.ticked, b.dataset.tick] : st.ticked.filter((n) => n !== b.dataset.tick)), render())));
+    phone.querySelector("[data-send-inv]")?.addEventListener("click", () => st.ticked.length && ((st.sentTo = st.ticked.join(" and ")), render()));
+    phone.querySelector("[data-cancel]")?.addEventListener("click", () => ((st.sentTo = null), render()));
+    phone.querySelectorAll("[data-sheet]").forEach((b) => b.addEventListener("click", () => ((st.sheet = true), (st.tab = st.accepted ? "friends" : "requests"), render())));
+    wireSheet(phone, st, render);
+    wireInvite(section, phone, st, render);
+  };
+  render();
+}
+
+// ── C · a button in the header ──
+{
+  const section = document.querySelector('[data-way="c"]'), phone = section.querySelector(".phone");
+  const st = { accepted: false, invite: null, sheet: false };
+  const render = () => {
+    const btn = `<button class="ic" data-sheet aria-label="Friends, ${online} online">${icon.friend}<span class="badge on">${online}</span>${st.accepted ? "" : `<span class="badge">1</span>`}</button>`;
+    phone.innerHTML = `<div class="scroll">${header(btn)}
+      ${st.invite && !st.joined ? inviteBanner(friendOf(st.invite)) : ""}
+      ${hero}<div class="pad">${crewStub}
+        <div class="mode on-line"><div class="between"><h4>Online</h4><span class="small muted">Ranked from level 5</span></div><div class="chips"><button class="on">Vs players</button><button>Vs bots</button><button class="on">4 min</button><button>8 min</button><button class="on">1 vs 1</button><button>2 vs 2</button></div><button class="btn gold"><span><b>Find a player</b><small>Bots fill the seats after 30 s</small></span><span class="go">›</span></button></div>
+        ${storyPanel}
+        <div class="more"><button>${icon.ranking}Ranking</button><button>${icon.matches}My matches</button><button>${icon.friend}Play with a friend<small>Create or join</small></button><button>${icon.help}How to play</button></div>
+      </div></div>
+      ${st.sheet ? sheetHTML(st, true) : ""}${st.joined ? joined(friendOf(st.invite)) : ""}`;
+    phone.querySelectorAll("[data-sheet]").forEach((b) => b.addEventListener("click", () => ((st.sheet = true), (st.tab = st.accepted ? "friends" : "requests"), render())));
+    wireSheet(phone, st, render);
+    wireInvite(section, phone, st, render);
+  };
+  render();
+}
+
+// ── The friends sheet, alone ──
+{
+  const phone = document.querySelector('[data-way="sheet"] .phone');
+  const st = { tab: "friends", typed: "crystal_cat", accepted: false };
+  const render = () => {
+    phone.innerHTML = sheetHTML(st, false);
+    wireSheet(phone, st, render);
+  };
+  render();
+}
+
+// ── A player's card ──
+{
+  const phone = document.querySelector('[data-way="card"] .phone');
+  const p = { name: "gemqueen", race: "slimes", lv: 15, status: "online" };
+  const states = ["none", "sent", "friends"];
+  let s = 0;
+  const render = () => {
+    const state = states[s];
+    const action = state === "none"
+      ? `<button class="btn gold" data-next><span><b>Add friend</b><small>They accept, then you can invite them</small></span><span class="go">+</span></button>`
+      : state === "sent"
+        ? `<button class="btn" data-next style="background:rgba(22,15,36,.5);color:var(--text);border-color:rgba(242,193,78,.6);box-shadow:none"><span><b>Request sent</b><small>Waiting for gemqueen · tap to see them accept</small></span><span class="go">⏳</span></button>`
+        : `<button class="btn gold" data-next><span><b>Invite to a match</b><small>1 vs 1 · 4 min · only for you two</small></span><span class="go">›</span></button><p class="state">✓ Friends since today · <button class="link" style="display:inline;width:auto;padding:0">Remove</button></p>`;
+    phone.innerHTML = `<div class="scroll"><div class="head between"><button class="close" style="width:36px;height:36px;border:2.5px solid rgba(242,193,78,.85);border-radius:50%;background:rgba(22,15,36,.8);font-weight:700">‹</button><span class="small muted">From the ranking</span></div>
+      <div class="pcard">${face(p)}<h4>${p.name}</h4><p class="small muted" style="margin:2px 0 0">Gem Slimes · Lv ${p.lv} · ${state === "friends" ? "Online" : "Miner since October"}</p>
+        <div class="stats"><div><b>1340</b>Elo 1 vs 1</div><div><b>1288</b>Elo 2 vs 2</div><div><b>212</b>Matches</div></div>
+        ${action}</div>
+      ${state === "friends" ? `<div class="pcard" style="text-align:left"><p class="lil" style="margin:0 0 6px;font-size:1.1rem;color:var(--gold-hi)">Among your friends</p><p class="small muted" style="margin:0">1st in 1 vs 1 and 2 vs 2, 1st in level.</p></div>` : ""}</div>`;
+    phone.querySelector("[data-next]").addEventListener("click", () => ((s = (s + 1) % states.length), render()));
+  };
+  render();
+}
+
+// ── The match only for you ──
+{
+  const phone = document.querySelector('[data-way="wait"] .phone');
+  let arrived = false;
+  const f = friendOf("flint");
+  const render = () => {
+    phone.innerHTML = `<div class="scroll"><div class="head between"><span class="small muted">Match #48</span><span class="pill" style="padding:4px 12px">1 vs 1 · 4 min</span></div>
+      <div class="wait"><h4 class="lil" style="margin:0;font-size:1.4rem;color:var(--gold-hi)">${arrived ? "flint is here!" : "Only for you and flint"}</h4>
+        <p class="small muted" style="margin:4px 0 0">${arrived ? "Races are revealed, the countdown starts." : "Nobody else can take the seat. Closes in 4:52 if they don't come."}</p>
+        <div class="seats"><div>${face({ ...me, status: "online" })}${me.name}<br><span class="muted">Crystal Growers</span></div><span class="vs">VS</span>
+          <div>${arrived ? `${face(f)}flint<br><span class="muted">Rock Golems</span>` : `<button class="ghost-seat" data-arrive aria-label="Simulate flint joining" style="background:none">?</button>flint<br><span class="muted">Invited</span>`}</div></div>
+        ${arrived ? `<button class="btn mint"><span><b>Starting in 5</b><small>Get ready to tap</small></span><span class="go">›</span></button>` : `<button class="btn" style="background:rgba(22,15,36,.5);color:var(--text);border-color:rgba(242,193,78,.6);box-shadow:none"><span><b>Cancel the invite</b><small>The match closes</small></span><span class="go">✕</span></button>`}</div>
+      <div class="stub" style="margin:14px 12px 0">${arrived ? "Then the match screen, as today" : "flint sees the invite on their home page, on any of their devices"}</div></div>`;
+    phone.querySelector("[data-arrive]")?.addEventListener("click", () => ((arrived = true), render()));
+    if (arrived) setTimeout(() => ((arrived = false), render()), 4000);
+  };
+  render();
+}
+</script>
+</body>
+</html>

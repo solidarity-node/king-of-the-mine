@@ -287,7 +287,8 @@ class Side {
         else if (spot.kind === "rock") obj = this.kit.boulder();
         else if (spot.kind === "trap") obj = this.kit.trap(spot.setting ?? 0);
         else {
-          obj = this.kit.character("goblin", th);
+          // Thieves are small Gem Slimes running off with a sack, whoever sent them.
+          obj = this.kit.character("slime", th);
           const sack = this.kit.raidSack(th);
           sack.position.set(0, 1.15, -0.1);
           sack.scale.setScalar(1.4);
@@ -747,7 +748,13 @@ export class Arena {
     m.position.z = z;
     m.rotation.y = ry;
     if (u.armL && u.armLz !== undefined) u.armL.rotation.z = u.armLz;
+    u.squish?.scale.set(1, 1, 1);
     if (!g || this.reduced) return;
+    // A slime squashes and stretches as it moves.
+    if (u.squish && (g === "dance" || g === "laugh" || g === "stomp")) {
+      const k = Math.abs(Math.sin(time * (g === "laugh" ? 16 : 9)));
+      u.squish.scale.set(1 + k * 0.1, 1 - k * 0.16, 1 + k * 0.1);
+    }
     if (g === "dance") {
       m.rotation.y = ry + Math.sin(time * 9) * 0.7;
       m.position.y += Math.abs(Math.sin(time * 9)) * 0.18;

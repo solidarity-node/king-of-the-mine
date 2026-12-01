@@ -32,6 +32,7 @@ import { Campaign, campaignCalls } from "../campaign.ts";
 import { TopUps } from "../cards.ts";
 import { Challenges } from "../challenges.ts";
 import { openStorage } from "../db/storage.ts";
+import { Friends, Presence, type FriendViewDeps } from "../friends.ts";
 import { Games } from "../game/games.ts";
 import { Homes } from "../homes.ts";
 import { Queue } from "../matchmaking.ts";
@@ -145,6 +146,31 @@ export async function createContext() {
     accountHome: (address) => accounts.pendingOf(address)?.home ?? "",
   });
   const home = (address: string) => homes.of(address);
+  // Friends: kept here, by number on chain; who is in the app, noted at each request of a session.
+  const friends = new Friends(store, () => games.clock());
+  const presence = new Presence(() => games.clock());
+  /** A key's player on chain, kept once found: it never changes. */
+  const knownIds = new Map<string, number>();
+  async function chainIdKept(address: string): Promise<number | null> {
+    const kept = knownIds.get(address);
+    if (kept !== undefined) return kept;
+    const id = await chainIdOf(address);
+    if (id !== null) knownIds.set(address, id);
+    return id;
+  }
+  /** The player of the chain who holds a name, or null. */
+  async function nameOwner(name: string): Promise<number | null> {
+    const [owner, held] = qevalValues(await reader.qeval(config.playersPath, `NameOwner(${JSON.stringify(name.slice(0, 40))})`));
+    return held?.[0] === "true" && owner ? Number(owner[0]) : null;
+  }
+  const friendDeps: FriendViewDeps = {
+    friends,
+    presence,
+    clock: () => games.clock(),
+    card: (id) => rankings.card(id),
+    playingNow: (address) => games.playingNow(address),
+    invitesFor: (id) => games.invitesFor(id),
+  };
   // The bots' keys are secrets: in the data folder, never in the database; the rest of the bots' data in Postgres.
   const botKeys = new FileStorage(`${config.dataDir}/bots.json`);
   const botStore: KeyValueStorage = {
@@ -451,6 +477,13 @@ export async function createContext() {
     clickStats,
     accounts,
     chainIdOf,
+    chainIdKept,
+    /** A key's player on chain, when the server already found it; no chain read. */
+    knownChainId: (address: string) => knownIds.get(address),
+    nameOwner,
+    friends,
+    presence,
+    friendDeps,
     faucet,
     recentCount,
     allowRequest,

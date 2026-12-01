@@ -4,6 +4,7 @@
 import { type DynamicModule, Module } from "@nestjs/common";
 import { APP_FILTER } from "@nestjs/core";
 import type { Context } from "./context.ts";
+import { FriendsController } from "./controllers/friends.controller.ts";
 import { MatchesController } from "./controllers/matches.controller.ts";
 import { PlayerController } from "./controllers/player.controller.ts";
 import { ProgressController } from "./controllers/progress.controller.ts";
@@ -16,7 +17,7 @@ export class AppModule {
   static with(ctx: Context): DynamicModule {
     return {
       module: AppModule,
-      controllers: [SessionController, PlayerController, ProgressController, ShopController, MatchesController],
+      controllers: [SessionController, PlayerController, ProgressController, ShopController, MatchesController, FriendsController],
       providers: [{ provide: CTX, useValue: ctx }, SessionGuard, { provide: APP_FILTER, useClass: ErrorFilter }],
     };
   }

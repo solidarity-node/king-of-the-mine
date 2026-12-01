@@ -3,6 +3,7 @@ import type {
   CampaignView,
   ChallengesView,
   Format,
+  FriendsView,
   Length,
   LookKind,
   MatchChallenges,
@@ -205,6 +206,36 @@ export class GameServer implements MatchReader {
   }
 
   /** Asks for a match against players who want the same format and length; bots fill the seats after a while. */
+  /** The session's friends, requests and invites; asking also tells the server the player is in the app. */
+  friends(): Promise<FriendsView> {
+    return this.request("GET", "/friends");
+  }
+
+  /** Asks a player to be friends, by their name or their number on chain; accepts their request if they sent one. */
+  addFriend(who: { name: string } | { playerId: number }): Promise<FriendsView> {
+    return this.request("POST", "/friends/add", who);
+  }
+
+  acceptFriend(playerId: number): Promise<FriendsView> {
+    return this.request("POST", "/friends/accept", { playerId });
+  }
+
+  /** Declines a request, cancels one sent, or removes a friend. */
+  dropFriend(playerId: number): Promise<FriendsView> {
+    return this.request("POST", "/friends/drop", { playerId });
+  }
+
+  /** Opens a match only for you and a friend, who joins the other team in a 1v1 and yours in a 2v2; returns the match. */
+  async inviteFriend(playerId: number, format: Format, length: Length, race: Race): Promise<number> {
+    const out = await this.request<{ id: number }>("POST", "/friends/invite", { playerId, format, length, race });
+    return out.id;
+  }
+
+  /** Says no to an invite. */
+  declineInvite(matchId: number): Promise<FriendsView> {
+    return this.request("POST", "/friends/decline", { matchId });
+  }
+
   findPlayer(format: Format, length: Length, race: Race): Promise<QueueStatus> {
     return this.request("POST", "/queue", { format, length, race });
   }

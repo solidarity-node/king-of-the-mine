@@ -100,9 +100,12 @@ export class MatchesController {
 
   @Post("matches/:id/join")
   @UseGuards(SessionGuard)
-  join(@Caller() me: string, @Param("id") id: string, @Req() req: Request) {
+  async join(@Caller() me: string, @Param("id") id: string, @Req() req: Request) {
     const b = bodyOf(req);
-    this.ctx.games.join(idOf(id), me, num(b.race) as Race, b.team === undefined ? -1 : num(b.team));
+    // A match only for friends lets in the players invited, by their number on chain.
+    const invite = this.ctx.games.match(idOf(id)).invite;
+    const chainId = invite ? ((await this.ctx.chainIdKept(me).catch(() => null)) ?? undefined) : undefined;
+    this.ctx.games.join(idOf(id), me, num(b.race) as Race, b.team === undefined ? -1 : num(b.team), chainId);
     return {};
   }
 

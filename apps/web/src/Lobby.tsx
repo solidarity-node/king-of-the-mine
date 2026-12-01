@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { BotLevel, Format, Length, Race, type ArtName, type CampaignView, type ChallengesView, type PlayerMatch, type QueueStatus, type Status } from "@clickerwars/core";
+import { BotLevel, Format, Length, Race, type ArtName, type CampaignView, type ChallengesView, type FriendView, type PlayerMatch, type QueueStatus, type Status } from "@clickerwars/core";
 import { RaceArt } from "./RaceArt.tsx";
 import { Art } from "./Art.tsx";
 import { CaveScene } from "./CaveScene.tsx";
+import { FriendsPanel, FriendsSheet, InviteBanner, useFriends, type FriendsTab } from "./Friends.tsx";
 import { usePending, usePolling, useNow } from "./hooks.ts";
 import { formatName, lengthName, races, seconds } from "./names.ts";
 import { raceLock, useProfile } from "./Progress.tsx";
@@ -16,11 +17,12 @@ import type { Session } from "./session.ts";
 // Then your crew: the four races as cards with their style. Then the two
 // ways to play: Online (against players or bots, 4 or 8 minutes, 1 vs 1 or
 // 2 vs 2; 15 minutes is closed while there are few players), and the
-// Story, which opens its map. At the bottom, a short list opens the rest in
-// a sheet: the challenges, the ranking, your matches, a match with a friend,
-// the open matches to join, and how to play. No bar of tabs.
+// Story, which opens its map. Between them, your friends (Friends.tsx), whom you invite to a match only for you; their invites arrive at
+// the top. At the bottom, a short list opens the rest in a sheet: the
+// challenges, the ranking, your matches, a match anyone can join, the open
+// matches to join, and how to play. No bar of tabs.
 
-type Sheet = "create" | "join" | "mine" | "ranking" | "help";
+type Sheet = "friends" | "create" | "join" | "mine" | "ranking" | "help";
 
 const lengths = [Length.Short, Length.Medium];
 
@@ -62,6 +64,7 @@ export function Lobby({
   const [race, setRace] = useState(Race.Gnome);
   const [against, setAgainst] = useState<"players" | "bots">("players");
   const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [friendsTab, setFriendsTab] = useState<FriendsTab>("friends");
   const [error, setError] = useState<string | null>(null);
   const pending = usePending(client.queue);
   const busy = pending.length > 0;
@@ -104,6 +107,22 @@ export function Lobby({
     void session.server.leaveQueue().catch(() => undefined);
   };
 
+  // Friends: who is where, the requests, and the invites to a match only for friends.
+  const friends = useFriends(session);
+  const openFriends = (tab: FriendsTab) => {
+    setFriendsTab(tab);
+    setSheet("friends");
+  };
+  const inviteFriend = (f: FriendView, f2: Format) =>
+    run(async () => {
+      const id = await session.server.inviteFriend(f.playerId, f2, length, race);
+      setSheet(null);
+      return id;
+    }, onOpen);
+  const answerFriend = (f: FriendView, accept: boolean) =>
+    run(async () => friends.setView(await (accept ? session.server.acceptFriend(f.playerId) : session.server.dropFriend(f.playerId))));
+  const invite = friends.view?.invites[0] ?? null;
+
   const playVsBots = () =>
     run(async () => {
       const id = await client.createMatch(format, length, race);
@@ -125,12 +144,13 @@ export function Lobby({
   const more: Array<{ key: Sheet; label: string; art: ArtName; note: string }> = [
     { key: "ranking", label: "Ranking", art: "crystal-forge", note: "The three boards" },
     { key: "mine", label: "My matches", art: "strongbox", note: current ? `#${current.id} is ${statusText[current.status]}` : `${mine?.length ?? 0} played` },
-    { key: "create", label: "Play with a friend", art: "prospector", note: "Create a match" },
+    { key: "create", label: "Create a match", art: "prospector", note: "Anyone can join" },
     { key: "join", label: "Join a match", art: "raid", note: open?.length ? `${open.length} open now` : "None open now" },
     { key: "help", label: "How to play", art: "gem", note: "In one minute" },
   ];
   const titles: Record<Sheet, string> = {
-    create: "A match for a friend",
+    friends: "Friends",
+    create: "A match anyone can join",
     join: "Open matches",
     mine: "Your matches",
     ranking: "Ranking",
@@ -146,6 +166,21 @@ export function Lobby({
       <div className="home-hero">
         <img src="/art/home-race.webp" width={1376} height={768} alt="Cave creatures race up a slope of gems toward a giant crystal" decoding="async" />
       </div>
+
+      {invite && (
+        <InviteBanner
+          invite={invite}
+          now={now}
+          busy={busy || lock > 0}
+          onJoin={() =>
+            run(async () => {
+              await client.joinMatch(invite.matchId, race);
+              return invite.matchId;
+            }, onOpen)
+          }
+          onDecline={() => run(async () => friends.setView(await session.server.declineInvite(invite.matchId)))}
+        />
+      )}
 
       {current && (
         <button className="home-resume" onClick={() => onOpen(current.id)}>
@@ -239,6 +274,18 @@ export function Lobby({
         )}
       </section>
 
+      <FriendsPanel
+        view={friends.view}
+        now={now}
+        busy={busy || lock > 0}
+        onSheet={openFriends}
+        onInvite={inviteFriend}
+        onAnswer={answerFriend}
+        onWatch={onOpen}
+        onCard={(id) => onPlayer?.(id)}
+        onSignIn={session.account ? undefined : onSignIn}
+      />
+
       {onStory && (
         <button className="home-go mint home-story-go" disabled={lock > 0} onClick={() => onStory(race)}>
           <span>
@@ -275,10 +322,31 @@ export function Lobby({
               </button>
             </div>
 
+            {sheet === "friends" && (
+              <FriendsSheet
+                session={session}
+                view={friends.view}
+                onView={friends.setView}
+                tab={friendsTab}
+                onTab={setFriendsTab}
+                now={now}
+                busy={busy || lock > 0}
+                onInvite={inviteFriend}
+                onWatch={(id) => {
+                  setSheet(null);
+                  onOpen(id);
+                }}
+                onCard={(id) => {
+                  setSheet(null);
+                  onPlayer?.(id);
+                }}
+              />
+            )}
+
             {sheet === "create" && (
               <div className="home-sheet">
                 <p>
-                  Your friend finds it in <b>Join</b>, or you send them its number. Bots can fill the empty seats while you wait.
+                  Anyone finds it in <b>Join</b>, or you send its number. To play with a friend only, invite them from <b>Friends</b>. Bots can fill the empty seats while you wait.
                 </p>
                 <div className="arow">
                   <RaceArt race={race} size={40} />

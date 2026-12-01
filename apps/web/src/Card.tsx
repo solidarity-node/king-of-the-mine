@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { avatarArt, type NameCheck, type PlayerCard, type PlayerLook, type RealmCall } from "@clickerwars/core";
+import { Format, Length, Race, avatarArt, type FriendsView, type NameCheck, type PlayerCard, type PlayerLook, type RealmCall } from "@clickerwars/core";
 import { Avatar, avatarIndex } from "./Avatar.tsx";
 import { useCaveColors } from "./CaveScene.tsx";
 import { config } from "./config.ts";
@@ -14,7 +14,8 @@ import { signerOf, type Session } from "./session.ts";
 // name, then saves both on Gno.land in one transaction signed by the key of
 // this device: SetName in r/players, SetAvatar in clickerwars/v1. The server
 // sends the key the GNOT it costs. Tapping a player in the ranking shows
-// their card, without the back.
+// their card, without the back, and a button to add them as a friend, answer
+// their request, or invite them to a match only for the two of you.
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** The chain's refusals, as a sentence: "players: this name is taken" → "This name is taken". */
@@ -33,6 +34,7 @@ export function CardScreen({
   onSignIn,
   onSaved,
   onShop,
+  onOpen,
 }: {
   session: Session;
   /** The player of the chain to show; null for the session's own card. */
@@ -42,6 +44,8 @@ export function CardScreen({
   onSaved?: (card: PlayerCard) => void;
   /** Opens the nugget shop, from the session's own card. */
   onShop?: () => void;
+  /** Opens a match: the one made by inviting this player. */
+  onOpen?: (matchId: number) => void;
 }) {
   useCaveColors();
   const mine = playerId === null;
@@ -56,6 +60,16 @@ export function CardScreen({
   const [check, setCheck] = useState<NameCheck | null>(null);
   const [step, setStep] = useState<string | null>(null);
   const [saved, setSaved] = useState<number | null>(null);
+  // Friends: where the session's player stands with this one.
+  const [friends, setFriends] = useState<FriendsView | null>(null);
+  const [friendBusy, setFriendBusy] = useState(false);
+  useEffect(() => {
+    if (mine) return;
+    session.server
+      .friends()
+      .then(setFriends)
+      .catch(() => undefined);
+  }, [session, mine]);
 
   useEffect(() => {
     let alive = true;
@@ -130,6 +144,29 @@ export function CardScreen({
   };
 
   const name = card?.name || (mine && !card?.ranked ? "Guest" : card?.playerId ? `Player #${card.playerId}` : card ? "Player" : "…");
+  const theirId = card?.playerId ?? 0;
+  const link = !friends || friends.need || !card
+    ? null
+    : friends.friends.some((f) => f.playerId === theirId)
+      ? "friend"
+      : friends.sent.some((f) => f.playerId === theirId)
+        ? "sent"
+        : friends.received.some((f) => f.playerId === theirId)
+          ? "received"
+          : "none";
+  const friendAct = async (fn: () => Promise<FriendsView | number>) => {
+    setFriendBusy(true);
+    setFailed(null);
+    try {
+      const out = await fn();
+      if (typeof out === "number") onOpen?.(out);
+      else setFriends(out);
+    } catch (e) {
+      setFailed(message(e));
+    } finally {
+      setFriendBusy(false);
+    }
+  };
   const rating = (f: number) => (card ? number(card.ratings[f] ?? 1000) : "1,000");
   const rank = (b: number) => (card && card.ranks[b]! > 0 ? `#${card.ranks[b]}` : "unranked");
 
@@ -275,6 +312,51 @@ export function CardScreen({
               </button>
             </div>
           ))}
+        {!mine && card && friends?.need === "signin" && (
+          <div className="mcard-guest">
+            <p>Sign in to add {name} as a friend and invite them to a match.</p>
+            <button className="mcard-save" onClick={onSignIn}>
+              Sign in
+            </button>
+          </div>
+        )}
+        {!mine && card && link === "none" &&
+          (card.ranked ? (
+            <button className="mcard-save" disabled={friendBusy} onClick={() => void friendAct(() => session.server.addFriend({ playerId: theirId }))}>
+              Add friend
+            </button>
+          ) : (
+            <p className="mcard-cost">This player plays as a guest: they can be friends once they sign in.</p>
+          ))}
+        {!mine && link === "sent" && (
+          <div className="mcard-friend">
+            <p>Request sent · waiting for {name}</p>
+            <button className="ranking-link" disabled={friendBusy} onClick={() => void friendAct(() => session.server.dropFriend(theirId))}>
+              Cancel the request
+            </button>
+          </div>
+        )}
+        {!mine && link === "received" && (
+          <button className="mcard-save" disabled={friendBusy} onClick={() => void friendAct(() => session.server.acceptFriend(theirId))}>
+            Accept their friend request
+          </button>
+        )}
+        {!mine && link === "friend" && (
+          <div className="mcard-friend">
+            {/* A 1 vs 1 of 4 minutes as Crystal Growers, open at every level: the race changes in the lobby. */}
+            <button
+              className="mcard-save"
+              disabled={friendBusy}
+              onClick={() => void friendAct(() => session.server.inviteFriend(theirId, Format.Duel, Length.Short, Race.Gnome))}
+            >
+              Invite to a 1 vs 1
+            </button>
+            <p>✓ Friends · you choose your race in the lobby</p>
+            <button className="ranking-link" disabled={friendBusy} onClick={() => void friendAct(() => session.server.dropFriend(theirId))}>
+              Remove from friends
+            </button>
+          </div>
+        )}
         {mine && onShop && (
           <button className="mcard-edit mcard-shop" onClick={onShop}>
             Frames and titles in the nugget shop

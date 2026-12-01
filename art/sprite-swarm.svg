@@ -1,24 +1,16 @@
-<!-- Sprite Swarm: three glowing sprites with glassy wings. -->
+<!-- Spark Wisps (race 3, the clicks; Sprite Swarm until 1 December): crackling balls of cyan and pink light. The file keeps its old name, which the realms and the apps use. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" stroke="#231a2e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
-  <g>
-    <circle cx="42" cy="54" r="24" fill="#fff3b0" stroke="none" opacity="0.7"/>
-    <ellipse cx="30" cy="40" rx="11" ry="7" fill="#8fe3ff" stroke-width="3" transform="rotate(-35 30 40)"/>
-    <ellipse cx="54" cy="40" rx="11" ry="7" fill="#8fe3ff" stroke-width="3" transform="rotate(35 54 40)"/>
-    <circle cx="42" cy="54" r="12" fill="#ffe680" stroke-width="4"/>
-    <circle cx="38" cy="52" r="2" fill="#231a2e" stroke="none"/>
-    <circle cx="46" cy="52" r="2" fill="#231a2e" stroke="none"/>
-  </g>
-  <g>
-    <circle cx="92" cy="40" r="18" fill="#fff3b0" stroke="none" opacity="0.7"/>
-    <ellipse cx="83" cy="29" rx="8" ry="5" fill="#8fe3ff" stroke-width="3" transform="rotate(-35 83 29)"/>
-    <ellipse cx="101" cy="29" rx="8" ry="5" fill="#8fe3ff" stroke-width="3" transform="rotate(35 101 29)"/>
-    <circle cx="92" cy="40" r="9" fill="#ffe680" stroke-width="4"/>
-  </g>
-  <g>
-    <circle cx="74" cy="94" r="20" fill="#fff3b0" stroke="none" opacity="0.7"/>
-    <ellipse cx="64" cy="82" rx="9" ry="6" fill="#8fe3ff" stroke-width="3" transform="rotate(-35 64 82)"/>
-    <ellipse cx="84" cy="82" rx="9" ry="6" fill="#8fe3ff" stroke-width="3" transform="rotate(35 84 82)"/>
-    <circle cx="74" cy="94" r="10" fill="#ffe680" stroke-width="4"/>
-  </g>
-  <path d="M108 78 l0 10 M103 83 l10 0 M24 96 l0 8 M20 100 l8 0 M112 108 l0 6 M109 111 l6 0" stroke="#f2c14e" stroke-width="3"/>
+  <circle cx="44" cy="50" r="30" fill="#5ef2ff" opacity="0.25" stroke="none"/>
+  <circle cx="88" cy="40" r="24" fill="#ff7ad9" opacity="0.25" stroke="none"/>
+  <circle cx="70" cy="92" r="26" fill="#5ef2ff" opacity="0.25" stroke="none"/>
+  <circle cx="44" cy="50" r="17" fill="#bff9ff"/>
+  <circle cx="88" cy="40" r="13" fill="#ffc2ee"/>
+  <circle cx="70" cy="92" r="15" fill="#bff9ff"/>
+  <path d="M14 30 L22 36 L18 42 L28 46" fill="none" stroke="#5ef2ff" stroke-width="4"/>
+  <path d="M108 20 L100 26 L106 30 L98 36" fill="none" stroke="#ff7ad9" stroke-width="4"/>
+  <path d="M100 100 L108 94 L104 88 L114 84" fill="none" stroke="#5ef2ff" stroke-width="4"/>
+  <path d="M26 104 L34 98 L30 92" fill="none" stroke="#ff7ad9" stroke-width="4"/>
+  <circle cx="40" cy="46" r="4" fill="#ffffff" stroke="none"/>
+  <circle cx="85" cy="37" r="3" fill="#ffffff" stroke="none"/>
+  <circle cx="66" cy="88" r="3.5" fill="#ffffff" stroke="none"/>
 </svg>

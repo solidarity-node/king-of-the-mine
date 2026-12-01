@@ -69,6 +69,8 @@ const fail = (message: string): never => {
 export interface SeatState {
   address: string;
   playerId: number;
+  /** The player's number on chain, kept for a match only for friends. */
+  chainId?: number;
   name: string;
   team: number;
   race: Race;
@@ -183,6 +185,22 @@ export interface MatchState {
   seconds?: number;
   startStock?: number;
   level?: LevelState;
+  /** A match only for invited friends. */
+  invite?: InviteState;
+}
+
+/**
+ * Who may take the seats of a match only for friends, by their number on
+ * chain: the friends invited, on their team, until each came or said no.
+ * Then bots may fill what is left. Never listed among the open lobbies.
+ */
+export interface InviteState {
+  from: number;
+  fromName: string;
+  to: number[];
+  names: string[];
+  team: number;
+  declined: number[];
 }
 
 /**
@@ -260,12 +278,15 @@ export interface Joiner {
   heroLocks?: number[];
   skins?: Skins;
   emotesOwned?: number[];
+  /** The player's number on chain, for a match only for friends; absent for a bot or when the chain does not know them. */
+  chainId?: number;
 }
 
 function newSeat(j: Joiner, team: number, stock = StartingStock): SeatState {
   return {
     address: j.address,
     playerId: j.playerId,
+    ...(j.chainId !== undefined ? { chainId: j.chainId } : {}),
     name: j.name,
     team,
     race: j.race,
@@ -426,12 +447,32 @@ export function join(m: MatchState, j: Joiner, team: number, t: number) {
   checkRace(j.race);
   if (seatOf(m, j.address)) fail("already in this match");
   const perTeam = R.seatsOf(m.format) / 2;
+  if (m.invite) {
+    const invited = j.chainId !== undefined && m.invite.to.includes(j.chainId) && !m.invite.declined.includes(j.chainId);
+    if (j.bot ? invitesPending(m) > 0 : !invited) fail(j.bot ? "this match waits for the friends invited" : "this match is only for the friends invited");
+    if (invited && team === -1) team = m.invite.team;
+  }
   if (team === -1) team = teamSize(m, 0) >= perTeam ? 1 : 0;
   if (team !== 0 && team !== 1) fail("team is 0, 1 or -1");
   if (teamSize(m, team) >= perTeam) fail("this team is full");
   if (m.level && !j.bot) fail("a story level is played alone, against a bot");
   m.seats.push(newSeat(j, team, m.startStock ?? StartingStock));
   if (full(m)) m.startAt = t + timings(m).countdown;
+}
+
+/** The friends invited to a match who have neither come nor said no. */
+export function invitesPending(m: MatchState): number {
+  if (!m.invite) return 0;
+  const seated = new Set(m.seats.map((s) => s.chainId));
+  return m.invite.to.filter((id) => !seated.has(id) && !m.invite!.declined.includes(id)).length;
+}
+
+/** A friend says no to an invite: their seat may go to a bot. */
+export function declineInvite(m: MatchState, chainId: number, t: number) {
+  const inv = m.invite;
+  if (!inv || status(m, t) !== "lobby" || !inv.to.includes(chainId)) return fail("no invite to this match");
+  if (m.seats.some((s) => s.chainId === chainId)) fail("you are already in this match");
+  if (!inv.declined.includes(chainId)) inv.declined.push(chainId);
 }
 
 /** Changes a player's race while the lobby is open. */
@@ -1246,6 +1287,7 @@ export function view(m: MatchState, t: number): MatchView {
     ratsDuration: tm.ratsDuration,
     finalRushSeconds: R.FinalRushSeconds,
     ...(v.level ? { campaign: levelView(v) } : {}),
+    ...(v.invite ? { invite: { ...structuredClone(v.invite), pending: invitesPending(v) } } : {}),
     chaseShareBP: R.chaseShareBP,
     trapSettings: Array.from({ length: R.NumTrapSettings }, (_, i) => R.trapSetting(i, v.length)),
     raidShieldDuration: tm.raidShield,

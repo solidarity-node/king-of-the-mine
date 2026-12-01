@@ -24,6 +24,7 @@ import {
 import type { Request, Response } from "express";
 import { CampaignError } from "../campaign.ts";
 import { ChallengeError } from "../challenges.ts";
+import { FriendError } from "../friends.ts";
 import { NotFound, isGameError } from "../game/games.ts";
 import { ShopError } from "../shop.ts";
 import type { Context } from "./context.ts";
@@ -81,6 +82,9 @@ export class SessionGuard implements CanActivate {
     const address = this.ctx.sessions.addressOf(req.headers.authorization);
     if (!address) throw new HttpError(401, "open a session first");
     if (!this.ctx.allowRequest(address)) throw new HttpError(429, "too many requests; slow down");
+    // Friends see who is in the app, once the server knows the player on chain.
+    const id = this.ctx.knownChainId(address);
+    if (id !== undefined) this.ctx.presence.mark(id, address);
     req.caller = address;
     return true;
   }
@@ -100,7 +104,7 @@ export class ErrorFilter implements ExceptionFilter {
     if (err instanceof Reply) return send(err.status, err.body);
     if (err instanceof HttpError) return send(err.status, { error: err.message });
     if (err instanceof NotFound) return send(404, { error: err.message });
-    if (isGameError(err) || err instanceof ChallengeError || err instanceof ShopError || err instanceof CampaignError) return send(409, { error: (err as Error).message });
+    if (isGameError(err) || err instanceof ChallengeError || err instanceof ShopError || err instanceof CampaignError || err instanceof FriendError) return send(409, { error: (err as Error).message });
     if (err instanceof Error && /bot|lobby/.test(err.message)) return send(409, { error: err.message });
     // Errors of the body parser and of NestJS's own routing.
     const e = err as { status?: number; statusCode?: number; getStatus?: () => number };

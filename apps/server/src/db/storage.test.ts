@@ -38,6 +38,7 @@ describe.skipIf(!url)("Postgres storage", () => {
     "account/b@example.com": JSON.stringify({ chainPlayerId: 7, chainAddress: "g1bob", createdAt: 1_000_100 }),
     "key/g1key": "a@example.com",
     "player-email/7": "b@example.com",
+    "friends/7": JSON.stringify({ "4": { state: "friend", since: 1_000_200 }, "9": { state: "sent", since: 1_000_300 } }),
     "guest-email/g1guest": "a@example.com",
     "home/g1key": "g1guest",
     "player-home/7": "g1bob",
@@ -85,6 +86,7 @@ describe.skipIf(!url)("Postgres storage", () => {
     s.kv.set("clicks/3", JSON.stringify({ g1alice: 300 }));
     s.kv.remove("session/tok123");
     s.kv.remove("key/g1key");
+    s.kv.set("friends/7", JSON.stringify({ "4": { state: "friend", since: 1_000_200 }, "9": { state: "friend", since: 1_000_400 } }));
     expect(() => s.kv.set("mystery/1", "x")).toThrow('no table keeps "mystery"');
     // Secrets never go to the database.
     expect(() => s.kv.set("bots.keys", "[]")).toThrow('no table keeps "bots.keys"');
@@ -94,6 +96,8 @@ describe.skipIf(!url)("Postgres storage", () => {
     expect(JSON.parse(s.kv.get("clicks/3")!)).toEqual({ g1alice: 300 });
     expect(s.kv.get("session/tok123")).toBeNull();
     expect(s.kv.get("key/g1key")).toBeNull();
+    const links = (await s.db.query("SELECT friend_id, state, since FROM friends WHERE player_id = 7 ORDER BY friend_id")).rows;
+    expect(links).toEqual([{ friend_id: 4, state: "friend", since: 1_000_200 }, { friend_id: 9, state: "friend", since: 1_000_400 }]);
     const stars = (await s.db.query("SELECT level, stars FROM campaign_stars WHERE home = 'g1guest' ORDER BY level")).rows;
     expect(stars).toEqual([1, 2, 3, 4, 5].map((level, i) => ({ level, stars: [3, 3, 1, 1, 2][i] })));
     await s.close();

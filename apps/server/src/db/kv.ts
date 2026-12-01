@@ -297,6 +297,32 @@ const tables: Table[] = [
       for (const p of v.payments) await upsert(sql, "shop_payments", ["payment_id"], { payment_id: p.id, n: p.n ?? null, hash: p.hash ?? null, home, item: p.item, at: p.at });
     },
   },
+  {
+    // A player's friends and requests (friends.ts), one row per link; only the links that changed are written.
+    key: /^friends\/(\d+)$/,
+    async load(sql) {
+      const { rows } = await sql.query<Row>("SELECT player_id, friend_id, state, since FROM friends ORDER BY player_id, friend_id");
+      const byPlayer = new Map<number, Record<string, { state: string; since: number }>>();
+      for (const r of rows) {
+        const links = byPlayer.get(r.player_id as number) ?? {};
+        links[String(r.friend_id)] = { state: r.state as string, since: Number(r.since) };
+        byPlayer.set(r.player_id as number, links);
+      }
+      return [...byPlayer].map(([id, links]) => [`friends/${id}`, JSON.stringify(links)]);
+    },
+    async write(sql, m, value, before) {
+      const id = Number(m[1]);
+      const now = (value === null ? {} : JSON.parse(value)) as Record<string, { state: string; since: number }>;
+      const was = (before === null ? {} : JSON.parse(before)) as Record<string, { state: string; since: number }>;
+      for (const [friend, l] of Object.entries(now)) {
+        if (JSON.stringify(was[friend]) === JSON.stringify(l)) continue;
+        await upsert(sql, "friends", ["player_id", "friend_id"], { player_id: id, friend_id: Number(friend), state: l.state, since: l.since });
+      }
+      for (const friend of Object.keys(was)) {
+        if (!(friend in now)) await sql.query("DELETE FROM friends WHERE player_id = $1 AND friend_id = $2", [id, Number(friend)]);
+      }
+    },
+  },
   entries<number>({
     key: /^clicks\/(\d+)$/,
     table: "match_clicks",

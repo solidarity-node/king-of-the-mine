@@ -1,16 +1,15 @@
-<!-- Gnome Tinkerers: pointy red hat, brass goggles, white beard. -->
+<!-- Crystal Growers (race 0, the economy; Gnome Tinkerers until 1 December): a boulder on stubby feet, amber crystals growing from its back. The file keeps its old name, which the realms and the apps use. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" stroke="#231a2e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
-  <circle cx="40" cy="78" r="7" fill="#f2c6a0"/>
-  <circle cx="88" cy="78" r="7" fill="#f2c6a0"/>
-  <circle cx="64" cy="76" r="24" fill="#f2c6a0"/>
-  <path d="M40 84 Q42 116 64 121 Q86 116 88 84 Q76 97 64 97 Q52 97 40 84 Z" fill="#f4efe6"/>
-  <path d="M46 96 Q55 89 64 94 Q73 89 82 96 Q73 102 64 99 Q55 102 46 96 Z" fill="#e6dccb" stroke-width="4"/>
-  <ellipse cx="64" cy="88" rx="8" ry="7" fill="#e8a07a" stroke-width="4"/>
-  <circle cx="54" cy="79" r="3.5" fill="#231a2e" stroke="none"/>
-  <circle cx="74" cy="79" r="3.5" fill="#231a2e" stroke="none"/>
-  <path d="M64 7 C71 30 92 47 99 63 H29 C36 47 57 30 64 7 Z" fill="#e05a4f"/>
-  <rect x="29" y="56" width="70" height="11" rx="5" fill="#7a4a28" stroke-width="4"/>
-  <circle cx="51" cy="61" r="9" fill="#8fe3ff" stroke-width="4"/>
-  <circle cx="77" cy="61" r="9" fill="#8fe3ff" stroke-width="4"/>
-  <path d="M47 58 l4 -3 M73 58 l4 -3" stroke="#ffffff" stroke-width="3"/>
+  <path d="M40 52 L46 14 L58 50 Z" fill="#ffbf4a"/>
+  <path d="M60 48 L66 6 L78 46 Z" fill="#ffd86b"/>
+  <path d="M80 50 L94 18 L98 54 Z" fill="#ffbf4a"/>
+  <path d="M28 58 L22 32 L42 54 Z" fill="#f2a23a"/>
+  <path d="M66 6 L78 46 L70 46 Z" fill="#c96a00" stroke="none"/>
+  <ellipse cx="44" cy="112" rx="15" ry="9" fill="#8f7a63"/>
+  <ellipse cx="84" cy="112" rx="15" ry="9" fill="#8f7a63"/>
+  <path d="M18 78 C16 52 40 44 64 44 C92 44 114 54 112 80 C110 104 88 110 64 109 C38 110 20 102 18 78 Z" fill="#a89077"/>
+  <path d="M34 92 Q46 100 60 98" fill="none" stroke="#8f7a63" stroke-width="4"/>
+  <circle cx="84" cy="66" r="6" fill="#8f7a63" stroke="none"/>
+  <circle cx="52" cy="74" r="5" fill="#231a2e" stroke="none"/>
+  <circle cx="76" cy="74" r="5" fill="#231a2e" stroke="none"/>
 </svg>

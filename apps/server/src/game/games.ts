@@ -5,10 +5,10 @@
 // The state is saved to a JSON file a moment after each change, so that a
 // restart loses at most the last second of play.
 
-import type { Format, Length, LevelDef, MatchView, OpenMatch, PlayerMatch, Race, Skins } from "@clickerwars/core";
+import { Format, type FriendInvite, type Length, type LevelDef, type MatchView, type OpenMatch, type PlayerMatch, type Race, type Skins } from "@clickerwars/core";
 import { heroLocks, raceLocked } from "../progression.ts";
 import * as M from "./match.ts";
-import { offeredLengths, RuleError } from "./rules.ts";
+import { offeredLengths, RuleError, seatsOf } from "./rules.ts";
 
 export interface PlayerRecord {
   id: number;
@@ -118,22 +118,58 @@ export class Games {
   // ── Lobby ──
 
   /** A player about to take a seat. Bots play every race and hero; players what their level unlocked. */
-  private joiner(address: string, race: Race): M.Joiner {
+  private joiner(address: string, race: Race, chainId?: number): M.Joiner {
     const p = this.player(address);
     const level = p.bot ? Number.MAX_SAFE_INTEGER : this.levelOf(address);
     const locked = raceLocked(level, race);
     if (locked) throw new M.GameError(locked);
     const extras = p.bot ? null : (this.seatExtras?.(address) ?? null);
-    return { address, playerId: p.id, name: p.name, race, bot: p.bot, heroLocks: heroLocks(level), ...(extras ?? {}) };
+    return { address, playerId: p.id, name: p.name, race, bot: p.bot, heroLocks: heroLocks(level), ...(extras ?? {}), ...(chainId !== undefined ? { chainId } : {}) };
   }
 
-  create(address: string, format: Format, length: Length, race: Race): number {
+  create(address: string, format: Format, length: Length, race: Race, chainId?: number): number {
     if (!offeredLengths.includes(length)) throw new M.GameError("matches last 4 or 8 minutes for now");
-    const m = M.newMatch(this.nextMatchId + 1, format, length, this.clock(), this.joiner(address, race));
+    const m = M.newMatch(this.nextMatchId + 1, format, length, this.clock(), this.joiner(address, race, chainId));
     this.nextMatchId = m.id;
     this.matches.set(m.id, m);
     this.changed();
     return m.id;
+  }
+
+  /**
+   * A match only for friends: the inviter takes the
+   * first seat, the friends invited join the other team in a 1v1 and the
+   * inviter's in a 2v2. Never listed; only they take the seats until each
+   * came or said no.
+   */
+  createInvite(address: string, format: Format, length: Length, race: Race, invite: { from: number; fromName: string; to: number[]; names: string[] }): number {
+    if (invite.to.length === 0 || invite.to.length >= seatsOf(format)) throw new M.GameError("invite one friend, or up to three in a 2v2");
+    const id = this.create(address, format, length, race, invite.from);
+    const m = this.match(id);
+    m.invite = { ...invite, team: format === Format.Teams && invite.to.length === 1 ? 0 : 1, declined: [] };
+    // Three friends in a 2v2: one joins the inviter, two the other team; they pick their team when they join.
+    if (invite.to.length > 1) m.invite.team = -1;
+    this.changed();
+    return id;
+  }
+
+  /** The invites waiting for a player of the chain: lobbies of friends they may join and did not answer. */
+  invitesFor(chainId: number): FriendInvite[] {
+    const t = this.clock();
+    const out: FriendInvite[] = [];
+    for (const m of this.matches.values()) {
+      const inv = m.invite;
+      if (!inv || M.status(m, t) !== "lobby" || !inv.to.includes(chainId) || inv.declined.includes(chainId)) continue;
+      if (m.seats.some((s) => s.chainId === chainId)) continue;
+      out.push({ matchId: m.id, from: inv.from, fromName: inv.fromName, format: m.format, length: m.length, lobbyDeadline: m.lobbyDeadline });
+    }
+    return out;
+  }
+
+  /** A friend says no to an invite. */
+  declineInvite(id: number, chainId: number) {
+    M.declineInvite(this.match(id), chainId, this.clock());
+    this.changed();
   }
 
   /** A story level for one player, waiting for its bot: never listed among the open lobbies, never recorded on chain. */
@@ -145,8 +181,9 @@ export class Games {
     return m.id;
   }
 
-  join(id: number, address: string, race: Race, team = -1) {
-    M.join(this.match(id), this.joiner(address, race), team, this.clock());
+  /** Seats a player; `chainId`, their number on chain, opens a match only for friends to the ones invited. */
+  join(id: number, address: string, race: Race, team = -1, chainId?: number) {
+    M.join(this.match(id), this.joiner(address, race, chainId), team, this.clock());
     this.changed();
   }
 
@@ -217,7 +254,7 @@ export class Games {
     const t = this.clock();
     const out: OpenMatch[] = [];
     for (const m of this.matches.values()) {
-      if (M.status(m, t) !== "lobby" || m.level) continue;
+      if (M.status(m, t) !== "lobby" || m.level || m.invite) continue;
       out.push(M.openMatchView(m));
       if (out.length >= maxOpenListed) break;
     }
@@ -236,6 +273,16 @@ export class Games {
       if (out.length >= maxPlayerListed) break;
     }
     return out;
+  }
+
+  /** The match a player plays now, started and not over, with when it ends; null when none. */
+  playingNow(address: string): { id: number; endAt: number } | null {
+    const t = this.clock();
+    for (const m of this.matches.values()) {
+      const st = M.status(m, t);
+      if ((st === "starting" || st === "running") && M.seatOf(m, address)) return { id: m.id, endAt: M.end(m) };
+    }
+    return null;
   }
 
   /** The matches a player is seated in that are not over: what the bots play. */

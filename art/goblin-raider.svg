@@ -1,16 +1,13 @@
-<!-- Goblin Raiders: dark hood, long ears, yellow eyes, sharp grin. -->
+<!-- Gem Slimes (race 1, the attack; Goblin Raiders until 1 December): a wobbly green jelly with the gems and coins it swallowed inside. The file keeps its old name, which the realms and the apps use. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" stroke="#231a2e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
-  <path d="M33 70 L5 50 L36 88 Z" fill="#7cc47a"/>
-  <path d="M95 70 L123 50 L92 88 Z" fill="#7cc47a"/>
-  <path d="M64 8 C98 8 110 44 106 78 L22 78 C18 44 30 8 64 8 Z" fill="#4a3a5c"/>
-  <ellipse cx="64" cy="82" rx="30" ry="28" fill="#7cc47a"/>
-  <path d="M34 72 Q64 44 94 72 Q64 58 34 72 Z" fill="#4a3a5c" stroke-width="4"/>
-  <path d="M42 70 L60 76 M86 70 L68 76" stroke-width="4"/>
-  <ellipse cx="52" cy="80" rx="7" ry="5" fill="#f2c14e" stroke-width="3"/>
-  <ellipse cx="76" cy="80" rx="7" ry="5" fill="#f2c14e" stroke-width="3"/>
-  <circle cx="52" cy="80" r="2.5" fill="#231a2e" stroke="none"/>
-  <circle cx="76" cy="80" r="2.5" fill="#231a2e" stroke="none"/>
-  <ellipse cx="64" cy="90" rx="4" ry="3" fill="#4e8f4c" stroke-width="3"/>
-  <path d="M46 96 Q64 112 82 96 Z" fill="#231a2e" stroke-width="4"/>
-  <path d="M52 98 L55 104 L58 99 Z M70 99 L73 104 L76 98 Z" fill="#ffffff" stroke="none"/>
+  <ellipse cx="64" cy="112" rx="50" ry="10" fill="#5cc23f"/>
+  <path d="M20 108 C14 70 30 40 56 30 C58 18 66 10 74 6 C72 16 74 24 80 32 C104 42 114 74 108 108 Z" fill="#7be35a"/>
+  <path d="M36 54 C42 44 50 40 58 38" fill="none" stroke="#c8ffb0" stroke-width="5"/>
+  <path d="M74 84 L82 76 L90 84 L82 96 Z" fill="#ff7ad9" stroke-width="3.5"/>
+  <circle cx="44" cy="92" r="8" fill="#ffc94a" stroke-width="3.5"/>
+  <path d="M60 98 L66 92 L72 98 L66 104 Z" fill="#a47bff" stroke-width="3"/>
+  <ellipse cx="52" cy="66" rx="6" ry="8" fill="#231a2e" stroke="none"/>
+  <ellipse cx="80" cy="66" rx="6" ry="8" fill="#231a2e" stroke="none"/>
+  <circle cx="54" cy="63" r="2" fill="#ffffff" stroke="none"/>
+  <circle cx="82" cy="63" r="2" fill="#ffffff" stroke="none"/>
 </svg>

@@ -13,10 +13,10 @@ import { gems, percent, seconds, trapNames } from "./names.ts";
 // moves. On a device without 3D, `fallback` shows instead of the scene.
 
 const minerOf: Record<Race, CharacterKind> = {
-  [Race.Gnome]: "gnome",
-  [Race.Goblin]: "goblin",
-  [Race.Dwarf]: "dwarf",
-  [Race.Sprite]: "sprite",
+  [Race.Gnome]: "grower",
+  [Race.Goblin]: "slime",
+  [Race.Dwarf]: "golem",
+  [Race.Sprite]: "wisps",
 };
 const heroKind: Record<Hero, CharacterKind> = {
   [Hero.Foreman]: "foreman",
@@ -55,7 +55,7 @@ function side(seat: SeatView, hoard: number, leads: boolean, t: number, why: ((h
       return { hero: h, kind: heroKind[h], state, share, label: heroActive[h], detail };
     });
   return {
-    miner: minerOf[seat.race as Race] ?? "gnome",
+    miner: minerOf[seat.race as Race] ?? "grower",
     hoard,
     buildings: {
       prospector: seat.buildings[Building.Prospector] ?? 0,

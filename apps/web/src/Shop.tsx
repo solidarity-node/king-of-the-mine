@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { noAdsItem, premiumEmotes, skinCategories, type ChallengesView, type Look, type ShopItem, type ShopView, type SkinCategory, type Skins } from "@clickerwars/core";
+import type { CharacterKind } from "./arena/models.ts";
 import type { Showcase } from "./arena/Showcase.ts";
 import { Avatar } from "./Avatar.tsx";
 import { useCaveColors } from "./CaveScene.tsx";
 import { Nugget, NuggetChip, frameClass } from "./Looks.tsx";
+import { RaceArt } from "./RaceArt.tsx";
 import { ItemArt } from "./ShopArt.tsx";
 import type { Session } from "./session.ts";
 import { buyWithWallet } from "./wallet.ts";
@@ -58,6 +60,8 @@ export function ShopScreen({
   const [shop, setShop] = useState<ShopView | null>(null);
   const [cat, setCat] = useState<Cat>("crystal");
   const [trying, setTrying] = useState<string | null>(null);
+  /** The race whose mascot the fitting room shows: skins fit every race. */
+  const [race, setRace] = useState(0);
   const [paying, setPaying] = useState<ShopItem | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -277,7 +281,16 @@ export function ShopScreen({
                 <b>{cat === "titles" ? (look(trying)?.name ?? (look(view?.wearing.title ?? "")?.name || "No title")) : "Your frame"}</b>
               </div>
             ) : (
-              <Stage skins={skins} gesture={emote?.gesture ?? null} />
+              <>
+                <Stage skins={skins} gesture={emote?.gesture ?? null} miner={miners[race]!} />
+                <div className="fit-races" role="radiogroup" aria-label="Race shown">
+                  {miners.map((_, r) => (
+                    <button key={r} role="radio" aria-checked={race === r} className={race === r ? "on" : ""} onClick={() => setRace(r)}>
+                      <RaceArt race={r} size={30} />
+                    </button>
+                  ))}
+                </div>
+              </>
             )}
             {emote?.text && <span className="fit-bubble">{emote.text}</span>}
             <span className="fit-label">{triedName ? <>Trying on: <b>{triedName}</b></> : "What you wear now"}</span>
@@ -414,12 +427,15 @@ function LookActions({ l, view, busy, onBuy, onWear }: { l: Look; view: Challeng
   return <span className="fit-price ghost">🔒 Earn it: {l.from}</span>;
 }
 
+/** The mascot of each race in 3D (raceMiner in arena/models.ts, kept here so three.js loads only with the stage). */
+const miners: CharacterKind[] = ["grower", "slime", "golem", "wisps"];
+
 /** The island in 3D, loaded with three.js when the shop opens; the base drawing without 3D. */
-function Stage({ skins, gesture }: { skins: Skins; gesture: string | null }) {
+function Stage({ skins, gesture, miner }: { skins: Skins; gesture: string | null; miner: CharacterKind }) {
   const host = useRef<HTMLDivElement>(null);
   const showcase = useRef<Showcase | null>(null);
-  const latest = useRef({ skins, gesture });
-  latest.current = { skins, gesture };
+  const latest = useRef({ skins, gesture, miner });
+  latest.current = { skins, gesture, miner };
   const [flat, setFlat] = useState(false);
   useEffect(() => {
     let gone = false;
@@ -427,7 +443,7 @@ function Stage({ skins, gesture }: { skins: Skins; gesture: string | null }) {
       if (gone || !host.current) return;
       if (!canShow3D()) return setFlat(true);
       showcase.current = new Showcase(host.current);
-      showcase.current.show(latest.current.skins, "gnome", latest.current.gesture);
+      showcase.current.show(latest.current.skins, latest.current.miner, latest.current.gesture);
     });
     return () => {
       gone = true;
@@ -435,9 +451,9 @@ function Stage({ skins, gesture }: { skins: Skins; gesture: string | null }) {
       showcase.current = null;
     };
   }, []);
-  const key = `${skinCategories.map((c) => skins[c]).join(",")}|${gesture ?? ""}`;
+  const key = `${skinCategories.map((c) => skins[c]).join(",")}|${gesture ?? ""}|${miner}`;
   useEffect(() => {
-    showcase.current?.show(latest.current.skins, "gnome", latest.current.gesture);
+    showcase.current?.show(latest.current.skins, latest.current.miner, latest.current.gesture);
   }, [key]);
   return (
     <div className="fit-3d" ref={host}>

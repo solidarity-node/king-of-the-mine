@@ -148,6 +148,12 @@ export class Showcase {
     m.rotation.y = 0.3;
     if (u.armL && u.armLz !== undefined) u.armL.rotation.z = u.armLz;
     const g = this.gesture;
+    // A slime squashes and stretches as it moves.
+    u.squish?.scale.set(1, 1, 1);
+    if (u.squish && (g === "dance" || g === "laugh" || g === "stomp")) {
+      const k = Math.abs(Math.sin(time * (g === "laugh" ? 16 : 9)));
+      u.squish.scale.set(1 + k * 0.1, 1 - k * 0.16, 1 + k * 0.1);
+    }
     if (g === "dance") {
       m.rotation.y = 0.3 + Math.sin(time * 9) * 0.7;
       m.position.y += Math.abs(Math.sin(time * 9)) * 0.18;

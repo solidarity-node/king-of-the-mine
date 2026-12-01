@@ -7,11 +7,15 @@ import { THEMES, type Decor, type Theme } from "./themes.ts";
 // the game. Option 1 of public/mockups/match-3d.html. A skin of the shop
 // (themes.ts) changes colours, materials and accessories, never a shape.
 
-export type CharacterKind = "gnome" | "goblin" | "dwarf" | "sprite" | "foreman" | "engineer" | "ratTamer" | "pilferer" | "sentinel" | "ferretBreeder";
+/** The races' mascots, the cave folk, then the heroes. */
+export type CharacterKind = "grower" | "slime" | "golem" | "wisps" | "foreman" | "engineer" | "ratTamer" | "pilferer" | "sentinel" | "ferretBreeder";
 
-/** A character, with the parts that move. */
+/** The mascot of each race, by its number. */
+export const raceMiner: readonly CharacterKind[] = ["grower", "slime", "golem", "wisps"];
+
+/** A character, with the parts that move. `folk`: a mascot of the cave folk, dressed by its builder; `squish`: the jelly a gesture squashes. */
 export interface Character extends THREE.Group {
-  userData: { torso?: THREE.Object3D; armL?: THREE.Object3D; armR?: THREE.Object3D; flying?: boolean };
+  userData: { torso?: THREE.Object3D; armL?: THREE.Object3D; armR?: THREE.Object3D; flying?: boolean; folk?: boolean; squish?: THREE.Object3D };
 }
 
 export interface Pedestal extends THREE.Group {
@@ -282,62 +286,155 @@ export function createKit(seedStart = 7) {
   };
   const halfSphere = (r: number, color: THREE.Material, cut = Math.PI / 2) => mesh(new THREE.SphereGeometry(r, 16, 10, 0, Math.PI * 2, 0, cut), color);
 
-  const BUILD: Record<CharacterKind, () => Character> = {
-    gnome() {
-      const { g, armR } = body({ skin: "#f2c6a0", tunic: "#3f7fc4" });
-      const hat = at(mesh(new THREE.ConeGeometry(0.23, 0.62, 12), mat("#e05a4f", { roughness: 0.7 })), 0, 1.32, 0);
-      hat.rotation.z = 0.12;
-      const brim = at(mesh(new THREE.TorusGeometry(0.2, 0.04, 6, 16), mat("#7a4a28")), 0, 1.03, 0);
-      brim.rotation.x = Math.PI / 2;
-      g.add(hat, brim);
-      goggles(g);
-      inHand(armR, pickaxe()).rotation.x = Math.PI / 2;
-      return g as Character;
-    },
-    goblin() {
-      const { g, skinM, armR } = body({ skin: "#7cc47a", tunic: "#4a3a5c", legs: "#2f2540", beard: false });
-      const hood = at(halfSphere(0.25, mat("#3a2d4a"), Math.PI * 0.55), 0, 0.9, 0);
-      hood.rotation.x = -0.25;
-      g.add(hood);
-      ears(g, skinM);
-      eyes(g, "#ffd86b", true);
-      inHand(armR, pickaxe()).rotation.x = Math.PI / 2;
-      return g as Character;
-    },
-    dwarf() {
-      const { g, armR } = body({ skin: "#f2c6a0", tunic: "#8a9bb0", beard: true, beardColor: "#d9822b" });
-      g.add(at(halfSphere(0.25, steel()), 0, 0.98, 0));
-      const guard = at(mesh(new THREE.BoxGeometry(0.05, 0.2, 0.05), steel()), 0, 0.9, 0.22);
-      g.add(guard);
-      for (const s of [-1, 1]) {
-        const braid = at(mesh(new THREE.CapsuleGeometry(0.05, 0.2, 4, 8), mat("#d9822b")), s * 0.1, 0.55, 0.16);
-        g.add(braid);
+  /** Lava cracks, a cap of snow or tufts of moss on a creature of the cave folk, around a point of its body. */
+  function folkDecor(g: THREE.Object3D, t: Theme, spots: Array<[number, number, number]>, size: number) {
+    const f = t.folk;
+    for (const [x, y, z] of spots) {
+      if (f.decor === "lava") {
+        const crack = at(mesh(new THREE.BoxGeometry(size * 1.6, size * 0.18, size * 0.18), mat("#ff8a2a", { emissive: "#ff4a00", emissiveIntensity: 1.8 }), { cast: false }), x, y, z);
+        crack.rotation.set(rand(), rand() * Math.PI, rand());
+        g.add(crack);
+      } else if (f.decor === "snow") {
+        const cap = at(mesh(new THREE.SphereGeometry(size, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat("#ffffff", { roughness: 1 })), x, y, z);
+        cap.scale.y = 0.45;
+        g.add(cap);
+      } else {
+        const tuft = at(mesh(roughen(new THREE.DodecahedronGeometry(size, 0), size * 0.25), mat(f.tufts, { roughness: 0.95 })), x, y, z);
+        tuft.scale.y = 0.55;
+        g.add(tuft);
       }
-      eyes(g);
-      inHand(armR, pickaxe()).rotation.x = Math.PI / 2;
-      return g as Character;
-    },
-    sprite() {
-      // The Sprite Swarm flies: three glowing sprites above the island.
+    }
+  }
+  const eyesAt = (g: THREE.Object3D, x: number, y: number, z: number, r = 0.045, color = "#231a2e", glow = false) => {
+    for (const s of [-1, 1]) g.add(at(mesh(new THREE.SphereGeometry(r, 8, 6), glow ? mat(color, { emissive: color, emissiveIntensity: 1.6 }) : mat(color)), s * x, y, z));
+  };
+
+  const BUILD: Record<CharacterKind, (t: Theme) => Character> = {
+    // The Crystal Growers (economy): a boulder on stubby feet, crystals growing from its back.
+    grower(t) {
+      const f = t.folk;
       const g = new THREE.Group() as Character;
-      const glow = mat("#fff3b0", { emissive: "#ffe680", emissiveIntensity: 1.6, roughness: 0.4 });
-      const wing = new THREE.MeshStandardMaterial({ color: "#8fe3ff", emissive: "#2aa7d6", emissiveIntensity: 0.6, transparent: true, opacity: 0.75, side: THREE.DoubleSide });
-      const spots: Array<[number, number, number]> = [[-0.25, 0.9, 0], [0.25, 1.15, 0.05], [0, 0.6, 0.15]];
-      for (const [x, y, z] of spots) {
+      const rockM = mat(f.rock, f.glow ? { emissive: f.glow, emissiveIntensity: 0.05, roughness: 0.9 } : { roughness: 0.95 });
+      const gemM = mat(f.gem.color, { emissive: f.gem.emissive, emissiveIntensity: 1.1, roughness: 0.2, metalness: 0.1 });
+      const torso = new THREE.Group();
+      const rock = mesh(roughen(new THREE.DodecahedronGeometry(0.42, 1), 0.05), rockM);
+      rock.scale.set(1, 0.92, 0.95);
+      torso.add(rock);
+      const spikes: Array<[number, number, number, number, number, number, number]> = [
+        [0, 0.3, -0.08, 0.42, 0.09, -0.3, 0],
+        [0.18, 0.24, -0.12, 0.32, 0.07, -0.35, -0.45],
+        [-0.2, 0.22, -0.1, 0.34, 0.075, -0.35, 0.5],
+        [0.08, 0.14, -0.3, 0.28, 0.06, -0.9, -0.2],
+        [-0.12, 0.08, -0.34, 0.24, 0.055, -1.1, 0.25],
+      ];
+      for (const [x, y, z, h, r, rx, rz] of spikes) {
+        const p = prism(h, r, gemM);
+        p.position.set(x, y, z);
+        p.rotation.set(rx, 0, rz);
+        torso.add(p);
+      }
+      eyesAt(torso, 0.12, 0.06, 0.37);
+      if (f.decor !== "none") folkDecor(torso, t, [[0.25, -0.1, 0.25], [-0.28, 0.05, 0.2], [0.05, -0.25, 0.3], [-0.15, 0.2, 0.3], [0.3, 0.12, 0.12]], 0.08);
+      torso.position.y = 0.55;
+      g.add(torso);
+      for (const x of [-0.18, 0.18]) {
+        const foot = at(mesh(roughen(new THREE.DodecahedronGeometry(0.11, 0), 0.02), rockM), x, 0.09, 0.08);
+        foot.scale.y = 0.7;
+        g.add(foot);
+      }
+      const armL = limb(0.2, 0.07, rockM), armR = limb(0.2, 0.07, rockM);
+      armL.position.set(-0.4, 0.62, 0.05);
+      armL.rotation.z = -0.35;
+      armR.position.set(0.4, 0.62, 0.05);
+      inHand(armR, pickaxe(), -0.3).rotation.x = Math.PI / 2;
+      g.add(armL, armR);
+      g.userData = { torso, armL, armR, folk: true };
+      return g;
+    },
+    // The Gem Slimes (attack): a wobbly jelly with the gems and coins it swallowed inside.
+    slime(t) {
+      const f = t.folk;
+      const g = new THREE.Group() as Character;
+      const jelly = new THREE.MeshStandardMaterial({ color: f.slime.color, emissive: f.slime.emissive, emissiveIntensity: 0.35, roughness: 0.25, metalness: 0, transparent: true, opacity: 0.82 });
+      const torso = new THREE.Group();
+      const blob = at(mesh(new THREE.SphereGeometry(0.42, 22, 16), jelly), 0, 0.46, 0);
+      blob.scale.set(1, 1.12, 0.9);
+      const drip = at(mesh(new THREE.ConeGeometry(0.15, 0.34, 14), jelly), 0.04, 1.0, -0.02);
+      drip.rotation.z = -0.2;
+      const puddle = at(mesh(new THREE.CylinderGeometry(0.44, 0.5, 0.1, 22), jelly), 0, 0.05, 0);
+      torso.add(blob, drip, puddle);
+      torso.add(at(mesh(new THREE.OctahedronGeometry(0.08, 0), mat("#ff7ad9", { emissive: "#c0287a", emissiveIntensity: 0.8 })), 0.12, 0.42, 0.02));
+      torso.add(at(mesh(new THREE.OctahedronGeometry(0.06, 0), crystalOf(t)), -0.06, 0.62, -0.05));
+      const coin = at(mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.025, 12), gold()), -0.14, 0.3, 0.06);
+      coin.rotation.set(1.2, 0.3, 0);
+      torso.add(coin);
+      eyesAt(torso, 0.11, 0.64, 0.34, 0.05);
+      if (f.decor === "lava") for (const [x, y] of [[0.1, 0.25], [-0.15, 0.55]] as const) torso.add(at(mesh(new THREE.OctahedronGeometry(0.04, 0), mat("#ffd08a", { emissive: "#ff7a00", emissiveIntensity: 2 })), x, y, 0.1));
+      else if (f.decor !== "none") folkDecor(torso, t, [[0, 0.93, 0]], 0.11);
+      g.add(torso);
+      const armL = limb(0.2, 0.065, jelly), armR = limb(0.22, 0.07, jelly);
+      armL.position.set(-0.38, 0.6, 0.05);
+      armL.rotation.z = -0.4;
+      armR.position.set(0.38, 0.62, 0.05);
+      inHand(armR, pickaxe(), -0.3).rotation.x = Math.PI / 2;
+      g.add(armL, armR);
+      g.userData = { torso, armL, armR, folk: true, squish: torso };
+      return g;
+    },
+    // The Rock Golems (defense): stacked stone, a strongbox in the chest, a crystal lamp on the head.
+    golem(t) {
+      const f = t.folk;
+      const g = new THREE.Group() as Character;
+      const stoneM = mat(f.golem, f.glow ? { emissive: f.glow, emissiveIntensity: 0.05, roughness: 0.85 } : { roughness: 0.9 });
+      const torso = new THREE.Group();
+      torso.add(at(mesh(roughen(new THREE.BoxGeometry(0.62, 0.48, 0.42, 2, 2, 2), 0.03), stoneM), 0, 0.64, 0));
+      torso.add(at(mesh(roughen(new THREE.BoxGeometry(0.46, 0.2, 0.34, 2, 1, 2), 0.02), stoneM), 0, 0.33, 0));
+      torso.add(at(mesh(roughen(new THREE.BoxGeometry(0.32, 0.26, 0.3, 2, 2, 2), 0.025), stoneM), 0, 1.0, 0));
+      torso.add(at(mesh(new THREE.BoxGeometry(0.26, 0.24, 0.06), steel()), 0, 0.64, 0.22));
+      const dial = at(mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.03, 12), gold()), 0, 0.64, 0.26);
+      dial.rotation.x = Math.PI / 2;
+      torso.add(dial);
+      eyesAt(torso, 0.07, 1.02, 0.155, 0.035, "#8fe3ff", true);
+      const lamp = at(mesh(new THREE.OctahedronGeometry(0.08, 0), crystalOf(t)), 0, 1.24, 0);
+      lamp.scale.y = 1.5;
+      torso.add(lamp);
+      folkDecor(torso, t, [[0.3, 0.9, 0], [-0.3, 0.9, 0], [0.18, 1.13, -0.05]], 0.09);
+      g.add(torso);
+      for (const x of [-0.15, 0.15]) g.add(at(mesh(roughen(new THREE.BoxGeometry(0.16, 0.24, 0.18), 0.02), stoneM), x, 0.12, 0));
+      const armL = limb(0.3, 0.09, stoneM), armR = limb(0.3, 0.09, stoneM);
+      armL.position.set(-0.42, 0.8, 0);
+      armL.rotation.z = -0.2;
+      armR.position.set(0.42, 0.8, 0);
+      inHand(armR, pickaxe(), -0.42).rotation.x = Math.PI / 2;
+      g.add(armL, armR);
+      g.userData = { torso, armL, armR, folk: true };
+      return g;
+    },
+    // The Spark Wisps (clicks): a swarm of crackling balls of light.
+    wisps(t) {
+      const [c1, c2] = t.folk.wisps;
+      const g = new THREE.Group() as Character;
+      const spots: Array<[number, number, number, string, number]> = [
+        [-0.25, 0.9, 0, c1, 0.13],
+        [0.25, 1.15, 0.05, c2, 0.12],
+        [0, 0.6, 0.15, c1, 0.12],
+        [0.05, 1.38, -0.1, c2, 0.08],
+      ];
+      for (const [x, y, z, c, r] of spots) {
         const one = new THREE.Group();
-        one.add(mesh(new THREE.SphereGeometry(0.13, 14, 10), glow));
-        for (const s of [-1, 1]) {
-          const w = at(mesh(new THREE.CircleGeometry(0.12, 12), wing, { cast: false }), s * 0.13, 0.08, -0.02);
-          w.scale.set(1, 0.6, 1);
-          w.rotation.set(0, s * 0.6, s * 0.5);
-          one.add(w);
+        one.add(mesh(new THREE.SphereGeometry(r, 14, 10), mat(c, { emissive: c, emissiveIntensity: 2.2, roughness: 0.3 }), { cast: false }));
+        one.add(mesh(new THREE.SphereGeometry(r * 1.7, 14, 10), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.22, depthWrite: false }), { cast: false }));
+        for (let k = 0; k < 3; k++) {
+          const spark = mesh(new THREE.BoxGeometry(r * 1.6, 0.012, 0.012), new THREE.MeshBasicMaterial({ color: "#ffffff" }), { cast: false });
+          spark.rotation.set(rand() * Math.PI, rand() * Math.PI, rand() * Math.PI);
+          spark.position.set((rand() - 0.5) * r, (rand() - 0.5) * r, (rand() - 0.5) * r);
+          one.add(spark);
         }
-        for (const s of [-1, 1]) one.add(at(mesh(new THREE.SphereGeometry(0.025, 6, 4), mat("#231a2e")), s * 0.045, 0.02, 0.12));
         one.position.set(x, y, z);
         g.add(one);
       }
-      g.add(at(new THREE.PointLight("#ffe680", 2, 3, 1.8), 0, 0.9, 0.2));
-      g.userData = { flying: true };
+      g.add(at(new THREE.PointLight(c1, 2, 3, 1.8), 0, 0.9, 0.2));
+      g.userData = { flying: true, folk: true };
       return g;
     },
     foreman() {
@@ -785,8 +882,8 @@ export function createKit(seedStart = 7) {
     hoard,
     /** A character in theme t; `pick`, the theme of the pickaxe in its hands (the miner's own skin). */
     character: (kind: CharacterKind, t: Theme = base, pick: Theme = base) => {
-      const c = BUILD[kind]();
-      dress(c, t);
+      const c = BUILD[kind](t);
+      if (!c.userData.folk) dress(c, t);
       dressPickaxe(c, pick);
       return c;
     },

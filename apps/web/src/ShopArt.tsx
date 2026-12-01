@@ -80,6 +80,25 @@ function gnome(t: string, x: number, y: number, s: number, ring: boolean) {
     <path d="M${x - 16 * s} ${y - 46 * s} L${x} ${y - 82 * s} L${x + 16 * s} ${y - 46 * s} Z" fill="#e05a4f" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>${collar[t] ?? ""}`;
 }
 
+/** A Crystal Grower, the mascot of the cave folk, in a theme: a boulder on stubby feet, crystals growing from its back. */
+function grower(t: string, x: number, y: number, s: number) {
+  const k = pal(t);
+  const rock: Record<string, string> = { lava: "#2b1f26", frost: "#cfe9f7", moss: "#7d8f68" };
+  const body = rock[t] ?? "#a89077";
+  const [a, b] = t === "base" || t === "founder" ? ["#ffbf4a", "#c96a00"] : k.cr;
+  const spike = (dx: number, h: number, tilt: number) =>
+    `<path d="M${x + dx * s - 6 * s} ${y - 36 * s} L${x + dx * s + tilt * s} ${y - (36 + h) * s} L${x + dx * s + 6 * s} ${y - 36 * s} Z" fill="${a}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="M${x + dx * s + tilt * s} ${y - (36 + h) * s} L${x + dx * s + 6 * s} ${y - 36 * s} L${x + dx * s + 1 * s} ${y - 36 * s} Z" fill="${b}"/>`;
+  let deco = "";
+  if (t === "lava") deco = `<path d="M${x - 12 * s} ${y - 20 * s} l6 5 l-3 6 l7 4 M${x + 10 * s} ${y - 30 * s} l-4 7 l6 4" stroke="#ff7a1a" stroke-width="${2.5 * s}" fill="none" stroke-linecap="round"/>`;
+  if (t === "frost") deco = `<path d="M${x - 20 * s} ${y - 32 * s} q${20 * s} ${-12 * s} ${40 * s} 0" stroke="#ffffff" stroke-width="${6 * s}" fill="none" stroke-linecap="round"/>`;
+  if (t === "moss") deco = `<circle cx="${x - 14 * s}" cy="${y - 30 * s}" r="${6 * s}" fill="#3bb37f" stroke="${INK}" stroke-width="1.5"/><circle cx="${x + 12 * s}" cy="${y - 10 * s}" r="${5 * s}" fill="#5fcf7f" stroke="${INK}" stroke-width="1.5"/>`;
+  return `${spike(-12, 20, -4)}${spike(10, 18, 4)}${spike(0, 28, 0)}
+    <ellipse cx="${x - 10 * s}" cy="${y - 2 * s}" rx="${7 * s}" ry="${4 * s}" fill="${body}" stroke="${INK}" stroke-width="2.5"/>
+    <ellipse cx="${x + 10 * s}" cy="${y - 2 * s}" rx="${7 * s}" ry="${4 * s}" fill="${body}" stroke="${INK}" stroke-width="2.5"/>
+    <path d="M${x - 24 * s} ${y - 16 * s} Q${x - 26 * s} ${y - 40 * s} ${x - 4 * s} ${y - 42 * s} Q${x + 24 * s} ${y - 42 * s} ${x + 25 * s} ${y - 18 * s} Q${x + 22 * s} ${y - 2 * s} ${x} ${y - 4 * s} Q${x - 22 * s} ${y - 2 * s} ${x - 24 * s} ${y - 16 * s} Z" fill="${body}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="${x - 7 * s}" cy="${y - 22 * s}" r="${2.6 * s}" fill="${INK}"/><circle cx="${x + 7 * s}" cy="${y - 22 * s}" r="${2.6 * s}" fill="${INK}"/>${deco}`;
+}
+
 function pickaxe(t: string, x: number, y: number, s: number) {
   const k = pal(t);
   const head = t === "base" || t === "founder" ? "#b8c4d2" : t === "lava" ? "#ff8a2a" : t === "frost" ? "#9fe6ff" : "#7d8f68";
@@ -140,14 +159,14 @@ export function itemArt(item: Pick<ShopItem, "id" | "kind" | "category" | "theme
     const e = premiumEmotes.find((x) => x.id === item.id);
     if (e?.text)
       body = `<path d="M10 16 h60 a6 6 0 0 1 6 6 v22 a6 6 0 0 1 -6 6 h-38 l-10 10 v-10 h-12 a6 6 0 0 1 -6 -6 v-22 a6 6 0 0 1 6 -6z" fill="#fff" stroke="${INK}" stroke-width="2.5"/><text x="40" y="38" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="700" font-size="10" fill="${INK}">${e.text}</text>`;
-    else body = `${gnome(t, 40, 72, 0.72, false)}<path d="M62 18 q8 6 4 16 M68 12 q12 10 6 26" stroke="#ffd86b" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+    else body = `${grower(t, 40, 70, 1)}<path d="M62 18 q8 6 4 16 M68 12 q12 10 6 26" stroke="#ffd86b" stroke-width="3" fill="none" stroke-linecap="round"/>`;
   } else {
     body =
       {
         crystal: `<g transform="translate(0 8)">${crystal(t, 40, 70, 0.78)}</g>`,
         burst: `${crystal(t, 40, 76, 0.4)}${burst(t, 40, 40)}`,
         island: `<g transform="translate(-64 -64) scale(0.65)">${island(t, 160, 150, 120)}</g>${crystal(t, 40, 38, 0.3)}`,
-        mascot: gnome(t, 40, 74, 0.8, false),
+        mascot: grower(t, 40, 72, 1.15),
         pickaxe: pickaxe(t, 40, 64, 0.85),
         attacks: `${rat(t, 26, 60, 0.8)}${sack(t, 58, 46, 0.75)}`,
         buildings: shaft(t, 40, 76),

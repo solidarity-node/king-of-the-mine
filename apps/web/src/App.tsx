@@ -143,6 +143,10 @@ export function App() {
                   setCardOf(null);
                   setScreen("shop");
                 }}
+                onOpen={(id) => {
+                  setCardOf(null);
+                  open(id);
+                }}
               />
             ) : showScreen === "challenges" ? (
               <ChallengesScreen session={session} view={challenges.view} onChange={challenges.setView} onBack={() => setScreen(null)} onShop={() => setScreen("shop")} />

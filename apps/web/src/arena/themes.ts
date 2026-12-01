@@ -19,6 +19,13 @@ export interface Theme {
   rats: "none" | "helmet" | "scarf" | "leaf";
   /** The pickaxe in the miner's hands: its handle, its head, a glow, and what decorates it. */
   pickaxe: { handle: string; head: string | null; glow: string | null; decor: Decor };
+  /**
+   * The cave folk, the races' mascots, in this skin: the Crystal
+   * Grower's rock and crystals, the Gem Slime's jelly, the Rock Golem's
+   * stone, the Spark Wisps' two lights; `decor` covers them in lava cracks,
+   * snow or moss. They keep their shapes, so everyone still knows the race.
+   */
+  folk: { rock: string; golem: string; glow: string | null; gem: { color: string; emissive: string }; slime: { color: string; emissive: string }; tufts: string; wisps: [string, string]; decor: Decor };
 }
 
 const base: Theme = {
@@ -29,6 +36,7 @@ const base: Theme = {
   dress: { collar: null, glow: null, shoulders: "none" },
   rats: "none",
   pickaxe: { handle: "#8a5a35", head: null, glow: null, decor: "none" },
+  folk: { rock: "#a89077", golem: "#7d8fa3", glow: null, gem: { color: "#ffbf4a", emissive: "#c96a00" }, slime: { color: "#7be35a", emissive: "#2f8a1a" }, tufts: "#5fae3e", wisps: ["#5ef2ff", "#ff7ad9"], decor: "none" },
 };
 
 export const THEMES: Record<string, Theme> = {
@@ -41,6 +49,7 @@ export const THEMES: Record<string, Theme> = {
     dress: { collar: "#b8321f", glow: "#ff6a00", shoulders: "spikes" },
     rats: "helmet",
     pickaxe: { handle: "#2b1f26", head: "#ff8a2a", glow: "#ff5a00", decor: "lava" },
+    folk: { rock: "#2b1f26", golem: "#3a2a30", glow: "#ff5a00", gem: { color: "#ffa04a", emissive: "#ff3d00" }, slime: { color: "#ff6a2a", emissive: "#c42a00" }, tufts: "#ff8a2a", wisps: ["#ffb347", "#ff4a1a"], decor: "lava" },
   },
   frost: {
     crystal: { color: "#c8f6ff", emissive: "#2aa7d6", light: "#8fe3ff", base: "#7fb6dc" },
@@ -50,6 +59,7 @@ export const THEMES: Record<string, Theme> = {
     dress: { collar: "#f4fbff", glow: null, shoulders: "crystals" },
     rats: "scarf",
     pickaxe: { handle: "#e8fbff", head: "#9fe6ff", glow: "#2aa7d6", decor: "snow" },
+    folk: { rock: "#cfe9f7", golem: "#a9d3ee", glow: null, gem: { color: "#c8f6ff", emissive: "#2aa7d6" }, slime: { color: "#9fe6ff", emissive: "#2a8fd6" }, tufts: "#ffffff", wisps: ["#ffffff", "#8fe3ff"], decor: "snow" },
   },
   moss: {
     crystal: { color: "#86e8ad", emissive: "#1f9e5a", light: "#6be09a", base: "#3b5a3a" },
@@ -59,6 +69,7 @@ export const THEMES: Record<string, Theme> = {
     dress: { collar: "#3bb37f", glow: null, shoulders: "leaves" },
     rats: "leaf",
     pickaxe: { handle: "#6b4a2a", head: "#7d8f68", glow: null, decor: "moss" },
+    folk: { rock: "#7d8f68", golem: "#6f7f62", glow: null, gem: { color: "#86e8ad", emissive: "#1f9e5a" }, slime: { color: "#5fcf7f", emissive: "#1f7a3a" }, tufts: "#3bb37f", wisps: ["#c8ff6b", "#6be09a"], decor: "moss" },
   },
   founder: { ...base, crystal: { color: "#ffd86b", emissive: "#a05cff", light: "#ffcf6b", base: "#3a2d57" } },
 };

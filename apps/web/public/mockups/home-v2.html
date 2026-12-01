@@ -219,9 +219,11 @@ const onlineIcon = `<svg viewBox="0 0 44 44"><path d="M8 34 L30 10 M14 10 L36 34
     phone.querySelector(".race-name").textContent = races[r].name;
     phone.querySelector(".race-effect").textContent = races[r].effect;
     phone.querySelector(".me .face").innerHTML = portraits[races[r].key]();
-    showcase?.show(baseSkins, races[r].key, null);
+    showcase?.show(baseSkins, miners[races[r].key], null);
   };
   phone.querySelectorAll(".arrow").forEach((b) => b.addEventListener("click", () => ((r = (r + Number(b.dataset.r) + 4) % 4), setRace())));
+  // The game's mascots are the cave folk since 1 December.
+  const miners = { gnome: "grower", goblin: "slime", dwarf: "golem", sprite: "wisps" };
   const baseSkins = Object.fromEntries(["crystal", "burst", "island", "mascot", "pickaxe", "attacks", "buildings", "heroes"].map((c) => [c, "base"]));
   render();
   setRace();
@@ -231,7 +233,7 @@ const onlineIcon = `<svg viewBox="0 0 44 44"><path d="M8 34 L30 10 M14 10 L36 34
       const stage = phone.querySelector("#stage-a");
       if (!canShow3D()) throw new Error("no WebGL");
       showcase = new Showcase(stage);
-      showcase.show(baseSkins, races[r].key, null);
+      showcase.show(baseSkins, miners[races[r].key], null);
     })
     .catch(() => {
       phone.querySelector("#stage-a").insertAdjacentHTML("beforeend", `<p class="flat">The 3D island shows here, as in the shop's fitting room (open this page from the Vite dev server).</p>`);

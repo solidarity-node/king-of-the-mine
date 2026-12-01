@@ -319,10 +319,26 @@ export function MatchScreen({
 
       {view.status === "lobby" && me && (
         <div className="card">
-          <h2>Waiting for players</h2>
-          <p>
-            Share the match number <b>#{view.id}</b>, or fill the empty seats with bots.
-          </p>
+          {view.invite ? (
+            // A match only for friends: it waits for them; once they came or said no, bots fill the rest.
+            <>
+              <h2>Only for you and {view.invite.names.join(" and ")}</h2>
+              <p>
+                {view.invite.pending > 0
+                  ? `Waiting for ${view.invite.names.filter((_, i) => !view.invite!.declined.includes(view.invite!.to[i]!)).join(" and ")}: they see your invite on their home page. Nobody else can take the seat.`
+                  : view.invite.declined.length > 0
+                    ? `${view.invite.names.filter((_, i) => view.invite!.declined.includes(view.invite!.to[i]!)).join(" and ")} said not now. Fill the seats with bots, or leave.`
+                    : "Your friend is here: fill the other team with bots to start."}
+              </p>
+            </>
+          ) : (
+            <>
+              <h2>Waiting for players</h2>
+              <p>
+                Share the match number <b>#{view.id}</b>, or fill the empty seats with bots.
+              </p>
+            </>
+          )}
           <h3>Your race</h3>
           <RacePicker
             value={client.chosenRace(id) ?? 0}
@@ -333,7 +349,7 @@ export function MatchScreen({
           />
           <p className="hint">You can change it until the lobby is full. Nobody sees it before.</p>
           <div className="row">
-            <button className="btn primary" disabled={pending.length > 0} onClick={() => act(() => session.server.fillWithBots(id))}>
+            <button className="btn primary" disabled={pending.length > 0 || (view.invite?.pending ?? 0) > 0} onClick={() => act(() => session.server.fillWithBots(id))}>
               Fill with bots
             </button>
             <button className="btn" disabled={pending.length > 0} onClick={() => act(() => client.leaveMatch(id))}>
