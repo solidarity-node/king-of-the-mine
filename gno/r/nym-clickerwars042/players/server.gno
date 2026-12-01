@@ -36,14 +36,20 @@ func MarkBot(cur realm, addr address) {
 
 // BindAddress attaches addr to a player after an email sign-in, and marks the
 // player verified. With playerID 0 it creates a new player and returns its id.
-// Email addresses themselves never reach the chain.
+// Email addresses themselves never reach the chain. The address must be a
+// guest key (MarkGuest first), and the player must hold no wallet: a leaked
+// server key can then neither take a wallet's player nor make a wallet.
 func BindAddress(cur realm, playerID uint64, addr address) uint64 {
 	assertServer(cur)
+	if markOf(addr) != Guest {
+		panic("players: the server binds only guest keys")
+	}
 	var p player
 	if playerID == 0 {
 		p = createPlayer(addr)
 	} else {
 		p = mustPlayer(playerID)
+		assertNoWallet(p)
 		bindAddress(&p, addr)
 	}
 	p.verified = true
@@ -51,10 +57,18 @@ func BindAddress(cur realm, playerID uint64, addr address) uint64 {
 	return p.id
 }
 
-// UnbindAddress detaches addr from a player, when a device signs out.
+// UnbindAddress detaches addr from a player, when a device signs out. The
+// player must hold no wallet: its wallet manages its keys (RevokeKey).
 func UnbindAddress(cur realm, playerID uint64, addr address) {
 	assertServer(cur)
 	p := mustPlayer(playerID)
+	assertNoWallet(p)
 	unbindAddress(&p, addr)
 	save(p)
+}
+
+func assertNoWallet(p player) {
+	if hasWallet(p) {
+		panic("players: the server cannot change a wallet's player")
+	}
 }

@@ -162,6 +162,7 @@ func TestRanking(cur realm, t *testing.T) {
 
 	// An email sign-in verifies the guest's player, which becomes ranked.
 	testing.SetRealm(testing.NewUserRealm(serverAddr))
+	MarkGuest(cross(cur), testutils.TestAddress("guestphone"))
 	BindAddress(cross(cur), guestID, testutils.TestAddress("guestphone"))
 	uassert.True(t, IsRanked(guestID), "a verified player is ranked")
 }
@@ -280,17 +281,24 @@ func TestDelegatedKey(cur realm, t *testing.T) {
 		AcceptKey(cross(cur), aliceID)
 	})
 
-	// The key plays for alice's player, which stays ranked.
+	// The key plays for alice's player, which stays ranked. It is marked as
+	// a game key, not a wallet.
 	uassert.True(t, IsRanked(aliceID))
+	uassert.Equal(t, int(Key), int(MarkOf(aliceKey)))
 
-	// A key cannot revoke itself; the wallet can revoke it.
-	uassert.AbortsWithMessage(t, cur, "players: an address cannot revoke itself", func() {
+	// Only the wallet revokes: not the key, not even itself; the wallet
+	// cannot revoke itself.
+	uassert.AbortsWithMessage(t, cur, "players: only a wallet can revoke an address", func() {
 		RevokeKey(cross(cur), aliceKey)
 	})
 	testing.SetRealm(testing.NewUserRealm(alice))
+	uassert.AbortsWithMessage(t, cur, "players: an address cannot revoke itself", func() {
+		RevokeKey(cross(cur), alice)
+	})
 	RevokeKey(cross(cur), aliceKey)
 	_, owned = PlayerIDOf(aliceKey)
 	uassert.False(t, owned)
+	uassert.Equal(t, int(Key), int(MarkOf(aliceKey)), "a revoked key keeps its mark")
 
 	// A guest cannot authorize keys.
 	testing.SetRealm(testing.NewUserRealm(serverAddr))
@@ -312,6 +320,93 @@ func TestDelegatedKey(cur realm, t *testing.T) {
 	uassert.AbortsWithMessage(t, cur, "players: AuthorizeKey must be called directly by a wallet", func() {
 		AuthorizeKey(cross(cur), stranger)
 	})
+}
+
+// The attack of the review of 1 December: a game key stolen with its device
+// authorized a key of its own, then detached the wallet, and kept the
+// player, its rating and its purchases.
+func TestAStolenKeyCannotTakeThePlayer(cur realm, t *testing.T) {
+	reset()
+	thief := testutils.TestAddress("thief")
+
+	testing.SetRealm(testing.NewUserRealm(alice))
+	AuthorizeKey(cross(cur), aliceKey)
+	aliceID, _ := PlayerIDOf(alice)
+	testing.SetRealm(testing.NewUserRealm(aliceKey))
+	AcceptKey(cross(cur), aliceID)
+
+	// The thief holds aliceKey.
+	uassert.AbortsWithMessage(t, cur, "players: only a wallet can authorize a game key", func() {
+		AuthorizeKey(cross(cur), thief)
+	})
+	uassert.AbortsWithMessage(t, cur, "players: only a wallet can revoke an address", func() {
+		RevokeKey(cross(cur), alice)
+	})
+	owner, _ := PlayerIDOf(alice)
+	uassert.Equal(t, aliceID, owner, "the wallet keeps its player")
+
+	// The wallet detaches the stolen key.
+	testing.SetRealm(testing.NewUserRealm(alice))
+	RevokeKey(cross(cur), aliceKey)
+	_, owned := PlayerIDOf(aliceKey)
+	uassert.False(t, owned)
+}
+
+// A leaked server key could bind a key of its own to a wallet's player, or
+// detach the wallet: it no longer can. The admin repairs what a key did.
+func TestALeakedServerKeyCannotTakeAWallet(cur realm, t *testing.T) {
+	reset()
+	evil := testutils.TestAddress("evil")
+	fresh := testutils.TestAddress("fresh")
+
+	testing.SetRealm(testing.NewUserRealm(alice))
+	AuthorizeKey(cross(cur), aliceKey)
+	aliceID, _ := PlayerIDOf(alice)
+	testing.SetRealm(testing.NewUserRealm(aliceKey))
+	AcceptKey(cross(cur), aliceID)
+
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
+	MarkGuest(cross(cur), evil)
+	uassert.AbortsWithMessage(t, cur, "players: the server cannot change a wallet's player", func() {
+		BindAddress(cross(cur), aliceID, evil)
+	})
+	uassert.AbortsWithMessage(t, cur, "players: the server cannot change a wallet's player", func() {
+		UnbindAddress(cross(cur), aliceID, alice)
+	})
+	// An unmarked address would count as a wallet: the server binds only guest keys.
+	uassert.AbortsWithMessage(t, cur, "players: the server binds only guest keys", func() {
+		BindAddress(cross(cur), 0, fresh)
+	})
+
+	// The admin, and only the admin, detaches any address.
+	uassert.AbortsWithMessage(t, cur, "players: only the admin can do this", func() {
+		DetachAddress(cross(cur), aliceID, aliceKey)
+	})
+	testing.SetRealm(testing.NewUserRealm(adminAddr))
+	DetachAddress(cross(cur), aliceID, aliceKey)
+	_, owned := PlayerIDOf(aliceKey)
+	uassert.False(t, owned)
+	uassert.True(t, IsRanked(aliceID), "the wallet stays")
+}
+
+func TestWithdraw(cur realm, t *testing.T) {
+	reset()
+	pkgAddr := chain.PackageAddress("gno.land/r/nym-clickerwars042/players")
+	testing.IssueCoins(pkgAddr, chain.Coins{{Denom: "ugnot", Amount: 500_000}})
+
+	testing.SetRealm(testing.NewUserRealm(stranger))
+	uassert.AbortsWithMessage(t, cur, "players: only the admin can do this", func() {
+		Withdraw(cross(cur), stranger, 1)
+	})
+	testing.SetRealm(testing.NewUserRealm(adminAddr))
+	uassert.AbortsWithMessage(t, cur, "players: the realm holds less than that", func() {
+		Withdraw(cross(cur), adminAddr, 500_001)
+	})
+	uassert.AbortsWithMessage(t, cur, "players: withdraw a positive amount", func() {
+		Withdraw(cross(cur), adminAddr, 0)
+	})
+	Withdraw(cross(cur), bob, 500_000)
+	uassert.Equal(t, int64(500_000), banker.NewReadonlyBanker().GetCoin(bob, "ugnot"))
 }
 
 func TestEmailBinding(cur realm, t *testing.T) {
@@ -352,12 +447,17 @@ func TestMaxAddresses(cur realm, t *testing.T) {
 	reset()
 
 	testing.SetRealm(testing.NewUserRealm(serverAddr))
-	id := BindAddress(cross(cur), 0, testutils.TestAddress("device0"))
+	device := func(name string) address {
+		a := testutils.TestAddress(name)
+		MarkGuest(cross(cur), a)
+		return a
+	}
+	id := BindAddress(cross(cur), 0, device("device0"))
 	for i := 1; i < MaxAddresses; i++ {
-		BindAddress(cross(cur), id, testutils.TestAddress("device"+string(rune('a'+i))))
+		BindAddress(cross(cur), id, device("device"+string(rune('a'+i))))
 	}
 	uassert.AbortsWithMessage(t, cur, "players: too many addresses for one player", func() {
-		BindAddress(cross(cur), id, testutils.TestAddress("onemore"))
+		BindAddress(cross(cur), id, device("onemore"))
 	})
 }
 

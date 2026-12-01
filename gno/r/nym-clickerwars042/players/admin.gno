@@ -1,6 +1,10 @@
 package players
 
-import "chain"
+import (
+	"chain"
+	"chain/banker"
+	"strconv"
+)
 
 func assertAdmin(cur realm) {
 	if cur.Previous().Address() != admin {
@@ -63,4 +67,30 @@ func ClearMark(cur realm, addr address) {
 		save(mustPlayer(id)) // the player may be ranked now
 	}
 	chain.Emit("MarkCleared", "address", addr.String())
+}
+
+// DetachAddress detaches addr from a player, to repair what a stolen key or
+// a leaked server key did; the admin then revokes the server key with
+// SetServer if it leaked.
+func DetachAddress(cur realm, playerID uint64, addr address) {
+	assertAdmin(cur)
+	p := mustPlayer(playerID)
+	unbindAddress(&p, addr)
+	save(p)
+}
+
+// Withdraw sends GNOT that reached this realm by mistake: AuthorizeKey
+// forwards what it receives, so the realm holds none otherwise.
+func Withdraw(cur realm, to address, ugnot int64) {
+	assertAdmin(cur)
+	assertValid(to)
+	if ugnot <= 0 {
+		panic("players: withdraw a positive amount")
+	}
+	b := banker.NewBanker(banker.BankerTypeRealmSend, cur)
+	if b.GetCoin(cur.Address(), "ugnot") < ugnot {
+		panic("players: the realm holds less than that")
+	}
+	b.SendCoins(cur.Address(), to, chain.Coins{{Denom: "ugnot", Amount: ugnot}})
+	chain.Emit("Withdrawn", "to", to.String(), "ugnot", strconv.FormatInt(ugnot, 10))
 }

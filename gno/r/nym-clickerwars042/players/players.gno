@@ -29,14 +29,17 @@ const (
 )
 
 // Mark tells what kind of key an address is. The realm cannot tell a key
-// generated in a browser from a wallet, so the server marks guest and bot
-// addresses when it funds them; every unmarked address counts as a wallet.
+// generated in a browser from a wallet, so the server marks the keys it
+// binds (Guest) and AcceptKey marks the game keys a wallet authorized (Key);
+// every unmarked address counts as a wallet. Only a wallet authorizes and
+// revokes keys: a stolen game key cannot take its player.
 type Mark uint8
 
 const (
 	Unmarked Mark = iota // a wallet
-	Guest                // a guest key funded by the faucet
+	Guest                // a guest key, or the key of an email account the server bound
 	Bot                  // a bot key run by the server
+	Key                  // a game key a wallet authorized, on a device
 )
 
 // player is a player as this realm reads it; the state keeps it encoded
@@ -304,12 +307,14 @@ func unbindAddress(p *player, addr address) {
 	panic("players: address does not belong to this player")
 }
 
-// isRanked: a player is ranked if it was verified by email, or holds at least
-// one address that is neither a guest nor a bot.
+// isRanked: a player is ranked if it was verified by email, or holds a
+// wallet.
 func isRanked(p player) bool {
-	if p.verified {
-		return true
-	}
+	return p.verified || hasWallet(p)
+}
+
+// hasWallet tells whether player p holds a wallet: an unmarked address.
+func hasWallet(p player) bool {
 	for _, a := range p.addresses {
 		if markOf(a) == Unmarked {
 			return true

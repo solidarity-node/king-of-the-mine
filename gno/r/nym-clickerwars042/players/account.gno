@@ -62,16 +62,22 @@ func AcceptKey(cur realm, playerID uint64) {
 	p := mustPlayer(playerID)
 	pending.Remove(k)
 	bindAddress(&p, key)
+	setKey(key, p.id, Key) // a game key, not a wallet: it cannot authorize or revoke
 	save(p)
 }
 
 // RevokeKey detaches another address from the caller's player, for example a
-// game key on a lost device. An address cannot revoke itself.
+// game key on a lost device. Only a wallet of the player can: a game key
+// stolen with its device cannot detach the wallet and keep the player. A
+// wallet cannot revoke itself.
 func RevokeKey(cur realm, addr address) {
 	caller := cur.Previous().Address()
 	id, ok := playerIDOf(caller)
 	if !ok {
 		panic("players: the caller has no player")
+	}
+	if markOf(caller) != Unmarked {
+		panic("players: only a wallet can revoke an address")
 	}
 	if addr == caller {
 		panic("players: an address cannot revoke itself")
