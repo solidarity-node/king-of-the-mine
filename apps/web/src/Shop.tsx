@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { premiumEmotes, skinCategories, type ChallengesView, type Look, type ShopItem, type ShopView, type SkinCategory, type Skins } from "@clickerwars/core";
+import { noAdsItem, premiumEmotes, skinCategories, type ChallengesView, type Look, type ShopItem, type ShopView, type SkinCategory, type Skins } from "@clickerwars/core";
 import type { Showcase } from "./arena/Showcase.ts";
 import { Avatar } from "./Avatar.tsx";
 import { useCaveColors } from "./CaveScene.tsx";
@@ -7,6 +7,7 @@ import { Nugget, NuggetChip, frameClass } from "./Looks.tsx";
 import { ItemArt } from "./ShopArt.tsx";
 import type { Session } from "./session.ts";
 import { buyWithWallet } from "./wallet.ts";
+import { configureAds } from "./ads.ts";
 
 // The shop, as a fitting room (option B of
 // public/mockups/shop.html): your island fills the top, in 3D, with what you
@@ -68,6 +69,10 @@ export function ShopScreen({
       .then(setShop)
       .catch((e) => setError(message(e)));
   }, [session]);
+  // A purchase of No ads stops the ad break at once.
+  useEffect(() => {
+    if (shop) configureAds({ noAds: shop.items.some((i) => i.id === noAdsItem && i.owned) });
+  }, [shop]);
   useEffect(() => {
     if (!note) return;
     const t = setTimeout(() => setNote(null), 2800);
@@ -242,6 +247,7 @@ export function ShopScreen({
 
   const sets = (shop?.items ?? []).filter((i) => i.kind === "set");
   const founder = item("founder");
+  const noAds = item(noAdsItem);
   const triedName = isLooks ? look(trying)?.name : tried?.name;
 
   return (
@@ -322,6 +328,21 @@ export function ShopScreen({
                 <span>
                   Founder pack
                   <small>{founder.owned ? "Yours" : founder.forSale ? `${dollars(founder.cents!)} · Season 1 only` : "Prices wait for the chain"}</small>
+                </span>
+              </button>
+            )}
+            {noAds && (
+              <button
+                onClick={() => {
+                  if (noAds.owned) setNote("No ads is yours: no ad between matches.");
+                  else if (noAds.forSale) setPaying(noAds);
+                  else setNote(shop.chain ? "No ads is not for sale right now." : "Prices wait for the chain.");
+                }}
+              >
+                <ItemArt item={noAds} size={44} />
+                <span>
+                  No ads
+                  <small>{noAds.owned ? "Yours · no ad between matches" : noAds.forSale ? `${dollars(noAds.cents!)} · forever, on all your devices` : "Prices wait for the chain"}</small>
                 </span>
               </button>
             )}
@@ -463,7 +484,7 @@ function PaySheet({ item, shop, wallet, onClose, onPay }: { item: ShopItem; shop
           Not now
         </button>
         <p className="fit-note">
-          Your looks are recorded on Gno.land, in your name, in the shop realm{wallet ? ", signed by your wallet" : "; the game server pays the transaction"}. Test items don't carry over to mainnet; testers get the
+          {item.kind === "perk" ? `${item.name} is` : "Your looks are"} recorded on Gno.land, in your name, in the shop realm{wallet ? ", signed by your wallet" : "; the game server pays the transaction"}. Test items don't carry over to mainnet; testers get the
           Pioneer frame there.
         </p>
       </div>

@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicker Wars · Ads</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #160f24; --gold: #f2c14e; --gold-hi: #ffd86b; --text: #f4ecff; --muted: #c9b7e6; --mint: #5be0a0; --blue: #7cc4ff; --red: #ff8a7d; --stone: #3a2d57; --panel: #2b1f45; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #120c1d; color: var(--text); font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+  .page { max-width: 1120px; margin: 0 auto; padding: 24px 16px 60px; }
+  .page > h1 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2rem; color: var(--gold-hi); }
+  .page > p { max-width: 70ch; margin: 0 0 8px; color: var(--muted); line-height: 1.45; }
+  .page > h2 { margin: 36px 0 4px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.5rem; color: var(--gold-hi); }
+  .back { color: var(--gold-hi); }
+
+  .phones { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 22px; margin-top: 16px; }
+  .way > h3 { margin: 0 0 2px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.25rem; color: var(--gold-hi); }
+  .way > p { margin: 0 0 10px; min-height: 3.8em; color: var(--muted); font-size: 0.9rem; line-height: 1.35; }
+  .way .again { margin-top: 8px; padding: 4px 12px; border: 2px solid rgba(242, 193, 78, 0.6); border-radius: 999px; background: transparent; color: var(--gold-hi); font-size: 0.82rem; font-weight: 600; }
+
+  /* A phone: the screen is a stack of layers, one shown at a time. */
+  .phone { position: relative; width: 100%; max-width: 330px; height: 600px; overflow: hidden; border: 6px solid #07040c; border-radius: 34px; background: radial-gradient(ellipse at 50% 20%, #4a3270 0%, #2a1d42 55%, #1d1430 100%); box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45); }
+  .layer { position: absolute; inset: 0; display: none; flex-direction: column; }
+  .layer.on { display: flex; }
+  .bar { display: flex; align-items: center; gap: 8px; height: 52px; padding: 0 12px; }
+  .bar b { flex: 1; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.1rem; color: var(--gold-hi); }
+  .round { width: 34px; height: 34px; border: 2.5px solid rgba(242, 193, 78, 0.85); border-radius: 50%; background: rgba(22, 15, 36, 0.8); color: var(--gold-hi); font-weight: 800; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px 2px 4px; border: 2.5px solid var(--ink); border-radius: 999px; background: linear-gradient(#ffd86b, #f2b43e); box-shadow: 0 3px 0 var(--ink); color: var(--ink); font-weight: 700; font-size: 0.8rem; }
+  .pill img { width: 16px; height: 16px; }
+
+  .btn { display: block; width: 100%; padding: 11px 14px; border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink); font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.1rem; letter-spacing: 0.01em; }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+  .btn.go { background: linear-gradient(#9bf5c8, #3fbf86); color: var(--ink); }
+  .btn.plain { background: linear-gradient(#5a4380, #3b2b5c); color: var(--text); }
+  .btn.prem { background: linear-gradient(#a9dbff, #4e9be0); color: var(--ink); }
+  .btn small { display: block; font-family: "Fredoka", sans-serif; font-size: 0.72rem; font-weight: 600; opacity: 0.8; }
+
+  /* The end of a match, as the app shows it. */
+  .result { margin: 8px 14px 0; padding: 16px 14px 14px; border: 3px solid var(--ink); border-radius: 22px; background: linear-gradient(#5a4380, #3b2b5c); box-shadow: 0 6px 0 var(--ink); text-align: center; }
+  .result .won { margin: 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2.1rem; color: var(--gold-hi); text-shadow: 0 3px 0 var(--ink); }
+  .result .hoard { display: flex; justify-content: center; align-items: center; gap: 6px; margin: 6px 0 2px; font-weight: 700; font-size: 1.05rem; }
+  .result .hoard img { width: 26px; height: 26px; }
+  .result .meta { margin: 0 0 12px; color: var(--muted); font-size: 0.85rem; }
+  .result .rows { display: grid; gap: 10px; }
+  .scores { display: grid; gap: 6px; margin: 0 0 14px; text-align: left; }
+  .scores div { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 12px; background: rgba(22, 15, 36, 0.45); font-weight: 600; font-size: 0.9rem; }
+  .scores img { width: 28px; height: 28px; }
+  .scores span { flex: 1; }
+
+  /* Way A: the warning strip on the result. */
+  .heads-up { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 7px 10px; border: 2px dashed rgba(201, 183, 230, 0.45); border-radius: 12px; text-align: left; font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+  .heads-up svg { flex: 0 0 auto; width: 22px; height: 22px; }
+  .heads-up button { flex: 0 0 auto; margin-left: auto; padding: 3px 8px; border: 2px solid var(--ink); border-radius: 999px; background: linear-gradient(#a9dbff, #4e9be0); color: var(--ink); font-size: 0.74rem; font-weight: 700; white-space: nowrap; }
+
+  /* Way B: the break screen. */
+  .break { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px 22px; text-align: center; }
+  .sign { position: relative; padding: 12px 18px 10px; border: 3px solid var(--ink); border-radius: 12px; background: linear-gradient(#c79a5b, #9c6f37); box-shadow: 0 5px 0 var(--ink); transform: rotate(-3deg); }
+  .sign b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.7rem; color: var(--ink); }
+  .sign::before, .sign::after { content: ""; position: absolute; bottom: -34px; width: 8px; height: 34px; border: 3px solid var(--ink); border-top: 0; background: #7a5428; }
+  .sign::before { left: 22px; } .sign::after { right: 22px; }
+  .break .mascot { width: 120px; height: 120px; margin-top: 26px; }
+  .break p { margin: 0; font-size: 0.98rem; font-weight: 600; line-height: 1.35; }
+  .break .count { font-family: "Lilita One", sans-serif; font-size: 2.6rem; color: var(--gold-hi); text-shadow: 0 3px 0 var(--ink); }
+  .break .btn { max-width: 250px; }
+  .break .small { font-size: 0.78rem; color: var(--muted); }
+
+  /* The ad network's own video: not ours to draw, shown plain on purpose. */
+  .ad { background: #000; color: #fff; font-family: system-ui, sans-serif; }
+  .ad .ad-top { display: flex; justify-content: space-between; align-items: center; padding: 12px 12px 0; font-size: 0.78rem; }
+  .ad .ad-tag { padding: 2px 6px; border-radius: 4px; background: #f7c600; color: #000; font-weight: 700; }
+  .ad .ad-video { flex: 1; display: grid; place-items: center; margin: 12px; border-radius: 8px; background: repeating-linear-gradient(135deg, #222 0 14px, #2c2c2c 14px 28px); text-align: center; color: #bbb; font-size: 0.85rem; line-height: 1.4; padding: 18px; }
+  .ad .ad-video b { display: block; margin-bottom: 4px; color: #fff; font-size: 1rem; }
+  .ad .ad-bottom { display: flex; justify-content: flex-end; padding: 0 12px 14px; }
+  .ad .skip { padding: 8px 14px; border: 1px solid #888; border-radius: 4px; background: rgba(255, 255, 255, 0.08); color: #fff; font-size: 0.85rem; }
+  .ad .skip:disabled { opacity: 0.55; cursor: default; }
+  .ad .bar-time { height: 4px; margin: 0 12px 10px; background: #333; border-radius: 2px; overflow: hidden; }
+  .ad .bar-time i { display: block; height: 100%; width: 0; background: #f7c600; transition: width 1s linear; }
+
+  /* The next match starting. */
+  .start { flex: 1; display: grid; place-items: center; align-content: center; gap: 10px; text-align: center; padding: 20px; }
+  .start img { width: 110px; height: 110px; }
+  .start b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.6rem; color: var(--gold-hi); }
+  .start span { color: var(--muted); font-size: 0.9rem; }
+  .toast { position: absolute; left: 12px; right: 12px; bottom: 16px; display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 3px solid var(--ink); border-radius: 16px; background: linear-gradient(#5a4380, #3b2b5c); box-shadow: 0 5px 0 var(--ink); font-size: 0.82rem; font-weight: 600; animation: rise 0.35s ease-out; }
+  .toast svg { flex: 0 0 auto; width: 26px; height: 26px; }
+  .toast button { flex: 0 0 auto; margin-left: auto; padding: 4px 9px; border: 2px solid var(--ink); border-radius: 999px; background: linear-gradient(#a9dbff, #4e9be0); color: var(--ink); font-weight: 700; font-size: 0.76rem; }
+  .toast .x { margin-left: 0; background: transparent; border-color: transparent; color: var(--muted); }
+  @keyframes rise { from { transform: translateY(30px); opacity: 0; } }
+
+  /* The shop, simplified: the fitting room on top, the packs row below. */
+  .island { position: relative; height: 170px; margin: 0 12px; border: 3px solid var(--ink); border-radius: 22px; background: radial-gradient(ellipse at 50% 85%, #6b4f99 0%, #3a2a5e 60%, #2a1d42 100%); box-shadow: 0 5px 0 var(--ink); display: grid; place-items: center; }
+  .island img { width: 96px; height: 96px; }
+  .island small { position: absolute; bottom: 8px; left: 12px; color: var(--muted); font-weight: 600; font-size: 0.75rem; }
+  .chips { display: flex; gap: 6px; padding: 12px 12px 4px; overflow: hidden; }
+  .chips span { flex: 0 0 auto; padding: 4px 10px; border: 2px solid rgba(242, 193, 78, 0.5); border-radius: 999px; font-size: 0.78rem; font-weight: 600; color: var(--muted); }
+  .chips span.on { background: var(--gold-hi); border-color: var(--ink); color: var(--ink); }
+  .shop-sub { margin: 10px 14px 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.05rem; color: var(--gold-hi); }
+  .packs { display: grid; gap: 8px; padding: 0 12px; }
+  .pack { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border: 3px solid var(--ink); border-radius: 16px; background: linear-gradient(#4b3870, #33264f); box-shadow: 0 4px 0 var(--ink); text-align: left; }
+  .pack img, .pack svg { flex: 0 0 auto; width: 40px; height: 40px; }
+  .pack span { display: grid; font-weight: 700; font-size: 0.92rem; }
+  .pack small { font-weight: 600; font-size: 0.74rem; color: var(--muted); }
+  .pack i { margin-left: auto; width: 12px; height: 12px; border: 2px solid var(--ink); border-radius: 50%; background: var(--blue); }
+  .pack.new { background: linear-gradient(#3d5a86, #2b3f66); }
+
+  /* Way B of the shop: the ribbon over the fitting room. */
+  .ribbon { display: flex; align-items: center; gap: 10px; margin: 0 12px 10px; padding: 8px 10px; border: 3px solid var(--ink); border-radius: 16px; background: linear-gradient(#a9dbff, #4e9be0); box-shadow: 0 4px 0 var(--ink); color: var(--ink); text-align: left; width: calc(100% - 24px); }
+  .ribbon svg { flex: 0 0 auto; width: 36px; height: 36px; }
+  .ribbon span { display: grid; font-weight: 700; font-size: 0.92rem; }
+  .ribbon small { font-weight: 600; font-size: 0.74rem; opacity: 0.8; }
+  .ribbon em { margin-left: auto; font-style: normal; font-family: "Lilita One", sans-serif; font-size: 1.15rem; }
+
+  /* The payment sheet, fixed at the bottom of the screen. */
+  .shade { position: absolute; inset: 0; z-index: 5; display: none; background: rgba(10, 6, 18, 0.6); }
+  .shade.on { display: block; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 14px 18px; border-top: 3px solid var(--ink); border-radius: 24px 24px 0 0; background: linear-gradient(#4b3870, #2b1f45); animation: rise 0.3s ease-out; }
+  .sheet header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .sheet header svg { width: 48px; height: 48px; }
+  .sheet header b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.35rem; color: var(--gold-hi); }
+  .sheet header span { font-weight: 700; }
+  .sheet ul { margin: 0 0 10px; padding-left: 18px; font-size: 0.86rem; line-height: 1.45; }
+  .sheet .note { margin: 0 0 12px; font-size: 0.76rem; color: var(--muted); }
+  .sheet .btn + .btn { margin-top: 8px; }
+  .sheet .close { position: absolute; top: 10px; right: 12px; border: 0; background: none; color: var(--muted); font-size: 1.3rem; }
+
+  .note-box { margin-top: 30px; padding: 14px 16px; border: 2px solid rgba(201, 183, 230, 0.3); border-radius: 16px; color: var(--muted); font-size: 0.92rem; line-height: 1.45; max-width: 80ch; }
+  .note-box b { color: var(--text); }
+  @media (prefers-reduced-motion: reduce) { .toast, .sheet { animation: none; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <p><a class="back" href="./index.html">← All mockups</a></p>
+  <h1>A video ad every two matches, and No ads in the shop</h1>
+  <p>After every second match, a short video ad plays before the next screen. Never during a match. A player who buys <b>No ads</b> ($6.99) never sees one again, on any device they sign in with.</p>
+  <p>The video itself is drawn by the ad network, over the whole page: the black screens below only stand for it. What we choose is the moment around it. Tap <b>Play again</b> in each phone.</p>
+
+  <h2>The ad break: three ways</h2>
+  <div class="phones">
+    <div class="way" data-way="a">
+      <h3>A · Said on the result</h3>
+      <p>The result card says an ad comes next, with the way to remove it. No surprise: the ad plays when you tap.</p>
+      <div class="phone"></div>
+      <button class="again">Replay the demo</button>
+    </div>
+    <div class="way" data-way="b">
+      <h3>B · A break screen</h3>
+      <p>Nothing on the result. Tapping leads to a short break screen, a miner with a sign and a 3-second count, then the ad.</p>
+      <div class="phone"></div>
+      <button class="again">Replay the demo</button>
+    </div>
+    <div class="way" data-way="c">
+      <h3>C · Straight in, thanks after</h3>
+      <p>Tapping plays the ad at once. Once the next screen is up, a small card thanks you and offers No ads. The fastest, and the least warned.</p>
+      <div class="phone"></div>
+      <button class="again">Replay the demo</button>
+    </div>
+  </div>
+
+  <h2>No ads in the shop: two ways</h2>
+  <div class="phones">
+    <div class="way" data-shop="row">
+      <h3>A · Beside the Founder pack</h3>
+      <p>A row among the collections and the Founder pack, with the same blue dot as every premium item.</p>
+      <div class="phone"></div>
+    </div>
+    <div class="way" data-shop="ribbon">
+      <h3>B · A ribbon on top</h3>
+      <p>A blue ribbon above the fitting room, the first thing in the shop, until you own it. Then it goes away.</p>
+      <div class="phone"></div>
+    </div>
+  </div>
+
+  <div class="note-box">
+    <b>What the mockups don't show.</b> Which matches count (every finished match: against a player, a bot, or a story level). A new player's first two matches come without an ad. The count lives in the browser. A guest or email player buys No ads on the demo card page, like any premium item; a wallet pays in GNOT. On chain, No ads is one more item of <code>shop/v1</code>, recorded in the player's name, like a skin.
+  </div>
+</div>
+
+<template id="no-ads-icon">
+  <svg viewBox="0 0 48 48" aria-hidden="true">
+    <rect x="5" y="9" width="38" height="28" rx="7" fill="#7cc4ff" stroke="#160f24" stroke-width="3.5"/>
+    <path d="M20 16.5v13l11-6.5z" fill="#fff" stroke="#160f24" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M16 42h16" stroke="#160f24" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M8 6l32 36" stroke="#160f24" stroke-width="7" stroke-linecap="round"/>
+    <path d="M8 6l32 36" stroke="#ff8a7d" stroke-width="3.5" stroke-linecap="round"/>
+  </svg>
+</template>
+
+<script>
+  const icon = () => document.getElementById("no-ads-icon").innerHTML;
+  const AD_SECONDS = 6;
+
+  function resultCard(way) {
+    const headsUp = way === "a"
+      ? `<div class="heads-up">${icon()}<span>A short ad plays before your next screen.</span><button data-buy>Remove · $6.99</button></div>`
+      : "";
+    return `
+      <div class="layer on" data-step="result">
+        <div class="bar"><button class="round" aria-label="Home">‹</button><b>Match #48 · Duel · 4 min</b></div>
+        <div class="result">
+          <p class="won">Victory!</p>
+          <div class="hoard"><img src="/art/gem.svg" alt="">4,820 gems</div>
+          <p class="meta">+18 Elo · +40 XP · match 2 since the last ad</p>
+          <div class="scores">
+            <div><img src="/art/gnome-tinkerer.svg" alt=""><span>You</span>4,820</div>
+            <div><img src="/art/goblin-raider.svg" alt=""><span>Brakka</span>3,110</div>
+          </div>
+          ${headsUp}
+          <div class="rows">
+            <button class="btn go" data-next>Play again</button>
+            <button class="btn plain" data-next>Home</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  const breakScreen = `
+    <div class="layer" data-step="break">
+      <div class="break">
+        <div class="sign"><b>Ad break</b></div>
+        <img class="mascot" src="/art/gnome-tinkerer.svg" alt="">
+        <p>Two matches mined. One short ad, then your next match.</p>
+        <div class="count" data-count>3</div>
+        <button class="btn prem" data-buy>Remove ads · $6.99<small>Forever, on all your devices</small></button>
+        <span class="small">Never during a match.</span>
+      </div>
+    </div>`;
+
+  const adScreen = `
+    <div class="layer ad" data-step="ad">
+      <div class="ad-top"><span class="ad-tag">Ad</span><span data-left>0:0${AD_SECONDS}</span></div>
+      <div class="ad-video"><div><b>The ad network's video</b>Drawn by the network over the whole page, not by us. It decides when you can skip.</div></div>
+      <div class="bar-time"><i data-progress></i></div>
+      <div class="ad-bottom"><button class="skip" data-skip disabled>Skip in 3</button></div>
+    </div>`;
+
+  const startScreen = (way) => `
+    <div class="layer" data-step="start">
+      <div class="bar"><button class="round" aria-label="Home">‹</button><b>Match #49 · Duel · 4 min</b></div>
+      <div class="start">
+        <img src="/art/goblin-raider.svg" alt="">
+        <b>Finding a player…</b>
+        <span>Next ad after two more matches.</span>
+      </div>
+      ${way === "c" ? `<div class="toast" data-toast hidden>${icon()}<span>Thanks for watching.</span><button data-buy>No ads · $6.99</button><button class="x" data-close aria-label="Close">✕</button></div>` : ""}
+    </div>`;
+
+  const paySheet = `
+    <div class="shade" data-shade>
+      <div class="sheet">
+        <button class="close" data-close-sheet aria-label="Close">✕</button>
+        <header>${icon()}<div><b>No ads</b><span>$6.99 · 104.85 GNOT</span></div></header>
+        <ul>
+          <li>No more video ads between matches.</li>
+          <li>Forever, on every device you sign in with.</li>
+          <li>Changes nothing in a match: it only removes the ads.</li>
+        </ul>
+        <p class="note">Recorded on Gno.land, in your name.</p>
+        <button class="btn prem">Pay by card<small>Demo: free during the test</small></button>
+        <button class="btn plain">Pay 104.85 GNOT with Adena</button>
+      </div>
+    </div>`;
+
+  function show(phone, step) {
+    phone.querySelectorAll(".layer").forEach((l) => l.classList.toggle("on", l.dataset.step === step));
+  }
+
+  function wireSheet(phone) {
+    const shade = phone.querySelector("[data-shade]");
+    phone.addEventListener("click", (e) => {
+      if (e.target.closest("[data-buy]")) shade.classList.add("on");
+      if (e.target.closest("[data-close-sheet]") || e.target === shade) shade.classList.remove("on");
+    });
+  }
+
+  function playAd(phone, then) {
+    show(phone, "ad");
+    const left = phone.querySelector("[data-left]");
+    const bar = phone.querySelector("[data-progress]");
+    const skip = phone.querySelector("[data-skip]");
+    let t = 0;
+    bar.style.width = "0";
+    skip.disabled = true;
+    skip.textContent = "Skip in 3";
+    const done = () => { clearInterval(timer); then(); };
+    skip.onclick = done;
+    const timer = setInterval(() => {
+      t++;
+      bar.style.width = `${(100 * t) / AD_SECONDS}%`;
+      left.textContent = `0:0${Math.max(0, AD_SECONDS - t)}`;
+      if (t < 3) skip.textContent = `Skip in ${3 - t}`;
+      else { skip.disabled = false; skip.textContent = "Skip ›"; }
+      if (t >= AD_SECONDS) done();
+    }, 1000);
+    phone._timers.push(timer);
+  }
+
+  function breakWay(way) {
+    const root = document.querySelector(`[data-way="${way}"]`);
+    const phone = root.querySelector(".phone");
+    const reset = () => {
+      (phone._timers || []).forEach(clearInterval);
+      phone._timers = [];
+      phone.innerHTML = resultCard(way) + (way === "b" ? breakScreen : "") + adScreen + startScreen(way) + paySheet;
+      phone.querySelectorAll("[data-next]").forEach((b) => (b.onclick = () => next()));
+    };
+    const finish = () => {
+      show(phone, "start");
+      const toast = phone.querySelector("[data-toast]");
+      if (toast) {
+        toast.hidden = false;
+        toast.querySelector("[data-close]").onclick = () => (toast.hidden = true);
+      }
+    };
+    const next = () => {
+      if (way !== "b") return playAd(phone, finish);
+      show(phone, "break");
+      const count = phone.querySelector("[data-count]");
+      let n = 3;
+      count.textContent = n;
+      const timer = setInterval(() => {
+        n--;
+        if (n > 0) count.textContent = n;
+        else { clearInterval(timer); playAd(phone, finish); }
+      }, 1000);
+      phone._timers.push(timer);
+    };
+    reset();
+    wireSheet(phone);
+    root.querySelector(".again").onclick = reset;
+  }
+
+  function shopWay(kind) {
+    const phone = document.querySelector(`[data-shop="${kind}"] .phone`);
+    const ribbon = kind === "ribbon"
+      ? `<button class="ribbon" data-buy>${icon()}<span>No ads, forever<small>No more video ads between matches</small></span><em>$6.99</em></button>`
+      : "";
+    const row = kind === "row"
+      ? `<button class="pack new" data-buy>${icon()}<span>No ads<small>$6.99 · forever, on all your devices</small></span><i></i></button>`
+      : "";
+    phone.innerHTML = `
+      <div class="layer on">
+        <div class="bar"><button class="round" aria-label="Home">‹</button><b>Shop</b><span class="pill"><img src="/art/gem.svg" alt="">620</span></div>
+        ${ribbon}
+        <div class="island"><img src="/art/gem.svg" alt=""><small>Your island, with what you wear</small></div>
+        <div class="chips"><span class="on">Crystal</span><span>Taps</span><span>Island</span><span>Pickaxe</span><span>Emotes</span></div>
+        <div class="shop-sub">Collections</div>
+        <div class="packs">
+          <button class="pack"><img src="/art/crystal-forge.svg" alt=""><span>Lava Forge<small>Set $4.99 · save 41 %</small></span><i></i></button>
+          <button class="pack"><img src="/art/mine-shaft.svg" alt=""><span>Frost Cave<small>Set $4.99 · save 41 %</small></span><i></i></button>
+          <button class="pack"><img src="/art/strongbox.svg" alt=""><span>Founder pack<small>$3.59 · Season 1 only</small></span><i></i></button>
+          ${row}
+        </div>
+      </div>` + paySheet;
+    wireSheet(phone);
+  }
+
+  ["a", "b", "c"].forEach(breakWay);
+  ["row", "ribbon"].forEach(shopWay);
+</script>
+</body>
+</html>

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Race, type PlayerCard } from "@clickerwars/core";
+import { AdBreak } from "./AdBreak.tsx";
+import { configureAds } from "./ads.ts";
 import { avatarIndex } from "./Avatar.tsx";
 import { CardScreen } from "./Card.tsx";
 import { ChallengesScreen, useChallenges } from "./Challenges.tsx";
@@ -80,6 +82,13 @@ export function App() {
       .then(setMyCard)
       .catch(() => undefined);
   }, [session, matchId, screen, cardOf]);
+  // Which ads play, and whether the player owns No ads; a purchase in the shop updates it too.
+  useEffect(() => {
+    session?.server
+      .ads()
+      .then(configureAds)
+      .catch(() => undefined);
+  }, [session]);
   const openCard = (playerId: number) => setCardOf({ playerId: playerId === myCard?.playerId ? null : playerId });
 
   // On a laptop the app shows inside a phone frame, so it looks and plays
@@ -183,6 +192,7 @@ export function App() {
               />
             ))}
         </main>
+        <AdBreak />
       </div>
     </div>
   );

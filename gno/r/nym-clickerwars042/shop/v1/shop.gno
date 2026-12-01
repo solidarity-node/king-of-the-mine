@@ -1,7 +1,7 @@
-// Package shop sells the premium cosmetics of Clicker Wars: skins of the Lava Forge and Frost Cave collections, the
-// Founder pack, emotes. Every item has a price in US cents; its price in
-// GNOT is that price at the rate the admin sets. Nothing sold here changes a
-// match: it is only a look.
+// Package shop sells the premium items of Clicker Wars: skins of the Lava Forge and Frost Cave collections, the
+// Founder pack, emotes, and no-ads, which removes the video ad between
+// matches. Every item has a price in US cents; its price in GNOT is that
+// price at the rate the admin sets. Nothing sold here changes a match.
 //
 // Two ways in. A wallet pays in GNOT with Buy. A player without a wallet
 // goes through the game server's payment page (a demo during the test), and

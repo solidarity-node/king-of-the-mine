@@ -131,7 +131,10 @@ function burst(t: string, x: number, y: number) {
 export function itemArt(item: Pick<ShopItem, "id" | "kind" | "category" | "theme">): string {
   const t = item.theme ?? "base";
   let body = "";
-  if (item.kind === "pack") body = `<circle cx="40" cy="40" r="33" fill="none" stroke="#ffd86b" stroke-width="5" stroke-dasharray="10 5"/>${crystal("founder", 40, 62, 0.6)}`;
+  if (item.kind === "perk")
+    // No ads: a screen with a play button, struck through.
+    body = `<rect x="13" y="20" width="54" height="38" rx="9" fill="#7cc4ff" stroke="${INK}" stroke-width="3.5"/><path d="M34 30v18l15-9z" fill="#fff" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M30 66h20" stroke="${INK}" stroke-width="3.5" stroke-linecap="round"/><path d="M16 14l48 54" stroke="${INK}" stroke-width="8" stroke-linecap="round"/><path d="M16 14l48 54" stroke="#ff8a7d" stroke-width="4" stroke-linecap="round"/>`;
+  else if (item.kind === "pack") body = `<circle cx="40" cy="40" r="33" fill="none" stroke="#ffd86b" stroke-width="5" stroke-dasharray="10 5"/>${crystal("founder", 40, 62, 0.6)}`;
   else if (item.kind === "set") body = `<g transform="translate(-64 -60) scale(0.65)">${island(t, 160, 150, 110)}</g>${crystal(t, 40, 56, 0.45)}`;
   else if (item.kind === "emote") {
     const e = premiumEmotes.find((x) => x.id === item.id);

@@ -18,6 +18,7 @@ import type {
   Ranking,
   RankingBoard,
   ShopView,
+  AdsView,
   SkinCategory,
 } from "./types.ts";
 
@@ -191,6 +192,11 @@ export class GameServer implements MatchReader {
   /** Reads the shop again after a purchase made with a wallet. */
   refreshShop(): Promise<ShopView> {
     return this.request("POST", "/shop/refresh", {});
+  }
+
+  /** The ad break: which ads play, and whether the session's player owns No ads. */
+  ads(): Promise<AdsView> {
+    return this.request("GET", "/ads");
   }
 
   /** Wears an item in its category; "" goes back to the base look. */

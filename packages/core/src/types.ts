@@ -700,11 +700,11 @@ export interface MatchChallenges {
   badges: Array<{ name: string; art: string; tier: number; reward: string }>;
 }
 
-/** An item of the shop: a skin, an emote, a collection or the Founder pack. */
+/** An item of the shop: a skin, an emote, a collection, the Founder pack, or No ads (a perk). */
 export interface ShopItem {
   id: string;
   name: string;
-  kind: "skin" | "emote" | "set" | "pack";
+  kind: "skin" | "emote" | "set" | "pack" | "perk";
   category?: SkinCategory;
   /** The theme of a skin, or of the skins of a collection. */
   theme?: string;
@@ -733,4 +733,17 @@ export interface ShopView {
   demo: boolean;
   /** False when the chain could not be read: premium prices and purchases wait. */
   chain: boolean;
+}
+
+/** The premium item that removes the ad break. */
+export const noAdsItem = "no-ads";
+
+/**
+ * The ad break for one player: which ads the server plays ("off":
+ * none; "demo": a 5-second placeholder during the test, standing in for the
+ * ad network's video), and whether the player owns No ads.
+ */
+export interface AdsView {
+  mode: "off" | "demo";
+  noAds: boolean;
 }

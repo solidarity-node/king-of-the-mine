@@ -14,6 +14,7 @@ import { formatName, gems, lengthName, perSecond, seconds } from "./names.ts";
 import { raceLock, useProfile } from "./Progress.tsx";
 import { RacePicker } from "./RacePicker.tsx";
 import { Results } from "./Results.tsx";
+import { afterMatch, countMatch } from "./ads.ts";
 import { reportClicks, type Session } from "./session.ts";
 
 export function MatchScreen({
@@ -56,6 +57,15 @@ export function MatchScreen({
   const t = clock + live.offset; // estimated server time
   const me = view?.players?.find((p) => p.playerId === myId) ?? null;
   const running = view?.status === "running";
+  const settled = view?.status === "settled";
+  // A match the player finished counts toward the ad break.
+  // A settled match lists its players in its summary.
+  const played = me !== null || !!view?.summary?.some((p) => p.playerId === myId);
+  useEffect(() => {
+    if (settled && played) countMatch(id);
+  }, [settled, played, id]);
+  /** Leaving a finished match plays the ad break first, when one is due. */
+  const leave = (then: () => void) => () => (settled && played ? afterMatch(then) : then());
 
   const act: Act = (fn) => {
     setError(null);
@@ -277,7 +287,7 @@ export function MatchScreen({
     <div className="match cave">
       <CaveScene />
       <header className="match-head card">
-        <button className="btn small" onClick={onLeave}>
+        <button className="btn small" onClick={leave(onLeave)}>
           ← Home
         </button>
         <div className="match-title">
@@ -296,12 +306,12 @@ export function MatchScreen({
           <LevelResultCard
             c={view.campaign}
             busy={starting}
-            onNext={() => startLevel(view.campaign!.result?.next ?? 0)}
-            onReplay={() => startLevel(view.campaign!.level)}
-            onMap={onStory ?? onLeave}
+            onNext={leave(() => startLevel(view.campaign!.result?.next ?? 0))}
+            onReplay={leave(() => startLevel(view.campaign!.level))}
+            onMap={leave(onStory ?? onLeave)}
           />
         ) : (
-          <Results view={view} myId={myId} onLeave={onLeave} session={session} before={before.current} />
+          <Results view={view} myId={myId} onLeave={leave(onLeave)} session={session} before={before.current} />
         ))}
       {view.status === "cancelled" && <p className="card center">This lobby closed before it filled.</p>}
 

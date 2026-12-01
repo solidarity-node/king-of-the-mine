@@ -22,7 +22,7 @@
 //   MAIL_FROM        the sender of sign-in emails
 
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
-import { BotLevel, ChainReader, Format, KeySigner, TxQueue, qevalString, qevalValues, type Length, type LevelDef, type Profile, type Race, type RankingBoard } from "@clickerwars/core";
+import { BotLevel, ChainReader, Format, KeySigner, TxQueue, qevalString, qevalValues, type AdsView, type Length, type LevelDef, type Profile, type Race, type RankingBoard } from "@clickerwars/core";
 import { GnoJSONRPCProvider, GnoWallet } from "@gnolang/gno-js-client";
 import { TransactionEndpoint } from "@gnolang/tm2-js-client";
 import { EmailAccounts, mailer } from "./accounts.ts";
@@ -65,6 +65,8 @@ const config = {
   campaignPath: env.CAMPAIGN_PATH ?? "gno.land/r/nym-clickerwars042/campaign/v1",
   // Test mode: the demo payment page gives premium items for free. Off with SHOP_DEMO=0.
   shopDemo: env.SHOP_DEMO !== "0",
+  // The ad break after every second match: "demo" plays a 5-second placeholder in place of the ad network's video; "off" plays none.
+  ads: (env.ADS === "off" ? "off" : "demo") as AdsView["mode"],
   demoBuysPerIpPerHour: env.DEV === "1" ? 1000 : 20,
   port: Number(env.PORT ?? 8787),
   grant: Number(env.GRANT_UGNOT ?? 2_000_000),
@@ -502,6 +504,11 @@ async function route(req: IncomingMessage): Promise<[number, unknown]> {
     return [200, { id }];
   }
   if (get && path === "/shop") return [200, await shop.view(caller(req))];
+  if (get && path === "/ads") {
+    const address = caller(req);
+    const ads: AdsView = { mode: config.ads, noAds: config.ads !== "off" && (await shop.noAds(address)) };
+    return [200, ads];
+  }
   if (post && path === "/shop/demo") {
     const me = caller(req);
     const item = String((await readJson(req)).item ?? "");

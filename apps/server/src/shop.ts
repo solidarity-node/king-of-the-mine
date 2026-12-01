@@ -1,6 +1,6 @@
 // The shop: skins, emotes, the Lava Forge and Frost
-// Cave collections and the Founder pack. It changes how the game looks,
-// never how it plays.
+// Cave collections, the Founder pack, and No ads, which removes the ad break
+// between matches. It changes how the game looks, never how it plays.
 //
 // Premium items are bought on chain, in the shop realm: a wallet pays with
 // Buy, in GNOT; any other player goes through the demo payment page, and the
@@ -13,7 +13,7 @@
 // without asking the chain.
 
 import { randomUUID } from "node:crypto";
-import { emotes, premiumEmotes, skinCategories, type KeyValueStorage, type ShopItem, type ShopView, type SkinCategory, type Skins } from "@clickerwars/core";
+import { emotes, noAdsItem, premiumEmotes, skinCategories, type KeyValueStorage, type ShopItem, type ShopView, type SkinCategory, type Skins } from "@clickerwars/core";
 import type { Challenges } from "./challenges.ts";
 
 export class ShopError extends Error {}
@@ -76,6 +76,13 @@ export const shopItems: readonly ItemDef[] = [
     contents: [...skinCategories.map((c) => `${t.id}-${c}`), `${t.id}-gesture`],
   })),
   { id: "founder", name: "Founder pack", kind: "pack", what: "The title Founder, an animated frame and the Founder crystal. On sale during Season 1 only: from the mainnet launch until 3 months after.", cents: 359, contents: ["founder", "founder-frame", "founder-crystal"] },
+  {
+    id: noAdsItem,
+    name: "No ads",
+    kind: "perk",
+    what: "No more video ads between matches, on every device you sign in with. It changes nothing in a match.",
+    cents: 699,
+  },
   { id: "founder-crystal", name: "Founder crystal", kind: "skin", category: "crystal", theme: "founder", what: "Gold and violet, from the Founder pack.", packOnly: true },
   ...["phrase-is-that-all", "phrase-gem-rain", "phrase-too-slow", "gesture-dance", "gesture-laugh"].map((id): ItemDef => ({
     id,
@@ -156,6 +163,11 @@ export class Shop {
       }
     }
     return this.build(address, catalog);
+  }
+
+  /** Whether a player owns No ads, read on chain when it answers, else as last read. */
+  async noAds(address: string): Promise<boolean> {
+    return (await this.view(address)).items.some((i) => i.id === noAdsItem && i.owned);
   }
 
   /** Gets a premium item from the demo payment page: the server grants it on chain. */

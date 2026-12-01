@@ -6505,3 +6505,74 @@ button.nugget-chip {
     animation-delay: 0s !important;
   }
 }
+
+/* ── The ad break (AdBreak.tsx) ──
+   Over the whole screen, after every second match. It stands for the ad
+   network's own video, so it is drawn plain, not in the cave's style. */
+.ad-break {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  background: #000;
+  color: #fff;
+  font-family: system-ui, sans-serif;
+}
+
+.ad-break-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 16px 0;
+  font-size: 0.85rem;
+}
+
+.ad-break-tag {
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: #f7c600;
+  color: #000;
+  font-weight: 700;
+}
+
+.ad-break-video {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  gap: 6px;
+  margin: 14px 16px;
+  padding: 20px;
+  border-radius: 8px;
+  background: repeating-linear-gradient(135deg, #222 0 14px, #2c2c2c 14px 28px);
+  color: #bbb;
+  font-size: 0.9rem;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.ad-break-video b {
+  color: #fff;
+  font-size: 1.05rem;
+}
+
+.ad-break-time {
+  height: 4px;
+  margin: 0 16px 18px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #333;
+}
+
+.ad-break-time i {
+  display: block;
+  height: 100%;
+  background: #f7c600;
+  transition: width 1s linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ad-break-time i {
+    transition: none;
+  }
+}

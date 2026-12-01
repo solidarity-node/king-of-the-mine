@@ -9,7 +9,7 @@ import (
 func Render(_ string) string {
 	var b strings.Builder
 	b.WriteString("# Clicker Wars — Shop\n\n")
-	b.WriteString("Premium cosmetics of Clicker Wars: they change how the game looks, never how it plays. ")
+	b.WriteString("Premium items of Clicker Wars: looks, emotes, and no-ads, which removes the video ad between matches. None of them changes how the game plays. ")
 	b.WriteString("**Test mode**: on this testnet, no real money. Wallets pay in test GNOT; other players get items from a demo page.\n\n")
 	b.WriteString("- One dollar: " + gnot(rate) + "\n\n")
 	b.WriteString("| Item | Price | In GNOT | Gives |\n|---|---|---|---|\n")

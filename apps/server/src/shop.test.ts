@@ -142,6 +142,20 @@ describe("the shop", () => {
     expect(shop.seatExtras("alice").skins?.crystal).toBe("founder");
   });
 
+  test("No ads is a premium item like the others: bought once, read on chain, nothing in a match", async () => {
+    const shop = newShop();
+    expect(await shop.noAds("alice")).toBe(false);
+    expect((await shop.view("alice")).items.find((i) => i.id === "no-ads")).toMatchObject({ kind: "perk", cents: 699, owned: false, forSale: true });
+    await shop.demoBuy("alice", "no-ads");
+    expect(await shop.noAds("alice")).toBe(true);
+    expect(await shop.noAds("bob")).toBe(false);
+    await expect(shop.demoBuy("alice", "no-ads")).rejects.toThrow(new ShopError("you have it already"));
+    expect(shop.seatExtras("alice")).toEqual({});
+    // While the chain does not answer, the server keeps what it last read.
+    chainUp = false;
+    expect(await shop.noAds("alice")).toBe(true);
+  });
+
   test("a player in the base look brings nothing into a match; emotes are counted after the six free ones", async () => {
     const shop = newShop();
     expect(shop.seatExtras("bob")).toEqual({});
@@ -166,6 +180,7 @@ describe("the shop", () => {
     expect(at("lava-set")).toBeGreaterThan(at("lava-heroes"));
     expect(calls.find((c) => c[0] === "lava-set")![2]).toBe("lava-crystal,lava-burst,lava-island,lava-mascot,lava-pickaxe,lava-attacks,lava-buildings,lava-heroes,lava-gesture");
     expect(calls.find((c) => c[0] === "founder")).toEqual(["founder", "359", ""]);
+    expect(calls.find((c) => c[0] === "no-ads")).toEqual(["no-ads", "699", ""]);
     expect(calls.some((c) => c[0].startsWith("moss") || c[0] === "founder-crystal")).toBe(false);
     expect(catalogueCalls(new Set(calls.map((c) => c[0])))).toEqual([]);
   });
