@@ -23,6 +23,7 @@ export class Showcase {
   private island: THREE.Group | null = null;
   private crystal: THREE.Group | null = null;
   private miner: Character | null = null;
+  private hero: Character | null = null;
   private skins: Skins = baseSkins;
   private gesture: string | null = null;
   private readonly bursts: Burst[] = [];
@@ -78,6 +79,7 @@ export class Showcase {
     const hero = k.character("foreman", themeOf(skins.heroes));
     hero.position.y = 0.15;
     base.add(hero);
+    this.hero = hero;
     put(k.ferret(themeOf(skins.attacks)), 0.2, 1.9, 1.3, 0.8);
     put(k.rat(themeOf(skins.attacks)), -1.9, -0.4, 1.1, 2.2);
     put(k.raidSack(themeOf(skins.attacks)), -2.0, 0.9, 1.2);
@@ -136,6 +138,7 @@ export class Showcase {
       }
     }
     this.playGesture(time);
+    if (!this.reduced) this.hero?.userData.idle?.(time, dt, 1);
     this.renderer.render(this.scene, this.camera);
   };
 
@@ -150,10 +153,13 @@ export class Showcase {
     const g = this.gesture;
     // A slime squashes and stretches as it moves.
     u.squish?.scale.set(1, 1, 1);
-    if (u.squish && (g === "dance" || g === "laugh" || g === "stomp")) {
+    const squash = g === "dance" || g === "laugh" || g === "stomp";
+    if (u.squish && squash) {
       const k = Math.abs(Math.sin(time * (g === "laugh" ? 16 : 9)));
       u.squish.scale.set(1 + k * 0.1, 1 - k * 0.16, 1 + k * 0.1);
     }
+    // The slime's jelly sways, livelier while it dances.
+    u.idle?.(time, 0, squash ? 2.4 : 1);
     if (g === "dance") {
       m.rotation.y = 0.3 + Math.sin(time * 9) * 0.7;
       m.position.y += Math.abs(Math.sin(time * 9)) * 0.18;

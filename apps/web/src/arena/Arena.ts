@@ -286,14 +286,7 @@ class Side {
         if (spot.kind === "rat") obj = this.kit.rat(th);
         else if (spot.kind === "rock") obj = this.kit.boulder();
         else if (spot.kind === "trap") obj = this.kit.trap(spot.setting ?? 0);
-        else {
-          // Thieves are small Gem Slimes running off with a sack, whoever sent them.
-          obj = this.kit.character("slime", th);
-          const sack = this.kit.raidSack(th);
-          sack.position.set(0, 1.15, -0.1);
-          sack.scale.setScalar(1.4);
-          obj.add(sack);
-        }
+        else obj = this.kit.thief(th);
         const scale = this.layout.intruderScale * (spot.kind === "thief" ? 0.62 : spot.kind === "rock" ? 2.1 : spot.kind === "trap" ? 1.15 : 1);
         obj.scale.multiplyScalar(scale);
         obj.userData.scale = scale;
@@ -720,6 +713,7 @@ export class Arena {
       h.who.position.y = 0.15 + Math.sin((1 - h.jump) * Math.PI) * h.jump * 0.6;
       h.who.rotation.y = h.jump > 0 ? (1 - h.jump) * Math.PI * 2 : this.reduced ? 0 : Math.sin(time * 0.8 + i) * 0.15;
       if (!this.reduced && h.who.userData.torso) h.who.userData.torso.position.y = 0.47 + Math.sin(time * 2.4 + i) * 0.012;
+      if (!this.reduced) h.who.userData.idle?.(time + i, dt, 1);
       h.base.userData.ring.scale.setScalar(h.spot.state === "ready" && !this.reduced ? 1 + Math.sin(time * 4 + i) * 0.04 : 1);
       if (h.tag) {
         h.tag.className = `arena-tag hero ${h.spot.state}`;
@@ -736,6 +730,8 @@ export class Arena {
       }
     }
     if (m) this.gesture(m, side.layout, s.gesture ?? null, time);
+    // The slime's jelly sways, livelier while it dances.
+    if (m && !this.reduced) m.userData.idle?.(time, dt, s.gesture === "dance" || s.gesture === "laugh" || s.gesture === "stomp" ? 2.4 : 1);
   }
 
   /** The mascot plays a gesture of the shop: it dances, laughs, waves, raises a fist, stomps or shivers. */
@@ -775,13 +771,14 @@ export class Arena {
     const st = this.state;
     if (!st) return;
 
-    // Small phones: drop the glow and the shadows when frames run slow.
+    // Small phones: drop the glow, the shadows and the see-through jelly when frames run slow.
     if (this.bloom && document.visibilityState === "visible") {
       this.frames++;
       if (dt > 1 / 28) this.slowFrames++;
       if (this.frames === 120 && this.slowFrames > 60) {
         this.bloom = false;
         this.renderer.shadowMap.enabled = false;
+        this.kit.plainJelly();
         this.renderer.setPixelRatio(1);
         this.fit();
       }

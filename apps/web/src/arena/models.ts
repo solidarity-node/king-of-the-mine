@@ -1,11 +1,14 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { THEMES, type Decor, type Theme } from "./themes.ts";
 
 // The 3D models of the arena (ArenaView), built from simple shapes in the
 // flat cartoon style of the game: flat shading, ink-dark outlines left to
 // the light, gem colours. UI decoration only: nothing here knows a rule of
 // the game. Option 1 of public/mockups/match-3d.html. A skin of the shop
-// (themes.ts) changes colours, materials and accessories, never a shape.
+// (themes.ts) changes colours, materials and accessories, never a shape;
+// the Gem Slime and the heroes' outfits follow public/mockups/skins-3d.html
+// (option B, "Jelly", for the slime).
 
 /** The races' mascots, the cave folk, then the heroes. */
 export type CharacterKind = "grower" | "slime" | "golem" | "wisps" | "foreman" | "engineer" | "ratTamer" | "pilferer" | "sentinel" | "ferretBreeder";
@@ -13,9 +16,76 @@ export type CharacterKind = "grower" | "slime" | "golem" | "wisps" | "foreman" |
 /** The mascot of each race, by its number. */
 export const raceMiner: readonly CharacterKind[] = ["grower", "slime", "golem", "wisps"];
 
-/** A character, with the parts that move. `folk`: a mascot of the cave folk, dressed by its builder; `squish`: the jelly a gesture squashes. */
+/** The heroes, the characters that wear an outfit of the shop. */
+export type HeroKind = Exclude<CharacterKind, "grower" | "slime" | "golem" | "wisps">;
+
+/**
+ * A character, with the parts that move. `folk`: a mascot of the cave folk,
+ * dressed by its builder; `squish`: the jelly a gesture squashes; `idle`:
+ * what moves while it stands (the slime's jelly, the embers, snow or
+ * fireflies of an outfit), to call every frame, `lively` above 1 while it
+ * dances; `light`: the glow inside the slime.
+ */
 export interface Character extends THREE.Group {
-  userData: { torso?: THREE.Object3D; armL?: THREE.Object3D; armR?: THREE.Object3D; flying?: boolean; folk?: boolean; squish?: THREE.Object3D };
+  userData: {
+    torso?: THREE.Object3D;
+    armL?: THREE.Object3D;
+    armR?: THREE.Object3D;
+    flying?: boolean;
+    folk?: boolean;
+    squish?: THREE.Object3D;
+    idle?: (time: number, dt: number, lively: number) => void;
+    light?: THREE.PointLight;
+  };
+}
+
+// ── The shape of the Gem Slime: a gumdrop of jelly that sways and breathes ──
+type Profile = THREE.Vector2[];
+/** A gumdrop of jelly turned on a lathe, with a lip where it pools on the ground; its profile is kept to place things on it. */
+function gumdrop(h: number, w: number, flare: number): { geo: THREE.LatheGeometry; profile: Profile } {
+  const ctrl: Array<[number, number]> = [[w, 0], [flare, 0.035], [w * 1.03, 0.1], [w, 0.24], [w * 0.93, 0.4], [w * 0.8, 0.57], [w * 0.6, 0.73], [w * 0.36, 0.86], [w * 0.13, 0.95], [0, 0.975]];
+  const curve = new THREE.SplineCurve(ctrl.map(([r, y]) => new THREE.Vector2(r, y * h)));
+  const profile = [new THREE.Vector2(0, 0), ...curve.getPoints(40)];
+  return { geo: new THREE.LatheGeometry(profile, 48), profile };
+}
+/** The radius of the jelly at height y. */
+function radiusAt(profile: Profile, y: number) {
+  for (let i = 2; i < profile.length; i++) {
+    const a = profile[i - 1]!, b = profile[i]!;
+    if (b.y >= y) return a.x + ((b.x - a.x) * (y - a.y)) / Math.max(1e-6, b.y - a.y);
+  }
+  return 0;
+}
+/** A point on the jelly at height y, `angle` from the front, `out` above its surface. */
+function surf(profile: Profile, y: number, angle: number, out = 0) {
+  const r = radiusAt(profile, y) + out;
+  return new THREE.Vector3(Math.sin(angle) * r, y, Math.cos(angle) * r);
+}
+/** Sways and breathes the jelly's vertices, and moves what sits on it (its riders) the same way. */
+function wobbler(geo: THREE.BufferGeometry, amp: number) {
+  const p = geo.attributes.position as THREE.BufferAttribute;
+  const rest = Float32Array.from(p.array as Float32Array);
+  const riders: Array<{ obj: THREE.Object3D; base: THREE.Vector3 }> = [];
+  const move = (x: number, y: number, z: number, time: number, k: number, out: THREE.Vector3) => {
+    const sway = Math.sin(time * 2.6 - y * 2.5) * amp * y * k;
+    const breathe = 1 + Math.sin(time * 3.4 + y * 1.5) * amp * 0.5 * Math.min(1, y * 2) * k;
+    out.set(x * breathe + sway, y * (2 - breathe), z * breathe);
+  };
+  const v = new THREE.Vector3();
+  return {
+    ride<T extends THREE.Object3D>(obj: T): T {
+      riders.push({ obj, base: obj.position.clone() });
+      return obj;
+    },
+    tick(time: number, k: number) {
+      for (let i = 0; i < p.count; i++) {
+        move(rest[3 * i]!, rest[3 * i + 1]!, rest[3 * i + 2]!, time, k, v);
+        p.setXYZ(i, v.x, v.y, v.z);
+      }
+      p.needsUpdate = true;
+      for (const r of riders) move(r.base.x, r.base.y, r.base.z, time, k, r.obj.position);
+    },
+  };
 }
 
 export interface Pedestal extends THREE.Group {
@@ -28,6 +98,43 @@ export interface Torch extends THREE.Group {
 
 export interface Hoard extends THREE.Group {
   userData: { fill: (share: number) => void };
+}
+
+/** What a part of a hero is made of, for the dye of an outfit. */
+type Role = "hat" | "legs" | "boot" | "belt" | "buckle" | "metal" | "wood" | "paper" | "cloth" | "beard" | "crest" | "trim";
+
+/**
+ * Where an outfit goes on each hero: its hat as a dome [centre y, radius] or
+ * a crown [top y, radius], its brim and its sides [y, radius], how far the
+ * hat leans, whether something in front (goggles, a mask, a visor) must stay
+ * clear, whether its back is free for a cape, and whether it has a beard.
+ */
+interface Fit {
+  dome?: [number, number];
+  crown?: [number, number];
+  brim: [number, number];
+  side: [number, number];
+  lean: number;
+  front: boolean;
+  back: boolean;
+  beard: boolean;
+}
+const FITS: Record<HeroKind, Fit> = {
+  foreman: { dome: [1.0, 0.25], brim: [1.0, 0.3], side: [1.1, 0.23], lean: 0, front: false, back: true, beard: true },
+  engineer: { dome: [0.92, 0.225], brim: [0.97, 0.235], side: [1.02, 0.21], lean: 0, front: true, back: true, beard: false },
+  ratTamer: { crown: [1.43, 0.17], brim: [1.06, 0.3], side: [1.28, 0.18], lean: 0.03, front: false, back: true, beard: false },
+  pilferer: { dome: [0.92, 0.235], brim: [0.95, 0.235], side: [1.0, 0.22], lean: 0, front: true, back: false, beard: true },
+  sentinel: { dome: [0.98, 0.25], brim: [0.98, 0.25], side: [1.07, 0.235], lean: 0, front: true, back: true, beard: true },
+  ferretBreeder: { crown: [1.26, 0.17], brim: [1.03, 0.28], side: [1.15, 0.18], lean: 0, front: false, back: true, beard: true },
+};
+
+/** One of the specks of an outfit: its place, and where it started (angle, radius, phase, speed). */
+interface Speck {
+  o: THREE.Object3D;
+  a: number;
+  r: number;
+  p: number;
+  sp: number;
 }
 
 export function createKit(seedStart = 7) {
@@ -72,6 +179,45 @@ export function createKit(seedStart = 7) {
     }
     return m;
   };
+  const jellies = new Map<Theme, THREE.MeshPhysicalMaterial>();
+  let plain = false;
+  /** The Gem Slime's see-through jelly in theme t: the scene shows through it, bent, and lights the loot inside. */
+  const jellyOf = (t: Theme) => {
+    let m = jellies.get(t);
+    if (!m) {
+      const c = t.folk.slime.color;
+      m = new THREE.MeshPhysicalMaterial({
+        color: c,
+        emissive: t.folk.slime.emissive,
+        emissiveIntensity: 0.4,
+        transmission: 1,
+        thickness: 0.35,
+        roughness: 0.08,
+        ior: 1.25,
+        attenuationColor: new THREE.Color(c),
+        attenuationDistance: 2.2,
+        clearcoat: 1,
+        clearcoatRoughness: 0.03,
+        sheen: 1,
+        sheenColor: new THREE.Color(c).lerp(new THREE.Color("#ffffff"), 0.5),
+        sheenRoughness: 0.3,
+      });
+      if (plain) makePlain(m);
+      jellies.set(t, m);
+    }
+    return m;
+  };
+  const makePlain = (m: THREE.MeshPhysicalMaterial) => {
+    m.transmission = 0;
+    m.transparent = true;
+    m.opacity = 0.82;
+    m.needsUpdate = true;
+  };
+  /** Small phones: the jelly stops showing the scene through it (that draws the scene a second time) and turns simply translucent. */
+  const plainJelly = () => {
+    plain = true;
+    for (const m of jellies.values()) makePlain(m);
+  };
   /** An invisible volume that takes the taps, larger than the model, so a thumb finds it easily. */
   const hitArea = (radius: number, height: number) => {
     const m = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, 10), new THREE.MeshBasicMaterial());
@@ -81,6 +227,92 @@ export function createKit(seedStart = 7) {
   };
   const gold = () => mat("#ffc94a", { metalness: 0.9, roughness: 0.28, emissive: "#6a4500", emissiveIntensity: 0.4 });
   const steel = () => mat("#b8c4d2", { metalness: 0.85, roughness: 0.3 });
+  const glowing = (color: string, emissive: string, k = 2) => mat(color, { emissive, emissiveIntensity: k });
+  /** A flat ring lying around the body at height y: a collar, a brim's seam. */
+  const hoop = (r: number, tube: number, material: THREE.Material, y: number) => {
+    const m = at(mesh(new THREE.TorusGeometry(r, tube, 8, 28), material), 0, y, 0);
+    m.rotation.x = Math.PI / 2;
+    return m;
+  };
+  /** A bent cone through points, thinning along its radii: horns, icicles. */
+  function tube(points: Array<[number, number, number]>, radii: number[], material: THREE.Material) {
+    const g = new THREE.Group(), up = new THREE.Vector3(0, 1, 0);
+    for (let i = 0; i < points.length - 1; i++) {
+      const a = new THREE.Vector3(...points[i]!), b = new THREE.Vector3(...points[i + 1]!);
+      const d = b.clone().sub(a), len = d.length();
+      const m = mesh(new THREE.CylinderGeometry(radii[i + 1]!, radii[i]!, len, 10), material);
+      m.position.copy(a).addScaledVector(d, 0.5);
+      m.quaternion.setFromUnitVectors(up, d.normalize());
+      g.add(m);
+      if (i > 0) g.add(at(mesh(new THREE.SphereGeometry(radii[i]!, 10, 8), material), ...points[i]!));
+    }
+    return g;
+  }
+  const leafShape = new THREE.Shape();
+  leafShape.moveTo(0, 0);
+  leafShape.quadraticCurveTo(0.5, 0.45, 0, 1);
+  leafShape.quadraticCurveTo(-0.5, 0.45, 0, 0);
+  const leafGeo = new THREE.ShapeGeometry(leafShape, 6);
+  /** A flat pointed leaf, its stem at the origin, pointing up. */
+  const leaf = (color: string, len = 0.2, wid = 0.1) => {
+    const m = mesh(leafGeo, mat(color, { roughness: 0.7, side: THREE.DoubleSide }));
+    m.scale.set(wid * 2, len, 1);
+    return m;
+  };
+  /** Moving specks around a character in one draw: embers, snowflakes, fireflies. `place` sets each one at time t. */
+  function specks(n: number, geo: THREE.BufferGeometry, material: THREE.Material, place: (q: Speck, t: number) => void) {
+    const swarm = new THREE.InstancedMesh(geo, material, n);
+    swarm.frustumCulled = false;
+    const list: Speck[] = Array.from({ length: n }, () => ({ o: new THREE.Object3D(), a: rand() * Math.PI * 2, r: 0.22 + rand() * 0.3, p: rand(), sp: 0.14 + rand() * 0.1 }));
+    const tick = (t: number) => {
+      list.forEach((q, i) => {
+        place(q, t);
+        q.o.updateMatrix();
+        swarm.setMatrixAt(i, q.o.matrix);
+      });
+      swarm.instanceMatrix.needsUpdate = true;
+    };
+    tick(0);
+    return { swarm, tick };
+  }
+  /**
+   * Bakes the still parts under `root` into one mesh per kind of material,
+   * their colours kept on the vertices, so a dressed hero costs a few draws
+   * instead of dozens. Keeps root's own place.
+   */
+  function bake<T extends THREE.Object3D>(root: T): T {
+    root.updateMatrixWorld(true);
+    const inv = root.matrixWorld.clone().invert();
+    const sets = new Map<string, { material: THREE.MeshStandardMaterial; geos: THREE.BufferGeometry[] }>();
+    root.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh) return;
+      const m = o.material as THREE.MeshStandardMaterial;
+      const key = [m.type, m.emissive.getHex(), m.emissiveIntensity, m.roughness, m.metalness, m.side, m.transparent, m.opacity, m.flatShading].join();
+      const src = o.geometry as THREE.BufferGeometry;
+      const geo = src.index ? src.toNonIndexed() : src.clone();
+      for (const name of Object.keys(geo.attributes)) if (name !== "position" && name !== "normal" && name !== "uv") geo.deleteAttribute(name);
+      geo.clearGroups();
+      geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+      const n = geo.attributes.position!.count, rgb = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) m.color.toArray(rgb, i * 3);
+      geo.setAttribute("color", new THREE.BufferAttribute(rgb, 3));
+      let set = sets.get(key);
+      if (!set) sets.set(key, (set = { material: m, geos: [] }));
+      set.geos.push(geo);
+    });
+    const merged: THREE.Mesh[] = [];
+    for (const { material, geos } of sets.values()) {
+      const geo = mergeGeometries(geos, false);
+      if (!geo) return root;
+      const painted = material.clone();
+      painted.color.set("#ffffff");
+      painted.vertexColors = true;
+      merged.push(mesh(geo, painted));
+    }
+    root.clear();
+    for (const m of merged) root.add(m);
+    return root;
+  }
 
   // ── Islands, crystals, hoards ──
   function island(radius: number, top: string, trim: string, t: Theme = base) {
@@ -174,9 +406,15 @@ export function createKit(seedStart = 7) {
   }
 
   // ── Characters: a shared body, then each one's hat, face and props ──
-  function limb(len: number, r: number, material: THREE.Material) {
+  /** Names what a part of a hero is made of, so an outfit knows what to dye: its hat, its boots, the metal of its tool… */
+  const role = <T extends THREE.Object3D>(o: T, r: Role): T => {
+    o.userData.role = r;
+    return o;
+  };
+  function limb(len: number, r: number, material: THREE.Material, part?: Role) {
     const pivot = new THREE.Group();
-    pivot.add(at(mesh(new THREE.CapsuleGeometry(r, len, 4, 8), material), 0, -len / 2, 0));
+    const m = at(mesh(new THREE.CapsuleGeometry(r, len, 4, 8), material), 0, -len / 2, 0);
+    pivot.add(part ? role(m, part) : m);
     return pivot;
   }
   /** A pickaxe: steel on wood in the base look; a skin of the shop changes its handle, its head and what decorates it. */
@@ -238,17 +476,17 @@ export function createKit(seedStart = 7) {
     const skinM = mat(skin, { roughness: 0.6 }), tunicM = mat(tunic, { roughness: 0.7 });
     const torso = at(mesh(new THREE.CylinderGeometry(0.2, 0.28, 0.5, 10), tunicM), 0, 0.47, 0);
     g.add(torso);
-    g.add(at(mesh(new THREE.CylinderGeometry(0.235, 0.25, 0.07, 10), mat("#7a4a28")), 0, 0.4, 0));
-    g.add(at(mesh(new THREE.BoxGeometry(0.09, 0.08, 0.04), gold()), 0, 0.4, 0.25));
+    g.add(role(at(mesh(new THREE.CylinderGeometry(0.235, 0.25, 0.07, 10), mat("#7a4a28")), 0, 0.4, 0), "belt"));
+    g.add(role(at(mesh(new THREE.BoxGeometry(0.09, 0.08, 0.04), gold()), 0, 0.4, 0.25), "buckle"));
     for (const x of [-0.1, 0.1]) {
-      g.add(at(mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.24, 8), mat(legs)), x, 0.14, 0));
-      const boot = at(mesh(new THREE.SphereGeometry(0.09, 10, 8), mat("#4a2e17")), x, 0.04, 0.03);
+      g.add(role(at(mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.24, 8), mat(legs)), x, 0.14, 0), "legs"));
+      const boot = role(at(mesh(new THREE.SphereGeometry(0.09, 10, 8), mat("#4a2e17")), x, 0.04, 0.03), "boot");
       boot.scale.set(1, 0.6, 1.4);
       g.add(boot);
     }
     g.add(at(mesh(new THREE.SphereGeometry(0.21, 18, 14), skinM), 0, 0.88, 0));
     if (beard) {
-      const b = at(mesh(new THREE.ConeGeometry(0.2, 0.42, 12), mat(beardColor, { roughness: 0.9 })), 0, 0.68, 0.09);
+      const b = role(at(mesh(new THREE.ConeGeometry(0.2, 0.42, 12), mat(beardColor, { roughness: 0.9 })), 0, 0.68, 0.09), "beard");
       b.rotation.x = Math.PI;
       g.add(b);
       g.add(at(mesh(new THREE.SphereGeometry(0.065, 10, 8), mat("#e8a07a", { roughness: 0.6 })), 0, 0.85, 0.21));
@@ -266,14 +504,9 @@ export function createKit(seedStart = 7) {
     arm.add(obj);
     return obj;
   };
-  const eyes = (g: THREE.Group, color = "#231a2e", glow = false) => {
-    for (const s of [-1, 1]) {
-      g.add(at(mesh(new THREE.SphereGeometry(0.035, 8, 6), glow ? mat(color, { emissive: color, emissiveIntensity: 1.4 }) : mat(color)), s * 0.075, 0.92, 0.19));
-    }
-  };
   const goggles = (g: THREE.Group, y = 1.0, z = 0.18) => {
     for (const s of [-1, 1]) {
-      g.add(at(mesh(new THREE.TorusGeometry(0.06, 0.02, 6, 12), gold()), s * 0.085, y, z));
+      g.add(role(at(mesh(new THREE.TorusGeometry(0.06, 0.02, 6, 12), gold()), s * 0.085, y, z), "trim"));
       g.add(at(mesh(new THREE.SphereGeometry(0.05, 10, 8), mat("#8fe3ff", { emissive: "#2aa7d6", emissiveIntensity: 0.6, roughness: 0.1 })), s * 0.085, y, z));
     }
   };
@@ -351,34 +584,109 @@ export function createKit(seedStart = 7) {
       g.userData = { torso, armL, armR, folk: true };
       return g;
     },
-    // The Gem Slimes (attack): a wobbly jelly with the gems and coins it swallowed inside.
+    // The Gem Slimes (attack): a see-through jelly, the loot it swallowed floating inside, bubbles rising, a crystal glowing in its belly.
     slime(t) {
       const f = t.folk;
       const g = new THREE.Group() as Character;
-      const jelly = new THREE.MeshStandardMaterial({ color: f.slime.color, emissive: f.slime.emissive, emissiveIntensity: 0.35, roughness: 0.25, metalness: 0, transparent: true, opacity: 0.82 });
       const torso = new THREE.Group();
-      const blob = at(mesh(new THREE.SphereGeometry(0.42, 22, 16), jelly), 0, 0.46, 0);
-      blob.scale.set(1, 1.12, 0.9);
-      const drip = at(mesh(new THREE.ConeGeometry(0.15, 0.34, 14), jelly), 0.04, 1.0, -0.02);
-      drip.rotation.z = -0.2;
-      const puddle = at(mesh(new THREE.CylinderGeometry(0.44, 0.5, 0.1, 22), jelly), 0, 0.05, 0);
-      torso.add(blob, drip, puddle);
-      torso.add(at(mesh(new THREE.OctahedronGeometry(0.08, 0), mat("#ff7ad9", { emissive: "#c0287a", emissiveIntensity: 0.8 })), 0.12, 0.42, 0.02));
-      torso.add(at(mesh(new THREE.OctahedronGeometry(0.06, 0), crystalOf(t)), -0.06, 0.62, -0.05));
-      const coin = at(mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.025, 12), gold()), -0.14, 0.3, 0.06);
-      coin.rotation.set(1.2, 0.3, 0);
-      torso.add(coin);
-      eyesAt(torso, 0.11, 0.64, 0.34, 0.05);
-      if (f.decor === "lava") for (const [x, y] of [[0.1, 0.25], [-0.15, 0.55]] as const) torso.add(at(mesh(new THREE.OctahedronGeometry(0.04, 0), mat("#ffd08a", { emissive: "#ff7a00", emissiveIntensity: 2 })), x, y, 0.1));
-      else if (f.decor !== "none") folkDecor(torso, t, [[0, 0.93, 0]], 0.11);
+      const { geo, profile } = gumdrop(0.92, 0.54, 0.64);
+      const w = wobbler(geo, 0.045);
+      const jelly = jellyOf(t);
+      torso.add(mesh(geo, jelly));
+      // The loot inside, turning slowly.
+      const loot = new THREE.Group();
+      loot.add(at(mesh(new THREE.OctahedronGeometry(0.1, 0), glowing("#ff7ad9", "#c0287a", 0.8)), 0.12, 0.34, 0.02));
+      const crystal = at(mesh(new THREE.OctahedronGeometry(0.085, 0), crystalOf(t)), -0.13, 0.55, -0.06);
+      crystal.scale.y = 1.6;
+      loot.add(crystal);
+      for (const [x, y, z, r] of [[-0.16, 0.2, 0.1, 1.2], [0.16, 0.6, -0.1, 0.4], [0.02, 0.14, -0.18, 2]] as const) {
+        const coin = at(mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.022, 14), gold()), x, y, z);
+        coin.rotation.set(r, r * 0.6, 0);
+        loot.add(coin);
+      }
+      const inside = (): [number, number, number] => [(rand() - 0.5) * 0.4, 0.18 + rand() * 0.45, (rand() - 0.5) * 0.3];
+      if (f.decor === "lava") for (let i = 0; i < 4; i++) loot.add(at(mesh(new THREE.OctahedronGeometry(0.035, 0), glowing("#ffd08a", "#ff7a00", 2.6)), ...inside()));
+      else if (f.decor === "snow") for (let i = 0; i < 3; i++) loot.add(at(mesh(new THREE.BoxGeometry(0.07, 0.07, 0.07), mat("#e8fbff", { roughness: 0.1, emissive: "#7fd8ff", emissiveIntensity: 0.3 })), ...inside()));
+      else if (f.decor === "moss") {
+        for (let i = 0; i < 3; i++) {
+          const l = at(leaf(f.tufts, 0.12, 0.07), ...inside());
+          l.rotation.set(rand() * 3, rand() * 3, rand() * 3);
+          loot.add(l);
+        }
+      }
+      torso.add(loot);
+      const light = at(new THREE.PointLight(t.crystal.color, 3.5, 2.2, 2), -0.1, 0.45, 0);
+      torso.add(light);
+      // Bubbles rising inside.
+      const bubbles = specks(9, new THREE.SphereGeometry(0.027, 10, 8), mat("#ffffff", { roughness: 0.05, emissive: "#ffffff", emissiveIntensity: 0.25, flatShading: false }), (q, time) => {
+        const y = 0.08 + ((q.p + time * q.sp) % 1) * 0.7;
+        const room = radiusAt(profile, y) * 0.62 * q.r * 1.6;
+        q.o.position.set(Math.cos(q.a) * room + Math.sin(time * 3 + q.a) * 0.015, y, Math.sin(q.a) * room);
+        q.o.scale.setScalar(0.65 + q.r);
+      });
+      bubbles.swarm.castShadow = false;
+      torso.add(bubbles.swarm);
+      // Round eyes floating at the surface, and a small round mouth.
+      const white = mat("#ffffff", { roughness: 0.2, emissive: "#ffffff", emissiveIntensity: 0.15, flatShading: false });
+      const dark = mat("#140c1e", { roughness: 0.1, flatShading: false });
+      for (const s of [-1, 1]) {
+        const eye = at(new THREE.Group(), ...surf(profile, 0.58, s * 0.3, -0.025).toArray());
+        eye.rotation.set(-0.2, s * 0.3, 0);
+        const ball = mesh(new THREE.SphereGeometry(0.085, 20, 14), white);
+        ball.scale.set(0.9, 1, 0.55);
+        const pupil = at(mesh(new THREE.SphereGeometry(0.05, 16, 12), dark), 0, -0.005, 0.03);
+        pupil.scale.z = 0.6;
+        eye.add(ball, pupil, at(mesh(new THREE.SphereGeometry(0.016, 10, 8), new THREE.MeshBasicMaterial({ color: "#ffffff" })), -0.018, 0.02, 0.062));
+        torso.add(w.ride(eye));
+      }
+      const mouth = at(mesh(new THREE.TorusGeometry(0.03, 0.013, 8, 16), dark), ...surf(profile, 0.45, 0, -0.004).toArray());
+      mouth.scale.y = 0.75;
+      torso.add(w.ride(mouth));
+      // Embers caught under its skin, a cap of snow, or tufts of moss and a sprout.
+      const top = profile[profile.length - 1]!.y;
+      if (f.decor === "lava") {
+        for (const [y, a] of [[0.3, 0.9], [0.62, -1.0], [0.48, 2.4], [0.2, -2.2]] as const) {
+          const e = at(mesh(new THREE.OctahedronGeometry(0.045, 0), glowing("#ffd08a", "#ff7a00", 2.4)), ...surf(profile, y, a, -0.12).toArray());
+          e.rotation.set(rand() * 3, rand() * 3, 0);
+          torso.add(w.ride(e));
+        }
+      } else if (f.decor === "snow") {
+        torso.add(w.ride(at(mesh(new THREE.SphereGeometry(0.31, 24, 10, 0, Math.PI * 2, 0, 0.92), mat("#ffffff", { roughness: 1, flatShading: false })), 0, top - 0.28, 0)));
+      } else if (f.decor === "moss") {
+        for (const [x, z, r] of [[0.06, 0.05, 0.09], [-0.1, -0.02, 0.07], [0.02, -0.12, 0.075], [-0.05, 0.12, 0.06]] as const) {
+          const tuft = at(mesh(roughen(new THREE.DodecahedronGeometry(r, 0), r * 0.25), mat(f.tufts, { roughness: 0.95 })), x, top - 0.04 - Math.hypot(x, z) * 0.5, z);
+          tuft.scale.y = 0.55;
+          torso.add(w.ride(tuft));
+        }
+        const sprout = at(new THREE.Group(), 0, top + 0.02, 0);
+        for (const s of [-1, 1]) {
+          const l = leaf("#5fcf7f", 0.16, 0.08);
+          l.rotation.z = -s * 0.9;
+          sprout.add(l);
+        }
+        torso.add(w.ride(sprout));
+      }
+      // Jelly arms hanging from its shoulders; the right one holds the pickaxe.
+      const arm = (side: number) => {
+        const pivot = new THREE.Group();
+        const blob = at(mesh(new THREE.SphereGeometry(0.1, 16, 12), jelly), 0, -0.1, 0);
+        blob.scale.set(0.78, 1.55, 0.78);
+        pivot.add(blob);
+        pivot.position.copy(surf(profile, 0.42, side * 1.35, -0.06));
+        pivot.rotation.z = side * 0.55;
+        return w.ride(pivot);
+      };
+      const armL = arm(-1), armR = arm(1);
+      inHand(armR, pickaxe(), -0.24).rotation.x = Math.PI / 2;
+      torso.add(armL, armR);
       g.add(torso);
-      const armL = limb(0.2, 0.065, jelly), armR = limb(0.22, 0.07, jelly);
-      armL.position.set(-0.38, 0.6, 0.05);
-      armL.rotation.z = -0.4;
-      armR.position.set(0.38, 0.62, 0.05);
-      inHand(armR, pickaxe(), -0.3).rotation.x = Math.PI / 2;
-      g.add(armL, armR);
-      g.userData = { torso, armL, armR, folk: true, squish: torso };
+      const idle = (time: number, _dt: number, lively: number) => {
+        w.tick(time, lively);
+        loot.rotation.y = time * 0.35;
+        loot.position.y = Math.sin(time * 1.3) * 0.02;
+        bubbles.tick(time);
+      };
+      g.userData = { torso, armL, armR, folk: true, squish: torso, idle, light };
       return g;
     },
     // The Rock Golems (defense): stacked stone, a strongbox in the chest, a crystal lamp on the head.
@@ -442,38 +750,35 @@ export function createKit(seedStart = 7) {
       const stripe = at(mesh(new THREE.TorusGeometry(0.245, 0.025, 6, 20), mat("#fff3b0", { emissive: "#fff3b0", emissiveIntensity: 0.5 })), 0, 0.55, 0);
       stripe.rotation.x = Math.PI / 2;
       g.add(stripe);
-      g.add(at(halfSphere(0.25, mat("#f2c14e", { roughness: 0.4 })), 0, 1.0, 0));
-      g.add(at(mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 16), mat("#e0a83a", { roughness: 0.4 })), 0, 1.0, 0.03));
+      g.add(role(at(halfSphere(0.25, mat("#f2c14e", { roughness: 0.4 })), 0, 1.0, 0), "hat"));
+      g.add(role(at(mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 16), mat("#e0a83a", { roughness: 0.4 })), 0, 1.0, 0.03), "hat"));
       const lamp = at(mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.06, 10), mat("#fff3b0", { emissive: "#ffe9a0", emissiveIntensity: 0.9 })), 0, 1.13, 0.22);
       lamp.rotation.x = Math.PI / 2;
       g.add(lamp);
-      eyes(g);
-      inHand(armR, mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.5, 10), mat("#8fc6ff", { roughness: 0.6 })), -0.36).rotation.z = Math.PI / 2;
+      inHand(armR, role(mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.5, 10), mat("#8fc6ff", { roughness: 0.6 })), "paper"), -0.36).rotation.z = Math.PI / 2;
       armR.rotation.x = -2.6;
       return g as Character;
     },
     engineer() {
       const { g, armR } = body({ skin: "#f2c6a0", tunic: "#4aa3df", beard: false });
-      g.add(at(halfSphere(0.225, mat("#7a4a28")), 0, 0.92, -0.02));
-      g.add(at(mesh(new THREE.SphereGeometry(0.1, 10, 8), mat("#7a4a28")), 0, 1.08, -0.16));
+      g.add(role(at(halfSphere(0.225, mat("#7a4a28")), 0, 0.92, -0.02), "hat"));
+      g.add(role(at(mesh(new THREE.SphereGeometry(0.1, 10, 8), mat("#7a4a28")), 0, 1.08, -0.16), "hat"));
       goggles(g, 1.06, 0.15);
-      eyes(g);
-      g.add(at(mesh(new THREE.TorusGeometry(0.06, 0.025, 6, 8), gold()), 0.12, 0.6, 0.24));
+      g.add(role(at(mesh(new THREE.TorusGeometry(0.06, 0.025, 6, 8), gold()), 0.12, 0.6, 0.24), "trim"));
       const wrench = inHand(armR, new THREE.Group(), -0.36);
-      wrench.add(at(mesh(new THREE.BoxGeometry(0.06, 0.5, 0.04), steel()), 0, 0.2, 0));
-      wrench.add(at(mesh(new THREE.TorusGeometry(0.08, 0.035, 6, 10, Math.PI * 1.5), steel()), 0, 0.5, 0));
+      wrench.add(role(at(mesh(new THREE.BoxGeometry(0.06, 0.5, 0.04), steel()), 0, 0.2, 0), "metal"));
+      wrench.add(role(at(mesh(new THREE.TorusGeometry(0.08, 0.035, 6, 10, Math.PI * 1.5), steel()), 0, 0.5, 0), "metal"));
       armR.rotation.x = -1.2;
       return g as Character;
     },
     ratTamer() {
       const { g, skinM, armR } = body({ skin: "#7cc47a", tunic: "#5a4a3a", legs: "#2f2540", beard: false });
       ears(g, skinM, 0.92, 0.06);
-      g.add(at(mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 16), mat("#231a2e")), 0, 1.06, 0));
-      const top = at(mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.36, 12), mat("#231a2e")), 0, 1.25, 0);
+      g.add(role(at(mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 16), mat("#231a2e")), 0, 1.06, 0), "hat"));
+      const top = role(at(mesh(new THREE.CylinderGeometry(0.17, 0.19, 0.36, 12), mat("#231a2e")), 0, 1.25, 0), "hat");
       top.rotation.z = -0.15;
       g.add(top, at(mesh(new THREE.CylinderGeometry(0.195, 0.195, 0.06, 12), mat("#e05a4f")), -0.02, 1.12, 0));
-      eyes(g, "#ffd86b", true);
-      const pipe = at(mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.36, 8), mat("#c98a4f")), 0.1, 0.8, 0.3);
+      const pipe = role(at(mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.36, 8), mat("#c98a4f")), 0.1, 0.8, 0.3), "wood");
       pipe.rotation.x = Math.PI / 2.4;
       g.add(pipe);
       const rat = new THREE.Group();
@@ -489,12 +794,11 @@ export function createKit(seedStart = 7) {
     },
     pilferer() {
       const { g, armR } = body({ skin: "#f2c6a0", tunic: "#3a2d4a", legs: "#231a2e" });
-      g.add(at(halfSphere(0.235, mat("#e05a4f"), Math.PI / 2.2), 0, 0.92, 0));
+      g.add(role(at(halfSphere(0.235, mat("#e05a4f"), Math.PI / 2.2), 0, 0.92, 0), "hat"));
       const mask = at(mesh(new THREE.TorusGeometry(0.205, 0.04, 6, 20), mat("#231a2e")), 0, 0.93, 0);
       mask.rotation.x = Math.PI / 2;
       g.add(mask);
-      eyes(g, "#ffffff");
-      const sack = at(mesh(new THREE.SphereGeometry(0.24, 12, 10), mat("#a8794a")), 0, 0.62, -0.3);
+      const sack = role(at(mesh(new THREE.SphereGeometry(0.24, 12, 10), mat("#a8794a")), 0, 0.62, -0.3), "cloth");
       sack.scale.set(1, 1.1, 0.9);
       g.add(sack, at(mesh(new THREE.OctahedronGeometry(0.08, 0), crystalMat), 0.05, 0.86, -0.3));
       armR.rotation.x = -0.6;
@@ -502,11 +806,10 @@ export function createKit(seedStart = 7) {
     },
     sentinel() {
       const { g, armL, armR } = body({ skin: "#f2c6a0", tunic: "#6f7f92" });
-      g.add(at(halfSphere(0.25, steel()), 0, 0.98, 0));
-      g.add(at(mesh(new THREE.BoxGeometry(0.06, 0.18, 0.36), mat("#e05a4f")), 0, 1.3, -0.03));
-      eyes(g);
+      g.add(role(at(halfSphere(0.25, steel()), 0, 0.98, 0), "hat"));
+      g.add(role(at(mesh(new THREE.BoxGeometry(0.06, 0.18, 0.36), mat("#e05a4f")), 0, 1.3, -0.03), "crest"));
       const shield = new THREE.Group();
-      shield.add(mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.06, 20), mat("#6f7f92", { metalness: 0.7, roughness: 0.35 })));
+      shield.add(role(mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.06, 20), mat("#6f7f92", { metalness: 0.7, roughness: 0.35 })), "metal"));
       const arrow = at(mesh(new THREE.TorusGeometry(0.17, 0.035, 6, 16, Math.PI * 1.4), gold()), 0, 0.04, 0);
       arrow.rotation.x = Math.PI / 2;
       shield.add(arrow);
@@ -515,21 +818,20 @@ export function createKit(seedStart = 7) {
       armL.add(shield);
       armL.rotation.set(-0.9, 0, -0.1);
       const spear = inHand(armR, new THREE.Group(), -0.36);
-      spear.add(at(mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.3, 6), mat("#8a5a35")), 0, 0.3, 0));
-      spear.add(at(mesh(new THREE.ConeGeometry(0.06, 0.22, 6), steel()), 0, 1.05, 0));
+      spear.add(role(at(mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.3, 6), mat("#8a5a35")), 0, 0.3, 0), "wood"));
+      spear.add(role(at(mesh(new THREE.ConeGeometry(0.06, 0.22, 6), steel()), 0, 1.05, 0), "metal"));
       armR.rotation.x = -0.4;
       return g as Character;
     },
     ferretBreeder() {
       const { g, armL, armR } = body({ skin: "#f2c6a0", tunic: "#c98a4f" });
-      g.add(at(mesh(new THREE.BoxGeometry(0.3, 0.34, 0.05), mat("#e6dccb")), 0, 0.45, 0.25));
-      g.add(at(mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.04, 16), mat("#2f7a4a")), 0, 1.03, 0));
-      g.add(at(mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.22, 12), mat("#3bb37f")), 0, 1.15, 0));
+      g.add(role(at(mesh(new THREE.BoxGeometry(0.3, 0.34, 0.05), mat("#e6dccb")), 0, 0.45, 0.25), "cloth"));
+      g.add(role(at(mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.04, 16), mat("#2f7a4a")), 0, 1.03, 0), "hat"));
+      g.add(role(at(mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.22, 12), mat("#3bb37f")), 0, 1.15, 0), "hat"));
       const feather = at(mesh(new THREE.SphereGeometry(0.08, 8, 6), mat("#ffffff")), 0.18, 1.25, -0.05);
       feather.scale.set(0.4, 1.8, 0.4);
       feather.rotation.z = -0.5;
       g.add(feather);
-      eyes(g);
       const ferret = new THREE.Group();
       const fb = mesh(new THREE.CapsuleGeometry(0.08, 0.3, 4, 8), mat("#f4efe6"));
       fb.rotation.z = Math.PI / 2;
@@ -544,7 +846,7 @@ export function createKit(seedStart = 7) {
   };
 
   // ── Skins: what a theme adds on the same shapes ──
-  const glowOf = (t: Theme): THREE.MeshStandardMaterialParameters => (t.dress.glow ? { emissive: t.dress.glow, emissiveIntensity: 0.6 } : {});
+  const glowOf = (t: Theme): THREE.MeshStandardMaterialParameters => (t.trim.glow ? { emissive: t.trim.glow, emissiveIntensity: 0.6 } : {});
   const metalOf = (t: Theme) =>
     mat(t.buildings.metal, t.buildings.glow ? { emissive: t.buildings.glow, emissiveIntensity: 0.9, roughness: 0.5 } : { metalness: 0.6, roughness: 0.4 });
   /** Cracks of lava, snow or moss on the ground of an island. */
@@ -590,31 +892,252 @@ export function createKit(seedStart = 7) {
       }
     }
   }
-  /** What a theme puts on a miner or a hero, on top of their own clothes: they keep their hat and their colours. */
-  function dress(c: Character, t: Theme) {
-    if (t.dress.shoulders === "none" && !t.dress.collar) return;
-    if (c.userData.flying) {
-      for (let i = 0; i < 3; i++) c.add(at(mesh(new THREE.SphereGeometry(0.05, 8, 6), mat(t.dress.collar ?? "#ffffff", { emissive: t.dress.glow ?? t.dress.collar ?? "#ffffff", emissiveIntensity: 1 })), Math.cos(i * 2.1) * 0.4, 0.75 + i * 0.15, Math.sin(i * 2.1) * 0.3));
-      return;
+  // ── The outfits of the heroes: a dye for each part, then what the theme adds ──
+  const obsidian = () => mat("#241820", { roughness: 0.32, metalness: 0.35, emissive: "#ff4a00", emissiveIntensity: 0.05 });
+  const molten = () => mat("#ff8a2a", { emissive: "#ff5a00", emissiveIntensity: 1.3, roughness: 0.4, metalness: 0.3 });
+  const ice = () => mat("#bfefff", { emissive: "#2aa7d6", emissiveIntensity: 0.45, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.9 });
+  const fur = (c = "#f2f8ff") => mat(c, { roughness: 1 });
+  const tinted = (m: THREE.MeshStandardMaterial, toward: string, k: number, o: THREE.MeshStandardMaterialParameters = {}) => mat(m.color.clone().lerp(new THREE.Color(toward), k), o);
+  type Dye = (m: THREE.MeshStandardMaterial) => THREE.Material;
+  /** What each part of a hero becomes: the hat darkens or frosts, the tools turn to hot iron, ice or mossy stone. */
+  const DYES: Record<Exclude<Decor, "none">, Partial<Record<Role, Dye>>> = {
+    lava: {
+      hat: (m) => tinted(m, "#241820", 0.74, { roughness: 0.38, metalness: 0.35, emissive: "#ff4a00", emissiveIntensity: 0.05 }),
+      legs: () => mat("#2b1f26"),
+      boot: obsidian,
+      belt: () => mat("#3b2a2f", { roughness: 0.5, metalness: 0.4 }),
+      buckle: molten,
+      metal: () => mat("#e0702a", { emissive: "#ff5a00", emissiveIntensity: 0.55, roughness: 0.35, metalness: 0.5 }),
+      wood: obsidian,
+      paper: () => mat("#5a1d12", { emissive: "#ff5a00", emissiveIntensity: 0.35 }),
+      cloth: () => mat("#4a2a24"),
+      beard: () => mat("#a8968c", { roughness: 0.9 }),
+      crest: () => glowing("#ff8a2a", "#ff4a00", 1.1),
+    },
+    snow: {
+      hat: (m) => tinted(m, "#eef8ff", 0.3, { roughness: 0.7 }),
+      legs: () => mat("#4f7fa8"),
+      boot: () => fur("#e8f2fb"),
+      belt: () => mat("#a9d3ee"),
+      buckle: steel,
+      metal: ice,
+      wood: () => mat("#d6eefc"),
+      paper: () => mat("#cfeaff"),
+      cloth: () => mat("#bcd8ee"),
+      beard: () => mat("#eaf6ff", { roughness: 0.9 }),
+    },
+    moss: {
+      legs: () => mat("#4a3a24"),
+      boot: () => mat("#5c3d22", { roughness: 0.95 }),
+      belt: () => mat("#3b7a3a"),
+      buckle: () => mat("#ff9ad5"),
+      metal: () => mat("#7d8f68", { roughness: 0.95 }),
+      wood: () => mat("#6b4a2a"),
+      paper: () => mat("#5fcf7f"),
+      cloth: () => mat("#7a6a3a"),
+    },
+  };
+  /** Lumps of fur in a ring: the trim of a hat, a hem, a boot's cuff. */
+  function furRing(m: THREE.Material, r: number, y: number, n: number, size: number, from = 0, to = Math.PI * 2) {
+    const g = new THREE.Group();
+    for (let i = 0; i < n; i++) {
+      const a = from + ((to - from) * (i + 0.5)) / n;
+      const lump = at(mesh(roughen(new THREE.DodecahedronGeometry(size, 0), size * 0.2), m), Math.sin(a) * r, y + (rand() - 0.5) * 0.01, Math.cos(a) * r);
+      lump.scale.y = 0.8;
+      g.add(lump);
     }
-    if (t.dress.collar) {
-      const collar = at(mesh(new THREE.TorusGeometry(0.2, 0.055, 8, 18), mat(t.dress.collar, { roughness: 0.9, ...glowOf(t) })), 0, 0.7, 0);
-      collar.rotation.x = Math.PI / 2;
-      c.add(collar);
-    }
+    return g;
+  }
+  /** A cape hanging from the neck, its hem in another material; it sways a little. */
+  function cape(cloth: THREE.Material, hem: THREE.Material | null) {
+    const from = Math.PI - 1.1, len = 2.2;
+    const pivot = at(new THREE.Group(), 0, 0.73, -0.02);
+    pivot.add(at(mesh(new THREE.CylinderGeometry(0.21, 0.33, 0.56, 16, 4, true, from, len), cloth), 0, -0.28, 0));
+    if (hem) pivot.add(at(mesh(new THREE.CylinderGeometry(0.333, 0.338, 0.05, 16, 1, true, from, len), hem), 0, -0.545, 0));
+    return pivot;
+  }
+  /** Lava Forge: an obsidian hat with horns and a seam of lava, armoured shoulders, a cape with a glowing hem, rising embers. */
+  function lavaOutfit(c: Character, still: THREE.Group, capes: THREE.Object3D[], fit: Fit) {
+    const [sy, sr] = fit.side, [by, br] = fit.brim;
+    const horn = mat("#2b1f26", { roughness: 0.4, metalness: 0.2 }), hot = molten(), dark = obsidian();
     for (const s of [-1, 1]) {
-      if (t.dress.shoulders === "spikes") {
-        const spike = at(mesh(new THREE.ConeGeometry(0.05, 0.18, 6), mat("#2b1f26", { emissive: "#ff5a00", emissiveIntensity: 0.25 })), s * 0.25, 0.8, 0);
-        spike.rotation.z = -s * 0.5;
-        c.add(spike);
-      } else if (t.dress.shoulders === "crystals") {
-        c.add(at(mesh(new THREE.OctahedronGeometry(0.075, 0), crystalOf(t)), s * 0.26, 0.78, 0));
-      } else if (t.dress.shoulders === "leaves") {
-        const leaf = at(mesh(new THREE.SphereGeometry(0.08, 8, 6), mat("#3bb37f")), s * 0.25, 0.76, 0);
-        leaf.scale.set(1.5, 0.35, 1);
-        c.add(leaf);
+      const h = tube([[0, 0, 0], [s * 0.09, 0.03, 0], [s * 0.15, 0.1, 0], [s * 0.16, 0.21, -0.02]], [0.05, 0.04, 0.026, 0.004], horn);
+      const band = mesh(new THREE.TorusGeometry(0.05, 0.014, 6, 14), hot);
+      band.rotation.y = Math.PI / 2;
+      h.add(band);
+      h.position.set(s * sr * 0.92 + fit.lean, sy, 0);
+      still.add(h);
+    }
+    still.add(hoop(br + 0.004, 0.014, hot, by + 0.025), hoop(0.205, 0.05, dark, 0.71), hoop(0.214, 0.012, hot, 0.735));
+    for (const s of [-1, 1]) {
+      const pad = at(new THREE.Group(), s * 0.25, 0.74, 0);
+      pad.rotation.z = -s * 0.45;
+      const plate = halfSphere(0.12, dark);
+      plate.scale.set(1, 0.75, 1.05);
+      const spike = at(mesh(new THREE.ConeGeometry(0.03, 0.14, 6), dark), s * 0.02, 0.13, 0);
+      spike.rotation.z = -s * 0.25;
+      const crack = at(mesh(new THREE.BoxGeometry(0.014, 0.014, 0.17), hot), 0, 0.085, 0);
+      crack.rotation.y = 0.5;
+      pad.add(plate, spike, crack, at(mesh(new THREE.SphereGeometry(0.014, 8, 6), hot), s * 0.035, 0.2, 0));
+      still.add(pad);
+    }
+    if (fit.back) capes.push(cape(mat("#6e1a10", { side: THREE.DoubleSide, roughness: 0.8 }), glowing("#ff8a2a", "#ff4a00", 1.6)));
+    for (const x of [-0.1, 0.1]) still.add(at(mesh(new THREE.BoxGeometry(0.1, 0.012, 0.012), hot), x, 0.06, 0.14));
+    const embers = specks(14, new THREE.OctahedronGeometry(0.022, 0), glowing("#ffd08a", "#ff7a00", 3), (q, t) => {
+      const f = (q.p + t * q.sp) % 1;
+      q.o.position.set(Math.cos(q.a + f * 2) * q.r, 0.15 + f * 1.5, Math.sin(q.a + f * 2) * q.r);
+      q.o.scale.setScalar(Math.sin(f * Math.PI) * 1.3);
+      q.o.rotation.set(t * 3, t * 2, 0);
+    });
+    c.add(embers.swarm);
+    return embers.tick;
+  }
+  /** Frost Cave: snow, fur and icicles on the hat, a striped scarf, a fur cloak and boots, falling snow and a puff of breath. */
+  function frostOutfit(c: Character, still: THREE.Group, capes: THREE.Object3D[], fit: Fit) {
+    const [by, br] = fit.brim;
+    const snow = fur("#ffffff"), soft = fur(), icy = ice();
+    if (fit.dome) still.add(at(mesh(new THREE.SphereGeometry(fit.dome[1] + 0.016, 20, 8, 0, Math.PI * 2, 0, 0.78), snow), 0, fit.dome[0], 0));
+    else if (fit.crown) {
+      const cap = at(mesh(new THREE.SphereGeometry(fit.crown[1] * 1.08, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2), snow), fit.lean, fit.crown[0] - 0.01, 0);
+      cap.scale.y = 0.4;
+      still.add(cap);
+    }
+    still.add(furRing(soft, br + 0.012, by + 0.012, 18, 0.042));
+    // Icicles around the brim, none over goggles or a visor.
+    for (const a of fit.front ? [Math.PI, Math.PI - 1.5, Math.PI + 1.5, 1.9, -1.9] : [Math.PI, 0.9, -0.9, 2.1, -2.1, 0]) {
+      const len = 0.07 + rand() * 0.06, x = Math.sin(a) * br * 0.95, z = Math.cos(a) * br * 0.95;
+      still.add(tube([[x, by - 0.005, z], [x, by - len, z]], [0.02, 0.002], icy));
+    }
+    // A striped scarf, its end hanging in front.
+    const wool = mat("#5fa8e0", { roughness: 0.95 }), stripe = mat("#f4fbff", { roughness: 0.95 });
+    still.add(hoop(0.195, 0.058, wool, 0.72));
+    const end = at(new THREE.Group(), 0.13, 0.66, 0.19);
+    end.rotation.set(0.15, 0, 0.18);
+    for (let i = 0; i < 4; i++) end.add(at(mesh(new THREE.BoxGeometry(0.1, 0.075, 0.03), i % 2 ? stripe : wool), 0, -i * 0.075, 0));
+    for (const x of [-0.03, 0, 0.03]) end.add(at(mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 4), stripe), x, -0.31, 0));
+    still.add(end);
+    for (const s of [-1, 1]) {
+      const pad = at(new THREE.Group(), s * 0.24, 0.77, 0);
+      for (let i = 0; i < 3; i++) pad.add(at(mesh(roughen(new THREE.DodecahedronGeometry(0.06, 0), 0.012), soft), s * (i - 1) * 0.03, 0, (i - 1) * 0.06));
+      still.add(pad);
+    }
+    if (fit.back) {
+      const cloak = cape(mat("#dceaf6", { side: THREE.DoubleSide, roughness: 1 }), null);
+      cloak.add(furRing(soft, 0.335, -0.55, 11, 0.045, Math.PI - 1.1, Math.PI + 1.1));
+      capes.push(cloak);
+    }
+    for (const x of [-0.1, 0.1]) still.add(furRing(soft, 0.085, 0.1, 8, 0.03).translateX(x));
+    if (fit.beard) for (const x of [-0.05, 0, 0.05]) still.add(tube([[x, 0.5, 0.12], [x * 1.2, 0.43, 0.13]], [0.015, 0.002], icy));
+    const flakes = specks(16, new THREE.OctahedronGeometry(0.02, 0), mat("#ffffff", { emissive: "#bfefff", emissiveIntensity: 0.6 }), (q, t) => {
+      const f = (q.p + t * q.sp * 0.6) % 1;
+      q.o.position.set(Math.cos(q.a) * (q.r + 0.15) + Math.sin(t * 1.5 + q.a * 4) * 0.06, 1.7 - f * 1.6, Math.sin(q.a) * (q.r + 0.15));
+      q.o.scale.set(1, 0.35, 1).multiplyScalar(Math.min(1, Math.sin(f * Math.PI) * 2));
+      q.o.rotation.y = t + q.a;
+    });
+    c.add(flakes.swarm);
+    const breath = new THREE.MeshBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0, depthWrite: false });
+    const puff = at(mesh(new THREE.SphereGeometry(1, 12, 10), breath, { cast: false }), 0, 0.84, 0.26);
+    puff.visible = false;
+    c.add(puff);
+    return (t: number) => {
+      flakes.tick(t);
+      const p = (t % 3) / 3;
+      puff.visible = p < 0.4;
+      if (!puff.visible) return;
+      const k = p / 0.4;
+      puff.scale.setScalar(0.03 + k * 0.09);
+      breath.opacity = 0.6 * (1 - k);
+      puff.position.set(0, 0.84 + k * 0.04, 0.26 + k * 0.16);
+    };
+  }
+  /** Moss: a crown of leaves with flowers and a mushroom, leaf shoulders and a cloak of leaves, fireflies. */
+  function mossOutfit(c: Character, still: THREE.Group, capes: THREE.Object3D[], fit: Fit) {
+    const [by, br] = fit.brim, greens = ["#3bb37f", "#2f8a4a", "#5fcf7f", "#4f9a4a"];
+    /** Puts obj at `angle` around the body, `out` from its axis. */
+    const around = (obj: THREE.Object3D, angle: number, y: number, out: number) => {
+      const holder = new THREE.Group();
+      holder.rotation.y = angle;
+      holder.add(at(obj, 0, y, out));
+      still.add(holder);
+      return obj;
+    };
+    for (let i = 0; i < 11; i++) {
+      const a = (i / 11) * Math.PI * 2;
+      if (fit.front && Math.abs(Math.sin(a / 2)) < 0.3) continue;
+      around(leaf(greens[i % 4]!, 0.15, 0.08), a, by + 0.015, br - 0.01).rotation.x = 1.15;
+    }
+    const flower = (color: string) => {
+      const f = new THREE.Group(), petal = mat(color);
+      for (let i = 0; i < 5; i++) f.add(at(mesh(new THREE.SphereGeometry(0.026, 8, 6), petal), Math.cos((i / 5) * Math.PI * 2) * 0.032, Math.sin((i / 5) * Math.PI * 2) * 0.032, 0));
+      f.add(at(mesh(new THREE.SphereGeometry(0.02, 8, 6), mat("#ffd86b", { emissive: "#a06a00", emissiveIntensity: 0.4 })), 0, 0, 0.012));
+      return f;
+    };
+    for (const [a, color] of [[fit.front ? 1.2 : -0.55, "#ff9ad5"], [fit.front ? -1.25 : 0.45, "#fff3b0"], [Math.PI - 0.4, "#ff9ad5"]] as const) around(flower(color), a, by + 0.04, br + 0.02);
+    const shroom = at(new THREE.Group(), Math.sin(2.1) * br, by + 0.02, Math.cos(2.1) * br);
+    shroom.add(at(mesh(new THREE.CylinderGeometry(0.018, 0.024, 0.07, 8), mat("#f4efe6")), 0, 0.035, 0), at(halfSphere(0.05, mat("#e0603a")), 0, 0.065, 0));
+    for (const [x, z] of [[0.02, 0.02], [-0.022, 0.01], [0, -0.025]] as const) shroom.add(at(mesh(new THREE.SphereGeometry(0.009, 6, 4), mat("#ffffff")), x, 0.1, z));
+    still.add(shroom);
+    const tuft = at(mesh(roughen(new THREE.DodecahedronGeometry(0.08, 0), 0.02), mat("#3bb37f", { roughness: 0.95 })), fit.lean, (fit.dome ? fit.dome[0] + fit.dome[1] : fit.crown![0]) - 0.02, 0);
+    tuft.scale.y = 0.5;
+    still.add(tuft);
+    // A collar of vine, leaf shoulders, a cloak of leaves.
+    still.add(hoop(0.2, 0.026, mat("#3b7a3a"), 0.715));
+    for (let i = 0; i < 6; i++) around(leaf(greens[i % 4]!, 0.12, 0.07), (i / 6) * Math.PI * 2 + 0.3, 0.71, 0.2).rotation.x = 2.3;
+    for (const s of [-1, 1]) {
+      for (const [k, color] of [[1, "#2f8a4a"], [0.75, "#5fcf7f"]] as const) {
+        const pad = at(mesh(new THREE.SphereGeometry(1, 12, 8), mat(color, { roughness: 0.7 })), s * 0.27, 0.77 + (1 - k) * 0.05, 0);
+        pad.scale.set(0.17 * k, 0.03, 0.12 * k);
+        pad.rotation.z = -s * 0.35;
+        still.add(pad);
       }
     }
+    if (fit.back) {
+      const cloak = at(new THREE.Group(), 0, 0.73, -0.02);
+      let i = 0;
+      for (const [y, r] of [[-0.06, 0.23], [-0.22, 0.27], [-0.38, 0.31]] as const) {
+        for (const a of [Math.PI - 0.95, Math.PI - 0.32, Math.PI + 0.32, Math.PI + 0.95]) {
+          const holder = new THREE.Group();
+          holder.rotation.y = a + (y < -0.2 ? 0.16 : 0);
+          const l = at(leaf(greens[i++ % 4]!, 0.24, 0.15), 0, y, r);
+          l.rotation.set(-0.2, 0, Math.PI);
+          holder.add(l);
+          cloak.add(holder);
+        }
+      }
+      capes.push(cloak);
+    }
+    for (const x of [-0.1, 0.1]) {
+      const m = at(mesh(roughen(new THREE.DodecahedronGeometry(0.04, 0), 0.01), mat("#3bb37f")), x, 0.09, 0.12);
+      m.scale.y = 0.5;
+      still.add(m);
+    }
+    const flies = specks(6, new THREE.SphereGeometry(0.022, 8, 6), glowing("#e8ff6b", "#c8ff3b", 3), (q, t) => {
+      const a = q.a + t * 0.5;
+      q.o.position.set(Math.cos(a) * (q.r + 0.25), 0.4 + q.p + Math.sin(t * 1.3 + q.a * 5) * 0.1, Math.sin(a) * (q.r + 0.25));
+      q.o.scale.setScalar(0.5 + 0.5 * Math.max(0, Math.sin(t * 3 + q.a * 7)));
+    });
+    c.add(flies.swarm);
+    return flies.tick;
+  }
+  /** Dresses a hero in the outfit of theme t: it keeps its hat's shape, its tool and its ring. */
+  function outfit(c: Character, kind: HeroKind, t: Theme) {
+    if (t.hero === "none") return;
+    const dyes = DYES[t.hero];
+    const parts: THREE.Mesh[] = [];
+    c.traverse((o) => {
+      if (o instanceof THREE.Mesh && dyes[o.userData.role as Role]) parts.push(o);
+    });
+    for (const m of parts) m.material = dyes[m.userData.role as Role]!(m.material as THREE.MeshStandardMaterial);
+    const still = new THREE.Group(), capes: THREE.Object3D[] = [];
+    const build = t.hero === "lava" ? lavaOutfit : t.hero === "snow" ? frostOutfit : mossOutfit;
+    const move = build(c, still, capes, FITS[kind]);
+    c.add(bake(still));
+    for (const k of capes) c.add(bake(k));
+    c.userData.idle = (time) => {
+      move(time);
+      for (const k of capes) k.rotation.x = 0.1 + Math.sin(time * 2.2) * 0.05;
+    };
+    c.userData.idle(0, 0, 1);
   }
   const bursts = new Map<Theme, { geo: THREE.BufferGeometry; mat: THREE.Material }>();
   /** What flies from the crystal at a tap: gems, embers, snowflakes or leaves. */
@@ -742,7 +1265,7 @@ export function createKit(seedStart = 7) {
     const g = new THREE.Group();
     const s = at(mesh(new THREE.SphereGeometry(0.18, 10, 8), mat("#a8794a")), 0, 0.2, 0);
     s.scale.set(1, 1.15, 1);
-    const tie = at(mesh(new THREE.TorusGeometry(0.07, 0.025, 6, 10), t.dress.collar ? mat(t.dress.collar, glowOf(t)) : mat("#5c4129")), 0, 0.38, 0);
+    const tie = at(mesh(new THREE.TorusGeometry(0.07, 0.025, 6, 10), t.trim.color ? mat(t.trim.color, glowOf(t)) : mat("#5c4129")), 0, 0.38, 0);
     tie.rotation.x = Math.PI / 2;
     g.add(s, tie);
     return g;
@@ -866,7 +1389,7 @@ export function createKit(seedStart = 7) {
     const fb = at(mesh(new THREE.CapsuleGeometry(0.09, 0.34, 4, 8), mat("#f4efe6")), 0, 0.12, 0);
     fb.rotation.x = Math.PI / 2;
     g.add(fb, at(mesh(new THREE.SphereGeometry(0.085, 10, 8), mat("#8a5a35")), 0, 0.14, 0.27));
-    if (t.dress.collar) g.add(at(mesh(new THREE.TorusGeometry(0.09, 0.03, 6, 14), mat(t.dress.collar, glowOf(t))), 0, 0.14, 0.2));
+    if (t.trim.color) g.add(at(mesh(new THREE.TorusGeometry(0.09, 0.03, 6, 14), mat(t.trim.color, glowOf(t))), 0, 0.14, 0.2));
     return g;
   }
 
@@ -883,10 +1406,23 @@ export function createKit(seedStart = 7) {
     /** A character in theme t; `pick`, the theme of the pickaxe in its hands (the miner's own skin). */
     character: (kind: CharacterKind, t: Theme = base, pick: Theme = base) => {
       const c = BUILD[kind](t);
-      if (!c.userData.folk) dress(c, t);
+      if (!c.userData.folk) outfit(c, kind as HeroKind, t);
       dressPickaxe(c, pick);
+      c.userData.idle?.(0, 0, 1);
       return c;
     },
+    /** A thief of a raid: a small Gem Slime running off with a sack, whoever sent it; no glow inside, so a raid adds no light to the scene. */
+    thief: (t: Theme = base) => {
+      const c = BUILD.slime(t);
+      c.userData.light?.removeFromParent();
+      c.userData.idle?.(0, 0, 1);
+      const sack = raidSack(t);
+      sack.position.set(0, 0.84, -0.06);
+      sack.scale.setScalar(1.4);
+      c.add(sack);
+      return c;
+    },
+    plainJelly,
     crystalOf,
     burst,
     prospector,
