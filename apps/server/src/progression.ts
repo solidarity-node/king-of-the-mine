@@ -1,9 +1,13 @@
-// Experience and levels. The chain keeps each
-// player's experience: the realm clickerwars/v1 adds it with every result it
-// records, and computes the level. The server reads the level there, keeps
-// the last one it read, and unlocks races and heroes with it.
+// Experience and levels. The server counts the
+// experience of every match it settles (game/xp.ts) and keeps each player's,
+// under their home (homes.ts): it unlocks races and heroes with it. The
+// chain keeps the experience of the players on chain only: it gets each
+// one's with every result, and, at their first result there, what they
+// gained before as a guest. Guests and bots stay off chain.
 
 import { Race, type KeyValueStorage, type Profile } from "@clickerwars/core";
+import { end, type MatchState } from "./game/match.ts";
+import { dailyWinMinPlay, dayOf, matchXP, profileOf } from "./game/xp.ts";
 
 /** The level that unlocks each race, by Race. */
 export const raceLevels: number[] = [1, 1, 3, 5];
@@ -36,50 +40,83 @@ export function heroLocks(level: number): number[] {
 }
 
 /** A player who never finished a match. */
-export const startingProfile: Profile = { xp: 0, level: 1, levelXp: 0, nextLevelXp: 50, title: "", frame: "" };
+export const startingProfile: Profile = profileOf(0);
 
-/** How long a profile read from the chain is trusted before reading it again, in ms. */
-const freshFor = 30_000;
+interface Experience {
+  xp: number;
+  /** The day of the last daily win bonus (dayOf), -1 before any. */
+  winDay: number;
+  /** Whether the chain has the experience gained off chain, before the player's first result there. */
+  carried: boolean;
+}
 
-/**
- * The last profile read from the chain for each address, kept in the
- * server's store so that a restart, or a chain that does not answer, never
- * locks a player out of what they unlocked.
- */
+/** Each player's experience, kept by the server under their home. */
 export class Profiles {
-  private readAt = new Map<string, number>();
-  private reading = new Map<string, Promise<Profile>>();
-
   constructor(
     private readonly store: KeyValueStorage,
-    /** Reads a profile on chain; null for an address the chain has never seen. */
-    private readonly read: (address: string) => Promise<Profile | null>,
+    /** The home of a key (homes.ts): every key of a player shares it. */
+    private readonly home: (address: string) => string,
   ) {}
 
+  private load(home: string): Experience {
+    const raw = this.store.get(`xp/${home}`);
+    if (raw) return JSON.parse(raw) as Experience;
+    // Until 1 December the chain kept the experience, and the server the last
+    // level it read there: that experience is on chain already.
+    const read = this.store.get(`profile/${home}`);
+    return read ? { xp: (JSON.parse(read) as Profile).xp, winDay: -1, carried: true } : { xp: 0, winDay: -1, carried: false };
+  }
+
+  private save(home: string, e: Experience) {
+    this.store.set(`xp/${home}`, JSON.stringify(e));
+  }
+
+  /** The home under which the experience of key address is kept. */
+  homeOf(address: string): string {
+    return this.home(address);
+  }
+
   get(address: string): Profile {
-    const raw = this.store.get(`profile/${address}`);
-    return raw ? (JSON.parse(raw) as Profile) : startingProfile;
+    return profileOf(this.load(this.home(address)).xp);
   }
 
-  /** Reads the profile on chain now; keeps the last one when the chain does not answer. */
-  refresh(address: string): Promise<Profile> {
-    let p = this.reading.get(address);
-    if (p) return p;
-    p = this.read(address)
-      .then((profile) => {
-        const next = profile ?? startingProfile;
-        this.store.set(`profile/${address}`, JSON.stringify(next));
-        this.readAt.set(address, Date.now());
-        return next;
-      })
-      .catch(() => this.get(address))
-      .finally(() => this.reading.delete(address));
-    this.reading.set(address, p);
-    return p;
+  /**
+   * Counts the experience of a settled match for each player but the bots,
+   * after the challenges (their bonusXP): writes it on the seat (xp, and
+   * xpBefore, what the player had) and adds it to the player's.
+   */
+  settle(m: MatchState) {
+    const played = end(m) - m.startAt;
+    const today = dayOf(end(m));
+    for (const s of m.seats) {
+      if (s.bot) continue;
+      const home = this.home(s.address);
+      const e = this.load(home);
+      const won = m.winner >= 0 && s.team === m.winner;
+      const firstWin = won && played >= dailyWinMinPlay && e.winDay !== today;
+      s.xpBefore = e.xp;
+      s.xp = matchXP(played, won, firstWin, s.bonusXP ?? 0);
+      e.xp += s.xp;
+      if (firstWin) e.winDay = today;
+      this.save(home, e);
+    }
   }
 
-  /** Reads the profile again in the background when the last read is old. */
-  refreshSoon(address: string): void {
-    if (Date.now() - (this.readAt.get(address) ?? 0) > freshFor) void this.refresh(address);
+  /**
+   * The experience to carry to the chain at a player's first result there:
+   * what they had before the match of that result (xpBefore), gained off
+   * chain; 0 once carried.
+   */
+  toCarry(address: string, xpBefore: number): number {
+    return this.load(this.home(address)).carried ? 0 : Math.max(0, xpBefore);
+  }
+
+  /** Notes that the chain has the player's experience from before their first result there. */
+  carried(address: string) {
+    const home = this.home(address);
+    const e = this.load(home);
+    if (e.carried) return;
+    e.carried = true;
+    this.save(home, e);
   }
 }

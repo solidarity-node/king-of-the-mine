@@ -22,7 +22,7 @@
 //   MAIL_FROM        the sender of sign-in emails
 //   SHOP_DEMO=0      closes the demo payment page; ADS=off plays no ad between matches
 
-import { ChainReader, Format, KeySigner, TxQueue, qevalString, qevalValues, type AdsView, type KeyValueStorage, type LevelDef, type Profile } from "@clickerwars/core";
+import { ChainReader, Format, KeySigner, TxQueue, qevalString, qevalValues, type AdsView, type KeyValueStorage, type LevelDef, type RealmCall } from "@clickerwars/core";
 import { GnoJSONRPCProvider, GnoWallet } from "@gnolang/gno-js-client";
 import { TransactionEndpoint } from "@gnolang/tm2-js-client";
 import { EmailAccounts, mailer } from "../accounts.ts";
@@ -113,12 +113,8 @@ export async function createContext() {
     return accounts.pendingOf(address)?.playerId || null;
   }
 
-  // Levels live on chain; the server keeps the last one it read.
-  const profiles = new Profiles(store, async (address): Promise<Profile | null> => {
-    const id = await chainIdOf(address);
-    if (id === null) return null;
-    return JSON.parse(qevalString(await reader.qeval(config.gamePath, `ProfileJSON(${id})`))) as Profile;
-  });
+  // The server counts every player's experience, under their home; the chain gets that of the players on chain.
+  const profiles = new Profiles(store, (address) => homes.of(address));
   // A signed-in player saves their name and avatar themselves: the server sends their key the GNOT it costs.
   const topUps = new TopUps({
     balance: (address) => (provider ? provider.getBalance(address, "ugnot") : Promise.resolve(0)),
@@ -196,8 +192,12 @@ export async function createContext() {
     clock: () => games.clock(),
     home,
   });
-  // A story level counts for the story only: no daily challenge, no result on chain.
-  games.onSettle = (m) => (m.level ? campaign.settle(m) : challenges.settle(m));
+  // A story level counts for the story only: no daily challenge, no experience, no result on chain.
+  games.onSettle = (m) => {
+    if (m.level) return campaign.settle(m);
+    challenges.settle(m);
+    profiles.settle(m);
+  };
   // The shop: premium items on chain, the rest and what each player wears here.
   const shop = new Shop({
     store: store,
@@ -213,7 +213,7 @@ export async function createContext() {
         },
         grant: async (address, item, payment) =>
           void (await queue.enqueue("Grant a shop item", () =>
-            signer.callMany(config.shopPath, [{ func: "Grant", args: [address, item, String(payment)] }], { gasWanted: GRANT_GAS }),
+            signer.callMany(config.shopPath, [{ func: "Grant", args: [address, item, String(payment)] }], { gasWanted: GRANT_GAS, simulate: true }),
           )),
       };
     },
@@ -287,7 +287,7 @@ export async function createContext() {
     }
     for (let i = 0; i < calls.length; i += 10) {
       const batch = calls.slice(i, i + 10).map((args) => ({ func: "AddItem", args }));
-      await queue.enqueue("Add shop items", () => signer.callMany(config.shopPath, batch, { gasWanted: CATALOGUE_GAS }));
+      await queue.enqueue("Add shop items", () => signer.callMany(config.shopPath, batch, { gasWanted: CATALOGUE_GAS, simulate: true }));
     }
     console.log(`shop: added ${calls.length} items to ${config.shopPath}`);
   }
@@ -306,7 +306,7 @@ export async function createContext() {
     }
     for (let i = 0; i < calls.length; i += 6) {
       const batch = calls.slice(i, i + 6);
-      await queue.enqueue("Add story levels", () => signer.callMany(config.campaignPath, batch, { gasWanted: CAMPAIGN_GAS }));
+      await queue.enqueue("Add story levels", () => signer.callMany(config.campaignPath, batch, { gasWanted: CAMPAIGN_GAS, simulate: true }));
     }
     campaign.forget();
     console.log(`campaign: added or set ${calls.length} chapters and levels in ${config.campaignPath}`);
@@ -326,9 +326,9 @@ export async function createContext() {
       signer,
       gasWanted: (m) => (m.format === Format.Teams ? config.recordGas2v2 : config.recordGas),
       accounts,
+      carry: profiles,
       onRecorded: (addresses, chainPlayerIds) => {
         addresses.forEach((a, i) => {
-          void profiles.refresh(a);
           if (chainPlayerIds[i]) challenges.learn(chainPlayerIds[i]!, a);
         });
         rankings.forget();
@@ -352,12 +352,15 @@ export async function createContext() {
       bind: async (playerId, address) => {
         const signer = chainSigner;
         if (!signer) throw new HttpError(503, "the chain cannot be reached; try again in a minute");
-        await queue.enqueue("Bind address", () =>
-          signer.callMany(config.playersPath, [
-            { func: "MarkGuest", args: [address] },
-            { func: "BindAddress", args: [String(playerId), address] },
-          ], { gasWanted: BIND_GAS }),
-        );
+        // The experience the player gained before, as a guest, goes on chain with their first key there.
+        const carry = profiles.toCarry(address, profiles.get(address).xp);
+        const calls: RealmCall[] = [
+          { func: "MarkGuest", args: [address] },
+          { func: "BindAddress", args: [String(playerId), address] },
+        ];
+        if (carry > 0) calls.push({ pkgPath: config.gamePath, func: "CarryXP", args: [address, String(carry)] });
+        await queue.enqueue("Bind address", () => signer.callMany(config.playersPath, calls, { gasWanted: BIND_GAS, simulate: true }));
+        profiles.carried(address);
         const id = await reader.playerIdOf(address);
         if (id === null) throw new Error("the address was not bound");
         return id;

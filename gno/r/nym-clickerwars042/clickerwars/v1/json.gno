@@ -9,7 +9,7 @@ import (
 
 // ResultJSON is the result of a match among the last recentKept, for the
 // game server and other clients: scores in milli-gems, players in seat
-// order. An older result is in the MatchRecorded event of its transaction.
+// order, each of "kind" "player", or "guest" or "bot" with "playerId" 0. An older result is in the MatchRecorded event of its transaction.
 func ResultJSON(id uint64) string {
 	r, ok := getResult(id)
 	if !ok {
@@ -22,6 +22,7 @@ func ResultJSON(id uint64) string {
 	for _, p := range r.players {
 		rows = append(rows, jObj(
 			jField("playerId", jUint(p.playerID)),
+			jField("kind", jStr(kindName(p.kind))),
 			jField("name", jStr(playerName(p.playerID))),
 			jField("team", strconv.Itoa(p.team)),
 			jField("race", strconv.Itoa(p.race)),
@@ -29,7 +30,6 @@ func ResultJSON(id uint64) string {
 			jField("produced", jInt(p.produced)),
 			jField("eloDelta", jInt(p.eloDelta)),
 			jField("xp", jInt(p.xp)),
-			jField("bonusXP", jInt(p.bonusXP)),
 		))
 	}
 	return jObj(
@@ -71,7 +71,21 @@ func ResultCount() int64 {
 	return resultCount
 }
 
+// kindName is the kind of a seat in ResultJSON.
+func kindName(kind int) string {
+	switch kind {
+	case guestSeat:
+		return "guest"
+	case botSeat:
+		return "bot"
+	}
+	return "player"
+}
+
 func playerName(id uint64) string {
+	if id == 0 {
+		return ""
+	}
 	if p, ok := players.Player(id); ok {
 		return p.Name
 	}

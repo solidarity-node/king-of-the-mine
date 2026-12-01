@@ -23,9 +23,9 @@ describe("cards", () => {
   });
 
   test("a first name, and a profile not created yet, need more GNOT", () => {
-    expect(saveNeeds({ name: "", matches: 0, avatar: -1 })).toBe(710_000);
-    expect(saveNeeds({ name: "", matches: 3, avatar: -1 })).toBe(310_000);
-    expect(saveNeeds({ name: "flint", matches: 0, avatar: 2 })).toBe(60_000);
+    expect(saveNeeds({ name: "", matches: 0, avatar: -1 })).toBe(90_000);
+    expect(saveNeeds({ name: "", matches: 3, avatar: -1 })).toBe(60_000);
+    expect(saveNeeds({ name: "flint", matches: 0, avatar: 2 })).toBe(30_000);
   });
 
   test("a key is topped up to what the save needs, three times a day at most", async () => {

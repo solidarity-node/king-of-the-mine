@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { Format, Length, Race, type ChainReader, type KeySigner } from "@clickerwars/core";
+import { Format, Length, MemoryStorage, Race, type ChainReader, type KeySigner } from "@clickerwars/core";
 import { Games, type GameStore } from "./game/games.ts";
-import { ResultRecorder } from "./results.ts";
+import { Profiles } from "./progression.ts";
+import { ResultRecorder, field, recordArgs } from "./results.ts";
 
 afterEach(() => vi.useRealTimers());
 
@@ -12,10 +13,13 @@ describe("results", () => {
     let saved: string | null = null;
     const store: GameStore = { load: () => saved, save: (json) => (saved = json) };
     const games = new Games(store, () => now);
+    const profiles = new Profiles(new MemoryStorage(), (a) => a);
+    games.onSettle = (m) => profiles.settle(m);
     const id = games.create("alice", Format.Duel, Length.Short, Race.Gnome);
     games.join(id, "bob", Race.Goblin);
     now += 400; // countdown, 4 minutes of play, and the grace for the last gems
     expect(games.sweep()).toEqual([id]);
+    const xp = games.match(id).seats.map((s) => s.xp);
 
     const asked: number[] = [];
     const signer = {
@@ -42,7 +46,9 @@ describe("results", () => {
     await recorder.run();
     expect(asked).toEqual([10_000_000, 20_000_000, 40_000_000]);
     expect(games.toRecord()).toEqual([]);
-    expect(games.view(id).summary?.map((p) => p.xp)).toEqual([40, 60]);
+    // The experience is the server's count, not the chain's.
+    expect(games.view(id).summary?.map((p) => p.xp)).toEqual(xp);
+    expect(xp.every((x) => x! > 0)).toBe(true);
   });
 
   test("the keys of email accounts are bound with their first result; a new account gets one player", async () => {
@@ -96,8 +102,94 @@ describe("results", () => {
     const names = (calls: (typeof txs)[number]) => calls.map((c) => `${c.func}(${c.args.slice(0, 2).join(",")})`);
     // Frank's player is made first with one key, so that both keys join it.
     expect(names(txs[0]!)).toEqual(["MarkGuest(frank-phone)", "BindAddress(0,frank-phone)"]);
-    expect(names(txs[1]!).slice(0, 5)).toEqual(["MarkGuest(frank-laptop)", "BindAddress(9,frank-laptop)", "MarkGuest(alice-key)", "BindAddress(5,alice-key)", "MarkGuest(guest-key)"]);
-    expect(txs[1]!.at(-1)!.func).toBe("RecordMatch");
+    // The guest stays off chain: no mark, and a seat named "guest".
+    expect(names(txs[1]!).slice(0, 4)).toEqual(["MarkGuest(frank-laptop)", "BindAddress(9,frank-laptop)", "MarkGuest(alice-key)", "BindAddress(5,alice-key)"]);
+    const record = txs[1]!.at(-1)!;
+    expect(record.func).toBe("RecordMatch");
+    expect(record.args[7]).toContain(field("guest"));
+    expect(record.args[7]).not.toContain("guest-key");
     expect(pending.size).toBe(0);
+  });
+
+  test("a match of guests and bots writes nothing on chain", async () => {
+    let now = 1_000_000;
+    let saved: string | null = null;
+    const store: GameStore = { load: () => saved, save: (json) => (saved = json) };
+    const games = new Games(store, () => now);
+    const profiles = new Profiles(new MemoryStorage(), (a) => a);
+    games.onSettle = (m) => profiles.settle(m);
+    games.player("flint", true, "Flint (bot)");
+    const id = games.create("guest-key", Format.Duel, Length.Short, Race.Gnome);
+    games.join(id, "flint", Race.Goblin);
+    now += 400;
+    games.sweep();
+    const signer = {
+      callMany: async () => {
+        throw new Error("nothing should go on chain");
+      },
+    } as unknown as KeySigner;
+    const reader = {
+      config: { gamePath: "gno.land/r/test/clickerwars/v1", playersPath: "gno.land/r/test/players" },
+      playerIdOf: async () => null,
+    } as unknown as ChainReader;
+    await new ResultRecorder({ games, reader, signer, gasWanted: () => 10_000_000 }).run();
+    expect(games.toRecord()).toEqual([]);
+    expect(games.view(id).summary?.[0]!.xp).toBe(profiles.get("guest-key").xp);
+    expect(profiles.get("guest-key").xp).toBeGreaterThan(0);
+  });
+
+  test("a player's first result on chain carries the experience they gained as a guest", async () => {
+    let now = 1_000_000;
+    let saved: string | null = null;
+    const store: GameStore = { load: () => saved, save: (json) => (saved = json) };
+    const games = new Games(store, () => now);
+    const profiles = new Profiles(new MemoryStorage(), (a) => a);
+    games.onSettle = (m) => profiles.settle(m);
+    games.player("flint", true, "Flint (bot)");
+    const duel = () => {
+      const id = games.create("ana", Format.Duel, Length.Short, Race.Gnome);
+      games.join(id, "flint", Race.Goblin);
+      now += 400;
+      games.sweep();
+      return id;
+    };
+    let onChain = false; // ana signs in after her first match
+    const txs: Array<Array<{ func: string; args: string[] }>> = [];
+    const signer = {
+      callMany: async (_path: string, calls: Array<{ func: string; args: string[] }>, options: { simulate?: boolean }) => {
+        expect(options.simulate).toBe(true);
+        txs.push(calls);
+        return { height: 1, gasUsed: 1 };
+      },
+    } as unknown as KeySigner;
+    const reader = {
+      config: { gamePath: "gno.land/r/test/clickerwars/v1", playersPath: "gno.land/r/test/players" },
+      playerIdOf: async (a: string) => (a === "ana" && onChain ? 3 : null),
+      qeval: async () => `(${JSON.stringify(JSON.stringify({ ranked: false, players: [{ playerId: 3, eloDelta: 0 }, { playerId: 0, eloDelta: 0 }] }))} string)`,
+    } as unknown as ChainReader;
+    const recorder = new ResultRecorder({ games, reader, signer, gasWanted: () => 10_000_000, carry: profiles });
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+
+    duel();
+    await recorder.run();
+    expect(txs).toEqual([]); // a guest: off chain
+    const asGuest = profiles.get("ana").xp;
+
+    onChain = true;
+    const second = duel();
+    await recorder.run();
+    expect(txs[0]!.map((c) => c.func)).toEqual(["CarryXP", "RecordMatch"]);
+    expect(txs[0]![0]!.args).toEqual(["ana", String(asGuest)]);
+    expect(txs[0]![1]!.args).toEqual(recordArgs(games.match(second), [true, false]));
+
+    duel();
+    await recorder.run();
+    expect(txs[1]!.map((c) => c.func)).toEqual(["RecordMatch"]);
+  });
+
+  test("a seat is six fields, each its length then its value", () => {
+    expect(field("guest")).toBe("5guest");
+    expect(field("160")).toBe("3160");
+    expect(field("g1s6pnykcctrpczerpsrpr5k99637fnyp4mlg5ck")).toBe("Xg1s6pnykcctrpczerpsrpr5k99637fnyp4mlg5ck");
   });
 });

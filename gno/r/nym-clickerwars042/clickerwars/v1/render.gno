@@ -100,7 +100,7 @@ func renderResult(r *result) string {
 		if r.ranked {
 			rating = signed(p.eloDelta)
 		}
-		b.WriteString("| " + playerLink(p.playerID) + " | " + strconv.Itoa(p.team+1) + " | " + raceName(p.race) + " | " +
+		b.WriteString("| " + seatLink(p) + " | " + strconv.Itoa(p.team+1) + " | " + raceName(p.race) + " | " +
 			gems(p.score) + " | " + gems(p.produced) + " | " + rating + " | +" + strconv.FormatInt(p.xp, 10) + " |\n")
 	}
 	if r.proof != "" {
@@ -155,7 +155,7 @@ func outcome(r *result) string {
 	var winners []string
 	for _, p := range r.players {
 		if p.team == r.winner {
-			winners = append(winners, displayName(p.playerID))
+			winners = append(winners, seatName(p, false))
 		}
 	}
 	text := strings.Join(winners, " and ") + " won"
@@ -168,6 +168,25 @@ func outcome(r *result) string {
 func matchLink(matchID uint64, format, length int) string {
 	id := strconv.FormatUint(matchID, 10)
 	return "[Match #" + id + "](:match/" + id + ") " + formatName(format) + " · " + lengthName(length)
+}
+
+// seatLink names the player of a seat, with a link to their page; a guest
+// or a bot, kept off chain, has none.
+func seatLink(p resultPlayer) string {
+	return seatName(p, true)
+}
+
+func seatName(p resultPlayer, link bool) string {
+	switch p.kind {
+	case guestSeat:
+		return "a guest"
+	case botSeat:
+		return "a bot"
+	}
+	if link {
+		return playerLink(p.playerID)
+	}
+	return displayName(p.playerID)
 }
 
 func playerLink(id uint64) string {

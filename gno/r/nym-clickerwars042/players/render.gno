@@ -25,17 +25,17 @@ func renderHome() string {
 	var b strings.Builder
 	b.WriteString("# Clicker Wars — Players\n\n")
 	b.WriteString("The permanent registry of Clicker Wars players: addresses, names and ratings.\n\n")
-	b.WriteString("- Players: " + strconv.Itoa(playersByID.Size()) + "\n")
+	b.WriteString("- Players: " + strconv.Itoa(records.Size()) + "\n")
 	if gameRealm != "" {
 		b.WriteString("- Game realm: `" + sanitize.InlineText(gameRealm) + "`\n")
 	}
 	b.WriteString("\n## Latest players\n\n")
-	if playersByID.Size() == 0 {
+	if records.Size() == 0 {
 		b.WriteString("No player yet.\n")
 		return b.String()
 	}
-	playersByID.ReverseIterateByOffset(0, latestOnHome, func(_ string, v any) bool {
-		p := v.(*player)
+	records.ReverseIterateByOffset(0, latestOnHome, func(k, v string) bool {
+		p := decodePlayer(atou(k), v)
 		b.WriteString("- [" + displayName(p) + "](:player/" + strconv.FormatUint(p.id, 10) + ")\n")
 		return false
 	})
@@ -49,18 +49,20 @@ func renderPlayer(id uint64) string {
 	}
 	var b strings.Builder
 	b.WriteString("# " + displayName(p) + "\n\n")
-	if isRanked(p) {
+	if rankedFlag(p.id) {
 		b.WriteString("- Ranked\n")
 	} else {
 		b.WriteString("- Unranked (guest or bot)\n")
 	}
-	for f := 0; f < len(p.elo); f++ {
-		b.WriteString("- Rating in format " + strconv.Itoa(f) + ": " + strconv.FormatInt(p.elo[f], 10) + "\n")
+	if r, ok := ratings.Get(idKey(p.id)); ok {
+		for f := 0; f*ratingWidth < len(r); f++ {
+			b.WriteString("- Rating in format " + strconv.Itoa(f) + ": " + strconv.FormatInt(eloOf(p.id, uint8(f)), 10) + "\n")
+		}
 	}
 	return b.String()
 }
 
-func displayName(p *player) string {
+func displayName(p player) string {
 	if p.name == "" {
 		return "Player #" + strconv.FormatUint(p.id, 10)
 	}

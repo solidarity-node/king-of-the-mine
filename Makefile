@@ -5,7 +5,7 @@ SHELL := /bin/bash
 GNODEV ?= $(HOME)/go/bin/gnodev
 GNOBIN ?= $(HOME)/go/bin
 COMPOSE := docker compose
-REALMS := ./r/nym-clickerwars042/players ./r/nym-clickerwars042/clickerwars/v1 ./r/nym-clickerwars042/shop/v1 \
+REALMS := ./p/nym-clickerwars042/packed/v1 ./r/nym-clickerwars042/players ./r/nym-clickerwars042/clickerwars/v1 ./r/nym-clickerwars042/shop/v1 \
 	./r/nym-clickerwars042/campaign/v1 ./p/nym-clickerwars042/elo/v1 ./p/nym-clickerwars042/art/v1
 # The local database of docker-compose.yml; a hosted server sets its own.
 export DATABASE_URL ?= postgres://clickerwars:clickerwars@localhost:$(or $(DB_PORT),5432)/clickerwars

@@ -1,0 +1,76 @@
+// Experience and levels: the rules. The game server
+// counts the experience of every match it settles: 10 XP per minute of play,
+// half as much again for a win, and 100 more for the first win of the day
+// (UTC) in a match of two minutes at least, plus what the player's challenges
+// earned. A level costs 50 XP more than the one before up to level
+// 10, then 500 XP each, with no last level. The realm clickerwars/v1 adds up
+// the experience of the players on chain, and draws the same curve
+// (progress, levels.gno): change both together.
+
+import type { Profile } from "@clickerwars/core";
+
+export const xpPerMinute = 10;
+export const dailyWinXP = 100;
+/** Seconds of play for the daily win bonus. */
+export const dailyWinMinPlay = 120;
+/** The XP a level costs more than the one before… */
+export const xpStep = 50;
+/** …up to this level; then every level costs xpStep × xpStepLevels. */
+export const xpStepLevels = 10;
+const secondsPerDay = 86_400;
+
+/** The day of a time in seconds, as the daily win bonus counts it. */
+export const dayOf = (t: number) => Math.floor(t / secondsPerDay);
+
+/**
+ * The experience of a match for one player: played is the seconds of play,
+ * won whether their team won, firstWinToday whether it is their first win of
+ * the day, and bonus what their challenges earned.
+ */
+export function matchXP(played: number, won: boolean, firstWinToday: boolean, bonus: number): number {
+  const seconds = Math.max(0, played);
+  let xp = Math.trunc((seconds * xpPerMinute) / 60);
+  if (won) {
+    xp += Math.trunc(xp / 2);
+    if (firstWinToday && seconds >= dailyWinMinPlay) xp += dailyWinXP;
+  }
+  return xp + Math.max(0, bonus);
+}
+
+/** The level reached with xp experience, the experience gained within it, and what the next level costs. */
+export function progress(xp: number): { level: number; levelXp: number; nextLevelXp: number } {
+  let level = 1;
+  let rest = Math.max(0, xp);
+  while (level < xpStepLevels) {
+    const need = xpStep * level;
+    if (rest < need) return { level, levelXp: rest, nextLevelXp: need };
+    rest -= need;
+    level++;
+  }
+  const need = xpStep * xpStepLevels;
+  return { level: level + Math.trunc(rest / need), levelXp: rest % need, nextLevelXp: need };
+}
+
+/** The title a level earns: none before level 10. */
+export function titleOf(level: number): string {
+  if (level >= 100) return "Mountain King";
+  if (level >= 50) return "Gem Baron";
+  if (level >= 25) return "Gem Hunter";
+  if (level >= 10) return "Tunneler";
+  return "";
+}
+
+/** The frame around the level: bronze from level 10, silver from 25, gold from 50, crystal from 100. */
+export function frameOf(level: number): string {
+  if (level >= 100) return "crystal";
+  if (level >= 50) return "gold";
+  if (level >= 25) return "silver";
+  if (level >= 10) return "bronze";
+  return "";
+}
+
+/** A player's profile with xp experience. */
+export function profileOf(xp: number): Profile {
+  const p = progress(xp);
+  return { xp: Math.max(0, xp), ...p, title: titleOf(p.level), frame: frameOf(p.level) };
+}

@@ -102,6 +102,10 @@ export interface SeatState {
   tally?: number[];
   /** The experience the player's challenges earned in this match, sent with the result. */
   bonusXP?: number;
+  /** The experience the match gave the player, challenges included, counted at the settlement; absent for a bot. */
+  xp?: number;
+  /** The player's experience before this match, to carry it to the chain at their first result there. */
+  xpBefore?: number;
   /** The path taken at each fork, by Fork: 0 before the pick, then 1 or 2; absent until the first pick. */
   paths?: number[];
 }

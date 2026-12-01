@@ -20,7 +20,7 @@ import (
 	"chain/runtime/unsafe"
 	"strconv"
 
-	"gno.land/p/nt/avl/v0"
+	"gno.land/p/nym-clickerwars042/packed/v1"
 	"gno.land/r/nym-clickerwars042/players"
 )
 
@@ -50,9 +50,9 @@ var (
 	admin address // the deployer
 	rate  = DefaultRate
 
-	items       []item   // the catalogue, in the order the admin added it; an item's bit is its place
-	owned       avl.Tree // owner key (see ownersOf) → uint64, the bits of the items owned
-	lastPayment int64    // the number of the last payment that gave something
+	items       []item     // the catalogue, in the order the admin added it; an item's bit is its place
+	owned       packed.Map // owner key (see ownersOf) → the bits of the items owned, in decimal; packed, an owner costs ~40 bytes
+	lastPayment int64      // the number of the last payment that gave something
 )
 
 func init(cur realm) {
@@ -183,7 +183,7 @@ func give(keys []string, i int) {
 		add = bitOf(i)
 	}
 	owner := keys[len(keys)-1]
-	owned.Set(owner, bitsOf(owner)|add)
+	owned.Set(owner, strconv.FormatUint(bitsOf(owner)|add, 10))
 }
 
 // ownersOf lists where addr's purchases are kept: its address, then its
@@ -199,10 +199,16 @@ func ownersOf(addr address) []string {
 }
 
 func bitsOf(key string) uint64 {
-	if v := owned.Get(key); v != nil {
-		return v.(uint64)
+	s, ok := owned.Get(key)
+	if !ok {
+		return 0
 	}
-	return 0
+	// Digits only, written by give: cheaper than strconv.ParseUint on chain.
+	var bits uint64
+	for i := 0; i < len(s); i++ {
+		bits = bits*10 + uint64(s[i]-'0')
+	}
+	return bits
 }
 
 // ownedBits is what the owner with these keys has, under any of them.

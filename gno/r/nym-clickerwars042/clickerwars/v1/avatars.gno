@@ -40,7 +40,9 @@ func SetAvatar(cur realm, avatar int) {
 	if need := avatarLevels[avatar]; levelOf(profileOf(id).xp) < need {
 		panic("clickerwars: reach level " + strconv.FormatInt(need, 10) + " for this avatar")
 	}
-	profileFor(id).avatar = avatar + 1
+	p := profileOf(id)
+	p.avatar = avatar + 1
+	saveProfile(id, p)
 	chain.Emit("AvatarChanged", "id", strconv.FormatUint(id, 10), "avatar", strconv.Itoa(avatar))
 }
 

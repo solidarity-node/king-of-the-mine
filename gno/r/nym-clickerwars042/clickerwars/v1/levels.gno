@@ -1,87 +1,126 @@
 package clickerwars
 
 import (
+	"chain"
 	"strconv"
-	"strings"
 
-	"gno.land/p/nt/bptree/v0"
+	"gno.land/p/nym-clickerwars042/packed/v1"
+	"gno.land/r/nym-clickerwars042/players"
 )
 
-// Experience and levels. Every recorded match gives
-// its players experience: 10 XP per minute of play, half as much again for a
-// win, and 100 more for the first win of the day (UTC) in a match of two
-// minutes at least. A level costs 50 XP more than the one before up to level
-// 10, then 500 XP each, with no last level. The game server unlocks races
-// and heroes by level; a ranked match needs level 5.
+// Experience and levels. The game server counts
+// the experience of each match, as it referees the match, and sends it with
+// the result; this realm adds it up. A level costs 50 XP more than the one
+// before up to level 10, then 500 XP each, with no last level. The game
+// server unlocks races and heroes by level; a ranked match needs level 5.
 
 const (
-	xpPerMinute     = 10
-	dailyWinXP      = 100
-	dailyWinMinPlay = 120 // seconds of play for the daily win bonus
-	xpStep          = 50  // the XP a level costs more than the one before…
-	xpStepLevels    = 10  // …up to this level; then every level costs xpStep × xpStepLevels
-	secondsPerDay   = 86400
+	xpStep       = 50 // the XP a level costs more than the one before…
+	xpStepLevels = 10 // …up to this level; then every level costs xpStep × xpStepLevels
 )
 
 // lastKept is how many of a player's matches their profile remembers.
 const lastKept = 5
 
+// profile is a player's profile as this realm reads it; the state keeps it
+// encoded (encodeProfile), and saveProfile writes it back after a change.
 type profile struct {
-	xp        int64
-	winDay    int64             // day of the last win, in days since 1970 plus one; 0 if none
-	boardKeys [numBoards]string // the key of the player in each ranking, "" outside it (ranking.gno)
-	avatar    int               // the avatar chosen, plus one; 0 before any (avatars.gno)
-	matches   int64             // matches recorded
-	wins      int64             // matches won
-	race      int               // the race of the last match, plus one; 0 before any
-	last      [lastKept]string  // the last matches, newest first, encoded (remember); "" when fewer
+	xp      int64
+	matches int64
+	wins    int64
+	avatar  int             // the avatar chosen, plus one; 0 before any (avatars.gno)
+	race    int             // the race of the last match, plus one; 0 before any
+	in      [numBoards]bool // whether the player stands in each ranking (ranking.gno)
+	last    string          // the last matches, newest first, lastWidth characters each (remember)
 }
 
-// profiles: a B+ tree holds up to 32 entries per node, so a new player
-// costs less storage than in an AVL tree. A profile
-// changes in place, through its pointer: a match adds nothing to the state.
-var profiles bptree.BPTree // idKey(player) → *profile
+// profiles are packed: a profile costs its ~190 characters, not the objects
+// of a struct and its arrays.
+var profiles packed.Map // idKey(player) → the profile (encodeProfile)
 
-// profileOf returns a copy of a player's profile, empty for a player who
-// never played.
+// A profile is written in fixed widths, so that reading it needs no loop
+// over its characters (each costs ~4,400 gas on chain): xp (12 digits),
+// matches (8), wins (8), avatar (2), race (1), whether the player stands in
+// each ranking (1 per ranking, 1 or 0), then the last matches.
+const (
+	profileHead = 12 + 8 + 8 + 2 + 1 + numBoards
+	// A last match: its id (12), format (1), length (1), outcome (1: 2 for a
+	// win, 1 for a draw, 0 for a loss), ranked (1), rating change plus
+	// deltaBase (4) and experience (10).
+	lastWidth       = 12 + 1 + 1 + 1 + 1 + 4 + 10
+	deltaBase int64 = 5000
+)
+
+func encodeProfile(p profile) string {
+	s := pad(p.xp, 12) + pad(p.matches, 8) + pad(p.wins, 8) + pad(int64(p.avatar), 2) + pad(int64(p.race), 1)
+	for b := 0; b < numBoards; b++ {
+		if p.in[b] {
+			s += "1"
+		} else {
+			s += "0"
+		}
+	}
+	return s + p.last
+}
+
+// decodeProfile reads encodeProfile; this realm wrote it.
+func decodeProfile(s string) profile {
+	p := profile{
+		xp:      int64(atou(s[0:12])),
+		matches: int64(atou(s[12:20])),
+		wins:    int64(atou(s[20:28])),
+		avatar:  int(atou(s[28:30])),
+		race:    int(atou(s[30:31])),
+		last:    s[profileHead:],
+	}
+	for b := 0; b < numBoards; b++ {
+		p.in[b] = s[31+b] == '1'
+	}
+	return p
+}
+
+// profileOf returns a player's profile, empty for a player who never played.
 func profileOf(id uint64) profile {
-	if v := profiles.Get(idKey(id)); v != nil {
-		return *v.(*profile)
+	if s, ok := profiles.Get(idKey(id)); ok {
+		return decodeProfile(s)
 	}
 	return profile{}
 }
 
-// profileFor returns the profile of a player to change it, made for a player
-// who never played.
-func profileFor(id uint64) *profile {
-	if v := profiles.Get(idKey(id)); v != nil {
-		return v.(*profile)
+func saveProfile(id uint64, p profile) {
+	profiles.Set(idKey(id), encodeProfile(p))
+}
+
+// gain adds a match to profile p: the experience xp the game server counted,
+// and the win.
+func (p *profile) gain(xp int64, won bool) {
+	p.xp += xp
+	p.matches++
+	if won {
+		p.wins++
 	}
-	p := &profile{}
-	profiles.Set(idKey(id), p)
-	return p
 }
 
 // remember notes match r in the player's last matches, and the race they
-// held: "id|format|length|outcome|eloDelta|xp|ranked", outcome 1 for a win,
-// 0 for a draw, -1 for a loss.
+// held.
 func (p *profile) remember(r *result, pl resultPlayer) {
-	outcome := "-1"
+	outcome := "0"
 	switch {
 	case r.winner < 0:
-		outcome = "0"
-	case r.winner == pl.team:
 		outcome = "1"
+	case r.winner == pl.team:
+		outcome = "2"
 	}
 	ranked := "0"
 	if r.ranked {
 		ranked = "1"
 	}
-	copy(p.last[1:], p.last[:lastKept-1])
-	p.last[0] = strings.Join([]string{
-		strconv.FormatUint(r.id, 10), strconv.Itoa(r.format), strconv.Itoa(r.length), outcome,
-		strconv.FormatInt(pl.eloDelta, 10), strconv.FormatInt(pl.xp, 10), ranked,
-	}, "|")
+	entry := pad(int64(r.id), 12) + strconv.Itoa(r.format) + strconv.Itoa(r.length) + outcome + ranked +
+		pad(pl.eloDelta+deltaBase, 4) + pad(pl.xp, 10)
+	p.last = entry + p.last
+	if len(p.last) > lastKept*lastWidth {
+		p.last = p.last[:lastKept*lastWidth]
+	}
 	p.race = pl.race + 1
 }
 
@@ -97,43 +136,45 @@ type lastMatch struct {
 // lastMatches decodes the last matches of profile p, newest first.
 func (p profile) lastMatches() []lastMatch {
 	var out []lastMatch
-	for _, s := range p.last {
-		if s == "" {
-			break
-		}
-		f := strings.Split(s, "|")
+	for at := 0; at+lastWidth <= len(p.last); at += lastWidth {
+		e := p.last[at : at+lastWidth]
 		out = append(out, lastMatch{
-			id: atou(f[0]), format: atoi(f[1]), length: atoi(f[2]), outcome: atoi(f[3]),
-			eloDelta: atoi64(f[4]), xp: atoi64(f[5]), ranked: f[6] == "1",
+			id: atou(e[0:12]), format: int(e[12] - '0'), length: int(e[13] - '0'), outcome: int(e[14]-'0') - 1,
+			ranked: e[15] == '1', eloDelta: int64(atou(e[16:20])) - deltaBase, xp: int64(atou(e[20:30])),
 		})
 	}
 	return out
 }
 
-// award gives the player of profile p, in team, the experience of match r
-// and the bonus of their challenges, and returns it; it also counts the
-// match, and the win. The caller stores p.
-func (r *result) award(p *profile, team int, bonus int64) int64 {
-	played := r.endedAt - r.startAt
-	if played < 0 {
-		played = 0
+// CarryXP adds to the player of addr the experience they gained off chain,
+// as a guest, before their first match on chain:
+// the game server sends it once, before that match's result. Only the server
+// key can call it. An address the chain has never seen becomes a player.
+func CarryXP(cur realm, addr address, xp int64) {
+	if server := players.Server(); server == "" || cur.Previous().Address() != server {
+		panic("clickerwars: only the game server carries experience")
 	}
-	xp := played * xpPerMinute / 60
-	if team == r.winner {
-		xp += xp / 2
-		day := r.endedAt/secondsPerDay + 1
-		if played >= dailyWinMinPlay && p.winDay != day {
-			xp += dailyWinXP
-			p.winDay = day
-		}
+	carry(cross(cur), addr, xp)
+}
+
+// carry adds the experience; CarryXP checks the caller first. It crosses
+// into this realm, so that r/players sees this realm call it.
+func carry(cur realm, addr address, xp int64) {
+	if xp <= 0 || xp > maxSeatXP {
+		panic("clickerwars: invalid experience")
 	}
-	xp += bonus
+	if !addr.IsValid() {
+		panic("clickerwars: invalid address")
+	}
+	id := players.PlayerOf(cross(cur), addr)
+	p := profileOf(id)
+	before := p.xp
 	p.xp += xp
-	p.matches++
-	if team == r.winner {
-		p.wins++
+	if players.IsRanked(id) {
+		move(&p, id, levelBoard, before, p.xp)
 	}
-	return xp
+	saveProfile(id, p)
+	chain.Emit("ExperienceCarried", "id", strconv.FormatUint(id, 10), "xp", strconv.FormatInt(xp, 10))
 }
 
 // levelOf is the level reached with xp experience.
@@ -143,7 +184,8 @@ func levelOf(xp int64) int64 {
 }
 
 // progress returns the level reached with xp experience, the experience
-// gained within that level, and what the next level costs.
+// gained within that level, and what the next level costs. The game server
+// uses the same curve (progression.ts): change both together.
 func progress(xp int64) (level, into, next int64) {
 	level = 1
 	for level < xpStepLevels {

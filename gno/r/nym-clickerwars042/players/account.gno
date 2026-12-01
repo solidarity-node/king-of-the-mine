@@ -14,12 +14,13 @@ func SetName(cur realm, name string) {
 		panic(reason)
 	}
 	p := getOrCreate(cur.Previous().Address())
-	if v := names.Get(name); v != nil && v.(uint64) != p.id {
+	if owner, taken := nameOwner(name); taken && owner != p.id {
 		panic("players: this name is taken")
 	}
-	clearName(p)
+	clearName(&p)
 	p.name = name
-	names.Set(name, p.id)
+	names.Set(name, strconv.FormatUint(p.id, 10))
+	save(p)
 	chain.Emit("NameChanged", "id", strconv.FormatUint(p.id, 10), "name", name)
 }
 
@@ -40,7 +41,7 @@ func AuthorizeKey(cur realm, key address) {
 		panic("players: this key already belongs to a player")
 	}
 	p := getOrCreate(prev.Address())
-	pendingKeys.Set(pendingKey(key, p.id), true)
+	pending.Set(pendingKey(key, p.id), "")
 	chain.Emit("KeyAuthorized", "id", strconv.FormatUint(p.id, 10), "key", key.String())
 
 	coins := unsafe.OriginSend()
@@ -55,12 +56,13 @@ func AuthorizeKey(cur realm, key address) {
 func AcceptKey(cur realm, playerID uint64) {
 	key := cur.Previous().Address()
 	k := pendingKey(key, playerID)
-	if !pendingKeys.Has(k) {
+	if !pending.Has(k) {
 		panic("players: no pending authorization for this key")
 	}
 	p := mustPlayer(playerID)
-	pendingKeys.Remove(k)
-	bindAddress(p, key)
+	pending.Remove(k)
+	bindAddress(&p, key)
+	save(p)
 }
 
 // RevokeKey detaches another address from the caller's player, for example a
@@ -74,5 +76,7 @@ func RevokeKey(cur realm, addr address) {
 	if addr == caller {
 		panic("players: an address cannot revoke itself")
 	}
-	unbindAddress(mustPlayer(id), addr)
+	p := mustPlayer(id)
+	unbindAddress(&p, addr)
+	save(p)
 }

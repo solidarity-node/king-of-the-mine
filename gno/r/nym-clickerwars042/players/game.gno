@@ -15,7 +15,7 @@ func assertGame(cur realm) {
 // its first action. Only the authorized game realm can call it.
 func PlayerOf(cur realm, addr address) uint64 {
 	assertGame(cur)
-	return getOrCreate(addr).id
+	return idOrCreate(addr)
 }
 
 // ApplyElo adds deltas[i] to the rating of playerIDs[i] in the given format.
@@ -26,15 +26,15 @@ func ApplyElo(cur realm, format uint8, playerIDs []uint64, deltas []int64) {
 		panic("players: one delta per player")
 	}
 	for i, id := range playerIDs {
-		p := mustPlayer(id)
-		if !isRanked(p) {
+		if !rankedFlag(id) {
 			panic("players: only ranked players have a rating")
 		}
-		setElo(p, format, eloOf(p, format)+deltas[i])
+		elo := eloOf(id, format) + deltas[i]
+		setElo(id, format, elo)
 		chain.Emit("EloUpdated",
 			"id", strconv.FormatUint(id, 10),
 			"format", strconv.Itoa(int(format)),
-			"elo", strconv.FormatInt(eloOf(p, format), 10),
+			"elo", strconv.FormatInt(elo, 10),
 		)
 	}
 }

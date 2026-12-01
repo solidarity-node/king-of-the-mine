@@ -3,7 +3,6 @@ import { BotLevel, Format, Length, Race, type KeyValueStorage } from "@clickerwa
 import { Challenges, ChallengeError, chestNuggets, dailyOf, dailyPool, maxBonusXP, streakPrize, type Facts } from "./challenges.ts";
 import { Games, type GameStore } from "./game/games.ts";
 import { Stat, numStats } from "./game/match.ts";
-import { recordArgs } from "./results.ts";
 
 const day = 86_400;
 const today = 20_000; // a UTC day number
@@ -206,7 +205,6 @@ describe("settled matches", () => {
     expect(m.seats[1]!.bonusXP).toBeUndefined(); // a bot
     const won = dailyOf(today).filter((d) => d.id === "win" || d.id === "win-gnomes").reduce((s, d) => s + d.xp, 0);
     expect(m.seats[0]!.bonusXP).toBe(Math.min(maxBonusXP, won));
-    expect(recordArgs(m)[7]!.split(";")[0]!.split(",")[5]).toBe(String(m.seats[0]!.bonusXP));
     expect(c.view("alice").achievements.find((a) => a.id === "bot-breaker")!.got).toBe(1);
     expect(c.view("flint").nuggets).toBe(0);
   });

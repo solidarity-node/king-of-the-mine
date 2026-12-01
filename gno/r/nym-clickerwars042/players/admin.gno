@@ -48,13 +48,19 @@ func SetGameRealm(cur realm, pkgPath string) {
 // ResetName clears an offensive name.
 func ResetName(cur realm, playerID uint64) {
 	assertAdmin(cur)
-	clearName(mustPlayer(playerID))
+	p := mustPlayer(playerID)
+	clearName(&p)
+	save(p)
 }
 
 // ClearMark removes the guest or bot mark of an address, to repair marks set
 // by mistake or by a leaked server key.
 func ClearMark(cur realm, addr address) {
 	assertAdmin(cur)
-	marks.Remove(addr.String())
+	id, _ := keyOf(addr)
+	setKey(addr, id, Unmarked)
+	if id != 0 {
+		save(mustPlayer(id)) // the player may be ranked now
+	}
 	chain.Emit("MarkCleared", "address", addr.String())
 }

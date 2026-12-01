@@ -1,12 +1,18 @@
 import { GnoJSONRPCProvider, GnoWallet, MsgCall, decodeTxMessages } from "@gnolang/gno-js-client";
-import { TransactionEndpoint, Tx, type BroadcastTxCommitResult } from "@gnolang/tm2-js-client";
+import { ResponseDeliverTx, TransactionEndpoint, Tx, type BroadcastTxCommitResult } from "@gnolang/tm2-js-client";
 import { base64ToBytes, bytesToBase64, utf8 } from "./base64.ts";
 import { cleanError, ChainError } from "./chain.ts";
 import type { KeyValueStorage } from "./storage.ts";
 
 export interface CallOptions {
-  /** Gas requested; the fee paid is gasWanted × feePerGas, rounded up. */
+  /** Gas requested; the fee paid is gasWanted × feePerGas, rounded up. With simulate, half the most the run may use. */
   gasWanted?: number;
+  /**
+   * Asks the node to run the transaction first, without keeping it, and asks
+   * the gas it used, plus a margin, rather than gasWanted: the fee is paid on
+   * the gas asked, used or not. callMany only.
+   */
+  simulate?: boolean;
   /** Coins sent with the call, in ugnot. */
   sendUgnot?: number;
 }
@@ -98,25 +104,53 @@ export class KeySigner implements GameSigner {
 
   async callMany(pkgPath: string, calls: RealmCall[], options: CallOptions = {}): Promise<CallResult> {
     if (options.sendUgnot) throw new Error("callMany sends no coins");
-    const gasWanted = options.gasWanted ?? this.fees.defaultGasWanted;
+    let gasWanted = options.gasWanted ?? this.fees.defaultGasWanted;
     const caller = await this.wallet.getAddress();
-    const tx: Tx = {
+    const tx = (gas: number): Tx => ({
       messages: calls.map((c) => ({
         type_url: "/vm.m_call",
         value: MsgCall.encode({ caller, send: "", max_deposit: "", pkg_path: c.pkgPath ?? pkgPath, func: c.func, args: c.args }).finish(),
       })),
-      fee: { gas_wanted: BigInt(gasWanted), gas_fee: `${Math.ceil(gasWanted * this.fees.feePerGas)}ugnot` },
+      fee: { gas_wanted: BigInt(gas), gas_fee: `${Math.ceil(gas * this.fees.feePerGas)}ugnot` },
       memo: "",
       signatures: [],
-    };
+    });
     let res;
     try {
-      const signed = await this.wallet.signTransaction(tx, decodeTxMessages);
+      // The run may use up to twice gasWanted; the fee is then on what it used.
+      if (options.simulate) gasWanted = await this.gasFor(tx(2 * gasWanted));
+      const signed = await this.wallet.signTransaction(tx(gasWanted), decodeTxMessages);
       res = await this.broadcast(signed);
     } catch (err) {
       throw new ChainError(cleanError(err instanceof Error ? err.message : String(err)));
     }
     return this.result(res);
+  }
+
+  /**
+   * The gas to ask for a transaction: what the node used to run it without
+   * keeping it, plus 10 % and 1 M for a state that moved meanwhile. A run
+   * that fails throws, as the transaction would. The query goes through the
+   * node's JSON-RPC: the JS client's estimateGas encodes the transaction
+   * twice, and the node cannot read it.
+   */
+  private async gasFor(tx: Tx): Promise<number> {
+    const signed = await this.wallet.signTransaction(tx, decodeTxMessages);
+    const params = { path: ".app/simulate", data: bytesToBase64(Tx.encode(signed).finish()), height: "0", prove: false };
+    const response = await fetch(this.rpcUrl, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "abci_query", params }),
+    });
+    if (!response.ok) throw new Error(`node answered ${response.status}`);
+    type Answer = { result?: { response?: { ResponseBase?: { Error?: unknown; Log?: string }; Value?: string } }; error?: { message?: string; data?: string } };
+    const out = (await response.json()) as Answer;
+    const res = out.result?.response;
+    if (!res) throw new Error(out.error?.data || out.error?.message || "the node gave no answer");
+    if (res.ResponseBase?.Error || !res.Value) throw new Error(res.ResponseBase?.Log || JSON.stringify(res.ResponseBase?.Error ?? "no result"));
+    const run = ResponseDeliverTx.decode(base64ToBytes(res.Value));
+    if (run.response_base?.error) throw new Error(run.response_base.log || run.response_base.error.type_url);
+    return Math.ceil(Number(run.gas_used) * 1.1) + 1_000_000;
   }
 
   /**

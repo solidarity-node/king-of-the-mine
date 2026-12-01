@@ -280,7 +280,7 @@ export function Welcome({
               <div className="welcome-body">
                 {hasAdena() ? (
                   <>
-                    <p>Adena asks you to approve one transaction. It sends 0.3 GNOT to a game key on this device, so that you play without approving every move.</p>
+                    <p>Adena asks you to approve one transaction. It sends 0.1 GNOT to a game key on this device, so that you play without approving every move.</p>
                     <button className="btn primary" disabled={busy} onClick={() => void wallet()}>
                       Connect Adena
                     </button>

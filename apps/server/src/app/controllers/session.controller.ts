@@ -21,7 +21,6 @@ export class SessionController {
     const out = await this.ctx.sessions.open(bodyOf(req));
     if ("error" in out) return reply(401, out);
     await this.ctx.homes.settle(out.address);
-    void this.ctx.profiles.refresh(out.address);
     return { token: out.token, playerId: this.ctx.games.player(out.address).id };
   }
 
@@ -45,7 +44,6 @@ export class SessionController {
     const out = await this.ctx.accounts.finish(me, bodyOf(req).token);
     if ("error" in out) return reply(out.status, { error: out.error });
     await this.ctx.homes.settle(me);
-    void this.ctx.profiles.refresh(me);
     return { email: out.email };
   }
 }

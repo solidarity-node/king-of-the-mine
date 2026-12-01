@@ -23,7 +23,7 @@ func Player(id uint64) (PlayerInfo, bool) {
 		Name:      p.name,
 		Addresses: addrs,
 		Verified:  p.verified,
-		Ranked:    isRanked(p),
+		Ranked:    rankedFlag(id),
 		CreatedAt: p.createdAt,
 	}, true
 }
@@ -35,17 +35,12 @@ func PlayerIDOf(addr address) (uint64, bool) {
 
 // Elo returns the rating of player id in a format.
 func Elo(id uint64, format uint8) int64 {
-	p, ok := lookupPlayer(id)
-	if !ok {
-		return DefaultElo
-	}
-	return eloOf(p, format)
+	return eloOf(id, format)
 }
 
 // IsRanked reports whether player id can play ranked matches.
 func IsRanked(id uint64) bool {
-	p, ok := lookupPlayer(id)
-	return ok && isRanked(p)
+	return rankedFlag(id)
 }
 
 // MarkOf returns the mark of addr.
@@ -55,19 +50,23 @@ func MarkOf(addr address) Mark {
 
 // IsPendingKey reports whether key waits for AcceptKey(playerID).
 func IsPendingKey(key address, playerID uint64) bool {
-	return pendingKeys.Has(pendingKey(key, playerID))
+	return pending.Has(pendingKey(key, playerID))
 }
 
 // NameOwner returns the id of the player using name.
 func NameOwner(name string) (uint64, bool) {
-	v := names.Get(name)
-	if v == nil {
-		return 0, false
-	}
-	return v.(uint64), true
+	return nameOwner(name)
 }
 
-func PlayerCount() int      { return playersByID.Size() }
+func nameOwner(name string) (uint64, bool) {
+	s, ok := names.Get(name)
+	if !ok {
+		return 0, false
+	}
+	return atou(s), true
+}
+
+func PlayerCount() int      { return records.Size() }
 func Admin() address        { return admin }
 func PendingAdmin() address { return pendingAdmin }
 func Server() address       { return server }

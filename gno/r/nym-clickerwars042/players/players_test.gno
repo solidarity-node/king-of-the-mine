@@ -6,9 +6,9 @@ import (
 	"strings"
 	"testing"
 
-	"gno.land/p/nt/bptree/v0"
 	"gno.land/p/nt/testutils/v0"
 	"gno.land/p/nt/uassert/v0"
+	"gno.land/p/nym-clickerwars042/packed/v1"
 )
 
 const testGameRealm = "gno.land/r/nym-clickerwars042/clickerwars/v1"
@@ -32,11 +32,11 @@ func reset() {
 	server = serverAddr
 	gameRealm = testGameRealm
 	nextID = 0
-	playersByID = bptree.BPTree{}
-	playerOfAddr = bptree.BPTree{}
-	marks = bptree.BPTree{}
-	pendingKeys = bptree.BPTree{}
-	names = bptree.BPTree{}
+	records = packed.Map{}
+	ratings = packed.Map{}
+	keys = packed.Map{}
+	names = packed.Map{}
+	pending = packed.Map{}
 }
 
 // testing.SetRealm applies to the frame that calls it, so each test calls

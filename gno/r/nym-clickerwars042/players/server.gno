@@ -16,7 +16,7 @@ func setMark(addr address, m Mark) {
 	if _, owned := playerIDOf(addr); owned {
 		panic("players: only a fresh address can be marked")
 	}
-	marks.Set(addr.String(), m)
+	setKey(addr, 0, m)
 	chain.Emit("MarkSet", "address", addr.String(), "mark", strconv.Itoa(int(m)))
 }
 
@@ -39,19 +39,22 @@ func MarkBot(cur realm, addr address) {
 // Email addresses themselves never reach the chain.
 func BindAddress(cur realm, playerID uint64, addr address) uint64 {
 	assertServer(cur)
-	var p *player
+	var p player
 	if playerID == 0 {
 		p = createPlayer(addr)
 	} else {
 		p = mustPlayer(playerID)
-		bindAddress(p, addr)
+		bindAddress(&p, addr)
 	}
 	p.verified = true
+	save(p)
 	return p.id
 }
 
 // UnbindAddress detaches addr from a player, when a device signs out.
 func UnbindAddress(cur realm, playerID uint64, addr address) {
 	assertServer(cur)
-	unbindAddress(mustPlayer(playerID), addr)
+	p := mustPlayer(playerID)
+	unbindAddress(&p, addr)
+	save(p)
 }

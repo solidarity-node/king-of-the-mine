@@ -27,8 +27,12 @@ interface Adena {
   }): Promise<AdenaResponse>;
 }
 
-/** GNOT sent to the game key for its AcceptKey: its fee and the deposit, with a margin. */
-const keyAllowance = "300000ugnot";
+/**
+ * GNOT sent to the game key for its AcceptKey: its fee (0.02 GNOT) and the
+ * few bytes it stores, with a margin for a page of the registry that splits
+ * in two (measured on 1 December).
+ */
+const keyAllowance = "100000ugnot";
 const gasWanted = 30_000_000;
 
 export const hasAdena = () => typeof window !== "undefined" && "adena" in window;

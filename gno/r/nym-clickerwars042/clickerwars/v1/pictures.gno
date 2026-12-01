@@ -4,7 +4,6 @@ import (
 	"strconv"
 	"strings"
 
-	"gno.land/p/nt/avl/v0"
 	"gno.land/p/nym-clickerwars042/art/v1"
 	"gno.land/r/nym-clickerwars042/players"
 )
@@ -70,8 +69,8 @@ func xpBar(into, next int64) string {
 // podium shows the first three players of a ranking board, with their faces.
 func podium(board int) string {
 	var blocks []string
-	boards[board].TraverseByOffset(0, 3, true, true, func(n *avl.Node) bool {
-		id := n.Value().(uint64)
+	boards[board].IterateByOffset(0, 3, func(key, _ string) bool {
+		id := rankedID(key)
 		score := strconv.FormatInt(players.Elo(id, uint8(board)), 10) + " rating"
 		if board == levelBoard {
 			score = "Level " + strconv.FormatInt(levelOf(profileOf(id).xp), 10)

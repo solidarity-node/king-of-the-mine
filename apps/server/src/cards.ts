@@ -36,16 +36,17 @@ export interface TopUpDeps {
 
 /**
  * What the next save of a card may need on the key, in ugnot, measured on
- * gnodev on 29 November: the fee of the 20 M gas asked (0.02 GNOT) and the
- * storage deposit, 100 ugnot a byte. A first name stores about 2 KB in
- * r/players (0.2 GNOT). A first avatar stores almost nothing, unless the
- * player never finished a match: their profile is then created, about
- * 3.4 KB (0.34 GNOT). A later change stores almost nothing.
+ * gnodev on 1 December: the fee of the 20 M gas asked (0.02 GNOT) and the
+ * storage deposit, 100 ugnot a byte. A first name stores ~100 bytes in
+ * r/players, packed (0.01 GNOT); a first avatar of a player who never
+ * finished a match makes their profile, ~200 bytes (0.02 GNOT). A later
+ * change stores almost nothing. The margin covers a page of the registry
+ * that splits in two.
  */
 export function saveNeeds(card: Pick<PlayerCard, "name" | "matches" | "avatar">): number {
-  let needs = 60_000;
-  if (card.name === "") needs += 250_000;
-  if (card.matches === 0 && card.avatar < 0) needs += 400_000;
+  let needs = 30_000;
+  if (card.name === "") needs += 30_000;
+  if (card.matches === 0 && card.avatar < 0) needs += 30_000;
   return needs;
 }
 

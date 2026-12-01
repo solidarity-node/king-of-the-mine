@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"gno.land/p/nt/avl/v0"
 	"gno.land/p/nt/testutils/v0"
 	"gno.land/p/nt/uassert/v0"
+	"gno.land/p/nym-clickerwars042/packed/v1"
 )
 
 const shopPath = "gno.land/r/nym-clickerwars042/shop/v1"
@@ -27,7 +27,7 @@ var (
 func reset() {
 	admin = adminAddr
 	rate = DefaultRate
-	owned = avl.Tree{}
+	owned = packed.Map{}
 	lastPayment = 0
 	items = []item{
 		{id: "lava-crystal", cents: 149},
@@ -116,8 +116,8 @@ func TestBuy(cur realm, t *testing.T) {
 	testing.SetOriginSend(nil)
 
 	// Never less than $0.99 for a collection.
-	owned = avl.Tree{}
-	owned.Set("a"+alice.String(), bitOf(0)|bitOf(2))
+	owned = packed.Map{}
+	owned.Set("a"+alice.String(), strconv.FormatUint(bitOf(0)|bitOf(2), 10))
 	uassert.True(t, strings.Contains(CatalogJSON(alice), `{"id":"lava-set","cents":99,`))
 
 	// Off sale.
@@ -177,8 +177,8 @@ func TestGrant(cur realm, t *testing.T) {
 // joined a player still counts, and new ones go under the player.
 func TestOwnersOf(cur realm, t *testing.T) {
 	reset()
-	owned.Set("a"+alice.String(), bitOf(0))
-	owned.Set("p7", bitOf(1))
+	owned.Set("a"+alice.String(), strconv.FormatUint(bitOf(0), 10))
+	owned.Set("p7", strconv.FormatUint(bitOf(1), 10))
 	uassert.Equal(t, bitOf(0)|bitOf(1), ownedBits([]string{"a" + alice.String(), "p7"}))
 	give([]string{"a" + alice.String(), "p7"}, 3)
 	uassert.Equal(t, bitOf(0)|bitOf(1)|bitOf(2), bitsOf("p7"), "the collection goes under the player")

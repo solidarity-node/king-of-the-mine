@@ -17,8 +17,8 @@ import (
 	"strings"
 	"time"
 
-	"gno.land/p/nt/bptree/v0"
 	"gno.land/p/nym-clickerwars042/elo/v1"
+	"gno.land/p/nym-clickerwars042/packed/v1"
 	"gno.land/r/nym-clickerwars042/players"
 )
 
@@ -30,23 +30,33 @@ const (
 	rankedLevel = 5
 	// maxGems bounds a score, in milli-gems: far above anything a match can mine.
 	maxGems int64 = 1_000_000_000_000_000
-	// maxBonusXP bounds the experience of a player's challenges in one match;
-	// the game server never sends more.
-	maxBonusXP int64 = 1000
+	// maxSeatXP bounds the experience of one seat in one match. The game
+	// server counts it; it can hold the experience
+	// a guest gained before signing in, carried at their first match on chain.
+	maxSeatXP int64 = 1_000_000_000
 	// recentKept is how many results this realm keeps, newest last; older
-	// ones are in their MatchRecorded event.
-	recentKept = 50
+	// ones are in their MatchRecorded event. Every result rewrites the list,
+	// so it stays short.
+	recentKept = 20
+)
+
+// The kind of a seat: a player on chain, or a guest or a bot, whom the game
+// server keeps off chain.
+const (
+	onChain = iota
+	guestSeat
+	botSeat
 )
 
 type resultPlayer struct {
-	playerID uint64
+	playerID uint64 // 0 for a guest or a bot
+	kind     int    // onChain, guestSeat or botSeat
 	team     int
 	race     int
 	score    int64 // milli-gems at the end
 	produced int64 // milli-gems produced during the match, the tie-break
 	eloDelta int64
-	bonusXP  int64 // experience of the player's challenges, counted by the game server
-	xp       int64 // experience the match gave, bonusXP included
+	xp       int64 // experience the match gave, counted by the game server
 }
 
 type result struct {
@@ -67,25 +77,28 @@ type result struct {
 var lengthSeconds = [numLengths]int64{240, 480, 900}
 
 var (
-	recent      []string      // the last results, encoded (encodeResult); once full, recent[recentNext] goes next
-	recentNext  int           // the place of the oldest result in recent, once it holds recentKept
-	recorded    bptree.BPTree // idKey(id / 64) → uint64: bit id % 64 is set once match id is recorded
-	resultCount int64         // the matches recorded
+	recent      []string   // the last results, encoded (encodeResult); once full, recent[recentNext] goes next
+	recentNext  int        // the place of the oldest result in recent, once it holds recentKept
+	recorded    packed.Map // idKey(id / 64) → a word whose bit id % 64 is set once match id is recorded
+	resultCount int64      // the matches recorded
 )
 
 // RecordMatch writes the result of a match the game server refereed. Only
 // the server key can call it, once per match. seats lists the players in
-// seat order, separated by ";", each as "address,team,race,score,produced",
-// with the scores in milli-gems. An address the chain has never seen
-// becomes a player; the server marks guests and bots first, in the same
-// transaction. Every player gains experience (levels.gno). The match is
-// ranked when every player is ranked and at level 5 at least: then the
-// ratings change, as Elo between the two teams. The rankings follow
-// (ranking.gno). startAt and endedAt are the start and the end of play; a
-// team that surrenders during the countdown ends the match before its
-// start. proof is the sha256 of the server's journal of the match's moves,
-// in hex: anyone can fetch the journal from the server, hash it, and replay
-// it with the open referee.
+// seat order, each as six fields: the address, the team, the race, the score
+// and the gems produced, in milli-gems, and the experience the game server
+// counted for the seat. Each field is its length, as one character ('0' plus
+// the length), then its value: "5guest" is the field "guest", "3160" the
+// number 160. Reading the fields this way needs no search for separators,
+// which costs ~4,400 gas a character on chain. A guest or a bot stays off
+// chain: its seat names "guest" or "bot" instead of an address, and gains
+// nothing here. An address the chain has never seen becomes a player. The match is ranked when every
+// seat is a ranked player at level 5 at least: then the ratings change, as
+// Elo between the two teams. The rankings follow (ranking.gno). startAt and
+// endedAt are the start and the end of play; a team that surrenders during
+// the countdown ends the match before its start. proof is the sha256 of the
+// server's journal of the match's moves, in hex: anyone can fetch the
+// journal from the server, hash it, and replay it with the open referee.
 func RecordMatch(cur realm, id uint64, format, length, winner, forfeitTeam int, startAt, endedAt int64, seats, proof string) {
 	if server := players.Server(); server == "" || cur.Previous().Address() != server {
 		panic("clickerwars: only the game server records results")
@@ -135,8 +148,16 @@ func record(cur realm, id uint64, format, length, winner, forfeitTeam int, start
 		players:     rows,
 		proof:       proof,
 	}
-	isRanked := make([]bool, len(addrs)) // read once, for the match and the rankings
+	// Each player's profile and rank are read once, for the match and the rankings.
+	profs := make([]profile, len(rows))
+	isRanked := make([]bool, len(rows))
+	onChainSeats := 0
 	for i, addr := range addrs {
+		if r.players[i].kind != onChain {
+			r.ranked = false
+			continue
+		}
+		onChainSeats++
 		pid := players.PlayerOf(cross(cur), addr)
 		for j := 0; j < i; j++ {
 			if r.players[j].playerID == pid {
@@ -144,14 +165,20 @@ func record(cur realm, id uint64, format, length, winner, forfeitTeam int, start
 			}
 		}
 		r.players[i].playerID = pid
+		profs[i] = profileOf(pid)
 		isRanked[i] = players.IsRanked(pid)
-		if !isRanked[i] || levelOf(profileOf(pid).xp) < rankedLevel {
+		if !isRanked[i] || levelOf(profs[i].xp) < rankedLevel {
 			r.ranked = false
 		}
 	}
+	if onChainSeats == 0 {
+		panic("clickerwars: a result needs a player on chain")
+	}
+	var ratings []int64 // each seat's rating before the match, when it is ranked
 	if r.ranked {
-		deltas := r.eloDeltas()
 		ids := make([]uint64, len(r.players))
+		var deltas [2]int64
+		deltas, ratings = r.eloDeltas()
 		perSeat := make([]int64, len(r.players))
 		for i := range r.players {
 			r.players[i].eloDelta = deltas[r.players[i].team]
@@ -163,10 +190,19 @@ func record(cur realm, id uint64, format, length, winner, forfeitTeam int, start
 
 	for i := range r.players {
 		pl := &r.players[i]
-		p := profileFor(pl.playerID)
-		pl.xp = r.award(p, pl.team, pl.bonusXP)
-		rerank(p, pl.playerID, format, r.ranked, isRanked[i])
+		if pl.kind != onChain {
+			continue
+		}
+		p := profs[i]
+		xpBefore := p.xp
+		p.gain(pl.xp, pl.team == r.winner)
+		var rating int64
+		if r.ranked {
+			rating = ratings[i]
+		}
+		rerank(&p, pl.playerID, format, r.ranked, isRanked[i], rating, rating+pl.eloDelta, xpBefore)
 		p.remember(r, *pl)
+		saveProfile(pl.playerID, p)
 	}
 	markRecorded(id)
 	resultCount++
@@ -177,16 +213,16 @@ func record(cur realm, id uint64, format, length, winner, forfeitTeam int, start
 }
 
 func isRecorded(id uint64) bool {
-	v := recorded.Get(idKey(id / 64))
-	return v != nil && v.(uint64)&(uint64(1)<<(id%64)) != 0
+	s, ok := recorded.Get(idKey(id / 64))
+	return ok && atou(s)&(uint64(1)<<(id%64)) != 0
 }
 
 func markRecorded(id uint64) {
 	var word uint64
-	if v := recorded.Get(idKey(id / 64)); v != nil {
-		word = v.(uint64)
+	if s, ok := recorded.Get(idKey(id / 64)); ok {
+		word = atou(s)
 	}
-	recorded.Set(idKey(id/64), word|uint64(1)<<(id%64))
+	recorded.Set(idKey(id/64), strconv.FormatUint(word|uint64(1)<<(id%64), 10))
 }
 
 // keep adds an encoded result to the last ones, in place of the oldest once
@@ -217,25 +253,25 @@ func latest(f func(r *result) bool) {
 // encodeResult writes a result on one line, for the event and the last
 // results: "id|format|length|startAt|endedAt|recordedAt|winner|forfeitTeam|
 // ranked|proof|seats", ranked as 1 or 0, the seats separated by ";", each as
-// "playerID,team,race,score,produced,eloDelta,bonusXP,xp".
+// "player,team,race,score,produced,eloDelta,xp", player being the player's id,
+// or "guest" or "bot" for a seat off chain.
 func encodeResult(r *result) string {
-	seats := make([]string, len(r.players))
+	seats := ""
 	for i, p := range r.players {
-		seats[i] = strings.Join([]string{
-			strconv.FormatUint(p.playerID, 10), strconv.Itoa(p.team), strconv.Itoa(p.race),
-			strconv.FormatInt(p.score, 10), strconv.FormatInt(p.produced, 10), strconv.FormatInt(p.eloDelta, 10),
-			strconv.FormatInt(p.bonusXP, 10), strconv.FormatInt(p.xp, 10),
-		}, ",")
+		if i > 0 {
+			seats += ";"
+		}
+		seats += seatToken(p) + "," + strconv.Itoa(p.team) + "," + strconv.Itoa(p.race) + "," +
+			strconv.FormatInt(p.score, 10) + "," + strconv.FormatInt(p.produced, 10) + "," +
+			strconv.FormatInt(p.eloDelta, 10) + "," + strconv.FormatInt(p.xp, 10)
 	}
 	ranked := "0"
 	if r.ranked {
 		ranked = "1"
 	}
-	return strings.Join([]string{
-		strconv.FormatUint(r.id, 10), strconv.Itoa(r.format), strconv.Itoa(r.length),
-		strconv.FormatInt(r.startAt, 10), strconv.FormatInt(r.endedAt, 10), strconv.FormatInt(r.recordedAt, 10),
-		strconv.Itoa(r.winner), strconv.Itoa(r.forfeitTeam), ranked, r.proof, strings.Join(seats, ";"),
-	}, "|")
+	return strconv.FormatUint(r.id, 10) + "|" + strconv.Itoa(r.format) + "|" + strconv.Itoa(r.length) + "|" +
+		strconv.FormatInt(r.startAt, 10) + "|" + strconv.FormatInt(r.endedAt, 10) + "|" + strconv.FormatInt(r.recordedAt, 10) + "|" +
+		strconv.Itoa(r.winner) + "|" + strconv.Itoa(r.forfeitTeam) + "|" + ranked + "|" + r.proof + "|" + seats
 }
 
 // decodeResult reads a line of encodeResult; this realm wrote it.
@@ -255,17 +291,57 @@ func decodeResult(s string) *result {
 	}
 	for _, seat := range strings.Split(f[10], ";") {
 		v := strings.Split(seat, ",")
-		r.players = append(r.players, resultPlayer{
-			playerID: atou(v[0]), team: atoi(v[1]), race: atoi(v[2]), score: atoi64(v[3]),
-			produced: atoi64(v[4]), eloDelta: atoi64(v[5]), bonusXP: atoi64(v[6]), xp: atoi64(v[7]),
-		})
+		pl := resultPlayer{
+			team: atoi(v[1]), race: atoi(v[2]), score: atoi64(v[3]),
+			produced: atoi64(v[4]), eloDelta: atoi64(v[5]), xp: atoi64(v[6]),
+		}
+		switch v[0] {
+		case "guest":
+			pl.kind = guestSeat
+		case "bot":
+			pl.kind = botSeat
+		default:
+			pl.playerID = atou(v[0])
+		}
+		r.players = append(r.players, pl)
 	}
 	return r
 }
 
+// seatToken is the player of a seat in encodeResult: their id, or "guest" or
+// "bot".
+func seatToken(p resultPlayer) string {
+	switch p.kind {
+	case guestSeat:
+		return "guest"
+	case botSeat:
+		return "bot"
+	}
+	return strconv.FormatUint(p.playerID, 10)
+}
+
+// atou reads a number of digits only, as this realm writes them. It is
+// cheaper than strconv.ParseUint.
 func atou(s string) uint64 {
-	v, _ := strconv.ParseUint(s, 10, 64)
+	var v uint64
+	for i := 0; i < len(s); i++ {
+		v = v*10 + uint64(s[i]-'0')
+	}
 	return v
+}
+
+const zeros = "000000000000000000000000"
+
+// pad writes v, at least 0, in width digits.
+func pad(v int64, width int) string {
+	if v < 0 {
+		panic("clickerwars: a negative number where none can be")
+	}
+	d := strconv.FormatInt(v, 10)
+	if len(d) > width {
+		panic("clickerwars: a number too large to store")
+	}
+	return zeros[:width-len(d)] + d
 }
 
 func atoi64(s string) int64 {
@@ -279,37 +355,54 @@ func atoi(s string) int {
 }
 
 // parseSeats reads the seats of RecordMatch: n of them, the two teams of
-// the same size. A seat may end with the experience of the player's
-// challenges; without it, there is none.
+// the same size. The address of a seat off chain is "".
 func parseSeats(seats string, n int) ([]address, []resultPlayer) {
-	parts := strings.Split(seats, ";")
-	if len(parts) != n {
-		panic("clickerwars: wrong number of seats for this format")
-	}
 	addrs := make([]address, n)
 	rows := make([]resultPlayer, n)
 	var size [2]int
-	for i, part := range parts {
-		f := strings.Split(part, ",")
-		if len(f) != 5 && len(f) != 6 {
-			panic("clickerwars: a seat is address,team,race,score,produced[,bonusXP]")
-		}
-		addr := address(f[0])
-		if !addr.IsValid() {
-			panic("clickerwars: invalid address")
+	at := 0
+	for i := 0; i < n; i++ {
+		var f [6]string
+		for k := range f {
+			f[k], at = field(seats, at)
 		}
 		team, race := parseInt(f[1], 0, 1), parseInt(f[2], 0, numRaces-1)
 		size[team]++
-		addrs[i] = addr
 		rows[i] = resultPlayer{team: int(team), race: int(race), score: parseInt(f[3], 0, maxGems), produced: parseInt(f[4], 0, maxGems)}
-		if len(f) == 6 {
-			rows[i].bonusXP = parseInt(f[5], 0, maxBonusXP)
+		switch f[0] {
+		case "guest":
+			rows[i].kind = guestSeat
+		case "bot":
+			rows[i].kind = botSeat
+		default:
+			addr := address(f[0])
+			if !addr.IsValid() {
+				panic("clickerwars: invalid address")
+			}
+			addrs[i] = addr
+			rows[i].xp = parseInt(f[5], 0, maxSeatXP)
 		}
+	}
+	if at != len(seats) {
+		panic("clickerwars: wrong number of seats for this format")
 	}
 	if size[0] != size[1] {
 		panic("clickerwars: the teams must have the same size")
 	}
 	return addrs, rows
+}
+
+// field reads the field of seats at position at: its length, as '0' plus the
+// length, then its value. It returns the value and the position after it.
+func field(seats string, at int) (string, int) {
+	if at >= len(seats) {
+		panic("clickerwars: wrong number of seats for this format")
+	}
+	n := int(seats[at]) - '0'
+	if n < 0 || at+1+n > len(seats) {
+		panic("clickerwars: a field of the seats is cut short")
+	}
+	return seats[at+1 : at+1+n], at + 1 + n
 }
 
 // validProof accepts an empty proof, or a sha256 in lowercase hex.
@@ -328,9 +421,20 @@ func validProof(p string) bool {
 	return true
 }
 
+// parseInt reads a number of the seats, digits only, between min and max.
 func parseInt(s string, min, max int64) int64 {
-	v, err := strconv.ParseInt(s, 10, 64)
-	if err != nil || v < min || v > max {
+	if len(s) == 0 || len(s) > 18 {
+		panic("clickerwars: invalid seat value " + strconv.Quote(s))
+	}
+	var v int64
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c < '0' || c > '9' {
+			panic("clickerwars: invalid seat value " + strconv.Quote(s))
+		}
+		v = v*10 + int64(c-'0')
+	}
+	if v < min || v > max {
 		panic("clickerwars: invalid seat value " + strconv.Quote(s))
 	}
 	return v
@@ -343,14 +447,16 @@ func seatsOf(format int) int {
 	return 2
 }
 
-// eloDeltas is the rating change of each team: Elo between the average
-// ratings of the two teams.
-func (r *result) eloDeltas() [2]int64 {
-	var ratings [2][]int64
-	for _, p := range r.players {
-		ratings[p.team] = append(ratings[p.team], players.Elo(p.playerID, uint8(r.format)))
+// eloDeltas is the rating change of each team, Elo between the average
+// ratings of the two teams, and the rating of each seat before the match.
+func (r *result) eloDeltas() ([2]int64, []int64) {
+	var teams [2][]int64
+	seats := make([]int64, len(r.players))
+	for i, p := range r.players {
+		seats[i] = players.Elo(p.playerID, uint8(r.format))
+		teams[p.team] = append(teams[p.team], seats[i])
 	}
-	r0, r1 := elo.TeamRating(ratings[0]), elo.TeamRating(ratings[1])
+	r0, r1 := elo.TeamRating(teams[0]), elo.TeamRating(teams[1])
 	score0 := elo.Draw
 	switch r.winner {
 	case 0:
@@ -358,12 +464,12 @@ func (r *result) eloDeltas() [2]int64 {
 	case 1:
 		score0 = elo.Loss
 	}
-	return [2]int64{elo.Delta(r0, r1, score0), elo.Delta(r1, r0, elo.Win-score0)}
+	return [2]int64{elo.Delta(r0, r1, score0), elo.Delta(r1, r0, elo.Win-score0)}, seats
 }
 
 func idKey(id uint64) string {
 	s := strconv.FormatUint(id, 10)
-	return strings.Repeat("0", 20-len(s)) + s
+	return zeros[:20-len(s)] + s
 }
 
 // getResult is a result among the last kept.

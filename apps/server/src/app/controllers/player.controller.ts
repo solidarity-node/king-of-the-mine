@@ -19,7 +19,6 @@ export class PlayerController {
   @UseGuards(SessionGuard)
   me(@Caller() me: string) {
     const { profiles, games } = this.ctx;
-    profiles.refreshSoon(me);
     return { playerId: games.player(me).id, address: me, ...profiles.get(me), raceLevels, heroLevels, avatarLevels };
   }
 
