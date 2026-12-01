@@ -31,7 +31,8 @@ const level = (l: Partial<Seed> & Pick<Seed, "chapter" | "name" | "line" | "race
 });
 
 export const seedLevels: LevelDef[] = [
-  level({ chapter: 1, name: "First Swing", line: "The crystal hums. Give it a tap.", race: Race.Gnome, bot: BotLevel.Easy, seconds: 120, open: OpenPickaxe, goal: Goal.HandMined, target: 120 * MG, stars: [300 * MG, 1000 * MG, 1600 * MG], nuggets: 10 }),
+  // Level 1 teaches the two ways to mine: tap the crystal, and let a Prospector dig (since 1 December; before, taps only).
+  level({ chapter: 1, name: "First Swing", line: "The crystal hums. Tap it, then let a Prospector dig for you.", race: Race.Gnome, bot: BotLevel.Easy, seconds: 120, open: bit(Building.Prospector) | OpenPickaxe, goal: Goal.HandMined, target: 120 * MG, stars: [300 * MG, 1000 * MG, 1600 * MG], nuggets: 10 }),
   level({ chapter: 1, name: "Dig In", line: "One Prospector mines while you tap. Six mine a lot.", race: Race.Gnome, bot: BotLevel.Easy, seconds: 150, open: bit(Building.Prospector) | OpenPickaxe, goal: Goal.Prospectors, target: 6, stars: [300 * MG, 1200 * MG, 1900 * MG], nuggets: 10 }),
   level({ chapter: 1, name: "Ten Strong", line: "At ten, every Prospector mines twice as much, and you pick a path.", race: Race.Gnome, bot: BotLevel.Easy, seconds: 180, open: bit(Building.Prospector) | upgrades, goal: Goal.Prospectors, target: 10, stars: [600 * MG, 2500 * MG, 4200 * MG], nuggets: 15 }),
   level({ chapter: 1, name: "Pip the Tinkerer", line: "Pip wants your crystal too. Out-mine him.", race: Race.Gnome, bot: BotLevel.Easy, seconds: 150, open: bit(Building.Prospector) | upgrades, goal: Goal.Win, stars: [500 * MG, 1500 * MG, 2300 * MG], nuggets: 20, title: "crystal-keeper" }),
@@ -44,7 +45,7 @@ export const seedLevels: LevelDef[] = [
   level({ chapter: 3, name: "Sticky Floor", line: "Glue on the floor, jaws in the dark.", race: Race.Sprite, bot: BotLevel.Normal, seconds: 180, open: allBuildings | bit(Building.GuardPost) | upgrades | OpenHeroes, botAttacks: bit(AttackKind.Trap), goal: Goal.Chase, target: 6, stars: [500 * MG, 1600 * MG, 2600 * MG], nuggets: 20 }),
   level({ chapter: 3, name: "Troll Toll", line: "Two trolls on the bridge today.", race: Race.Sprite, bot: BotLevel.Normal, seconds: 240, open: allBuildings | bit(Building.GuardPost) | upgrades | OpenHeroes, attacks: fight, botAttacks: fight, trolls: 2, goal: Goal.Trolls, target: 2, stars: [1000 * MG, 4000 * MG, 7500 * MG], nuggets: 20 }),
   level({ chapter: 3, name: "Your Turn to Trap", line: "Now you set them.", race: Race.Sprite, bot: BotLevel.Easy, seconds: 240, open: allBuildings | bit(Building.GuardPost) | upgrades | OpenHeroes, attacks: bit(AttackKind.Trap), botAttacks: fight | bit(AttackKind.Trap), goal: Goal.Win, stars: [1000 * MG, 4500 * MG, 8000 * MG], nuggets: 25 }),
-  level({ chapter: 3, name: "The Deep King", line: "At the bottom of the mine, a Dwarf guards the oldest crystal.", race: Race.Dwarf, bot: BotLevel.Hard, seconds: 240, open: allBuildings | bit(Building.GuardPost) | upgrades | OpenHeroes, attacks: fight | bit(AttackKind.Trap), botAttacks: fight | bit(AttackKind.Trap), goal: Goal.Win, stars: [1200 * MG, 4000 * MG, 6500 * MG], nuggets: 40, title: "deep-delver" }),
+  level({ chapter: 3, name: "The Deep King", line: "At the bottom of the mine, a Rock Golem guards the oldest crystal.", race: Race.Dwarf, bot: BotLevel.Hard, seconds: 240, open: allBuildings | bit(Building.GuardPost) | upgrades | OpenHeroes, attacks: fight | bit(AttackKind.Trap), botAttacks: fight | bit(AttackKind.Trap), goal: Goal.Win, stars: [1200 * MG, 4000 * MG, 6500 * MG], nuggets: 40, title: "deep-delver" }),
 ].map((l, i) => ({ ...l, n: i + 1 }));
 
 /** A level's settings as the arguments of AddLevel, after the level number for SetLevel. */

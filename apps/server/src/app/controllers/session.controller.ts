@@ -1,0 +1,51 @@
+// Sessions and sign-in by email, and the server's health.
+
+import { Controller, Inject, Req, UseGuards } from "@nestjs/common";
+import type { Request } from "express";
+import type { Context } from "../context.ts";
+import { CTX, Caller, Get, Post, SessionGuard, bodyOf, ipOf, reply } from "../http.ts";
+
+@Controller()
+export class SessionController {
+  constructor(@Inject(CTX) private readonly ctx: Context) {}
+
+  @Get("health")
+  health() {
+    const { serverAddress, provider, pool, games } = this.ctx;
+    return { ok: true, server: serverAddress, chain: provider !== null, bots: pool.size, botsBusy: pool.busy, toRecord: games.toRecord().length };
+  }
+
+  /** A device proves which address its key holds, once; its requests then carry the token. */
+  @Post("session")
+  async open(@Req() req: Request) {
+    const out = await this.ctx.sessions.open(bodyOf(req));
+    if ("error" in out) return reply(401, out);
+    await this.ctx.homes.settle(out.address);
+    void this.ctx.profiles.refresh(out.address);
+    return { token: out.token, playerId: this.ctx.games.player(out.address).id };
+  }
+
+  @Post("auth/email/start")
+  @UseGuards(SessionGuard)
+  async startEmail(@Req() req: Request, @Caller() me: string) {
+    const { config, accounts, recentCount, limits } = this.ctx;
+    if (!config.brevoKey && !config.dev) return reply(503, { error: "sign-in by email is not set up on this server yet" });
+    const recent = recentCount(limits.signinsByIp, ipOf(req), 3600_000);
+    if (recent.length >= config.signinsPerIpPerHour) return reply(429, { error: "too many sign-in emails from this network; try again later" });
+    const out = await accounts.start(me, bodyOf(req).email);
+    if ("error" in out) return reply(out.status, { error: out.error });
+    recent.push(Date.now());
+    // Without an email service, in development, the app shows the link itself.
+    return { sent: true, ...(config.dev && !config.brevoKey ? { devLink: out.link } : {}) };
+  }
+
+  @Post("auth/email/finish")
+  @UseGuards(SessionGuard)
+  async finishEmail(@Req() req: Request, @Caller() me: string) {
+    const out = await this.ctx.accounts.finish(me, bodyOf(req).token);
+    if ("error" in out) return reply(out.status, { error: out.error });
+    await this.ctx.homes.settle(me);
+    void this.ctx.profiles.refresh(me);
+    return { email: out.email };
+  }
+}

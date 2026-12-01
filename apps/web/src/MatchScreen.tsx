@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { Format, emoteLabel, emotes, raceArt, stockAt, type ClickBatcher, type LogEntry, type MatchView, type SeatView } from "@clickerwars/core";
+import { Format, emoteLabel, emotes, stockAt, type ClickBatcher, type LogEntry, type MatchView, type SeatView } from "@clickerwars/core";
+import { RaceArt } from "./RaceArt.tsx";
 import { ActionDock, Threats, type Act, type ActionProps } from "./ActionTiles.tsx";
 import { ArenaMoment, ArenaView } from "./ArenaView.tsx";
-import { Art } from "./Art.tsx";
 import { CaveScene } from "./CaveScene.tsx";
-import { Coach } from "./Coach.tsx";
+import { Coach, StoryGuide, storyGuide } from "./Coach.tsx";
 import { Crystal } from "./Crystal.tsx";
 import { HeroQuick } from "./HeroTiles.tsx";
 import { PathChips, PathPick } from "./PathPick.tsx";
@@ -136,6 +136,8 @@ export function MatchScreen({
   const mate = players.find((p) => me && p.team === me.team && p.seat !== me.seat) ?? null;
   const target = enemies.find((p) => p.seat === targetSeat) ?? enemies.find((p) => !p.surrendered) ?? enemies[0] ?? null;
   const actions: ActionProps | null = me ? { view, me, target, t, stock: myStock, act, session } : null;
+  // In a story level, the guide says what to do now, with the stock as the screen shows it.
+  const guide = me && view.campaign ? storyGuide(view, { ...me, stock: myStock }, t) : null;
   const playing = running || view.status === "ended" || view.status === "starting";
   const sending = pending.length > 0 && <p className="sending">Sending: {pending.map((p) => p.label).join(", ")}…</p>;
   const failed = error && <p className="error banner">{error}</p>;
@@ -218,7 +220,7 @@ export function MatchScreen({
         </ArenaView>
 
         <div className="arena-lower">
-          <Coach view={view} me={me} t={t} />
+          {view.campaign ? <StoryGuide step={guide} /> : <Coach view={view} me={me} t={t} />}
           {sending}
           {failed}
           {enemies.length > 1 && (
@@ -243,7 +245,7 @@ export function MatchScreen({
           {me.surrendered && running && <p className="hint center">You surrendered; waiting for your teammate.</p>}
           <Threats {...actions} />
         </div>
-        <ActionDock {...actions} />
+        <ActionDock {...actions} glow={guide?.dock} />
         <PathPick props={actions} later={later} onLater={(f) => setLater([...later, f])} />
 
         {menu && <div className="sheet-backdrop" onClick={() => setMenu(false)} />}
@@ -347,10 +349,10 @@ export function MatchScreen({
 
 /** One side of the scores under the arena: the race, the stock, the mining speed. */
 function Score({ seat, stock, name, mine, running }: { seat: SeatView; stock: number; name: string; mine: boolean; running: boolean }) {
-  const race = raceArt[seat.race as keyof typeof raceArt];
+  const known = seat.race >= 0 && seat.race < 4;
   return (
     <div className={`arena-score ${mine ? "me" : "them"}`}>
-      {race ? <Art name={race} size={30} /> : <span className="arena-hidden">?</span>}
+      {known ? <RaceArt race={seat.race} size={30} /> : <span className="arena-hidden">?</span>}
       <span>
         <b>{gems(stock)}</b>
         <small>

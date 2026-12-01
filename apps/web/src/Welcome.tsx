@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { BotLevel, Format, Length, Race, raceArt } from "@clickerwars/core";
+import { BotLevel, Format, Length, Race } from "@clickerwars/core";
+import { RaceArt } from "./RaceArt.tsx";
 import { Art } from "./Art.tsx";
 import { useCaveColors } from "./CaveScene.tsx";
 import { LevelChip, useProfile } from "./Progress.tsx";
@@ -24,7 +25,7 @@ const steps = [
   { art: "strongbox", title: "Win", text: "When the clock hits 0:00, the biggest hoard wins." },
 ] as const;
 
-const raceNames = ["Gnomes", "Goblins", "Dwarves", "Sprites"];
+const raceNames = ["Crystal Growers", "Gem Slimes", "Rock Golems", "Spark Wisps"];
 const titles = [
   { name: "Tunneler", level: 10 },
   { name: "Gem Hunter", level: 25 },
@@ -128,10 +129,10 @@ export function Welcome({
           <path d="M0 112 L120 64 L105 88 L250 34 L232 62 L390 6" fill="none" stroke="#fff" strokeWidth="2" />
         </svg>
         <div className="vs-goblin" aria-hidden="true">
-          <Art name="goblin-raider" size={170} />
+          <RaceArt race={Race.Goblin} size={170} />
         </div>
         <div className="vs-gnome" aria-hidden="true">
-          <Art name="gnome-tinkerer" size={170} />
+          <RaceArt race={Race.Gnome} size={170} />
         </div>
         <div className="vs-name rival">
           Rival<small>a player, or a bot</small>
@@ -201,7 +202,7 @@ export function Welcome({
             const locked = level < need;
             return (
               <li key={name} className={locked ? "locked" : ""}>
-                <Art name={raceArt[race as Race]} size={46} />
+                <RaceArt race={race} size={46} />
                 {name}
                 <small>{need <= 1 ? "from the start" : locked ? `🔒 level ${need}` : `unlocked at ${need}`}</small>
               </li>

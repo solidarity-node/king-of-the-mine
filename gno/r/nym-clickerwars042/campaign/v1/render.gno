@@ -8,7 +8,7 @@ import (
 )
 
 var (
-	raceNames = [numRaces]string{"Gnome Tinkerers", "Goblin Raiders", "Dwarf Wardens", "Sprite Swarm"}
+	raceNames = [numRaces]string{"Crystal Growers", "Gem Slimes", "Rock Golems", "Spark Wisps"}
 	botNames  = [numBots]string{"Easy", "Normal", "Hard"}
 )
 

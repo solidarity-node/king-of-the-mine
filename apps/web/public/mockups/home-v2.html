@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicker Wars · New home pages</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #160f24; --gold: #f2c14e; --gold-hi: #ffd86b; --text: #f4ecff; --muted: #c9b7e6; --mint: #5be0a0; --violet: #8f6bd8; --panel: #2b1f45; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #120c1d; color: var(--text); font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+  .page { max-width: 1240px; margin: 0 auto; padding: 24px 16px 60px; }
+  .page > h1 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2rem; color: var(--gold-hi); }
+  .page > p { max-width: 74ch; margin: 0 0 8px; color: var(--muted); line-height: 1.45; }
+  .back { color: var(--gold-hi); }
+  .ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(340px, 100%), 1fr)); gap: 24px; margin-top: 18px; }
+  .way > h2 { margin: 0 0 2px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.3rem; color: var(--gold-hi); }
+  .way > p { margin: 0 0 10px; min-height: 4.2em; color: var(--muted); font-size: 0.9rem; line-height: 1.38; }
+
+  /* A phone: the screen scrolls, the dock stays at the bottom. */
+  .phone { position: relative; width: 100%; max-width: 360px; height: 740px; overflow: hidden; border: 6px solid #07040c; border-radius: 36px; background: radial-gradient(ellipse at 50% 15%, #43306a 0%, #261a3e 55%, #1b1230 100%); box-shadow: 0 18px 40px rgba(0, 0, 0, .45); }
+  .scroll { position: absolute; inset: 0 0 74px; overflow-y: auto; padding: 10px 12px 16px; scrollbar-width: none; }
+  .scroll::-webkit-scrollbar { display: none; }
+  .lil { font-family: "Lilita One", sans-serif; font-weight: 400; }
+
+  .hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .me { display: flex; align-items: center; gap: 6px; padding: 3px 12px 3px 3px; border: 2.5px solid rgba(242, 193, 78, .85); border-radius: 999px; background: rgba(22, 15, 36, .8); }
+  .me .face { width: 32px; height: 32px; border-radius: 50%; overflow: hidden; background: #3a2d57; border: 2px solid var(--ink); }
+  .me .face svg { width: 100%; height: 100%; }
+  .me b { display: block; font-size: .85rem; line-height: 1; }
+  .me small { font-size: .68rem; color: var(--muted); }
+  .shop { display: flex; align-items: center; gap: 6px; padding: 5px 12px; border: 2.5px solid var(--ink); border-radius: 999px; background: linear-gradient(#ffd86b, #f2b43e); box-shadow: 0 3px 0 var(--ink); color: var(--ink); font-weight: 700; font-size: .85rem; }
+
+  .dock { position: absolute; left: 0; right: 0; bottom: 0; height: 74px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; padding: 8px 8px 10px; border-top: 2px solid var(--gold); background: #1d1430; }
+  .dock button { min-width: 0; padding: 2px; overflow: hidden; border: 2px solid rgba(242, 193, 78, .6); border-radius: 12px; background: #2b1f45; font-size: .62rem; font-weight: 600; line-height: 1.1; }
+
+  /* The two modes. */
+  .mode { margin-top: 12px; padding: 12px; border: 3px solid var(--ink); border-radius: 20px; box-shadow: 0 5px 0 var(--ink); }
+  .mode.story { background: linear-gradient(#2f5a4f, #1f3b36); }
+  .mode.online { background: linear-gradient(#5a4380, #3b2b5c); }
+  .mode-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .tag { font-family: "Lilita One", sans-serif; font-size: 1.25rem; color: var(--gold-hi); text-shadow: 0 2px 0 var(--ink); }
+  .note { font-size: .72rem; font-weight: 600; color: var(--muted); text-align: right; line-height: 1.2; }
+  .chapter { font-weight: 700; font-size: .92rem; }
+  .trail { display: flex; align-items: center; gap: 4px; margin: 10px 0; }
+  .trail i { flex: 1; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .18); }
+  .trail i.on { background: var(--gold-hi); }
+  .dot { display: grid; place-items: center; width: 30px; height: 30px; border: 2.5px solid var(--ink); border-radius: 50%; font-family: "Lilita One", sans-serif; font-size: .9rem; background: #3a2d57; color: #8a78a8; }
+  .dot.done { background: linear-gradient(#ffe38f, #f2b43e); color: var(--ink); }
+  .dot.now { background: linear-gradient(#9bf5c8, #3fbf86); color: var(--ink); box-shadow: 0 0 0 4px rgba(91, 224, 160, .25); }
+  .dot.boss { width: 36px; height: 36px; font-size: .62rem; }
+  .next { margin: 0 0 10px; font-size: .8rem; line-height: 1.35; color: #d7efe6; }
+  .seg { display: grid; grid-auto-flow: column; gap: 6px; margin: 8px 0; }
+  .seg[hidden] { display: none; }
+  .seg button { padding: 7px 4px; border: 2px solid rgba(242, 193, 78, .5); border-radius: 12px; background: rgba(22, 15, 36, .35); font-size: .78rem; font-weight: 600; color: var(--muted); }
+  .seg button.on { background: var(--gold-hi); border-color: var(--ink); color: var(--ink); }
+  .go { display: block; width: 100%; margin-top: 10px; padding: 11px; border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 4px 0 var(--ink); font-family: "Lilita One", sans-serif; font-size: 1.2rem; }
+  .go.gold { background: linear-gradient(#ffe38f, #f2b43e); color: var(--ink); }
+  .go.mint { background: linear-gradient(#9bf5c8, #3fbf86); color: var(--ink); }
+  .go small { display: block; font-family: "Fredoka", sans-serif; font-size: .7rem; font-weight: 600; opacity: .75; }
+  .race-name { margin: 8px 0 0; text-align: center; font-family: "Lilita One", sans-serif; font-size: 1.35rem; }
+  .race-effect { margin: 2px 8px 0; text-align: center; font-size: .78rem; color: var(--muted); line-height: 1.3; min-height: 2.6em; }
+  .arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border: 2.5px solid var(--gold); border-radius: 50%; background: rgba(22, 15, 36, .75); color: var(--gold-hi); font-weight: 800; z-index: 2; }
+  .arrow.l { left: 6px; } .arrow.r { right: 6px; }
+
+  /* A · your island in 3D */
+  .stage { position: relative; height: 250px; border: 3px solid var(--ink); border-radius: 22px; overflow: hidden; background: #1a1029; box-shadow: 0 5px 0 var(--ink); }
+  .stage canvas { width: 100% !important; height: 100% !important; display: block; }
+  .stage .flat { position: absolute; inset: 0; display: grid; place-items: center; padding: 20px; text-align: center; font-size: .8rem; color: var(--muted); }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .tile { display: grid; justify-items: start; gap: 2px; padding: 10px; border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 4px 0 var(--ink); text-align: left; }
+  .tile.story { background: linear-gradient(#2f5a4f, #1f3b36); }
+  .tile.online { background: linear-gradient(#5a4380, #3b2b5c); }
+  .tile.on { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+  .tile svg { width: 44px; height: 44px; }
+  .tile b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.2rem; color: var(--gold-hi); }
+  .tile small { font-size: .72rem; color: var(--muted); font-weight: 600; }
+
+  /* B · two galleries */
+  .doors { display: block; width: 100%; height: auto; }
+  .doors .door { cursor: pointer; }
+  .doors .door.on .glow { opacity: 1; }
+  .doors .glow { opacity: .35; transition: opacity .25s; }
+  .crew { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 8px; }
+  .crew button { padding: 4px; border: 3px solid var(--ink); border-radius: 50%; aspect-ratio: 1; background: #3a2d57; box-shadow: 0 3px 0 var(--ink); }
+  .crew button.on { background: #5a4380; outline: 3px solid var(--gold-hi); outline-offset: 1px; }
+  .crew svg { width: 100%; height: 100%; }
+  .crew-label { margin: 10px 0 0; font-size: .78rem; color: var(--muted); text-align: center; }
+
+  /* C · your miner's card */
+  .card { position: relative; padding: 14px 14px 12px; border: 3px solid var(--ink); border-radius: 24px; background: linear-gradient(#5a4380, #33264f); box-shadow: 0 5px 0 var(--ink); text-align: center; }
+  .portrait { width: 170px; height: 170px; margin: 0 auto; border: 4px solid var(--ink); border-radius: 50%; background: radial-gradient(circle at 50% 40%, #7a5cb0, #3a2a5e); box-shadow: 0 0 0 5px var(--gold), 0 6px 0 5px var(--ink); overflow: hidden; }
+  .portrait svg { width: 100%; height: 100%; }
+  .badges { display: flex; justify-content: center; gap: 6px; margin-top: 10px; }
+  .badge { padding: 2px 9px; border: 2px solid var(--ink); border-radius: 999px; background: rgba(22, 15, 36, .55); font-size: .72rem; font-weight: 700; }
+  .badge.style { background: var(--gold-hi); color: var(--ink); }
+  .tabs { position: sticky; top: -10px; z-index: 3; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 12px -2px 0; padding: 6px; border: 3px solid var(--ink); border-radius: 18px; background: #1d1430; }
+  .tabs button { padding: 9px; border: 0; border-radius: 12px; background: transparent; font-family: "Lilita One", sans-serif; font-size: 1.1rem; color: var(--muted); }
+  .tabs button.on { background: var(--gold-hi); color: var(--ink); }
+  .note-box { margin-top: 28px; padding: 14px 16px; border: 2px solid rgba(201, 183, 230, .3); border-radius: 16px; color: var(--muted); font-size: .92rem; line-height: 1.45; max-width: 86ch; }
+  .note-box b { color: var(--text); }
+  .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; max-width: 640px; margin-top: 12px; }
+  .gallery figure { margin: 0; text-align: center; font-size: .8rem; color: var(--muted); }
+  .gallery .portrait { width: 120px; height: 120px; box-shadow: 0 0 0 4px var(--gold), 0 5px 0 4px var(--ink); }
+  .gallery figcaption { margin-top: 12px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <p><a class="back" href="./index.html">← All mockups</a></p>
+  <h1>A new home page: Story and Online</h1>
+  <p>Three ways to split the home page in two: the story, played alone against the bots, and online, against players or bots. Each one changes the top of the page and the characters. The header (you, the shop) and the dock stay. Tap the races, the modes and the buttons.</p>
+
+  <div class="ways">
+    <section class="way" data-way="a">
+      <h2>A · Your island, in 3D</h2>
+      <p>The top shows your mine as it looks in a match: the real 3D characters, your skins, the crystal you tap. Then two tiles, Story and Online, open their choices below.</p>
+      <div class="phone"></div>
+    </section>
+    <section class="way" data-way="b">
+      <h2>B · Two galleries</h2>
+      <p>The top is the cave wall with two tunnels: the Story going down, lit by torches, and the Online arena. You pick a tunnel, then your miner among four new portraits.</p>
+      <div class="phone"></div>
+    </section>
+    <section class="way" data-way="c">
+      <h2>C · Your miner's card</h2>
+      <p>The top is a big portrait of your miner, drawn anew, with your level and your style of play. Two tabs, Story and Online, switch everything below.</p>
+      <div class="phone"></div>
+    </section>
+  </div>
+
+  <h2 class="lil" style="margin:36px 0 0;font-size:1.5rem;color:var(--gold-hi)">The new portraits, for B and C</h2>
+  <p style="color:var(--muted);max-width:74ch;margin:4px 0 0">Head and shoulders, bigger heads, faces that read at a glance. The same four could replace the drawings of the match screen's 2D fallback and the player cards.</p>
+  <div class="gallery" id="gallery"></div>
+
+  <div class="note-box">
+    <b>What stays the same in all three.</b> The races keep their effects and their locks by level. "Play vs bots" and "Find a player" both live under Online; the bots' level shows only for bots. Story shows the next level to play, with its line, and its stars. A match in progress still offers "Back to match #N" at the top.
+  </div>
+</div>
+
+<script type="module">
+import { portraits, races } from "./home-v2-art.js";
+
+const story = () => `
+  <div class="mode story">
+    <div class="mode-top"><span class="tag">Story</span><span class="note">★ 3 / 36</span></div>
+    <div class="chapter">Chapter 1 · The Crystal</div>
+    <div class="trail"><span class="dot done">1</span><i class="on"></i><span class="dot now">2</span><i></i><span class="dot">3</span><i></i><span class="dot boss">PIP</span></div>
+    <p class="next"><b>Level 2 · Dig In.</b> "One Prospector mines while you tap. Six mine a lot." Goal: 6 Prospectors in 2:30.</p>
+    <button class="go mint">Play level 2<small>Alone, against the bot Pip</small></button>
+  </div>`;
+
+const online = (id) => `
+  <div class="mode online" data-online="${id}">
+    <div class="mode-top"><span class="tag">Online</span><span class="note">Level 1 · ranked from level 5</span></div>
+    <div class="seg" data-pick="who"><button class="on" data-v="players">Vs players</button><button data-v="bots">Vs bots</button></div>
+    <div class="seg"><button class="on">4 min</button><button>8 min</button><button class="on">1 vs 1</button><button>2 vs 2</button></div>
+    <div class="seg bots" hidden><button>Easy</button><button class="on">Normal</button><button>Hard</button></div>
+    <button class="go gold" data-play>Find a player<small>Bots fill the seats after 30 s</small></button>
+  </div>`;
+
+function wireOnline(root) {
+  root.querySelectorAll(".mode.online").forEach((m) => {
+    m.querySelectorAll(".seg").forEach((seg) =>
+      seg.addEventListener("click", (e) => {
+        const b = e.target.closest("button");
+        if (!b) return;
+        const group = [...seg.children];
+        // The length row holds two pairs: pick within the pair.
+        const pair = group.length === 4 ? (group.indexOf(b) < 2 ? group.slice(0, 2) : group.slice(2)) : group;
+        pair.forEach((x) => x.classList.toggle("on", x === b));
+        if (seg.dataset.pick === "who") {
+          const bots = b.dataset.v === "bots";
+          m.querySelector(".seg.bots").hidden = !bots;
+          m.querySelector("[data-play]").innerHTML = bots ? "Play vs bots<small>Starts at once</small>" : "Find a player<small>Bots fill the seats after 30 s</small>";
+        }
+      }),
+    );
+  });
+}
+
+const header = (race) => `
+  <div class="hdr">
+    <div class="me"><span class="face">${portraits[race]()}</span><span><b>Player</b><small>Lv 1</small></span></div>
+    <span class="shop">Shop · 60</span>
+  </div>`;
+const dock = `<nav class="dock"><button>Create</button><button>Join</button><button>My matches</button><button>Ranking</button><button>How to play</button></nav>`;
+
+// ── A · your island in 3D ──
+const storyIcon = `<svg viewBox="0 0 44 44"><path d="M8 40 L8 12 Q22 2 36 12 L36 40" fill="#3a2d57" stroke="#160f24" stroke-width="3"/><path d="M15 40 V18 M29 40 V18 M15 24 H29 M15 31 H29 M15 38 H29" stroke="#f2c14e" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+const onlineIcon = `<svg viewBox="0 0 44 44"><path d="M8 34 L30 10 M14 10 L36 34" stroke="#160f24" stroke-width="7" stroke-linecap="round"/><path d="M8 34 L30 10 M14 10 L36 34" stroke="#c9b7e6" stroke-width="3.5" stroke-linecap="round"/><path d="M24 6 L34 8 L32 16 M20 6 L10 8 L12 16" fill="none" stroke="#160f24" stroke-width="3" stroke-linejoin="round"/></svg>`;
+{
+  const phone = document.querySelector('[data-way="a"] .phone');
+  let r = 1;
+  let mode = "online";
+  phone.innerHTML = `<div class="scroll">
+      ${header("goblin")}
+      <div class="stage" id="stage-a"><button class="arrow l" data-r="-1">‹</button><button class="arrow r" data-r="1">›</button></div>
+      <p class="race-name"></p><p class="race-effect"></p>
+      <div class="tiles">
+        <button class="tile story" data-mode="story">${storyIcon}<b>Story</b><small>Level 2 · ★ 3/36</small></button>
+        <button class="tile online on" data-mode="online">${onlineIcon}<b>Online</b><small>Players or bots</small></button>
+      </div>
+      <div class="below"></div>
+    </div>${dock}`;
+  const below = phone.querySelector(".below");
+  const render = () => {
+    below.innerHTML = mode === "story" ? story() : online("a");
+    wireOnline(below);
+    phone.querySelectorAll(".tile").forEach((t) => t.classList.toggle("on", t.dataset.mode === mode));
+  };
+  phone.querySelectorAll(".tile").forEach((t) => t.addEventListener("click", () => ((mode = t.dataset.mode), render())));
+  let showcase = null;
+  const setRace = () => {
+    phone.querySelector(".race-name").textContent = races[r].name;
+    phone.querySelector(".race-effect").textContent = races[r].effect;
+    phone.querySelector(".me .face").innerHTML = portraits[races[r].key]();
+    showcase?.show(baseSkins, races[r].key, null);
+  };
+  phone.querySelectorAll(".arrow").forEach((b) => b.addEventListener("click", () => ((r = (r + Number(b.dataset.r) + 4) % 4), setRace())));
+  const baseSkins = Object.fromEntries(["crystal", "burst", "island", "mascot", "pickaxe", "attacks", "buildings", "heroes"].map((c) => [c, "base"]));
+  render();
+  setRace();
+  // The real 3D island of the game, from the app's own code (needs the Vite dev server).
+  import("/src/arena/Showcase.ts")
+    .then(({ Showcase, canShow3D }) => {
+      const stage = phone.querySelector("#stage-a");
+      if (!canShow3D()) throw new Error("no WebGL");
+      showcase = new Showcase(stage);
+      showcase.show(baseSkins, races[r].key, null);
+    })
+    .catch(() => {
+      phone.querySelector("#stage-a").insertAdjacentHTML("beforeend", `<p class="flat">The 3D island shows here, as in the shop's fitting room (open this page from the Vite dev server).</p>`);
+    });
+}
+
+// ── B · two galleries ──
+{
+  const phone = document.querySelector('[data-way="b"] .phone');
+  let r = 0;
+  let mode = "online";
+  const doors = `<svg class="doors" viewBox="0 0 330 220" role="img" aria-label="Two tunnels: Story and Online">
+    <path d="M0 0 H330 V220 H0 Z" fill="#2a1d42"/>
+    <path d="M0 40 Q40 20 70 44 T150 30 T240 46 T330 26 V0 H0 Z" fill="#1d1430"/>
+    <path d="M0 200 Q80 186 165 196 T330 192 V220 H0 Z" fill="#3a2a57"/>
+    <g class="door ${mode === "story" ? "on" : ""}" data-mode="story">
+      <ellipse class="glow" cx="82" cy="128" rx="70" ry="80" fill="#f2a64e" opacity=".35"/>
+      <path d="M26 196 V112 Q26 56 82 56 Q138 56 138 112 V196 Z" fill="#100a1a" stroke="#160f24" stroke-width="4"/>
+      <path d="M26 196 V112 Q26 56 82 56 Q138 56 138 112 V196" fill="none" stroke="#7a5a3a" stroke-width="10"/>
+      <path d="M26 196 V112 Q26 56 82 56 Q138 56 138 112 V196" fill="none" stroke="#160f24" stroke-width="3"/>
+      <path d="M66 196 V96 M98 196 V96 M66 110 H98 M66 128 H98 M66 146 H98 M66 164 H98 M66 182 H98" stroke="#c98d4c" stroke-width="4" stroke-linecap="round"/>
+      <rect x="10" y="84" width="8" height="26" rx="2" fill="#7a5a3a" stroke="#160f24" stroke-width="2.5"/>
+      <path d="M14 84 Q8 74 14 64 Q20 74 14 84 Z" fill="#ffb347" stroke="#160f24" stroke-width="2"/>
+      <rect x="40" y="20" width="84" height="28" rx="8" fill="#2f5a4f" stroke="#160f24" stroke-width="3"/>
+      <text x="82" y="40" text-anchor="middle" font-family="Lilita One" font-size="17" fill="#ffd86b">Story</text>
+      <text x="82" y="212" text-anchor="middle" font-family="Fredoka" font-weight="600" font-size="11" fill="#d7efe6">Level 2 · ★ 3/36</text>
+    </g>
+    <g class="door ${mode === "online" ? "on" : ""}" data-mode="online">
+      <ellipse class="glow" cx="248" cy="128" rx="70" ry="80" fill="#a27df0" opacity=".35"/>
+      <path d="M192 196 V112 Q192 56 248 56 Q304 56 304 112 V196 Z" fill="#100a1a" stroke="#160f24" stroke-width="4"/>
+      <path d="M192 196 V112 Q192 56 248 56 Q304 56 304 112 V196" fill="none" stroke="#5a4a7a" stroke-width="10"/>
+      <path d="M192 196 V112 Q192 56 248 56 Q304 56 304 112 V196" fill="none" stroke="#160f24" stroke-width="3"/>
+      <path d="M226 170 L270 110 M232 110 L276 170" stroke="#160f24" stroke-width="9" stroke-linecap="round"/>
+      <path d="M226 170 L270 110 M232 110 L276 170" stroke="#d9ccef" stroke-width="4.5" stroke-linecap="round"/>
+      <circle cx="248" cy="140" r="15" fill="#f2c14e" stroke="#160f24" stroke-width="3"/>
+      <text x="248" y="145" text-anchor="middle" font-family="Lilita One" font-size="13" fill="#160f24">VS</text>
+      <rect x="206" y="20" width="84" height="28" rx="8" fill="#5a4380" stroke="#160f24" stroke-width="3"/>
+      <text x="248" y="40" text-anchor="middle" font-family="Lilita One" font-size="17" fill="#ffd86b">Online</text>
+      <text x="248" y="212" text-anchor="middle" font-family="Fredoka" font-weight="600" font-size="11" fill="#e6dcf7">Players or bots</text>
+    </g>
+  </svg>`;
+  phone.innerHTML = `<div class="scroll">
+      ${header(races[r].key)}
+      ${doors}
+      <p class="crew-label">Your miner</p>
+      <div class="crew">${races.map((x, i) => `<button data-r="${i}" aria-label="${x.name}" class="${i === r ? "on" : ""}">${portraits[x.key]()}</button>`).join("")}</div>
+      <p class="race-name"></p><p class="race-effect"></p>
+      <div class="below"></div>
+    </div>${dock}`;
+  const below = phone.querySelector(".below");
+  const render = () => {
+    below.innerHTML = mode === "story" ? story() : online("b");
+    wireOnline(below);
+    phone.querySelectorAll(".door").forEach((d) => d.classList.toggle("on", d.dataset.mode === mode));
+  };
+  const setRace = () => {
+    phone.querySelector(".race-name").textContent = races[r].name;
+    phone.querySelector(".race-effect").textContent = races[r].effect;
+    phone.querySelector(".me .face").innerHTML = portraits[races[r].key]();
+    phone.querySelectorAll(".crew button").forEach((b) => b.classList.toggle("on", Number(b.dataset.r) === r));
+  };
+  phone.querySelectorAll(".door").forEach((d) => d.addEventListener("click", () => ((mode = d.dataset.mode), render())));
+  phone.querySelectorAll(".crew button").forEach((b) => b.addEventListener("click", () => ((r = Number(b.dataset.r)), setRace())));
+  render();
+  setRace();
+}
+
+// ── C · your miner's card ──
+{
+  const phone = document.querySelector('[data-way="c"] .phone');
+  let r = 2;
+  let mode = "story";
+  phone.innerHTML = `<div class="scroll">
+      ${header(races[r].key)}
+      <div class="card">
+        <button class="arrow l" data-r="-1">‹</button><button class="arrow r" data-r="1">›</button>
+        <div class="portrait"></div>
+        <p class="race-name"></p>
+        <div class="badges"><span class="badge style"></span><span class="badge">Lv 1</span><span class="badge">Rating 1000</span></div>
+        <p class="race-effect" style="margin-top:8px"></p>
+      </div>
+      <div class="tabs"><button data-mode="story">Story</button><button data-mode="online">Online</button></div>
+      <div class="below"></div>
+    </div>${dock}`;
+  const below = phone.querySelector(".below");
+  const render = () => {
+    below.innerHTML = mode === "story" ? story() : online("c");
+    wireOnline(below);
+    phone.querySelectorAll(".tabs button").forEach((t) => t.classList.toggle("on", t.dataset.mode === mode));
+  };
+  const setRace = () => {
+    phone.querySelector(".portrait").innerHTML = portraits[races[r].key]();
+    phone.querySelector(".race-name").textContent = races[r].name;
+    phone.querySelector(".race-effect").textContent = races[r].effect;
+    phone.querySelector(".badge.style").textContent = races[r].style;
+    phone.querySelector(".me .face").innerHTML = portraits[races[r].key]();
+  };
+  phone.querySelectorAll(".tabs button").forEach((t) => t.addEventListener("click", () => ((mode = t.dataset.mode), render())));
+  phone.querySelectorAll(".card .arrow").forEach((b) => b.addEventListener("click", () => ((r = (r + Number(b.dataset.r) + 4) % 4), setRace())));
+  render();
+  setRace();
+}
+
+document.getElementById("gallery").innerHTML = races.map((x) => `<figure><div class="portrait">${portraits[x.key]()}</div><figcaption>${x.name}</figcaption></figure>`).join("");
+</script>
+</body>
+</html>

@@ -46,7 +46,7 @@ func renderHome() string {
 	b.WriteString(columns([]string{
 		picture("goblin-raider") + "\n\n" + picture("gnome-tinkerer"),
 		"**Two gem mines. 4 minutes. The biggest hoard wins.**\n\n" +
-			"A competitive economy game of gnomes and gem mines: dig your mine, raid your rivals, send rats and cave-ins, guard your gems. " +
+			"A competitive economy game of cave creatures and gem mines: dig your mine, raid your rivals, send rats and cave-ins, guard your gems. " +
 			"The game server referees each match, so playing costs nothing; the result, the ratings and the levels are kept here, on chain.\n\n" +
 			count(int(resultCount), "match", "matches") + " on record · " + count(boards[levelBoard].Size(), "ranked player", "ranked players") + "\n\n" +
 			button(gamePath+":ranking", "See the ranking"),
@@ -225,13 +225,13 @@ func lengthName(l int) string {
 func raceName(r int) string {
 	switch r {
 	case 0:
-		return "Gnome Tinkerers"
+		return "Crystal Growers"
 	case 1:
-		return "Goblin Raiders"
+		return "Gem Slimes"
 	case 2:
-		return "Dwarf Wardens"
+		return "Rock Golems"
 	case 3:
-		return "Sprite Swarm"
+		return "Spark Wisps"
 	}
 	return "unknown"
 }

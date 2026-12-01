@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { artDataUrl, raceArt, type ArtName, type MatchChallenges, type MatchView, type PlayerProfile, type SummaryPlayer } from "@clickerwars/core";
+import { artDataUrl, type ArtName, type MatchChallenges, type MatchView, type PlayerProfile, type SummaryPlayer } from "@clickerwars/core";
+import { RaceArt } from "./RaceArt.tsx";
 import { Art } from "./Art.tsx";
 import { Medal, Nugget } from "./Looks.tsx";
 import { config } from "./config.ts";
@@ -122,7 +123,7 @@ export function Results({
                   <td>{p.playerId === myId ? "You" : playerName(p)}</td>
                   <td>{p.team + 1}</td>
                   <td className="who">
-                    <Art name={raceArt[p.race as keyof typeof raceArt]} size={28} />
+                    <RaceArt race={p.race} size={28} />
                     {raceName(p.race)}
                   </td>
                   <td>{gems(p.score)}</td>
@@ -143,7 +144,7 @@ function Side({ name, players, total, mine }: { name: string; players: SummaryPl
     <div className={`result-side ${mine ? "me" : ""}`}>
       <span className="result-mascots">
         {players.map((p) => (
-          <Art key={p.playerId} name={raceArt[p.race as keyof typeof raceArt]} size={players.length > 1 ? 40 : 56} />
+          <RaceArt key={p.playerId} race={p.race} size={players.length > 1 ? 40 : 56} />
         ))}
       </span>
       <b>{name}</b>

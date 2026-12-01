@@ -17,20 +17,20 @@ export function artDataUrl(name: ArtName): string {
  * the server (PlayerProfile.avatarLevels).
  */
 export const avatarArt: Array<{ art: ArtName; name: string; tint?: "bronze" | "silver" | "gold" | "crystal" }> = [
-  { art: "gnome-tinkerer", name: "Gnome" },
-  { art: "goblin-raider", name: "Goblin" },
-  { art: "dwarf-warden", name: "Dwarf" },
-  { art: "sprite-swarm", name: "Sprites" },
+  { art: "gnome-tinkerer", name: "Grower" },
+  { art: "goblin-raider", name: "Slime" },
+  { art: "dwarf-warden", name: "Golem" },
+  { art: "sprite-swarm", name: "Wisps" },
   { art: "hero-foreman", name: "Foreman" },
   { art: "hero-engineer", name: "Engineer" },
   { art: "hero-rat-tamer", name: "Rat Tamer" },
   { art: "hero-pilferer", name: "Pilferer" },
   { art: "hero-sentinel", name: "Sentinel" },
   { art: "hero-ferret-breeder", name: "Ferret Breeder" },
-  { art: "gnome-tinkerer", name: "Bronze Gnome", tint: "bronze" },
-  { art: "dwarf-warden", name: "Silver Dwarf", tint: "silver" },
-  { art: "goblin-raider", name: "Gold Goblin", tint: "gold" },
-  { art: "sprite-swarm", name: "Crystal Sprites", tint: "crystal" },
+  { art: "gnome-tinkerer", name: "Bronze Grower", tint: "bronze" },
+  { art: "dwarf-warden", name: "Silver Golem", tint: "silver" },
+  { art: "goblin-raider", name: "Gold Slime", tint: "gold" },
+  { art: "sprite-swarm", name: "Crystal Wisps", tint: "crystal" },
 ];
 
 export const raceArt: Record<Race, ArtName> = {

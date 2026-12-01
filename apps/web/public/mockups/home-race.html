@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clicker Wars · The race to riches</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #160f24; --gold: #f2c14e; --gold-hi: #ffd86b; --text: #f4ecff; --muted: #c9b7e6; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #120c1d; color: var(--text); font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .page { max-width: 1100px; margin: 0 auto; padding: 24px 16px 60px; }
+  .page > h1 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2rem; color: var(--gold-hi); }
+  .page > p { max-width: 72ch; margin: 0 0 8px; color: var(--muted); line-height: 1.45; }
+  .back { color: var(--gold-hi); }
+  .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: 28px; align-items: start; margin-top: 18px; }
+
+  .big { width: 100%; border: 4px solid var(--ink); border-radius: 24px; overflow: hidden; box-shadow: 0 6px 0 var(--ink); }
+  .big svg, .hero svg { display: block; width: 100%; height: auto; }
+
+  .phone { position: relative; width: 100%; max-width: 360px; height: 740px; overflow: hidden; border: 6px solid #07040c; border-radius: 36px; background: radial-gradient(ellipse at 50% 15%, #43306a 0%, #261a3e 55%, #1b1230 100%); box-shadow: 0 18px 40px rgba(0, 0, 0, .45); }
+  .scroll { position: absolute; inset: 0; overflow-y: auto; padding: 10px 12px 16px; scrollbar-width: none; }
+  .hdr { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .pill { white-space: nowrap; padding: 6px 12px; border: 2.5px solid rgba(242, 193, 78, .85); border-radius: 999px; background: rgba(22, 15, 36, .8); font-weight: 700; font-size: .85rem; }
+  .pill.shop { border-color: var(--ink); background: linear-gradient(#ffd86b, #f2b43e); box-shadow: 0 3px 0 var(--ink); color: var(--ink); }
+  .hero { margin: 0 -12px; }
+  .tagline { margin: 6px 0 0; text-align: center; font-family: "Lilita One", sans-serif; font-size: 1.3rem; color: var(--gold-hi); text-shadow: 0 2px 0 var(--ink); }
+  .sub { margin: 2px 0 12px; text-align: center; font-size: .82rem; color: var(--muted); }
+  .modes { display: grid; gap: 10px; }
+  .mode { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 4px 0 var(--ink); text-align: left; }
+  .mode.online { background: linear-gradient(#ffe38f, #f2b43e); color: var(--ink); }
+  .mode.story { background: linear-gradient(#9bf5c8, #3fbf86); color: var(--ink); }
+  .mode b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.35rem; }
+  .mode small { font-size: .76rem; font-weight: 600; opacity: .8; }
+  .mode .go { margin-left: auto; font-family: "Lilita One", sans-serif; font-size: 1.6rem; }
+  .icons { display: flex; gap: 6px; }
+  .ic { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 2.5px solid rgba(242, 193, 78, .85); border-radius: 50%; background: rgba(22, 15, 36, .8); }
+  .ic svg { width: 20px; height: 20px; }
+  .friend { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: .8rem; font-weight: 600; color: var(--muted); }
+  .friend button { padding: 5px 12px; border: 2px solid rgba(242, 193, 78, .6); border-radius: 999px; background: rgba(22, 15, 36, .4); font-size: .78rem; font-weight: 700; color: var(--text); }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .cardlet { display: grid; justify-items: start; gap: 4px; padding: 10px; border: 2.5px solid rgba(242, 193, 78, .5); border-radius: 16px; background: rgba(22, 15, 36, .45); text-align: left; }
+  .cardlet svg { width: 26px; height: 26px; }
+  .cardlet b { font-size: .92rem; }
+  .cardlet small { font-size: .72rem; color: var(--muted); font-weight: 600; line-height: 1.25; }
+  .sheet { position: absolute; inset: 0; z-index: 5; display: none; background: rgba(10, 6, 18, .6); }
+  .sheet.open { display: block; }
+  .sheet nav { position: absolute; left: 0; top: 0; bottom: 0; width: 78%; display: grid; align-content: start; gap: 6px; padding: 16px 12px; border-right: 3px solid var(--ink); background: linear-gradient(#3b2b5c, #241938); }
+  .sheet nav b { margin: 0 0 6px 4px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.3rem; color: var(--gold-hi); }
+  .sheet nav button { display: flex; align-items: center; gap: 10px; padding: 10px; border: 0; border-radius: 12px; background: rgba(22, 15, 36, .4); text-align: left; font-weight: 600; }
+  .sheet nav svg { width: 24px; height: 24px; }
+  .switch { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-width: 360px; margin-top: 12px; }
+  .switch button { padding: 8px 6px; border: 2px solid rgba(242, 193, 78, .5); border-radius: 12px; background: #2b1f45; font-size: .8rem; font-weight: 600; color: var(--muted); }
+  .switch button.on { background: var(--gold-hi); border-color: var(--ink); color: var(--ink); }
+  .switch-label { max-width: 360px; margin: 8px 0 0; font-size: .82rem; color: var(--muted); line-height: 1.35; }
+  .notes { margin-top: 26px; padding: 14px 16px; border: 2px solid rgba(201, 183, 230, .3); border-radius: 16px; color: var(--muted); font-size: .92rem; line-height: 1.45; }
+  .notes b { color: var(--text); }
+
+  /* The race: each racer runs its own lap, so the lead changes hands. */
+  @media (prefers-reduced-motion: no-preference) {
+    .racer { animation: lap 12s ease-in-out infinite; }
+    .racer.goblin { animation-delay: -4s; }
+    .racer.dwarf { animation-delay: -6s; }
+    .racer.sprite { animation-delay: -10s; }
+    .bob { animation: bob .5s ease-in-out infinite alternate; }
+    .flap { animation: bob .25s ease-in-out infinite alternate; }
+    .spark { animation: twinkle 1.6s ease-in-out infinite; }
+    .spark:nth-of-type(2n) { animation-delay: -.8s; }
+    .fly { animation: fly 1.2s ease-in infinite; }
+    .rays { animation: spin 18s linear infinite; transform-origin: 300px 52px; }
+  }
+  @keyframes lap {
+    0%, 100% { transform: translate(0, 0); }
+    30% { transform: translate(70px, -20px); }
+    55% { transform: translate(100px, -29px); }
+    80% { transform: translate(34px, -10px); }
+  }
+  @keyframes bob { to { transform: translateY(-3px); } }
+  @keyframes twinkle { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
+  @keyframes fly { 0% { transform: translate(0, 0); opacity: 1; } 100% { transform: translate(-14px, 22px); opacity: 0; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="page">
+  <p><a class="back" href="./index.html">← All mockups</a></p>
+  <h1>The race to riches</h1>
+  <p>Four miners race up a slope of gems toward the giant crystal at the top: the Gnome pushes a cart full of gems, the Goblin runs off with a stolen sack, the Dwarf climbs with his strongbox on his back, and the Sprite flies with a gem in her arms. They keep overtaking each other, as in a match, where the biggest hoard wins.</p>
+  <p>Drawn in vectors, in the game's style: light, sharp at every size, and animated. Your race could lead the pack.</p>
+
+  <div class="row">
+    <div class="big" id="big"></div>
+    <div>
+      <div class="phone" id="phone"></div>
+      <div class="switch" role="group" aria-label="Where the rest goes">
+        <button data-nav="top" class="on">In the header</button><button data-nav="cards">Under the modes</button><button data-nav="menu">One menu</button>
+      </div>
+      <p class="switch-label" id="switch-label"></p>
+    </div>
+  </div>
+
+  <div class="notes">
+    <b>How it would play in the app.</b> The race runs on its own at the top of the home page. It stops with the system's "reduce motion" setting. No more bar of tabs at the bottom: the buttons below the phone show three other places for Ranking, My matches, How to play, and playing with a friend (Create, Join).
+  </div>
+</div>
+
+<script type="module">
+import { portraits } from "./home-v2-art.js";
+
+const INK = "#160f24";
+const S = `stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"`;
+/** A portrait (head and shoulders) as a nested svg, its feet line at y = 0. */
+const bust = (race, size = 68) => `<svg x="${-size / 2}" y="${-size - 22}" width="${size}" height="${size}" viewBox="0 0 120 120">${portraits[race]().replace(/^<svg[^>]*>|<\/svg>$/g, "")}</svg>`;
+const legs = (color) => `<path d="M-8 -24 L-12 -4 M8 -24 L13 -6" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><path d="M-8 -24 L-12 -4 M8 -24 L13 -6" fill="none" stroke="${color}" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="-13" cy="-2" rx="6" ry="3.5" fill="#3a2414" ${S}/><ellipse cx="14" cy="-4" rx="6" ry="3.5" fill="#3a2414" ${S}/>`;
+const gem = (x, y, c = "#a27df0", r = 6) => `<path d="M${x - r} ${y} L${x - r / 2} ${y - r} L${x + r / 2} ${y - r} L${x + r} ${y} L${x} ${y + r * 1.2} Z" fill="${c}" ${S}/>`;
+const coin = (x, y) => `<circle cx="${x}" cy="${y}" r="4.5" fill="#f2c14e" ${S}/>`;
+
+const racers = {
+  // The Gnome pushes a minecart heaped with gems.
+  gnome: `<g class="bob">${legs("#3d7be0")}
+      <g transform="translate(26 -4)"><path d="M-12 -30 L36 -30 L30 -6 L-6 -6 Z" fill="#7a5a3a" ${S}/>
+      ${gem(0, -36, "#a27df0")}${gem(12, -40, "#5be0a0")}${gem(24, -35, "#ff8a7d")}${gem(8, -30, "#ffd86b", 5)}${gem(20, -29, "#a27df0", 5)}
+      <circle cx="2" cy="-4" r="6" fill="#4a3a5e" ${S}/><circle cx="24" cy="-4" r="6" fill="#4a3a5e" ${S}/>
+      <path d="M-14 -24 L-26 -40" ${S}/></g>
+      ${bust("gnome")}</g>
+      <g class="fly">${gem(64, -44, "#5be0a0", 4)}</g>`,
+  // The Goblin runs with a stolen sack over his shoulder, a coin escaping.
+  goblin: `<g class="bob">${legs("#7a5233")}
+      <path d="M8 -86 Q34 -96 36 -70 Q34 -52 14 -56 Q6 -70 8 -86 Z" fill="#c9a26b" ${S}/>
+      <path d="M12 -84 Q18 -78 14 -70" fill="none" ${S}/>
+      ${bust("goblin")}</g>
+      <g class="fly">${coin(36, -52)}</g>`,
+  // The Dwarf climbs, pickaxe raised, his strongbox strapped to his back.
+  dwarf: `<g class="bob">${legs("#5d6577")}
+      <rect x="-40" y="-70" width="26" height="30" rx="4" fill="#8a5a2e" ${S}/><rect x="-32" y="-60" width="10" height="8" rx="2" fill="#f2c14e" ${S}/>
+      <path d="M20 -66 L44 -100" ${S} stroke-width="5"/><path d="M30 -104 Q44 -108 56 -96 Q46 -98 40 -92" fill="#c9cfdb" ${S}/>
+      ${bust("dwarf")}</g>`,
+  // The Sprite flies, a big gem in her arms.
+  sprite: `<g class="flap" transform="translate(0 -26)">${bust("sprite", 54)}
+      ${gem(0, -6, "#ff8a7d", 9)}</g>`,
+};
+
+function scene(id) {
+  // Two rails up a straight slope: the back one on the ridge, the front one lower; racers overtake on their own rail.
+  const slope = (x, front) => 206 - 0.29 * x + (front ? 30 : 0);
+  const start = { goblin: [64, false], sprite: [168, false], gnome: [20, true], dwarf: [118, true] };
+  const racer = (name) => `<g transform="translate(${start[name][0]} ${slope(...start[name])})"><g class="racer ${name}">${racers[name]}</g></g>`;
+  const sparks = [[60, 40], [140, 26], [210, 52], [26, 90], [330, 120], [250, 20]].map(([x, y]) => `<path class="spark" d="M${x} ${y - 6} L${x + 2} ${y - 2} L${x + 6} ${y} L${x + 2} ${y + 2} L${x} ${y + 6} L${x - 2} ${y + 2} L${x - 6} ${y} L${x - 2} ${y - 2} Z" fill="#fff8d6"/>`).join("");
+  const pile = Array.from({ length: 14 }, (_, i) => {
+    const x = 258 + (i % 7) * 14 + (i > 6 ? 7 : 0);
+    const y = (i > 6 ? 102 : 114) - (i % 3) * 3;
+    return i % 3 === 0 ? coin(x, y) : gem(x, y, ["#a27df0", "#5be0a0", "#ff8a7d", "#ffd86b"][i % 4], 6);
+  }).join("");
+  return `<svg viewBox="0 0 360 270" role="img" aria-labelledby="${id}-t">
+    <title id="${id}-t">Four miners race up a slope of gems toward a giant crystal</title>
+    <rect width="360" height="270" fill="#2a1d42"/>
+    <path d="M0 0 H360 V60 Q320 40 290 70 Q250 30 210 58 Q170 20 120 50 Q80 24 40 52 Q20 40 0 56 Z" fill="#1d1430"/>
+    <g class="rays">${Array.from({ length: 12 }, (_, i) => `<path d="M300 64 L${300 + 260 * Math.cos((i * Math.PI) / 6)} ${64 + 260 * Math.sin((i * Math.PI) / 6)} L${300 + 260 * Math.cos((i * Math.PI) / 6 + 0.16)} ${64 + 260 * Math.sin((i * Math.PI) / 6 + 0.16)} Z" fill="#ffd86b" opacity=".07"/>`).join("")}</g>
+    ${sparks}
+    <path d="M0 270 V196 L360 92 V270 Z" fill="#4a3870" ${S}/>
+    <path d="M0 270 V226 L360 122 V270 Z" fill="#3a2a5e"/>
+    <path d="M0 206 L330 110" fill="none" stroke="#7a5a3a" stroke-width="3" stroke-dasharray="10 8"/>
+    <path d="M0 236 L330 140" fill="none" stroke="#7a5a3a" stroke-width="3" stroke-dasharray="10 8"/>
+    ${pile}
+    <g transform="translate(300 52)">
+      <path d="M0 -56 L22 -20 L14 30 L-14 30 L-22 -20 Z" fill="#a27df0" ${S}/>
+      <path d="M0 -56 L8 -20 L0 30 M-22 -20 L22 -20" fill="none" stroke="${INK}" stroke-width="2"/>
+      <path d="M-34 30 L-26 -2 L-16 30 Z M16 30 L28 6 L36 30 Z" fill="#7f5ccf" ${S}/>
+      <path d="M-4 -44 L-10 -24" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".7"/>
+    </g>
+    <g transform="translate(338 22)"><path d="M0 0 V44" ${S}/><path d="M0 2 L22 9 L0 16 Z" fill="#ff8a7d" ${S}/></g>
+    ${racer("goblin")}${racer("sprite")}${racer("gnome")}${racer("dwarf")}
+  </svg>`;
+}
+
+const icon = {
+  ranking: `<svg viewBox="0 0 24 24"><path d="M7 3 H17 V9 Q17 14 12 14 Q7 14 7 9 Z" fill="#f2c14e" ${S} stroke-width="2"/><path d="M12 14 V18 M8 21 H16 M7 5 H3 Q3 10 7 10 M17 5 H21 Q21 10 17 10" fill="none" ${S} stroke-width="2"/></svg>`,
+  matches: `<svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="3" fill="#c9b7e6" ${S} stroke-width="2"/><path d="M8 8 H16 M8 12 H16 M8 16 H13" ${S} stroke-width="2"/></svg>`,
+  help: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#5be0a0" ${S} stroke-width="2"/><path d="M9.5 9.5 Q9.5 6.5 12 6.5 Q14.5 6.5 14.5 9 Q14.5 11 12 12 V13.5 M12 17 V17.2" fill="none" ${S} stroke-width="2"/></svg>`,
+  friend: `<svg viewBox="0 0 24 24"><circle cx="8" cy="8" r="3.5" fill="#ffd86b" ${S} stroke-width="2"/><circle cx="16" cy="8" r="3.5" fill="#ff8a7d" ${S} stroke-width="2"/><path d="M2 20 Q2 13 8 13 Q14 13 14 20 M10 20 Q10 13 16 13 Q22 13 22 20" fill="none" ${S} stroke-width="2"/></svg>`,
+  menu: `<svg viewBox="0 0 24 24"><path d="M5 7 H19 M5 12 H19 M5 17 H19" ${S} stroke="#ffd86b" stroke-width="2.6"/></svg>`,
+};
+const labels = {
+  top: "Ranking, My matches and How to play become three round buttons in the header. Playing with a friend (Create, Join) moves into Online, where it belongs.",
+  cards: "Under Online and Story, four small cards: Ranking with your place, your last match, play with a friend, How to play. Everything shows, nothing hides.",
+  menu: "One round menu button at the top left opens a panel with everything else. The page shows only the race, Online and Story.",
+};
+let nav = "top";
+function renderPhone() {
+  const phone = document.getElementById("phone");
+  const left = nav === "menu" ? `<span class="icons"><button class="ic" data-open aria-label="Menu">${icon.menu}</button><span class="pill">Player · Lv 1</span></span>` : `<span class="pill">Player · Lv 1</span>`;
+  const right = nav === "top" ? `<span class="icons"><button class="ic" aria-label="Ranking">${icon.ranking}</button><button class="ic" aria-label="My matches">${icon.matches}</button><button class="ic" aria-label="How to play">${icon.help}</button><span class="pill shop">60</span></span>` : `<span class="pill shop">Shop · 60</span>`;
+  const friend = nav === "top" ? `<div class="friend">With a friend: <button>Create</button><button>Join</button></div>` : "";
+  const cards = nav === "cards"
+    ? `<div class="cards">
+        <button class="cardlet">${icon.ranking}<b>Ranking</b><small>Unranked until level 5</small></button>
+        <button class="cardlet">${icon.matches}<b>My matches</b><small>Last: won against Flint</small></button>
+        <button class="cardlet">${icon.friend}<b>With a friend</b><small>Create a match or join one</small></button>
+        <button class="cardlet">${icon.help}<b>How to play</b><small>The rules in 1 minute</small></button>
+      </div>`
+    : "";
+  const sheet = nav === "menu"
+    ? `<div class="sheet" id="sheet"><nav><b>Menu</b>
+        <button>${icon.ranking}Ranking</button><button>${icon.matches}My matches</button><button>${icon.friend}Play with a friend</button><button>${icon.help}How to play</button>
+      </nav></div>`
+    : "";
+  phone.innerHTML = `<div class="scroll">
+      <div class="hdr">${left}${right}</div>
+      <div class="hero">${scene("hero")}</div>
+      <p class="tagline">The richest miner wins</p>
+      <p class="sub">Out-mine, out-steal, out-build them in 4 minutes.</p>
+      <div class="modes">
+        <button class="mode online"><span><b>Online</b><small>Against players or bots</small></span><span class="go">›</span></button>
+        <button class="mode story"><span><b>Story</b><small>Level 2 · Dig In · ★ 3/36</small></span><span class="go">›</span></button>
+      </div>
+      ${friend}${cards}
+    </div>${sheet}`;
+  phone.querySelector("[data-open]")?.addEventListener("click", () => document.getElementById("sheet").classList.add("open"));
+  phone.querySelector("#sheet")?.addEventListener("click", (e) => e.target.id === "sheet" && e.currentTarget.classList.remove("open"));
+  document.getElementById("switch-label").textContent = labels[nav];
+  document.querySelectorAll(".switch button").forEach((b) => b.classList.toggle("on", b.dataset.nav === nav));
+}
+document.querySelectorAll(".switch button").forEach((b) => b.addEventListener("click", () => ((nav = b.dataset.nav), renderPhone())));
+
+document.getElementById("big").innerHTML = scene("big");
+renderPhone();
+</script>
+</body>
+</html>

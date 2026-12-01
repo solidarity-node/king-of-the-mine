@@ -77,8 +77,8 @@ func TestCampaign(cur realm, t *testing.T) {
 
 	AddLevel(cross(cur), 1, "Squeak", "", 1, 0, 180, 100_000, 0, 0, 1, 0, GoalChase, 8, 500_000, 1_700_000, 2_600_000, 15, "")
 	r := Render("")
-	uassert.True(t, strings.Contains(r, "| 3 | Squeak | Chase 8 rats | Goblin Raiders, Easy bot | 3:00 |"))
+	uassert.True(t, strings.Contains(r, "| 3 | Squeak | Chase 8 rats | Gem Slimes, Easy bot | 3:00 |"))
 	uassert.True(t, strings.Contains(r, "## Chapter 1 · The Old Crystal"))
-	uassert.True(t, strings.Contains(r, "| 1 | First Swing | Mine 150 gems by hand | Gnome Tinkerers, Easy bot | 2:00 | 200 · 260 · 320 | 10 nuggets |"))
-	uassert.True(t, strings.Contains(r, "| 2 | Pip the Tinkerer | Win the duel | Gnome Tinkerers, Easy bot | 3:00 | 700 · 900 · 1,200 | 20 nuggets, title crystal-keeper |"))
+	uassert.True(t, strings.Contains(r, "| 1 | First Swing | Mine 150 gems by hand | Crystal Growers, Easy bot | 2:00 | 200 · 260 · 320 | 10 nuggets |"))
+	uassert.True(t, strings.Contains(r, "| 2 | Pip the Tinkerer | Win the duel | Crystal Growers, Easy bot | 3:00 | 700 · 900 · 1,200 | 20 nuggets, title crystal-keeper |"))
 }

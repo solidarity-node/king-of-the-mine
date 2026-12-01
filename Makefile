@@ -1,0 +1,82 @@
+# Clicker Wars: the project's commands. `make` lists them.
+# Locally: `make install`, then `make dev` starts Postgres, the chain, the server and the web app.
+
+SHELL := /bin/bash
+GNODEV ?= $(HOME)/go/bin/gnodev
+GNOBIN ?= $(HOME)/go/bin
+COMPOSE := docker compose
+REALMS := ./r/nym-clickerwars042/players ./r/nym-clickerwars042/clickerwars/v1 ./r/nym-clickerwars042/shop/v1 \
+	./r/nym-clickerwars042/campaign/v1 ./p/nym-clickerwars042/elo/v1 ./p/nym-clickerwars042/art/v1
+# The local database of docker-compose.yml; a hosted server sets its own.
+export DATABASE_URL ?= postgres://clickerwars:clickerwars@localhost:$(or $(DB_PORT),5432)/clickerwars
+
+.DEFAULT_GOAL := help
+.PHONY: help install dev chain server web db db-stop db-reset db-psql db-import test test-server test-core test-gno typecheck lint-gno sim up down logs image
+
+help: ## Lists the commands
+	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
+
+install: ## Installs the dependencies
+	pnpm install
+
+dev: db ## Starts Postgres, the chain, the server and the web app together
+	$(MAKE) -j3 chain server web
+
+chain: ## Starts the local chain (gnodev) with the realms
+	cd gno && $(GNODEV) local -no-watch -empty-blocks -empty-blocks-interval 2 $(REALMS)
+
+server: db ## Starts the game server on the local chain, with gnodev's test key
+	DEV=1 pnpm --filter @clickerwars/server dev
+
+web: ## Starts the web app (Vite), on http://localhost:5173
+	pnpm --filter @clickerwars/web dev
+
+db: ## Starts Postgres in Docker and waits until it answers
+	$(COMPOSE) up -d --wait db
+
+db-stop: ## Stops Postgres; its data stays in the Docker volume
+	$(COMPOSE) stop db
+
+db-reset: ## Deletes the local database and its volume, then starts an empty one
+	$(COMPOSE) down --volumes
+	$(MAKE) db
+
+db-psql: ## Opens a SQL prompt on the local database
+	$(COMPOSE) exec db psql -U clickerwars clickerwars
+
+db-import: db ## Copies the server's former JSON files (apps/server/.data) into Postgres, once
+	pnpm --filter @clickerwars/server db:import
+
+test: test-server test-core test-gno ## Runs every test: server (on Postgres too), core and Gno
+
+test-server: db
+	pnpm --filter @clickerwars/server test
+
+test-core:
+	pnpm --filter @clickerwars/core test
+
+test-gno:
+	cd gno && PATH="$(GNOBIN):$$PATH" gno test ./...
+
+typecheck: ## Checks the TypeScript of the server, the web app and core
+	pnpm --filter @clickerwars/server typecheck
+	pnpm --filter @clickerwars/core typecheck
+	cd apps/web && npx tsc --noEmit -p .
+
+lint-gno: ## Lints the Gno code and checks its format
+	cd gno && PATH="$(GNOBIN):$$PATH" gno lint ./... && PATH="$(GNOBIN):$$PATH" gno fmt -diff ./...
+
+sim: ## Runs the balance simulator (make sim ARGS="story 40")
+	pnpm --filter @clickerwars/server sim $(ARGS)
+
+image: ## Builds the server's Docker image
+	docker build -f apps/server/Dockerfile -t clickerwars-server .
+
+up: ## Starts Postgres and the server in Docker; the chain stays on the host
+	$(COMPOSE) --profile app up -d --build --wait
+
+down: ## Stops what `make up` started; the data stays
+	$(COMPOSE) --profile app down
+
+logs: ## Follows the logs of the server in Docker
+	$(COMPOSE) --profile app logs -f server

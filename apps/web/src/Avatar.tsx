@@ -1,4 +1,5 @@
-import { artDataUrl, avatarArt } from "@clickerwars/core";
+import { Race, artDataUrl, avatarArt, raceArt } from "@clickerwars/core";
+import { racePortrait } from "./RaceArt.tsx";
 
 /** The avatar a player shows: the one they chose, or else the mascot of the race of their last match. */
 export function avatarIndex(p: { avatar: number; race?: number }): number {
@@ -9,5 +10,8 @@ export function avatarIndex(p: { avatar: number; race?: number }): number {
 /** An avatar, tinted when it is a level avatar. Decorative. */
 export function Avatar({ index, size }: { index: number; size: number }) {
   const a = avatarArt[index] ?? avatarArt[0]!;
-  return <img className={`art avatar ${a.tint ? `tint-${a.tint}` : ""}`} src={artDataUrl(a.art)} width={size} height={size} alt="" aria-hidden="true" draggable={false} />;
+  // The race mascots, plain or tinted, show the race's portrait (RaceArt.tsx).
+  const race = ([Race.Gnome, Race.Goblin, Race.Dwarf, Race.Sprite] as const).find((r) => raceArt[r] === a.art);
+  const src = race === undefined ? artDataUrl(a.art) : racePortrait[race];
+  return <img className={`art avatar ${race === undefined ? "" : "race-art"} ${a.tint ? `tint-${a.tint}` : ""}`} src={src} width={size} height={size} alt="" aria-hidden="true" draggable={false} />;
 }

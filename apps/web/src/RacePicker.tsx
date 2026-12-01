@@ -1,5 +1,5 @@
-import { raceArt, type Race } from "@clickerwars/core";
-import { Art } from "./Art.tsx";
+import type { Race } from "@clickerwars/core";
+import { RaceArt } from "./RaceArt.tsx";
 import { races } from "./names.ts";
 
 /** The races to pick from; `lockOf` gives the level a race still needs, 0 when it is unlocked. */
@@ -19,7 +19,7 @@ export function RacePicker({ value, onChange, lockOf }: { value: Race; onChange:
             style={{ "--race": r.color } as React.CSSProperties}
             onClick={() => onChange(r.race)}
           >
-            <Art name={raceArt[r.race]} size={56} />
+            <RaceArt race={r.race} size={56} />
             <span className="race-name">{r.name}</span>
             <span className="race-style">{lock ? `🔒 Level ${lock}` : r.style}</span>
             <span className="race-perks">{r.perks}</span>

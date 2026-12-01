@@ -23,8 +23,8 @@ const numAvatars = 14
 var avatarLevels = [numAvatars]int64{1, 1, 3, 5, 1, 2, 1, 4, 1, 5, 10, 25, 50, 100}
 
 var avatarNames = [numAvatars]string{
-	"Gnome", "Goblin", "Dwarf", "Sprites", "Foreman", "Engineer", "Rat Tamer", "Pilferer", "Sentinel", "Ferret Breeder",
-	"Bronze Gnome", "Silver Dwarf", "Gold Goblin", "Crystal Sprites",
+	"Grower", "Slime", "Golem", "Wisps", "Foreman", "Engineer", "Rat Tamer", "Pilferer", "Sentinel", "Ferret Breeder",
+	"Bronze Grower", "Silver Golem", "Gold Slime", "Crystal Wisps",
 }
 
 // SetAvatar sets the avatar of the caller's player: a ranked player, at the

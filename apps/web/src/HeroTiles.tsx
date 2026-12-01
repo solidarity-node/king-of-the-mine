@@ -1,6 +1,6 @@
 import { useRef } from "react";
-import { AttackKind, Hero, artDataUrl, heroActive, heroArt, heroName, heroStyle, heroes, type HeroView, type SeatView } from "@clickerwars/core";
-import type { ActionProps, ActionRow, Cant, SheetItem } from "./ActionTiles.tsx";
+import { AttackKind, Hero, OpenHeroes, artDataUrl, heroActive, heroArt, heroName, heroStyle, heroes, type HeroView, type SeatView } from "@clickerwars/core";
+import { closedBit, type ActionProps, type ActionRow, type Cant, type SheetItem } from "./ActionTiles.tsx";
 import { gems, perSecond, seconds } from "./names.ts";
 
 // The heroes: the rows of the Heroes sheet (your
@@ -150,7 +150,7 @@ export function heroRows(props: ActionProps, cant: Cant): SheetItem[] {
         buttons: [
           {
             label: `Hire · ${gems(me.hireCost)}`,
-            why: (me.heroLocks[h] ?? 0) > 0 ? `🔒 Level ${me.heroLocks[h]}` : cant(me.hireCost),
+            why: closedBit(me, OpenHeroes) ?? ((me.heroLocks[h] ?? 0) > 0 ? `🔒 Level ${me.heroLocks[h]}` : cant(me.hireCost)),
             run: () => client.hireHero(view.id, h),
           },
         ],

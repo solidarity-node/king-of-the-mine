@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AttackKind, Building, Hero, Upgrade, type ArtName, type IntrusionView, type MatchView, type SeatView } from "@clickerwars/core";
+import { AttackKind, Building, Hero, OpenInstinct, OpenPickaxe, Upgrade, type ArtName, type IntrusionView, type MatchView, type SeatView } from "@clickerwars/core";
 import { Art } from "./Art.tsx";
 import { heroActionsReady, heroRows } from "./HeroTiles.tsx";
 import { attackNames, gems, perSecond, percent, seconds, trapNames } from "./names.ts";
@@ -37,6 +37,19 @@ export function makeCant({ view, me, t, stock }: ActionProps): Cant {
     if (stock < cost) return `Need ${gems(cost - stock)}`;
     return null;
   };
+}
+
+/**
+ * In a story level, what the level does not open says so instead of
+ * its price, as the server refuses it: a building, an upgrade or the heroes
+ * by their bit of `allowed.open`, an attack by its kind. Null outside the story.
+ */
+export const notInLevel = "Not in this level";
+export function closedBit(me: SeatView, bit: number): string | null {
+  return me.allowed && (me.allowed.open & bit) === 0 ? notInLevel : null;
+}
+export function closedAttack(me: SeatView, kind: AttackKind): string | null {
+  return me.allowed && (me.allowed.attacks & (1 << kind)) === 0 ? notInLevel : null;
 }
 
 export interface ActionButton {
@@ -343,7 +356,7 @@ function buildRows(props: ActionProps, cant: Cant): ActionRow[] {
         `${m.about} The next one mines ${perSecond(me.buildingGain[m.building] ?? 0)} for you until the end, and pays itself back in ${seconds(payback(m.building))}. ` +
         `Each one costs more than the last.${milestone > 0 ? ` At ${milestone} ${m.plural}, they all mine twice as much.` : ""} ` +
         "Spent gems leave your score: buy what pays itself back well before the end.",
-      buttons: [{ label: `Buy · ${gems(cost)}`, why: cant(cost), run: () => client.build(view.id, m.building) }],
+      buttons: [{ label: `Buy · ${gems(cost)}`, why: closedBit(me, 1 << m.building) ?? cant(cost), run: () => client.build(view.id, m.building) }],
     };
   });
   return rows;
@@ -365,7 +378,7 @@ function defendRows(props: ActionProps, cant: Cant): SheetItem[] {
       name: "Strongbox",
       what: `Safe from raids: ${pct(me.protection)} → ${pct(me.protectionNext)}`,
       help: `Keeps part of your gems out of the thieves' reach, for the whole match: ${pct(me.protection)} now, ${pct(me.protectionNext)} with one more. Each one adds less, up to a limit. It does nothing against rats or rocks: those you chase by tapping.`,
-      buttons: [{ label: `Buy · ${gems(box)}`, why: me.protectionNext <= me.protection ? "Max" : cant(box), run: () => client.build(view.id, Building.Strongbox) }],
+      buttons: [{ label: `Buy · ${gems(box)}`, why: closedBit(me, 1 << Building.Strongbox) ?? (me.protectionNext <= me.protection ? "Max" : cant(box)), run: () => client.build(view.id, Building.Strongbox) }],
     },
     {
       key: "guard",
@@ -377,7 +390,7 @@ function defendRows(props: ActionProps, cant: Cant): SheetItem[] {
       help:
         "A Guard post taps the most urgent intruder in your mine for you, once a second: thieves first, then traps, rats and rocks. Its taps are not yours, so you keep mining while it works. " +
         `Alone it does not stop a big attack: it helps you clear it. ${view.maxGuardPosts} at most; each one costs more than the last, and the price grows with your mining.`,
-      buttons: [{ label: full ? "Max" : `Buy · ${gems(guardCost)}`, why: full ? "Max" : cant(guardCost), run: () => client.build(view.id, Building.GuardPost) }],
+      buttons: [{ label: full ? "Max" : `Buy · ${gems(guardCost)}`, why: closedBit(me, 1 << Building.GuardPost) ?? (full ? "Max" : cant(guardCost)), run: () => client.build(view.id, Building.GuardPost) }],
     },
   ];
 }
@@ -396,7 +409,7 @@ function attackRows(props: ActionProps, cant: Cant, trap: TrapChoice): ActionRow
   /** The button of an attack, with why it cannot leave now. */
   const launch = (kind: AttackKind.Rats | AttackKind.Raid | AttackKind.CaveIn, label: string, cost: number, arrive: number, blocked: string | null) => ({
     label: `${label} · ${gems(cost)}`,
-    why: cant(cost, me.attackReadyAt[kind]) ?? busy ?? (arrive >= view.endAt ? "Too late" : blocked),
+    why: closedAttack(me, kind) ?? cant(cost, me.attackReadyAt[kind]) ?? busy ?? (arrive >= view.endAt ? "Too late" : blocked),
     run: () => client.attack(view.id, target.seat, kind),
   });
   const ratsCost = me.attackCost[AttackKind.Rats];
@@ -430,7 +443,7 @@ function attackRows(props: ActionProps, cant: Cant, trap: TrapChoice): ActionRow
         buttons: [
           {
             label: `Set · ${gems(me.trapCost)}`,
-            why: cant(me.trapCost, me.trapReadyAt) ?? busy ?? (trapArrive >= view.endAt ? "Too late" : null),
+            why: closedAttack(me, AttackKind.Trap) ?? cant(me.trapCost, me.trapReadyAt) ?? busy ?? (trapArrive >= view.endAt ? "Too late" : null),
             run: () => client.attack(view.id, target.seat, AttackKind.Trap, chosen),
           },
         ],
@@ -473,7 +486,7 @@ function attackRows(props: ActionProps, cant: Cant, trap: TrapChoice): ActionRow
         buttons: [
           {
             label: `Intercept · ${gems(me.interceptCost)}`,
-            why: cant(me.interceptCost, me.interceptReadyAt) ?? busy ?? (arrive >= c.arriveAt ? "Too late" : null),
+            why: closedAttack(me, AttackKind.Intercept) ?? cant(me.interceptCost, me.interceptReadyAt) ?? busy ?? (arrive >= c.arriveAt ? "Too late" : null),
             run: () => client.intercept(view.id, c.id),
           },
         ],
@@ -544,7 +557,7 @@ function teamRows(props: ActionProps, cant: Cant): SheetItem[] {
       what: `They get ${gems(keep(quarter))} or ${gems(keep(half))} at once · ${pct(view.sendFeeBP)} is lost on the way`,
       help:
         `Gems you send reach ${name} at once, but ${pct(view.sendFeeBP)} of them are lost on the way. Your team's score is your two hoards added up, so sending scores nothing: ` +
-        "it puts gems where they do the most. A Gnome builds more with them, a Dwarf keeps them safer from raids, and your teammate can pay for an attack. Then sending recharges.",
+        "it puts gems where they do the most. A Crystal Grower builds more with them, a Rock Golem keeps them safer from raids, and your teammate can pay for an attack. Then sending recharges.",
       buttons: [button(quarter, "¼"), button(half, "½")],
     },
     {
@@ -572,7 +585,7 @@ function clickRows(props: ActionProps, cant: Cant): ActionRow[] {
       name: `Better pickaxe (${me.upgrades[Upgrade.Pickaxe]})`,
       what: `Per tap: ${gems(me.clickGain, 1)} → ${gems(me.clickGainAfter[Upgrade.Pickaxe], 1)} gems`,
       help: `Every tap on the crystal mines more: ${gems(me.clickGain, 1)} → ${gems(me.clickGainAfter[Upgrade.Pickaxe], 1)} gems per tap. Worth it if you tap a lot. Each level costs more than the last.`,
-      buttons: [{ label: `Buy · ${gems(pickaxe)}`, why: cant(pickaxe), run: () => client.upgrade(view.id, Upgrade.Pickaxe) }],
+      buttons: [{ label: `Buy · ${gems(pickaxe)}`, why: closedBit(me, OpenPickaxe) ?? cant(pickaxe), run: () => client.upgrade(view.id, Upgrade.Pickaxe) }],
     },
     {
       key: "instinct",
@@ -580,7 +593,7 @@ function clickRows(props: ActionProps, cant: Cant): ActionRow[] {
       name: `Miner's instinct (${me.upgrades[Upgrade.Instinct]})`,
       what: `Per tap: ${gems(me.clickGain, 1)} → ${gems(me.clickGainAfter[Upgrade.Instinct], 1)} gems · grows with your mining`,
       help: `Every tap also mines a share of what your buildings mine each second, so tapping stays worth it as your mine grows: ${gems(me.clickGain, 1)} → ${gems(me.clickGainAfter[Upgrade.Instinct], 1)} gems per tap now. Each level costs more than the last.`,
-      buttons: [{ label: `Buy · ${gems(instinct)}`, why: cant(instinct), run: () => client.upgrade(view.id, Upgrade.Instinct) }],
+      buttons: [{ label: `Buy · ${gems(instinct)}`, why: closedBit(me, OpenInstinct) ?? cant(instinct), run: () => client.upgrade(view.id, Upgrade.Instinct) }],
     },
   ];
 }
@@ -648,7 +661,7 @@ export function Threats(props: ActionProps) {
   );
 }
 
-type DockKey = "build" | "heroes" | "attack" | "click";
+export type DockKey = "build" | "heroes" | "attack" | "click";
 const dockItems: Array<{ key: DockKey; label: string; art: ArtName }> = [
   { key: "build", label: "Build", art: "prospector" },
   { key: "heroes", label: "Heroes", art: "hero-foreman" },
@@ -723,7 +736,8 @@ function SettingPicker({ setting }: { setting: RowSetting }) {
 }
 
 /** The dock at the bottom of the screen, and the sheet it opens. */
-export function ActionDock(props: ActionProps) {
+/** The dock of the match; `glow` makes one button pulse, pointed at by the story guide. */
+export function ActionDock({ glow, ...props }: ActionProps & { glow?: DockKey }) {
   const [open, setOpen] = useState<DockKey | null>(null);
   const [help, setHelp] = useState<string | null>(null);
   const [trapSetting, setTrapSetting] = useState(loadTrapSetting);
@@ -782,7 +796,7 @@ export function ActionDock(props: ActionProps) {
           {dockItems.map((d) => (
             <button
               key={d.key}
-              className={open === d.key ? "on" : ""}
+              className={`${open === d.key ? "on" : ""} ${glow === d.key && open !== d.key ? "glow" : ""}`}
               aria-expanded={open === d.key}
               aria-label={`${title(d.key)}${counts[d.key] ? `, ${counts[d.key]} available` : ""}`}
               onClick={() => setOpen(open === d.key ? null : d.key)}

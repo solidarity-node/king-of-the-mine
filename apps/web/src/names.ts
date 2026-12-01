@@ -1,10 +1,10 @@
 import { AttackKind, Building, Format, Length, Race, Upgrade } from "@clickerwars/core";
 
 export const races: Array<{ race: Race; name: string; style: string; perks: string; color: string }> = [
-  { race: Race.Gnome, name: "Gnome Tinkerers", style: "Economy", perks: "Buildings mine 3 % more. Attacks cost 25 % more.", color: "var(--sun)" },
-  { race: Race.Goblin, name: "Goblin Raiders", style: "Attack", perks: "Raids steal 50 % more, attacks land 30 % sooner, and thieves run faster.", color: "var(--berry)" },
-  { race: Race.Dwarf, name: "Dwarf Wardens", style: "Defense", perks: "Strongboxes protect 20 % more. Taps on intruders count 50 % more.", color: "var(--sky)" },
-  { race: Race.Sprite, name: "Sprite Swarm", style: "Clicks", perks: "Clicks give 6.5 % more. Buildings cost 8 % more.", color: "var(--mint)" },
+  { race: Race.Gnome, name: "Crystal Growers", style: "Economy", perks: "Buildings mine 3 % more. Attacks cost 25 % more.", color: "var(--sun)" },
+  { race: Race.Goblin, name: "Gem Slimes", style: "Attack", perks: "Raids steal 50 % more, attacks land 30 % sooner, and thieves run faster.", color: "var(--berry)" },
+  { race: Race.Dwarf, name: "Rock Golems", style: "Defense", perks: "Strongboxes protect 20 % more. Taps on intruders count 50 % more.", color: "var(--sky)" },
+  { race: Race.Sprite, name: "Spark Wisps", style: "Clicks", perks: "Clicks give 6.5 % more. Buildings cost 8 % more.", color: "var(--mint)" },
 ];
 
 export function raceName(race: number): string {

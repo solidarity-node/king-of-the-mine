@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AttackKind, Building, Goal, OpenHeroes, raceArt, type CampaignView, type LevelDef, type MatchCampaign, type Race } from "@clickerwars/core";
+import { AttackKind, Building, Goal, OpenHeroes, type CampaignView, type LevelDef, type MatchCampaign, type Race } from "@clickerwars/core";
+import { RaceArt } from "./RaceArt.tsx";
 import { Art } from "./Art.tsx";
 import { CaveScene } from "./CaveScene.tsx";
 import { Nugget } from "./Looks.tsx";
@@ -240,7 +241,7 @@ function Descent({ view, stateOf, onLevel }: { view: CampaignView; stateOf: (l: 
             onClick={() => onLevel(l)}
             aria-label={`Level ${l.n}, ${l.name}${s === "locked" ? ", locked" : s === "done" ? `, ${view.best[l.n - 1]} stars` : ", open"}`}
           >
-            {boss ? <Art name={raceArt[l.race as Race]} size={64} /> : s === "locked" ? <span className="lock">🔒</span> : l.n}
+            {boss ? <RaceArt race={l.race} size={64} /> : s === "locked" ? <span className="lock">🔒</span> : l.n}
             {s === "done" && <Stars n={view.best[l.n - 1] ?? 0} className="story-node-stars" />}
             {boss && <span className="story-node-name">{l.name}</span>}
             {s === "current" && <span className="story-play-tag">Play</span>}
@@ -268,7 +269,7 @@ function LevelSheet({ level: l, view, state, race, busy, onPlay, onClose }: { le
         <h2 id="story-level-title">{l.name}</h2>
         {l.line && <p className="story-line">{l.line}</p>}
         <div className="story-foe">
-          <Art name={raceArt[l.race as Race]} size={52} />
+          <RaceArt race={l.race} size={52} />
           <span>
             <b>{raceName(l.race)}</b>
             <small>you play as {raceName(race)}</small>

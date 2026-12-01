@@ -1,28 +1,28 @@
 import { useEffect, useState } from "react";
-import { BotLevel, Format, Length, Race, raceArt, type ArtName, type ChallengesView, type PlayerMatch, type QueueStatus, type Status } from "@clickerwars/core";
+import { BotLevel, Format, Length, Race, type ArtName, type CampaignView, type ChallengesView, type PlayerMatch, type QueueStatus, type Status } from "@clickerwars/core";
+import { RaceArt } from "./RaceArt.tsx";
 import { Art } from "./Art.tsx";
 import { CaveScene } from "./CaveScene.tsx";
-import { ChampionScene } from "./ChampionScene.tsx";
 import { usePending, usePolling, useNow } from "./hooks.ts";
-import { GemLogo } from "./Logo.tsx";
 import { formatName, lengthName, races, seconds } from "./names.ts";
 import { raceLock, useProfile } from "./Progress.tsx";
 import { RankingBoardView } from "./Ranking.tsx";
 import type { Session } from "./session.ts";
 
-// The home page (option C of the mockups, public/mockups/home.html): the
-// cave of the match already. In the middle, your miner stands on a hoard of
-// gems (ChampionScene, option 1 of public/mockups/home-art.html); the arrows
-// on its sides pick the race. Below: "Play vs bots", the length as gems of
-// two sizes (4 and 8 minutes; 15 minutes is closed while there are few
-// players), and the format. The dock opens the rest: a match for a
-// friend, the open matches to join, your matches, the ranking, and how to
-// play.
+// The home page: option B of the mockups
+// public/mockups/home-v3.html, "the race hall", chosen on 1 December. On top,
+// the race to riches: cave creatures race up a slope of gems toward a giant
+// crystal (an image made with an image generator, public/art/home-race.webp).
+// Then your crew: the four races as cards with their style. Then the two
+// ways to play: Online (against players or bots, 4 or 8 minutes, 1 vs 1 or
+// 2 vs 2; 15 minutes is closed while there are few players), and the
+// Story, which opens its map. At the bottom, a short list opens the rest in
+// a sheet: the challenges, the ranking, your matches, a match with a friend,
+// the open matches to join, and how to play. No bar of tabs.
 
 type Sheet = "create" | "join" | "mine" | "ranking" | "help";
 
 const lengths = [Length.Short, Length.Medium];
-const gemSizes = [26, 40];
 
 const statusText: Record<Status, string> = {
   lobby: "waiting for players",
@@ -60,6 +60,7 @@ export function Lobby({
   const [level, setLevel] = useState(BotLevel.Normal);
   const [length, setLength] = useState(Length.Short);
   const [race, setRace] = useState(Race.Gnome);
+  const [against, setAgainst] = useState<"players" | "bots">("players");
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const [error, setError] = useState<string | null>(null);
   const pending = usePending(client.queue);
@@ -69,6 +70,8 @@ export function Lobby({
   const open = usePolling(() => reader.openMatches(), 3000, [reader]);
   const profile = useProfile(session);
   const mine = usePolling(() => reader.playerMatches(session.playerId), 5000, [reader, session.playerId]);
+  // The story's progress, for its button: the stars, and the next level to clear.
+  const story = usePolling<CampaignView | null>(() => (onStory ? session.server.campaign() : Promise.resolve(null)), 30_000, [session]);
   // The newest match still going on, to get back to it.
   const current = [...(mine ?? [])].filter(unfinished).sort((a, b) => b.id - a.id)[0] ?? null;
 
@@ -108,19 +111,23 @@ export function Lobby({
       return id;
     }, onOpen);
 
-  const index = Math.max(0, races.findIndex((r) => r.race === race));
-  const r = races[index]!;
-  const step = (d: number) => setRace(races[(index + d + races.length) % races.length]!.race);
+  const r = races.find((x) => x.race === race) ?? races[0]!;
   const short = r.name.split(" ")[0];
   const lock = raceLock(profile, race);
   const choice = `${formatName(format)}, ${lengthName(length)}, as ${r.name}`;
 
-  const dock: Array<{ key: Sheet; label: string; art: ArtName; count?: number }> = [
-    { key: "create", label: "Create", art: "prospector" },
-    { key: "join", label: "Join", art: "raid", count: open?.length ?? 0 },
-    { key: "mine", label: "My matches", art: "strongbox" },
-    { key: "ranking", label: "Ranking", art: "crystal-forge" },
-    { key: "help", label: "How to play", art: "gem" },
+  const stars = story ? story.best.reduce((a, b) => a + b, 0) : 0;
+  const next = story ? (story.levels.find((_, i) => (story.best[i] ?? 0) === 0) ?? null) : null;
+  const storyLine = !story ? "The descent into the mine" : next ? `Level ${next.n} · ${next.name} · ★ ${stars}/${story.levels.length * 3}` : `Every level cleared · ★ ${stars}/${story.levels.length * 3}`;
+  const bots = against === "bots";
+
+  /** The rows of the list at the bottom: each opens its sheet. */
+  const more: Array<{ key: Sheet; label: string; art: ArtName; note: string }> = [
+    { key: "ranking", label: "Ranking", art: "crystal-forge", note: "The three boards" },
+    { key: "mine", label: "My matches", art: "strongbox", note: current ? `#${current.id} is ${statusText[current.status]}` : `${mine?.length ?? 0} played` },
+    { key: "create", label: "Play with a friend", art: "prospector", note: "Create a match" },
+    { key: "join", label: "Join a match", art: "raid", note: open?.length ? `${open.length} open now` : "None open now" },
+    { key: "help", label: "How to play", art: "gem", note: "In one minute" },
   ];
   const titles: Record<Sheet, string> = {
     create: "A match for a friend",
@@ -131,85 +138,14 @@ export function Lobby({
   };
 
   return (
-    <div className="home cave with-dock">
+    <div className="home cave">
       <CaveScene />
-      <h1 className="home-logo">
-        <GemLogo size={40} />
-        Clicker Wars
-      </h1>
+      <h1 className="hidden-title">Clicker Wars</h1>
 
-      <div className="home-stage">
-        <button className="home-arrow prev" onClick={() => step(-1)} aria-label="Previous race">
-          ‹
-        </button>
-        <ChampionScene race={race} />
-        {lock > 0 && (
-          <div className="home-lock" aria-hidden="true">
-            🔒 Level {lock}
-          </div>
-        )}
-        <button className="home-arrow next" onClick={() => step(1)} aria-label="Next race">
-          ›
-        </button>
+      {/* The race to riches: an illustration made with an image generator, chosen by the developer on 1 December. */}
+      <div className="home-hero">
+        <img src="/art/home-race.webp" width={1376} height={768} alt="Cave creatures race up a slope of gems toward a giant crystal" decoding="async" />
       </div>
-      <div className="home-who" aria-live="polite">
-        <b>{r.name}</b>
-        <small>{lock ? `Unlocks at level ${lock}: play matches to gain experience.` : r.perks}</small>
-      </div>
-
-      <button className="home-play" disabled={busy || lock > 0} onClick={playVsBots} aria-label={`Play vs bots: ${choice}`}>
-        {busy ? "Finding bots…" : lock ? `Unlocks at level ${lock}` : "Play vs bots"}
-      </button>
-      {finding ? (
-        <div className="home-finding" aria-live="polite">
-          <b>Looking for a player… {seconds(Math.max(0, now - finding.since))}</b>
-          <small>
-            {finding.botsAt > now ? `Bots fill the empty seats in ${seconds(finding.botsAt - now)}.` : "Bots are taking the empty seats."} Signed-in players at level 5 meet
-            each other first, for a ranked match.
-          </small>
-          <button className="btn ghost small" onClick={stopFinding}>
-            Cancel
-          </button>
-        </div>
-      ) : (
-        <div className="home-row">
-          <button className="home-find" disabled={busy || lock > 0} onClick={findPlayer}>
-            Find a player
-          </button>
-          {onStory && (
-            <button className="home-find home-story" disabled={lock > 0} onClick={() => onStory(race)}>
-              Story
-            </button>
-          )}
-        </div>
-      )}
-
-      <div className="home-picks">
-        <div className="home-gems" role="radiogroup" aria-label="Length">
-          {lengths.map((l, i) => (
-            <button key={l} role="radio" aria-checked={length === l} className={`home-gem ${length === l ? "on" : ""}`} onClick={() => setLength(l)}>
-              <Art name="gem" size={gemSizes[i]} />
-              {lengthName(l)}
-            </button>
-          ))}
-        </div>
-        <div className="home-format" role="radiogroup" aria-label="Format">
-          {[Format.Duel, Format.Teams].map((f) => (
-            <button key={f} role="radio" aria-checked={format === f} className={format === f ? "on" : ""} onClick={() => setFormat(f)}>
-              {f === Format.Duel ? "1 vs 1" : "2 vs 2"}
-            </button>
-          ))}
-        </div>
-      </div>
-      <div className="home-format home-levels" role="radiogroup" aria-label="How well the bots play">
-        {[BotLevel.Easy, BotLevel.Normal, BotLevel.Hard].map((l) => (
-          <button key={l} role="radio" aria-checked={level === l} className={level === l ? "on" : ""} onClick={() => setLevel(l)}>
-            {["Easy", "Normal", "Hard"][l]} bots
-          </button>
-        ))}
-      </div>
-
-      {challenges && onChallenges && <BoardSign view={challenges} onClick={onChallenges} />}
 
       {current && (
         <button className="home-resume" onClick={() => onOpen(current.id)}>
@@ -222,6 +158,110 @@ export function Lobby({
           </span>
         </button>
       )}
+
+      <h2 className="home-title">Your crew</h2>
+      <div className="home-crew" role="radiogroup" aria-label="Your race">
+        {races.map((x) => {
+          const locked = raceLock(profile, x.race);
+          return (
+            <button key={x.race} role="radio" aria-checked={race === x.race} className={race === x.race ? "on" : ""} onClick={() => setRace(x.race)}>
+              <RaceArt race={x.race} size={52} />
+              <span>{locked ? `🔒 Lv ${locked}` : x.style}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="home-who" aria-live="polite">
+        <b>
+          {r.name} <span className="home-style">{r.style}</span>
+        </b>
+        <small>{lock ? `Unlocks at level ${lock}: play matches to gain experience.` : r.perks}</small>
+      </div>
+
+      <section className="home-mode online" aria-label="Online">
+        <div className="home-mode-head">
+          <h2>Online</h2>
+          <small>Signed in at level 5: ranked</small>
+        </div>
+        <div className="home-chips" role="radiogroup" aria-label="Against">
+          {(["players", "bots"] as const).map((a) => (
+            <button key={a} role="radio" aria-checked={against === a} className={against === a ? "on" : ""} onClick={() => setAgainst(a)}>
+              {a === "players" ? "Vs players" : "Vs bots"}
+            </button>
+          ))}
+        </div>
+        <div className="home-chips">
+          <span role="radiogroup" aria-label="Length">
+            {lengths.map((l) => (
+              <button key={l} role="radio" aria-checked={length === l} className={length === l ? "on" : ""} onClick={() => setLength(l)}>
+                {lengthName(l)}
+              </button>
+            ))}
+          </span>
+          <span role="radiogroup" aria-label="Format">
+            {[Format.Duel, Format.Teams].map((f) => (
+              <button key={f} role="radio" aria-checked={format === f} className={format === f ? "on" : ""} onClick={() => setFormat(f)}>
+                {f === Format.Duel ? "1 vs 1" : "2 vs 2"}
+              </button>
+            ))}
+          </span>
+        </div>
+        {bots && (
+          <div className="home-chips" role="radiogroup" aria-label="How well the bots play">
+            {[BotLevel.Easy, BotLevel.Normal, BotLevel.Hard].map((l) => (
+              <button key={l} role="radio" aria-checked={level === l} className={level === l ? "on" : ""} onClick={() => setLevel(l)}>
+                {["Easy", "Normal", "Hard"][l]} bots
+              </button>
+            ))}
+          </div>
+        )}
+        {finding ? (
+          <div className="home-finding" aria-live="polite">
+            <b>Looking for a player… {seconds(Math.max(0, now - finding.since))}</b>
+            <small>
+              {finding.botsAt > now ? `Bots fill the empty seats in ${seconds(finding.botsAt - now)}.` : "Bots are taking the empty seats."} Signed-in players at level 5 meet
+              each other first, for a ranked match.
+            </small>
+            <button className="btn ghost small" onClick={stopFinding}>
+              Cancel
+            </button>
+          </div>
+        ) : (
+          <button className="home-go gold" disabled={busy || lock > 0} onClick={bots ? playVsBots : findPlayer} aria-label={`${bots ? "Play vs bots" : "Find a player"}: ${choice}`}>
+            <span>
+              <b>{lock ? `Unlocks at level ${lock}` : busy ? (bots ? "Finding bots…" : "Joining the queue…") : bots ? "Play vs bots" : "Find a player"}</b>
+              <small>{bots ? "Starts at once" : "Bots fill the empty seats after a while"}</small>
+            </span>
+            <span className="home-go-arrow" aria-hidden="true">
+              ›
+            </span>
+          </button>
+        )}
+      </section>
+
+      {onStory && (
+        <button className="home-go mint home-story-go" disabled={lock > 0} onClick={() => onStory(race)}>
+          <span>
+            <b>Story</b>
+            <small>{storyLine}</small>
+          </span>
+          <span className="home-go-arrow" aria-hidden="true">
+            ›
+          </span>
+        </button>
+      )}
+
+      {challenges && onChallenges && <BoardSign view={challenges} onClick={onChallenges} />}
+
+      <nav className="home-more" aria-label="More">
+        {more.map((m) => (
+          <button key={m.key} aria-expanded={sheet === m.key} onClick={() => setSheet(m.key)}>
+            <Art name={m.art} size={28} />
+            <span>{m.label}</span>
+            <small>{m.note}</small>
+          </button>
+        ))}
+      </nav>
       {error && <p className="error banner">{error}</p>}
 
       {sheet && <div className="sheet-backdrop" onClick={() => setSheet(null)} />}
@@ -241,7 +281,7 @@ export function Lobby({
                   Your friend finds it in <b>Join</b>, or you send them its number. Bots can fill the empty seats while you wait.
                 </p>
                 <div className="arow">
-                  <Art name={raceArt[race]} size={40} />
+                  <RaceArt race={race} size={40} />
                   <span className="arow-text">
                     <b>
                       {format === Format.Duel ? "1 vs 1" : "2 vs 2"}, {lengthName(length)}
@@ -361,23 +401,6 @@ export function Lobby({
         )}
       </section>
 
-      <nav className="dock" aria-label="Menu">
-        <div className="dock-inner">
-          {dock.map((d) => (
-            <button
-              key={d.key}
-              className={sheet === d.key ? "on" : ""}
-              aria-expanded={sheet === d.key}
-              aria-label={d.count ? `${d.label}, ${d.count} open` : d.label}
-              onClick={() => setSheet(sheet === d.key ? null : d.key)}
-            >
-              <Art name={d.art} size={28} />
-              <span>{d.label}</span>
-              {d.count ? <b className="ready">{d.count}</b> : null}
-            </button>
-          ))}
-        </div>
-      </nav>
     </div>
   );
 }
@@ -397,7 +420,7 @@ function BoardSign({ view, onClick }: { view: ChallengesView; onClick: () => voi
       </span>
       <span className="home-board-text">
         <b>Challenges · {done}/3</b>
-        <small>{chest ? "The chest is ready to open!" : done === 3 ? "All done today" : `${view.streak.days > 0 ? `${view.streak.days} days in a row · ` : ""}tap to see them`}</small>
+        <small>{chest ? "The chest is ready to open!" : done === 3 ? "All done today" : `${view.streak.days > 0 ? `${view.streak.days} ${view.streak.days === 1 ? "day" : "days"} in a row · ` : ""}tap to see them`}</small>
       </span>
     </button>
   );

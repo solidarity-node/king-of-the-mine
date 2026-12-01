@@ -1,0 +1,12 @@
+**/node_modules
+**/.data
+**/dist
+.git
+.tools
+gno
+art
+founder
+apps/web
+*.log
+.env
+.env.*

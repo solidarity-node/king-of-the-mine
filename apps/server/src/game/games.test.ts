@@ -151,9 +151,9 @@ describe("levels", () => {
   test("races and heroes unlock with the level; bots play everything", () => {
     const levels: Record<string, number> = { newbie: 1, veteran: 5 };
     const g = new Games(store, () => now, (address) => levels[address] ?? 1);
-    expect(() => g.create("newbie", Format.Duel, Length.Short, Race.Dwarf)).toThrow("reach level 3 to play the Dwarf Wardens");
+    expect(() => g.create("newbie", Format.Duel, Length.Short, Race.Dwarf)).toThrow("reach level 3 to play the Rock Golems");
     const id = g.create("newbie", Format.Duel, Length.Short, Race.Goblin);
-    expect(() => g.changeRace(id, "newbie", Race.Sprite)).toThrow("reach level 5 to play the Sprite Swarm");
+    expect(() => g.changeRace(id, "newbie", Race.Sprite)).toThrow("reach level 5 to play the Spark Wisps");
     g.player("flint", true, "Flint (bot)");
     g.join(id, "flint", Race.Sprite); // a bot: no level needed
     expect(g.view(id).players!.map((p) => p.heroLocks)).toEqual([

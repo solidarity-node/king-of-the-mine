@@ -1,0 +1,50 @@
+# Clicker Wars in Docker.
+#
+#   make db   Postgres only, for the server run on the host (make server, make dev)
+#   make up   Postgres and the game server, both in Docker
+#
+# The local chain (gnodev) stays on the host: the server in Docker reaches it
+# at host.docker.internal. The user and password below are for this local
+# database only; a hosted server gets its own DATABASE_URL.
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: clickerwars
+      POSTGRES_PASSWORD: clickerwars
+      POSTGRES_DB: clickerwars
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clickerwars -d clickerwars"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  server:
+    profiles: ["app"]
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+    environment:
+      DATABASE_URL: postgres://clickerwars:clickerwars@db:5432/clickerwars
+      RPC_URL: ${RPC_URL:-http://host.docker.internal:26657}
+      DEV: ${DEV:-1}
+      APP_URL: ${APP_URL:-http://localhost:5173}
+    ports:
+      - "8787:8787"
+    volumes:
+      # The bots' keys: secrets, kept out of the database.
+      - serverdata:/app/apps/server/.data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  serverdata:
