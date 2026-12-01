@@ -80,6 +80,8 @@ export interface CampaignDeps {
   /** Seconds the levels read from the chain are kept. */
   cacheFor?: number;
   clock: () => number;
+  /** The address under which a key's progress is kept: the same for every key of a player (homes.ts). The key itself when left out. */
+  home?: (address: string) => string;
 }
 
 interface Levels {
@@ -116,8 +118,13 @@ export class Campaign {
     this.cached = null;
   }
 
+  /** Where a player's stars are kept: under their home, so that every key of theirs sees them. */
+  private key(address: string): string {
+    return `campaign/${this.deps.home?.(address) ?? address}`;
+  }
+
   private best(address: string): number[] {
-    return JSON.parse(this.deps.store.get(`campaign/${address}`) ?? "[]") as number[];
+    return JSON.parse(this.deps.store.get(this.key(address)) ?? "[]") as number[];
   }
 
   async view(address: string): Promise<CampaignView> {
@@ -151,7 +158,7 @@ export class Campaign {
     if (r.stars > before) {
       while (best.length < lv.n) best.push(0);
       best[lv.n - 1] = r.stars;
-      this.deps.store.set(`campaign/${s.address}`, JSON.stringify(best));
+      this.deps.store.set(this.key(s.address), JSON.stringify(best));
     }
     // The levels as last read; after a restart, the server's own copy.
     const levels = this.cached?.levels ?? seedLevels;

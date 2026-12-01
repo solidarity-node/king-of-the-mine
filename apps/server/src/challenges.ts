@@ -275,13 +275,15 @@ export interface ChallengeDeps {
   levelOf: (address: string) => number;
   /** The level of the bots of a match. */
   botLevelOf: (matchId: number) => BotLevel;
+  /** The address under which a key's progress is kept: the same for every key of a player (homes.ts). The key itself when left out. */
+  home?: (address: string) => string;
 }
 
 export class Challenges {
   constructor(private readonly deps: ChallengeDeps) {}
 
   private load(address: string): PlayerState {
-    const raw = this.deps.store.get(`challenges/${address}`);
+    const raw = this.deps.store.get(`challenges/${this.deps.home?.(address) ?? address}`);
     const p = raw ? { ...fresh(), ...(JSON.parse(raw) as Partial<PlayerState>) } : fresh();
     // Achievements added since the player's last save.
     while (p.tiers.length < achievementDefs.length) p.tiers.push(0);
@@ -291,7 +293,7 @@ export class Challenges {
   }
 
   private save(address: string, p: PlayerState) {
-    this.deps.store.set(`challenges/${address}`, JSON.stringify(p));
+    this.deps.store.set(`challenges/${this.deps.home?.(address) ?? address}`, JSON.stringify(p));
   }
 
   /**

@@ -10,7 +10,8 @@
 //
 // The email stays in the server's store, never on chain. A guest who
 // signs up keeps their progress: their guest player becomes the player of
-// the email.
+// the email, and the guest's key the home of the account's progress kept on
+// this server (homes.ts), even when the guest never played on chain.
 
 import { createHash, randomBytes } from "node:crypto";
 import type { KeyValueStorage } from "@clickerwars/core";
@@ -48,6 +49,8 @@ interface Account {
   chainPlayerId: number;
   /** An address the chain knows for that player, to read what it owns; "" until there is one. */
   chainAddress?: string;
+  /** The key under which the server keeps the account's progress (homes.ts): the guest it kept, or its first key. Missing for accounts made before 1 December. */
+  home?: string;
   createdAt: number;
 }
 
@@ -58,6 +61,8 @@ export interface PendingKey {
   playerId: number;
   /** An address the chain knows for that player, "" when it has none yet. */
   chainAddress: string;
+  /** Where the server keeps the account's progress (homes.ts): the guest it kept or its first key, else the address the chain knows; "" when none. */
+  home: string;
 }
 
 const guestMark = 1;
@@ -124,13 +129,18 @@ export class EmailAccounts {
     const accountKey = `account/${pending.email}`;
     if (!store.get(accountKey)) {
       // A guest who signs up keeps their progress, unless their player already belongs to an email.
-      const account: Account = { chainPlayerId: 0, chainAddress: "", createdAt: this.now() };
+      const account: Account = { chainPlayerId: 0, chainAddress: "", home: address, createdAt: this.now() };
       const guest = await chain.playerIdOf(pending.from);
       if (guest !== null && (await chain.markOf(pending.from)) === guestMark && !store.get(`player-email/${guest}`)) {
         account.chainPlayerId = guest;
         account.chainAddress = pending.from;
+        account.home = pending.from;
         store.set(`player-email/${guest}`, pending.email);
+      } else if (guest === null && !store.get(`key/${pending.from}`) && !store.get(`guest-email/${pending.from}`)) {
+        // A guest who never played on chain (only the story, say) keeps the progress the server holds.
+        account.home = pending.from;
       }
+      if (account.home === pending.from) store.set(`guest-email/${pending.from}`, pending.email);
       store.set(accountKey, JSON.stringify(account));
     }
     store.set(`key/${address}`, pending.email);
@@ -144,7 +154,7 @@ export class EmailAccounts {
     const email = this.deps.store.get(`key/${address}`);
     if (!email) return null;
     const account = this.account(email);
-    return { email, playerId: account?.chainPlayerId ?? 0, chainAddress: account?.chainAddress ?? "" };
+    return { email, playerId: account?.chainPlayerId ?? 0, chainAddress: account?.chainAddress ?? "", home: account?.home || account?.chainAddress || "" };
   }
 
   /** Notes that the chain bound `address` to player `playerId`: the key is no longer pending. */

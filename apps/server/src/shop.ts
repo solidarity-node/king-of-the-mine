@@ -139,6 +139,8 @@ export interface ShopDeps {
   /** Test mode: the demo payment page gives premium items for free. */
   demo: boolean;
   clock: () => number;
+  /** The address under which a key's progress is kept: the same for every key of a player (homes.ts). The key itself when left out. */
+  home?: (address: string) => string;
 }
 
 /** Demo payments a player can make in a day. */
@@ -308,13 +310,13 @@ export class Shop {
   }
 
   private load(address: string): PlayerShop {
-    const raw = this.deps.store.get(`shop/${address}`);
+    const raw = this.deps.store.get(`shop/${this.deps.home?.(address) ?? address}`);
     const p = raw ? (JSON.parse(raw) as Partial<PlayerShop>) : {};
     return { premium: p.premium ?? [], owned: p.owned ?? [], wearing: p.wearing ?? {}, payments: p.payments ?? [] };
   }
 
   private save(address: string, p: PlayerShop) {
-    this.deps.store.set(`shop/${address}`, JSON.stringify(p));
+    this.deps.store.set(`shop/${this.deps.home?.(address) ?? address}`, JSON.stringify(p));
   }
 }
 

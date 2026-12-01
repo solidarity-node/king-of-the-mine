@@ -60,9 +60,9 @@ describe("results", () => {
 
     const owner = new Map<string, number>();
     const pending = new Map([
-      ["frank-phone", { email: "frank@example.com", playerId: 0, chainAddress: "" }],
-      ["frank-laptop", { email: "frank@example.com", playerId: 0, chainAddress: "" }],
-      ["alice-key", { email: "alice@example.com", playerId: 5, chainAddress: "alice-old" }],
+      ["frank-phone", { email: "frank@example.com", playerId: 0, chainAddress: "", home: "frank-phone" }],
+      ["frank-laptop", { email: "frank@example.com", playerId: 0, chainAddress: "", home: "frank-phone" }],
+      ["alice-key", { email: "alice@example.com", playerId: 5, chainAddress: "alice-old", home: "alice-old" }],
     ]);
     const accounts = {
       pendingOf: (a: string) => pending.get(a) ?? null,

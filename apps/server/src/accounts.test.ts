@@ -53,7 +53,7 @@ describe("sign-in by email", () => {
 
     expect(await a.finish("key1", tokenOf(sent[0]!.link))).toEqual({ email: "alice@example.com" });
     expect(binds).toBe(0); // signing in costs nothing on chain
-    expect(a.pendingOf("key1")).toEqual({ email: "alice@example.com", playerId: 1, chainAddress: "guest" }); // the guest's player
+    expect(a.pendingOf("key1")).toEqual({ email: "alice@example.com", playerId: 1, chainAddress: "guest", home: "guest" }); // the guest's player, and its progress
     expect(await a.finish("key2", tokenOf(sent[0]!.link))).toMatchObject({ status: 400 }); // a link works once
 
     // The first action on chain binds the key, and only once.
@@ -77,7 +77,7 @@ describe("sign-in by email", () => {
     await a.finish("phone", tokenOf(sent[0]!.link));
     await a.start("g2", "frank@example.com");
     await a.finish("laptop", tokenOf(sent[1]!.link));
-    expect(a.pendingOf("phone")).toEqual({ email: "frank@example.com", playerId: 0, chainAddress: "" });
+    expect(a.pendingOf("phone")).toEqual({ email: "frank@example.com", playerId: 0, chainAddress: "", home: "g1" }); // g1 never played on chain: its progress is kept
     const [p, l] = await Promise.all([a.ensureBound("phone"), a.ensureBound("laptop")]);
     expect([p, l]).toEqual([1, 1]);
     expect(nextPlayer).toBe(1);
@@ -90,7 +90,7 @@ describe("sign-in by email", () => {
     expect(a.pendingOf("tablet")).toBeNull();
     await a.start("g4", "grace@example.com");
     await a.finish("watch", tokenOf(sent[3]!.link));
-    expect(a.pendingOf("watch")).toEqual({ email: "grace@example.com", playerId: 7, chainAddress: "tablet" });
+    expect(a.pendingOf("watch")).toEqual({ email: "grace@example.com", playerId: 7, chainAddress: "tablet", home: "g3" });
   });
 
   it("makes a new player when the guest never played, or belongs to another email", async () => {

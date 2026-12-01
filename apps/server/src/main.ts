@@ -28,6 +28,7 @@ import { TransactionEndpoint } from "@gnolang/tm2-js-client";
 import { EmailAccounts, mailer } from "./accounts.ts";
 import { Sessions, addressPattern } from "./auth.ts";
 import { BotPool } from "./bot/pool.ts";
+import { Homes } from "./homes.ts";
 import { Campaign, CampaignError, campaignCalls } from "./campaign.ts";
 import { ChallengeError, Challenges } from "./challenges.ts";
 import { Games, NotFound, isGameError, type Move } from "./game/games.ts";
@@ -134,6 +135,13 @@ const matchQueue = new Queue(
 const rankings = new Rankings(async (expr) => qevalString(await reader.qeval(config.gamePath, expr)));
 const games = new Games(new JsonFile(`${config.dataDir}/games.json`), undefined, (address) => profiles.get(address).level);
 const sessions = new Sessions(store);
+// Every key of a player keeps its progress here under one home: another device or a sign-in by email finds it.
+const homes = new Homes({
+  store: new FileStorage(`${config.dataDir}/homes.json`),
+  chainIdOf,
+  accountHome: (address) => accounts.pendingOf(address)?.home ?? "",
+});
+const home = (address: string) => homes.of(address);
 const pool = new BotPool(games, store, config.bots);
 // Challenges, badges and nuggets: kept by the server, counted when a match is settled.
 const challenges = new Challenges({
@@ -141,6 +149,7 @@ const challenges = new Challenges({
   clock: () => games.clock(),
   levelOf: (address) => profiles.get(address).level,
   botLevelOf: (id) => pool.levelOf(id),
+  home,
 });
 // The story mode: the levels on chain, the stars here.
 const campaign = new Campaign({
@@ -149,6 +158,7 @@ const campaign = new Campaign({
   readChain: async () => qevalString(await reader.qeval(config.campaignPath, "LevelsJSON()")),
   realm: config.campaignPath,
   clock: () => games.clock(),
+  home,
 });
 // A story level counts for the story only: no daily challenge, no result on chain.
 games.onSettle = (m) => (m.level ? campaign.settle(m) : challenges.settle(m));
@@ -174,6 +184,7 @@ const shop = new Shop({
   shopPath: config.shopPath,
   demo: config.shopDemo,
   clock: () => games.clock(),
+  home,
 });
 games.seatExtras = (address) => shop.seatExtras(address);
 const clickStats = new ClickStats(new FileStorage(`${config.dataDir}/stats.json`), (id, address) => {
@@ -432,6 +443,7 @@ async function route(req: IncomingMessage): Promise<[number, unknown]> {
   if (post && path === "/session") {
     const out = await sessions.open(await readJson(req));
     if ("error" in out) return [401, out];
+    await homes.settle(out.address);
     void profiles.refresh(out.address);
     return [200, { token: out.token, playerId: games.player(out.address).id }];
   }
@@ -450,6 +462,7 @@ async function route(req: IncomingMessage): Promise<[number, unknown]> {
     const me = caller(req);
     const out = await accounts.finish(me, (await readJson(req)).token);
     if ("error" in out) return [out.status, { error: out.error }];
+    await homes.settle(me);
     void profiles.refresh(me);
     return [200, { email: out.email }];
   }
