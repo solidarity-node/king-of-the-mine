@@ -5,7 +5,7 @@
 // The state is saved to a JSON file a moment after each change, so that a
 // restart loses at most the last second of play.
 
-import { Format, type FriendInvite, type Length, type LevelDef, type MatchView, type OpenMatch, type PlayerMatch, type Race, type Skins } from "@clickerwars/core";
+import { Format, type FriendInvite, type Length, type LevelDef, type MatchView, type OpenMatch, type PlayerMatch, type Race, type Skins, type Decorations } from "@clickerwars/core";
 import { heroLocks, raceLocked } from "../progression.ts";
 import * as M from "./match.ts";
 import { offeredLengths, RuleError, seatsOf } from "./rules.ts";
@@ -87,8 +87,8 @@ export class Games {
    * devices. Without it, each key is its own holder.
    */
   holderOf: (address: string) => string = (address) => address;
-  /** What a player brings into a match from the shop: the skins they wear and the emotes they own. */
-  seatExtras: ((address: string) => { skins?: Skins; emotesOwned?: number[] }) | null = null;
+  /** What a player brings into a match from the shop: the skins and decorations they wear and the emotes they own. */
+  seatExtras: ((address: string) => { skins?: Skins; decorations?: Decorations; emotesOwned?: number[] }) | null = null;
 
   constructor(
     private readonly store: GameStore,

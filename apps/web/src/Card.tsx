@@ -183,7 +183,7 @@ export function CardScreen({
       {card !== undefined && (
         <div className="mcard-wrap">
           <div className={`mcard-flip ${flipped ? "flipped" : ""}`}>
-            <section className="mcard-face mcard-front" aria-hidden={flipped}>
+            <section className={`mcard-face mcard-front ${look?.background ? `bg-${look.background}` : ""}`} aria-hidden={flipped}>
               <span className={`mcard-ring ${look?.frame ? frameClass(look.frame) : (card?.frame ?? "")}`}>
                 <Avatar index={shown} size={112} />
               </span>
@@ -359,7 +359,7 @@ export function CardScreen({
         )}
         {mine && onShop && (
           <button className="mcard-edit mcard-shop" onClick={onShop}>
-            Frames and titles in the nugget shop
+            Frames, titles and card backgrounds in the shop
           </button>
         )}
       </div>

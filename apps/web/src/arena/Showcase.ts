@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { Skins } from "@clickerwars/core";
+import type { Decorations, Skins } from "@clickerwars/core";
 import { createKit, type Character, type CharacterKind } from "./models.ts";
 import { baseSkins, themeOf } from "./themes.ts";
 
@@ -53,8 +53,8 @@ export class Showcase {
     this.frame();
   }
 
-  /** Dresses the island: what the player wears, with what they try on. */
-  show(skins: Skins, miner: CharacterKind, gesture: string | null) {
+  /** Dresses the island: what the player wears, with what they try on, skins and decorations of the shop. */
+  show(skins: Skins, miner: CharacterKind, gesture: string | null, decorations?: Decorations) {
     this.skins = skins;
     this.gesture = gesture;
     const angle = this.island?.rotation.y ?? -0.5;
@@ -74,7 +74,12 @@ export class Showcase {
     put(k.mineShaft(building), 1.5, -0.9, 1.1, -0.4);
     put(k.strongbox(building), 1.6, 0.8, 1.2, -0.6);
     put(k.crystalForge(building), -1.2, -1.3, 0.9, 0.3);
-    this.miner = put(k.character(miner, themeOf(skins.mascot), themeOf(skins.pickaxe)), -0.6, 0.6, 1.25, 0.3);
+    this.miner = put(k.character(miner, themeOf(skins.mascot), themeOf(skins.pickaxe), decorations?.hat), -0.6, 0.6, 1.25, 0.3);
+    // The props at free spots of the rim: the low one at the front left, the tall one at the back right.
+    for (const [look, x, z, ry] of [[decorations?.front, -1.1, 1.9, -0.3], [decorations?.back, 0.95, -1.95, 0.4]] as const) {
+      const p = look ? k.prop(look) : null;
+      if (p) put(p, x, z, 1.1, ry);
+    }
     const base = put(k.pedestal(), 0.75, 1.25, 1.05, -0.2);
     const hero = k.character("foreman", themeOf(skins.heroes));
     hero.position.y = 0.15;

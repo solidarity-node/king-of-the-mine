@@ -3,7 +3,7 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
-import type { Skins } from "@clickerwars/core";
+import type { Decorations, Skins } from "@clickerwars/core";
 import { createKit, type Character, type CharacterKind, type Hoard, type Kit, type Pedestal, type Torch } from "./models.ts";
 import { skinsKey, themeOf } from "./themes.ts";
 
@@ -47,6 +47,8 @@ export interface SideState {
   leads: boolean;
   /** The skins this side wears; absent for the base look. */
   skins?: Skins;
+  /** The decorations this side wears: a hat on its mascot, props at the rim of its island, the style of my gains; absent when none. */
+  decorations?: Decorations;
   /** The gesture its mascot plays now (an emote of the shop), or null. */
   gesture?: string | null;
 }
@@ -139,6 +141,15 @@ interface Layout {
   /** The two bends of a thief's way from the hoard to the bridge. */
   thiefPath: [Spot, Spot];
   intruderScale: number;
+  /**
+   * Where the props of the shop stand: the low one of the front slot
+   * and the tall one of the back slot, at the rim, clear of the intruders'
+   * ways, the bridge, the buildings, the Guard posts and the heroes' rings,
+   * where they hide nothing that can be tapped.
+   */
+  front: Spot;
+  back: Spot;
+  propScale: number;
 }
 const MY_LAYOUT: Layout = {
   crystal: [0.35, -1.0],
@@ -158,6 +169,10 @@ const MY_LAYOUT: Layout = {
   exit: [1.0, -3.2],
   thiefPath: [[-0.6, 2.1], [2.4, 1.3]],
   intruderScale: 1.35,
+  // The front prop on the right, between the strongbox and the torch; the back one behind the far prospectors.
+  front: [2.85, 1.2, 0.45],
+  back: [-0.85, -3.1, 0.1],
+  propScale: 1,
 };
 const THEIR_LAYOUT: Layout = {
   crystal: [0.7, -0.6],
@@ -177,6 +192,10 @@ const THEIR_LAYOUT: Layout = {
   exit: [-0.7, 2.3],
   thiefPath: [[-1.7, 0.5], [-1.4, 1.8]],
   intruderScale: 1.05,
+  // Their front rim is lined with the heroes' rings and the bridge: both props stand at the back.
+  front: [-0.2, -2.45, 0],
+  back: [-1.4, -2.0, 0.3],
+  propScale: 0.85,
 };
 
 interface HeroModel {
@@ -214,6 +233,10 @@ class Side {
   readonly intruders = new Map<string, IntruderModel>();
   miner: Character | null = null;
   minerKind: CharacterKind | null = null;
+  /** The hat its mascot wears, and the props at its rim, with the looks they were built with. */
+  hat = "";
+  props: THREE.Object3D[] = [];
+  propKey = "";
   heroes: HeroModel[] = [];
   heroKey = "";
   /** The skins it was built with; a change builds the side again. */
@@ -264,12 +287,13 @@ class Side {
     for (const m of this.intruders.values()) m.pip?.remove();
   }
 
-  /** A spot of the island to run to: away from the crystal and the miner. */
+  /** A spot of the island to run to: away from the crystal, the miner and the props. */
   wanderSpot(): [number, number] {
     const r = this.radius * 0.8, [cx, cz] = this.layout.crystal, [mx, mz] = this.layout.miner;
     for (;;) {
       const x = (this.kit.rand() * 2 - 1) * r, z = (this.kit.rand() * 2 - 1) * r;
-      if (x * x + z * z < r * r && Math.hypot(x - cx, z - cz) > 1.0 && Math.hypot(x - mx, z - mz) > 0.6) return [x, z];
+      const clear = Math.hypot(x - cx, z - cz) > 1.0 && Math.hypot(x - mx, z - mz) > 0.6 && this.props.every((p) => Math.hypot(x - p.position.x, z - p.position.z) > 0.9);
+      if (x * x + z * z < r * r && clear) return [x, z];
     }
   }
 
@@ -383,12 +407,24 @@ class Side {
     return obj;
   }
 
-  /** Builds the miner and the heroes again when the race or the hired heroes change. */
+  /** Builds the miner, the props and the heroes again when the race, the decorations or the hired heroes change. */
   sync(state: SideState, overlay: HTMLElement | null) {
-    if (state.miner !== this.minerKind) {
+    const hat = state.decorations?.hat ?? "";
+    if (state.miner !== this.minerKind || hat !== this.hat) {
       if (this.miner) this.island.remove(this.miner);
-      this.miner = this.place(this.kit.character(state.miner, themeOf(this.skins?.mascot), themeOf(this.skins?.pickaxe)), this.layout.miner, this.layout.minerScale);
+      this.miner = this.place(this.kit.character(state.miner, themeOf(this.skins?.mascot), themeOf(this.skins?.pickaxe), hat), this.layout.miner, this.layout.minerScale);
       this.minerKind = state.miner;
+      this.hat = hat;
+    }
+    const front = state.decorations?.front ?? "", back = state.decorations?.back ?? "";
+    if (`${front},${back}` !== this.propKey) {
+      for (const p of this.props) this.island.remove(p);
+      this.props = [];
+      for (const [look, spot] of [[front, this.layout.front], [back, this.layout.back]] as const) {
+        const p = look ? this.kit.prop(look) : null;
+        if (p) this.props.push(this.place(p, spot, this.layout.propScale));
+      }
+      this.propKey = `${front},${back}`;
     }
     const key = state.heroes.map((h) => h.kind).join(",");
     if (key !== this.heroKey) {
@@ -645,7 +681,9 @@ export class Arena {
       this.scene.add(g);
       this.bursts.push(g);
     }
-    this.float(px, py, text, "");
+    // The style of my gains, a decoration of the shop: class num-<look>.
+    const numbers = this.state?.me.decorations?.numbers;
+    this.float(px, py, text, numbers ? `num-${numbers}` : "");
   };
 
   private float(x: number, y: number, text: string, cls: string) {

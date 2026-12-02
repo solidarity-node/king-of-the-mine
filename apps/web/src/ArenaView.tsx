@@ -73,6 +73,7 @@ function side(seat: SeatView, hoard: number, leads: boolean, t: number, why: ((h
     intruders,
     leads,
     ...(seat.skins ? { skins: seat.skins } : {}),
+    ...(seat.decorations ? { decorations: seat.decorations } : {}),
   };
 }
 

@@ -41,6 +41,8 @@ export function Results({
   const us = summary.filter((p) => p.team === myTeam);
   const them = summary.filter((p) => p.team !== myTeam);
   const score = (players: SummaryPlayer[]) => players.reduce((n, p) => n + p.score, 0);
+  // The winners who own the Victory wiggle of the shop: their mascots celebrate.
+  const wiggles = new Set((view.players ?? []).filter((s) => s.team === view.winner && s.decorations?.victory === "wiggle").map((s) => s.playerId));
   const margin = Math.abs(score(us) - score(them));
   // "Bob" or "The other team" to start a sentence, "Bob" or "the other team" inside one.
   const theirName = them.length === 1 && them[0] ? playerName(them[0]) : "The other team";
@@ -78,9 +80,9 @@ export function Results({
         <h2 className="result-title">{title}</h2>
         <p className="result-line">{line}</p>
         <div className="result-scores">
-          <Side name={ourName} players={us} total={score(us)} mine={!!mine} />
+          <Side name={ourName} players={us} total={score(us)} mine={!!mine} wiggles={wiggles} />
           <span className="result-vs">vs</span>
-          <Side name={theirName} players={them} total={score(them)} mine={false} />
+          <Side name={theirName} players={them} total={score(them)} mine={false} wiggles={wiggles} />
         </div>
         {rating !== null && (
           <p className={`result-rating ${rating > 0 ? "up" : rating < 0 ? "down" : ""}`}>
@@ -138,14 +140,20 @@ export function Results({
   );
 }
 
-/** One side of the final score: the race mascots and the team's gems. */
-function Side({ name, players, total, mine }: { name: string; players: SummaryPlayer[]; total: number; mine: boolean }) {
+/** One side of the final score: the race mascots and the team's gems. A winner with the Victory wiggle celebrates. */
+function Side({ name, players, total, mine, wiggles }: { name: string; players: SummaryPlayer[]; total: number; mine: boolean; wiggles: Set<number> }) {
   return (
     <div className={`result-side ${mine ? "me" : ""}`}>
       <span className="result-mascots">
-        {players.map((p) => (
-          <RaceArt key={p.playerId} race={p.race} size={players.length > 1 ? 40 : 56} />
-        ))}
+        {players.map((p) =>
+          wiggles.has(p.playerId) ? (
+            <span key={p.playerId} className="result-wiggle">
+              <RaceArt race={p.race} size={players.length > 1 ? 40 : 56} />
+            </span>
+          ) : (
+            <RaceArt key={p.playerId} race={p.race} size={players.length > 1 ? 40 : 56} />
+          ),
+        )}
       </span>
       <b>{name}</b>
       <span className="result-gems">

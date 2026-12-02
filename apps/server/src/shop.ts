@@ -1,6 +1,10 @@
 // The shop: skins, emotes, the Lava Forge and Frost
 // Cave collections, the Founder pack, and No ads, which removes the ad break
-// between matches. It changes how the game looks, never how it plays.
+// between matches; and, for nuggets, the Moss collection, gestures, phrases
+// and decorations (hats, island props, tap sounds, numbers, card
+// backgrounds, a victory wiggle). The Trader's stall offers four nugget items
+// a day, the same for everyone, one of them at 30% off. It changes how the
+// game looks, never how it plays.
 //
 // Premium items are bought on chain, in the shop realm: a wallet pays with
 // Buy, in GNOT; any other player goes through the demo payment page, and the
@@ -13,8 +17,8 @@
 // without asking the chain.
 
 import { randomUUID } from "node:crypto";
-import { emotes, noAdsItem, premiumEmotes, skinCategories, type KeyValueStorage, type ShopItem, type ShopView, type SkinCategory, type Skins } from "@clickerwars/core";
-import type { Challenges } from "./challenges.ts";
+import { decorSlots, emotes, noAdsItem, premiumEmotes, skinCategories, type Decorations, type DecorSlot, type KeyValueStorage, type ShopItem, type ShopView, type SkinCategory, type Skins, type TraderView } from "@clickerwars/core";
+import { random, type Challenges } from "./challenges.ts";
 
 export class ShopError extends Error {}
 
@@ -25,6 +29,11 @@ export interface ItemDef {
   kind: ShopItem["kind"];
   category?: SkinCategory;
   theme?: string;
+  /** A decoration: its slot and its look there. */
+  slot?: DecorSlot;
+  look?: string;
+  /** A seasonal item: on sale until then (unix seconds). */
+  until?: number;
   what: string;
   cents?: number;
   nuggets?: number;
@@ -60,6 +69,15 @@ const categoryWhat: Record<SkinCategory, string> = {
 const skinCents: Record<SkinCategory, number> = { crystal: 149, burst: 99, island: 99, mascot: 99, pickaxe: 99, attacks: 99, buildings: 99, heroes: 99 };
 const mossNuggets: Record<SkinCategory, number> = { crystal: 500, burst: 300, island: 600, mascot: 400, pickaxe: 400, attacks: 500, buildings: 700, heroes: 800 };
 
+/** The end of the Winter season: its items leave the shop on 7 January 2027, 00:00 UTC; those who have them keep them. */
+export const winterEnds = 1_799_280_000;
+const propWhat = "A prop at the rim of your island. Everyone sees it; it never hides an intruder.";
+const hatWhat = "A hat for your mascot, whatever your race.";
+const cardWhat = "The background of your miner's card: in the ranking and for your friends.";
+function decor(id: string, slot: DecorSlot, look: string, name: string, nuggets: number, what: string, until?: number): ItemDef {
+  return { id, name, kind: "decor", slot, look, what, nuggets, ...(until !== undefined ? { until } : {}) };
+}
+
 /** The catalogue. Premium ids and prices must match the shop realm (ensureCatalog adds them on a local chain). */
 export const shopItems: readonly ItemDef[] = [
   ...themes.flatMap((t) => [
@@ -94,9 +112,68 @@ export const shopItems: readonly ItemDef[] = [
   ...skinCategories.map((c): ItemDef => ({ id: `moss-${c}`, name: `Moss ${categoryNames[c]}`, kind: "skin", category: c, theme: "moss", what: categoryWhat[c], nuggets: mossNuggets[c] })),
   { id: "gesture-wave", name: "Wave", kind: "emote", what: "A gesture of your mascot, on your island.", nuggets: 300 },
   { id: "gesture-fist", name: "Fist up", kind: "emote", what: "A gesture of your mascot, on your island.", nuggets: 400 },
+  // Small looks for nuggets (2 December): a price under 100 is about half a day of challenges.
+  ...(
+    [
+      ["phrase-rematch", 60],
+      ["phrase-shiny", 60],
+      ["phrase-hold-my-pickaxe", 80],
+      ["phrase-not-my-gems", 80],
+    ] as const
+  ).map(([id, nuggets]): ItemDef => ({ id, name: premiumEmotes.find((e) => e.id === id)!.name, kind: "emote", what: "A phrase you can say in a match.", nuggets })),
+  decor("tap-pop", "tap", "pop", "Pop taps", 60, "A pop on every tap of your crystal. Only you hear it."),
+  decor("tap-coin", "tap", "coin", "Coin taps", 80, "A coin on every tap of your crystal. Only you hear it."),
+  decor("tap-bell", "tap", "bell", "Bell taps", 80, "A bell on every tap of your crystal. Only you hear it."),
+  decor("tap-crunch", "tap", "crunch", "Crunch taps", 80, "A crunch of rock on every tap of your crystal. Only you hear it."),
+  decor("numbers-comic", "numbers", "comic", "Comic numbers", 70, "The gems that fly from your crystal, in comic letters. They say the same number."),
+  decor("numbers-pixel", "numbers", "pixel", "Pixel numbers", 70, "The gems that fly from your crystal, in pixel letters. They say the same number."),
+  decor("numbers-gold", "numbers", "gold", "Gold leaf numbers", 100, "The gems that fly from your crystal, in gold leaf. They say the same number."),
+  decor("prop-mushrooms", "front", "mushrooms", "Mushrooms", 100, propWhat),
+  decor("prop-lantern", "back", "lantern", "Lantern", 120, propWhat),
+  decor("prop-banner", "back", "banner", "Race banner", 120, propWhat),
+  decor("prop-minecart", "front", "minecart", "Minecart", 150, propWhat),
+  decor("prop-snowman", "front", "snowman", "Snowman", 150, `${propWhat} Winter: on sale until 6 January.`, winterEnds),
+  decor("hat-party", "hat", "party", "Party hat", 150, hatWhat),
+  decor("hat-helmet", "hat", "helmet", "Miner's helmet", 150, hatWhat),
+  decor("hat-crown", "hat", "crown", "Flower crown", 180, hatWhat),
+  decor("hat-winter", "hat", "winter", "Winter hat", 200, `${hatWhat} Winter: on sale until 6 January.`, winterEnds),
+  decor("card-stars", "card", "stars", "Starry card", 120, cardWhat),
+  decor("card-vein", "card", "vein", "Gold vein card", 150, cardWhat),
+  decor("victory-wiggle", "victory", "wiggle", "Victory wiggle", 250, "Your mascot celebrates on the results screen when you win."),
 ];
 
 const itemOf = (id: string) => shopItems.find((i) => i.id === id);
+/** Whether a nugget item is on sale at t: a seasonal one only until its end. */
+const onSale = (i: ItemDef, t: number) => i.nuggets !== undefined && (i.until === undefined || t < i.until);
+
+// ── The Trader's stall ──
+
+/** The deal of the day takes this much off, in percent. */
+export const dealOff = 30;
+/** The shelf an item stands on: the stall takes its four items from four different shelves. */
+const shelfOf = (i: ItemDef) => (i.slot === "front" || i.slot === "back" ? "props" : (i.slot ?? (i.kind === "emote" ? (i.id.startsWith("phrase") ? "phrases" : "moves") : (i.theme ?? i.kind))));
+
+/** Today's stall at t: four nugget items on sale, picked by the UTC day from four shelves; the first is the deal of the day. */
+export function traderPicks(t: number): string[] {
+  const dayNumber = Math.floor(t / 86_400);
+  const r = random(dayNumber * 2654435761 + 7);
+  const items = shopItems.filter((i) => onSale(i, t));
+  const shelves = [...new Set(items.map(shelfOf))].map((s) => ({ s, k: r() })).sort((a, b) => a.k - b.k).map((o) => o.s);
+  return shelves.slice(0, 4).map((s) => {
+    const on = items.filter((i) => shelfOf(i) === s);
+    return on[Math.floor(r() * on.length)]!.id;
+  });
+}
+
+/** A price with the deal taken off, rounded to 5 nuggets. */
+export const dealPrice = (nuggets: number) => Math.max(5, Math.round((nuggets * (100 - dealOff)) / 500) * 5);
+
+/** What a nugget item costs at t: less when it is the deal of the day. */
+export function nuggetPrice(id: string, t: number): number {
+  const item = itemOf(id);
+  if (item?.nuggets === undefined) return 0;
+  return traderPicks(t)[0] === id ? dealPrice(item.nuggets) : item.nuggets;
+}
 /** The number of an emote item in a match (emoteOf in packages/core). */
 const emoteNumber = (id: string) => {
   const i = premiumEmotes.findIndex((e) => e.id === id);
@@ -125,7 +202,8 @@ interface PlayerShop {
   premium: string[];
   /** Items bought with nuggets. */
   owned: string[];
-  wearing: Partial<Record<SkinCategory, string>>;
+  /** What is worn in each skin category and each decoration slot. */
+  wearing: Partial<Record<SkinCategory | DecorSlot, string>>;
   /** The demo payments: when, what, the server's id of the payment, and the number sent to the realm. */
   payments: Array<{ at: number; item: string; id: string; n: number }>;
 }
@@ -205,43 +283,61 @@ export class Shop {
     return { ...view, wearing: this.wearing(address) };
   }
 
-  /** Buys an item with nuggets. */
+  /** Buys an item with nuggets, at today's price: less when it is the deal of the day. */
   async buyWithNuggets(address: string, id: string): Promise<ShopView> {
     const item = itemOf(id);
     if (!item || item.nuggets === undefined) throw new ShopError("unknown item");
+    const now = this.deps.clock();
+    if (!onSale(item, now)) throw new ShopError("this item is no longer on sale");
     const p = this.load(address);
     if (this.owns(p, id)) throw new ShopError("you have it already");
-    this.deps.challenges.spendNuggets(address, item.nuggets);
+    this.deps.challenges.spendNuggets(address, nuggetPrice(id, now));
     p.owned.push(id);
     this.save(address, p);
     this.wearNew(address, item);
     return this.build(address, null);
   }
 
-  /** Wears an item in its category; "" goes back to the base look. */
+  /** Wears an item in its category, or a decoration in its slot; "" goes back to the base look. */
   async wear(address: string, category: string, id: string): Promise<ShopView> {
-    if (!(skinCategories as readonly string[]).includes(category)) throw new ShopError("unknown category");
+    const isSlot = (decorSlots as readonly string[]).includes(category);
+    if (!isSlot && !(skinCategories as readonly string[]).includes(category)) throw new ShopError("unknown category");
     const p = this.load(address);
     if (id !== "") {
       const item = itemOf(id);
-      if (!item || item.kind !== "skin" || item.category !== category) throw new ShopError("this is not a skin of that category");
+      if (isSlot ? item?.kind !== "decor" || item.slot !== category : item?.kind !== "skin" || item.category !== category)
+        throw new ShopError(isSlot ? "this is not a decoration of that slot" : "this is not a skin of that category");
       if (!this.owns(p, id)) throw new ShopError("you do not have it yet");
     }
-    p.wearing[category as SkinCategory] = id;
+    p.wearing[category as SkinCategory | DecorSlot] = id;
     this.save(address, p);
     return this.build(address, null);
   }
 
-  /** What a player brings into a match: the theme of each category they wear, and the emotes they own. */
-  seatExtras(address: string): { skins?: Skins; emotesOwned?: number[] } {
+  /** What a player brings into a match: the theme of each category they wear, their decorations, and the emotes they own. */
+  seatExtras(address: string): { skins?: Skins; decorations?: Decorations; emotesOwned?: number[] } {
     const p = this.load(address);
     const worn = this.worn(p);
     const skins = Object.fromEntries(skinCategories.map((c) => [c, itemOf(worn[c])?.theme ?? "base"])) as Skins;
+    // The card's background stays out of a match.
+    const { card: _card, ...decorations } = this.looks(p);
     const emotesOwned = shopItems.filter((i) => i.kind === "emote" && this.owns(p, i.id)).map((i) => emoteNumber(i.id)).filter((n) => n >= 0);
     return {
       ...(Object.values(skins).some((t) => t !== "base") ? { skins } : {}),
+      ...(Object.keys(decorations).length ? { decorations } : {}),
       ...(emotesOwned.length ? { emotesOwned } : {}),
     };
+  }
+
+  /** The decorations a player wears, by look: for the card's background. */
+  decorations(address: string): Decorations {
+    return this.looks(this.load(address));
+  }
+
+  /** The look worn in each decoration slot, among what the player owns. */
+  private looks(p: PlayerShop): Decorations {
+    const worn = this.wornDecorations(p);
+    return Object.fromEntries(decorSlots.flatMap((s) => (worn[s] ? [[s, itemOf(worn[s])!.look!]] : []))) as Decorations;
   }
 
   /** Keeps the premium items read on chain, and gives the looks that come with a pack. */
@@ -258,6 +354,7 @@ export class Shop {
     const p = this.load(address);
     const skins = item.kind === "skin" ? [item] : (item.contents ?? []).map(itemOf).filter((i): i is ItemDef => i?.kind === "skin");
     for (const s of skins) if (s.category && this.owns(p, s.id)) p.wearing[s.category] = s.id;
+    if (item.kind === "decor" && item.slot && this.owns(p, item.id)) p.wearing[item.slot] = item.id;
     this.save(address, p);
   }
 
@@ -270,6 +367,15 @@ export class Shop {
     return this.worn(this.load(address));
   }
 
+  /** The decoration worn in each slot, by item id, among what the player owns; "" for none. */
+  private wornDecorations(p: PlayerShop): Record<DecorSlot, string> {
+    return Object.fromEntries(decorSlots.map((s) => {
+      const id = p.wearing[s] ?? "";
+      const item = itemOf(id);
+      return [s, item?.kind === "decor" && item.slot === s && this.owns(p, id) ? id : ""];
+    })) as Record<DecorSlot, string>;
+  }
+
   /** What a player wears, among what they own: a skin the chain no longer lists for them goes back to the base look. */
   private worn(p: PlayerShop): Record<SkinCategory, string> {
     return Object.fromEntries(skinCategories.map((c) => {
@@ -280,6 +386,9 @@ export class Shop {
 
   private build(address: string, catalog: ChainCatalog | null): ShopView {
     const p = this.load(address);
+    const now = this.deps.clock();
+    const picks = traderPicks(now);
+    const trader: TraderView = { picks, deal: picks[0]!, dealOff, endsAt: (Math.floor(now / 86_400) + 1) * 86_400 };
     const onChain = new Map((catalog?.items ?? []).map((i) => [i.id, i]));
     const items: ShopItem[] = shopItems.map((d) => {
       const chain = onChain.get(d.id);
@@ -289,18 +398,25 @@ export class Shop {
         kind: d.kind,
         what: d.what,
         owned: d.kind === "set" ? (d.contents ?? []).every((c) => this.owns(p, c)) : this.owns(p, d.id),
-        forSale: d.packOnly ? false : d.nuggets !== undefined || !!chain?.forSale,
+        forSale: d.packOnly ? false : d.nuggets !== undefined ? onSale(d, now) : !!chain?.forSale,
         ...(d.category ? { category: d.category } : {}),
         ...(d.theme ? { theme: d.theme } : {}),
+        ...(d.slot ? { slot: d.slot, look: d.look! } : {}),
+        ...(d.until !== undefined ? { until: d.until } : {}),
         ...(d.contents ? { contents: d.contents } : {}),
       };
-      if (d.nuggets !== undefined) return { ...base, nuggets: d.nuggets };
+      if (d.nuggets !== undefined) {
+        const price = nuggetPrice(d.id, now);
+        return { ...base, nuggets: price, ...(price !== d.nuggets ? { fullNuggets: d.nuggets } : {}) };
+      }
       if (d.cents !== undefined) return { ...base, cents: chain?.cents ?? d.cents, ugnot: chain?.ugnot ?? 0 };
       return base;
     });
     return {
       items,
       wearing: this.wearing(address),
+      decorations: this.wornDecorations(p),
+      trader,
       nuggets: this.deps.challenges.view(address).nuggets,
       shopPath: this.deps.shopPath,
       rate: catalog?.rate ?? 0,

@@ -89,7 +89,7 @@ export const dailyPool: readonly DailyDef[] = [
 ];
 
 /** A small seeded random generator (mulberry32): the same day draws the same challenges on every server. */
-function random(seed: number) {
+export function random(seed: number) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;

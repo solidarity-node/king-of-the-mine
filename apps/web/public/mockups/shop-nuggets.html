@@ -1,0 +1,930 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tap Wars · The shop, round 2: a nugget corner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #160f24; --gold: #f2c14e; --gold-hi: #ffd86b; --text: #f4ecff; --muted: #c9b7e6; --red: #e05a4f; --mint: #5be0a0; --panel: rgba(20, 12, 34, 0.82); --line: rgba(255, 216, 107, 0.3); --gnot: #7fd3ff; }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible, a:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+  svg.ico { width: 18px; height: 18px; flex: 0 0 auto; vertical-align: -3px; }
+
+  .page { max-width: 1760px; margin: 0 auto; padding: 28px 20px 80px; }
+  .page-head h1 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2rem; color: var(--gold-hi); }
+  .page-head p { margin: 0 0 8px; max-width: 92ch; color: var(--muted); line-height: 1.45; }
+  .page-head b { color: var(--text); }
+  .who { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; padding: 4px; border-radius: 22px; background: rgba(0, 0, 0, 0.35); }
+  .who button { padding: 6px 14px; border: 0; border-radius: 999px; background: none; font-weight: 700; color: var(--muted); }
+  .who button.on { background: var(--gold); color: var(--ink); }
+  .option { margin-top: 46px; }
+  .option > h2 { margin: 0 0 4px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.6rem; color: var(--gold-hi); }
+  .option > p { margin: 0 0 16px; max-width: 92ch; color: var(--muted); line-height: 1.45; }
+  .option > p b { color: var(--text); }
+
+  /* ── The catalogue ── */
+  .earn-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; max-width: 980px; margin-bottom: 18px; }
+  .earn-tiles div { padding: 10px 14px; border: 2px solid var(--line); border-radius: 18px; background: var(--panel); }
+  .earn-tiles b { display: flex; align-items: center; gap: 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.6rem; color: var(--gold-hi); }
+  .earn-tiles b svg { width: 26px; height: 26px; }
+  .earn-tiles span { font-size: 0.82rem; font-weight: 600; color: var(--muted); line-height: 1.3; }
+  .tiers { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; }
+  .tier { padding: 14px 16px; border: 2px solid var(--line); border-radius: 22px; background: var(--panel); }
+  .tier h3 { margin: 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.4rem; color: var(--gold-hi); }
+  .tier .when { margin: 2px 0 6px; font-size: 0.84rem; font-weight: 600; color: var(--muted); }
+  .fam { padding: 10px 0; border-top: 1px solid rgba(255, 255, 255, 0.09); }
+  .fam-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .fam-head b { font-size: 1rem; }
+  .fam-head .cost { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; padding: 1px 9px 1px 4px; border-radius: 999px; background: var(--gold); color: var(--ink); font-family: "Lilita One", sans-serif; font-size: 0.9rem; }
+  .fam-head .cost svg { width: 16px; height: 16px; }
+  .fam-head .was { padding: 1px 8px; border-radius: 999px; background: rgba(91, 224, 160, 0.18); color: var(--mint); font-size: 0.7rem; font-weight: 700; }
+  .fam-thumbs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  .fam-thumbs .t { position: relative; display: grid; justify-items: center; gap: 1px; width: 70px; }
+  .fam-thumbs svg.thumb { width: 64px; height: 64px; }
+  .fam-thumbs small { font-size: 0.64rem; font-weight: 700; color: var(--muted); text-align: center; line-height: 1.1; }
+  .fam p { margin: 2px 0 0; font-size: 0.82rem; line-height: 1.35; color: var(--muted); }
+  .fam p b { color: var(--text); font-weight: 700; }
+  .fam p.made { color: #cdeeff; }
+  .boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; margin-top: 18px; }
+  .box { padding: 14px 16px; border: 2px dashed rgba(127, 211, 255, 0.5); border-radius: 22px; background: rgba(127, 211, 255, 0.06); }
+  .box.warn { border-color: rgba(224, 90, 79, 0.6); background: rgba(224, 90, 79, 0.07); }
+  .box h3 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.25rem; color: var(--gnot); }
+  .box.warn h3 { color: #ffb0a8; }
+  .box p { margin: 6px 0 0; font-size: 0.86rem; line-height: 1.4; color: var(--muted); }
+  .box p b { color: var(--text); }
+
+  /* ── Phones ── */
+  .phones { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
+  .view { display: grid; gap: 10px; justify-items: center; margin: 0; }
+  .view figcaption { font-weight: 600; color: var(--muted); font-size: 0.9rem; text-align: center; max-width: 390px; line-height: 1.35; }
+  .view figcaption b { color: var(--gold-hi); font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.2rem; display: block; }
+  .view figcaption i { display: block; margin-top: 4px; font-style: normal; color: #cdeeff; font-size: 0.82rem; }
+  .phone { position: relative; width: 390px; max-width: calc(100vw - 32px); height: 844px; border: 11px solid #0b0712; border-radius: 54px; overflow: clip; transform: translateZ(0);
+    box-shadow: 0 0 0 2px #4a3668, 0 0 0 5px #0b0712, 0 26px 70px rgba(0, 0, 0, 0.55); background: #1a0f26; }
+  .screen { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; padding-bottom: 28px;
+    background: radial-gradient(ellipse at 50% 18%, rgba(143, 91, 214, 0.35), transparent 60%), #1a0f26; }
+  .screen::-webkit-scrollbar { display: none; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 18px 14px 8px; }
+  .bar .back { flex: 0 0 auto; width: 36px; height: 36px; border: 2px solid var(--gold); border-radius: 50%; background: var(--panel); font-size: 1.3rem; line-height: 1; }
+  .bar h3 { flex: 1; margin: 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.35rem; color: var(--gold-hi); }
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px 3px 5px; border: 2px solid var(--gold); border-radius: 999px; background: var(--panel); font-family: "Lilita One", sans-serif; font-size: 1rem; color: var(--gold-hi); white-space: nowrap; }
+  .chip svg { width: 22px; height: 22px; }
+  .chip.bump { animation: bump 0.45s cubic-bezier(0.3, 1.8, 0.5, 1); }
+  @keyframes bump { 40% { transform: scale(1.2); } }
+  .sub { margin: 18px 14px 8px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.12rem; color: var(--gold-hi); }
+  .sub small { margin-left: 4px; font-family: "Fredoka", sans-serif; font-size: 0.72rem; font-weight: 600; color: var(--muted); }
+  .tabs { display: flex; gap: 6px; margin: 4px 14px 12px; padding: 4px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); }
+  .tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 8px 6px; border: 0; border-radius: 999px; background: none; font-weight: 700; color: var(--muted); font-size: 0.9rem; }
+  .tabs button.on { background: var(--gold); color: var(--ink); }
+  .cats { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 14px 10px; }
+  .cats::-webkit-scrollbar { display: none; }
+  .cats button { flex: 0 0 auto; padding: 6px 12px; border: 2px solid var(--line); border-radius: 999px; background: var(--panel); font-weight: 700; font-size: 0.82rem; color: var(--muted); }
+  .cats button.on { border-color: var(--gold); background: var(--gold); color: var(--ink); }
+  .testband { margin: 0 14px 10px; padding: 7px 10px; border: 2px dashed rgba(127, 211, 255, 0.55); border-radius: 12px; background: rgba(127, 211, 255, 0.08); font-size: 0.74rem; font-weight: 600; line-height: 1.3; color: #cdeeff; }
+  .testband b { color: var(--gnot); }
+  .hint { margin: 8px 14px 0; font-size: 0.74rem; font-weight: 600; color: var(--muted); text-align: center; }
+  .gold { display: block; width: 100%; padding: 11px; border: 3px solid var(--ink); border-radius: 16px; background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink);
+    font-family: "Lilita One", sans-serif; font-size: 1.12rem; box-shadow: 0 4px 0 var(--ink); }
+  .gold:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+  .ghost { display: block; width: 100%; padding: 9px; border: 2px solid var(--line); border-radius: 14px; background: none; font-weight: 700; color: var(--muted); }
+
+  /* Price buttons: gold for nuggets, blue for premium. */
+  .price { display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: 100%; padding: 6px 4px; border: 3px solid var(--ink); border-radius: 12px; font-family: "Lilita One", sans-serif; font-size: 0.95rem; box-shadow: 0 3px 0 var(--ink); line-height: 1.05; }
+  .price svg { width: 17px; height: 17px; flex: 0 0 auto; }
+  .price:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+  .price.nug { background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink); }
+  /* A nugget on a gold button would vanish: darker gold there. */
+  .price.nug svg path:first-child, .tabs button.on svg path:first-child, .cats button.on svg path:first-child { fill: #d38f22; }
+  .price.need { flex-direction: column; gap: 1px; background: #3a2a52; color: #d9cdee; border-color: #0b0712; box-shadow: 0 3px 0 #0b0712; cursor: not-allowed; }
+  .price.need .l1 { display: inline-flex; align-items: center; gap: 3px; opacity: 0.75; }
+  .price.need small { font-family: "Fredoka", sans-serif; font-weight: 700; font-size: 0.62rem; color: var(--muted); }
+  .price.usd { flex-direction: column; gap: 0; background: linear-gradient(#a8e6ff, #5ec2f2); color: var(--ink); }
+  .price.usd small { font-family: "Fredoka", sans-serif; font-weight: 700; font-size: 0.6rem; color: #123049; }
+  .price.wear { background: #3a2a52; color: var(--text); box-shadow: 0 3px 0 #0b0712; border-color: #0b0712; }
+  .price.wearing { background: rgba(91, 224, 160, 0.2); color: var(--mint); border-color: rgba(91, 224, 160, 0.5); box-shadow: none; }
+  .price.yours { background: none; color: var(--mint); border-color: rgba(91, 224, 160, 0.45); box-shadow: none; font-size: 0.85rem; }
+
+  /* Items in a grid. */
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 8px; margin: 0 14px; }
+  .item { position: relative; display: grid; justify-items: center; align-content: start; gap: 5px; padding: 10px 6px 8px; border: 2px solid var(--line); border-radius: 16px; background: var(--panel); text-align: center; }
+  .item svg.thumb { width: 70px; height: 70px; }
+  .item b { font-size: 0.74rem; line-height: 1.15; min-height: 2.3em; display: grid; place-items: center; }
+  .item.owned { border-color: rgba(91, 224, 160, 0.5); }
+  .tag { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); padding: 0 7px; border-radius: 999px; font-size: 0.62rem; font-weight: 700; white-space: nowrap; z-index: 1; }
+  .tag.deal { background: var(--red); color: #fff; }
+  .tag.season { background: #dff6ff; color: var(--ink); }
+  .play { position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; padding: 0; border: 2px solid var(--ink); border-radius: 50%; background: var(--gold); color: var(--ink); font-size: 0.68rem; line-height: 1; z-index: 2; }
+  .fam-thumbs .play { top: -4px; right: -2px; }
+
+  /* A row with a progress bar toward an item. */
+  .goal-row { display: grid; grid-template-columns: 50px 1fr auto 84px; gap: 8px; align-items: center; margin: 0 14px 8px; padding: 6px 8px; border: 2px solid var(--line); border-radius: 16px; background: var(--panel); }
+  .goal-row.owned { border-color: rgba(91, 224, 160, 0.45); }
+  .goal-row.is-goal { border-color: var(--gold-hi); box-shadow: 0 0 0 2px rgba(255, 216, 107, 0.3); }
+  .goal-row svg.thumb { width: 50px; height: 50px; }
+  .goal-row b { display: block; font-size: 0.8rem; line-height: 1.15; }
+  .goal-row small { font-size: 0.66rem; font-weight: 600; color: var(--muted); }
+  .meter { height: 8px; margin: 4px 0 2px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+  .meter span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #f2c14e, #ffd86b); }
+  .pin { width: 30px; height: 30px; padding: 0; border: 2px solid var(--line); border-radius: 50%; background: none; color: var(--muted); font-size: 1rem; line-height: 1; }
+  .pin.on { border-color: var(--gold-hi); background: var(--gold); color: var(--ink); }
+
+  /* ── A · Two counters ── */
+  .earn { display: grid; grid-template-columns: 40px 1fr auto; gap: 8px; align-items: center; margin: 0 14px 10px; padding: 8px 10px; border: 2px solid var(--line); border-radius: 16px; background: rgba(242, 193, 78, 0.1); }
+  .earn svg { width: 40px; height: 36px; }
+  .earn b { display: block; color: var(--gold-hi); font-size: 0.88rem; }
+  .earn span { font-size: 0.72rem; font-weight: 600; color: var(--muted); }
+  .link { border: 0; background: none; color: var(--gold-hi); font-weight: 700; font-size: 0.78rem; white-space: nowrap; }
+  .deal-mini { position: relative; display: grid; grid-template-columns: 58px 1fr 84px; gap: 8px; align-items: center; margin: 14px 14px 0; padding: 12px 8px 8px; border: 2px solid var(--red); border-radius: 16px;
+    background: linear-gradient(135deg, rgba(224, 90, 79, 0.28), rgba(20, 12, 34, 0.85)); }
+  .deal-mini svg.thumb { width: 58px; height: 58px; }
+  .deal-mini .ribbon { position: absolute; top: -9px; left: 12px; padding: 0 8px; border-radius: 999px; background: var(--red); color: #fff; font-size: 0.66rem; font-weight: 700; }
+  .deal-mini b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.02rem; color: #ffe2dd; }
+  .deal-mini span, .deal-mini small { display: block; font-size: 0.72rem; font-weight: 600; color: var(--muted); }
+  .deal-mini s { color: #a596bf; }
+  .founder { position: relative; display: grid; grid-template-columns: 86px 1fr; gap: 10px; align-items: center; margin: 0 14px; padding: 10px; border: 3px solid var(--gold); border-radius: 20px;
+    background: linear-gradient(135deg, rgba(242, 193, 78, 0.22), rgba(143, 91, 214, 0.35)); overflow: hidden; }
+  .founder::after { content: ""; position: absolute; inset: -40% -10%; background: linear-gradient(100deg, transparent 40%, rgba(255, 255, 255, 0.16) 50%, transparent 60%); animation: shine 3.2s ease-in-out infinite; pointer-events: none; }
+  @keyframes shine { from { transform: translateX(-60%); } to { transform: translateX(60%); } }
+  .founder svg.thumb { width: 86px; height: 86px; }
+  .founder b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.2rem; color: var(--gold-hi); }
+  .founder small { display: block; margin-bottom: 6px; font-size: 0.72rem; font-weight: 600; line-height: 1.3; }
+  .founder .price { position: relative; z-index: 1; }
+  .sets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 14px; }
+  .set { display: grid; gap: 6px; padding: 8px; border: 2px solid var(--line); border-radius: 16px; background: var(--panel); }
+  .set svg.thumb { width: 100%; height: auto; }
+  .set b { font-size: 0.8rem; line-height: 1.15; }
+  .set small { font-size: 0.66rem; font-weight: 600; color: var(--muted); }
+  .prow { display: grid; grid-template-columns: 50px 1fr 96px; gap: 8px; align-items: center; margin: 0 14px 8px; padding: 6px 8px; border: 2px solid rgba(127, 211, 255, 0.3); border-radius: 16px; background: var(--panel); }
+  .prow svg.thumb { width: 50px; height: 50px; }
+  .prow b { display: block; font-size: 0.82rem; }
+  .prow small { font-size: 0.66rem; font-weight: 600; color: var(--muted); line-height: 1.2; display: block; }
+
+  /* ── B · The Trader ── */
+  .stall { position: relative; margin: 0 10px; border-radius: 22px; overflow: hidden; border: 3px solid var(--ink); box-shadow: 0 6px 0 rgba(0, 0, 0, 0.4); }
+  .stall svg { display: block; width: 100%; height: auto; }
+  .stall .say { position: absolute; left: 12px; top: 64px; padding: 6px 10px; border: 3px solid var(--ink); border-radius: 14px 14px 14px 4px; background: #fff; color: var(--ink); font-size: 0.78rem; font-weight: 700; line-height: 1.2; }
+  .stall .say b { font-family: "Lilita One", sans-serif; font-weight: 400; color: var(--red); font-variant-numeric: tabular-nums; }
+  .picks { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 8px; margin: 0 14px; }
+  .pick { position: relative; display: grid; grid-template-columns: 64px 1fr; gap: 4px 8px; align-items: center; padding: 10px 8px 8px; border: 2px solid var(--gold); border-radius: 16px;
+    background: linear-gradient(160deg, rgba(242, 193, 78, 0.16), rgba(20, 12, 34, 0.9)); }
+  .pick.is-deal { border-color: var(--red); background: linear-gradient(160deg, rgba(224, 90, 79, 0.3), rgba(20, 12, 34, 0.9)); }
+  .pick svg.thumb { width: 64px; height: 64px; grid-row: span 2; }
+  .pick b { font-size: 0.78rem; line-height: 1.15; }
+  .pick small { display: block; font-size: 0.64rem; font-weight: 600; color: var(--muted); }
+  .pick .price { grid-column: 1 / 3; }
+  .pick .play { top: 8px; left: 50px; right: auto; }
+  .vault { display: grid; grid-template-columns: 64px 1fr auto; gap: 10px; align-items: center; margin: 22px 14px 10px; padding: 10px; border: 3px solid #5ec2f2; border-radius: 20px;
+    background: linear-gradient(135deg, rgba(94, 194, 242, 0.2), rgba(20, 12, 34, 0.9)); }
+  .vault svg { width: 64px; height: 64px; }
+  .vault b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.15rem; color: var(--gnot); }
+  .vault small { font-size: 0.72rem; font-weight: 600; color: var(--muted); }
+  .vault button { padding: 8px 12px; border: 3px solid var(--ink); border-radius: 12px; background: linear-gradient(#a8e6ff, #5ec2f2); color: var(--ink); font-family: "Lilita One", sans-serif; box-shadow: 0 3px 0 var(--ink); }
+
+  /* ── C · The goal jar ── */
+  .jarbox { display: grid; grid-template-columns: 136px 1fr; gap: 10px; align-items: center; margin: 4px 14px 0; padding: 12px; border: 3px solid var(--gold); border-radius: 22px;
+    background: radial-gradient(ellipse at 25% 50%, rgba(242, 193, 78, 0.22), transparent 70%), var(--panel); }
+  .jarbox svg.jar { width: 136px; height: auto; }
+  .jar-txt small { display: block; font-size: 0.72rem; font-weight: 600; color: var(--muted); }
+  .jar-txt b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.25rem; color: var(--gold-hi); line-height: 1.1; margin-bottom: 4px; }
+  .jar-txt .big { display: block; font-family: "Lilita One", sans-serif; font-size: 1.6rem; line-height: 1.1; }
+  .jar-txt .big i { font-style: normal; font-size: 1rem; color: var(--muted); }
+  .jar-txt .ok { display: block; margin: 4px 0; color: var(--mint); font-weight: 700; font-size: 0.86rem; }
+  .jar-txt .price { margin-top: 8px; }
+  .jar-txt .soon { display: block; margin-top: 6px; padding: 5px 8px; border-radius: 10px; background: rgba(91, 224, 160, 0.14); color: var(--mint); font-size: 0.72rem; font-weight: 700; }
+  .today { margin: 12px 14px 0; padding: 10px; border: 2px solid var(--line); border-radius: 18px; background: var(--panel); }
+  .today h5 { display: flex; justify-content: space-between; margin: 0 0 6px; font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+  .today h5 b { color: var(--gold-hi); }
+  .pills { display: flex; flex-wrap: wrap; gap: 5px; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); font-size: 0.7rem; font-weight: 700; }
+  .pill.done { background: rgba(91, 224, 160, 0.16); color: var(--mint); text-decoration: line-through; }
+  .pill.chest { background: rgba(242, 193, 78, 0.18); color: var(--gold-hi); }
+  .strip { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 10px 14px 4px; scroll-snap-type: x mandatory; }
+  .strip::-webkit-scrollbar { display: none; }
+  .strip .item { flex: 0 0 108px; scroll-snap-align: start; }
+  .empty { margin: 0 14px; padding: 12px; border: 2px dashed var(--line); border-radius: 16px; font-size: 0.8rem; font-weight: 600; color: var(--muted); text-align: center; }
+
+  /* ── D · Decorate ── */
+  .d-stage { position: relative; margin: 0 10px; border-radius: 22px; overflow: hidden; border: 3px solid var(--ink); box-shadow: 0 6px 0 rgba(0, 0, 0, 0.4); }
+  .d-stage svg.scene { display: block; width: 100%; height: auto; }
+  .d-tap { position: absolute; left: 34%; top: 24%; width: 24%; height: 44%; border: 0; border-radius: 40%; background: transparent; cursor: pointer; }
+  .d-tap:active + .d-fl { }
+  .d-fl { position: absolute; inset: 0; pointer-events: none; }
+  .worn { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 0 14px; }
+  .worn button { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border: 2px solid var(--line); border-radius: 12px; background: var(--panel); text-align: left; font-size: 0.72rem; font-weight: 700; }
+  .worn button small { display: block; font-size: 0.62rem; font-weight: 600; color: var(--muted); }
+  .worn button.empty-slot { border-style: dashed; color: var(--muted); }
+  .worn svg.thumb { width: 30px; height: 30px; flex: 0 0 auto; }
+  .d-label { position: absolute; left: 10px; top: 10px; padding: 4px 10px; border-radius: 999px; background: rgba(22, 15, 36, 0.86); font-size: 0.76rem; font-weight: 700; }
+  .d-label b { color: var(--gold-hi); }
+  .d-bubble { position: absolute; right: 8%; top: 22%; padding: 5px 10px; border: 3px solid var(--ink); border-radius: 14px 14px 4px 14px; background: #fff; color: var(--ink); font-weight: 700; font-size: 0.82rem; white-space: nowrap; animation: pop 0.3s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  @keyframes pop { from { transform: scale(0.5); opacity: 0; } }
+  .d-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 14px 4px; }
+  .d-actions .price { padding: 9px 4px; font-size: 1rem; }
+  .d-actions .ghost { padding: 9px 4px; }
+  .d-pick { grid-column: 1 / 3; margin: 6px 0; font-size: 0.8rem; font-weight: 600; color: var(--muted); text-align: center; }
+  .d-strip { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 6px 14px 8px; }
+  .d-strip::-webkit-scrollbar { display: none; }
+  .d-strip button { position: relative; flex: 0 0 86px; display: grid; justify-items: center; gap: 2px; padding: 6px 4px; border: 2px solid var(--line); border-radius: 16px; background: var(--panel); }
+  .d-strip button svg.thumb { width: 60px; height: 60px; }
+  .d-strip button small { font-size: 0.66rem; font-weight: 700; color: var(--muted); line-height: 1.1; }
+  .d-strip button .p { display: inline-flex; align-items: center; gap: 2px; font-family: "Lilita One", sans-serif; font-size: 0.8rem; color: var(--gold-hi); }
+  .d-strip button .p svg { width: 13px; height: 13px; }
+  .d-strip button .p.u { color: var(--gnot); }
+  .d-strip button .p.y { color: var(--mint); font-family: "Fredoka", sans-serif; font-weight: 700; font-size: 0.7rem; }
+  .d-strip button.on { border-color: var(--gold-hi); box-shadow: 0 0 0 2px var(--gold-hi); }
+  .d-strip button .dot { position: absolute; top: 5px; right: 6px; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--ink); }
+  .dot.own { background: var(--mint); } .dot.nug { background: var(--gold); } .dot.prem { background: var(--gnot); }
+
+  /* The +1.0 that flies from the crystal, in each number style. */
+  .fl { position: absolute; transform: translate(-50%, -50%); font-family: "Lilita One", sans-serif; font-size: 1.35rem; white-space: nowrap; animation: fly 0.9s ease-out forwards; }
+  @keyframes fly { to { transform: translate(-50%, -190%); opacity: 0; } }
+  .fl.base { color: var(--gold-hi); text-shadow: 0 2px 0 var(--ink), 2px 0 0 var(--ink), -2px 0 0 var(--ink), 0 -2px 0 var(--ink); }
+  .fl.comic { color: #ff8fc8; font-size: 1.6rem; text-shadow: 0 3px 0 var(--ink), 3px 0 0 var(--ink), -3px 0 0 var(--ink), 0 -3px 0 var(--ink); animation: flyc 0.9s cubic-bezier(0.3, 1.8, 0.5, 1) forwards; }
+  @keyframes flyc { 0% { transform: translate(-50%, -50%) rotate(-12deg) scale(0.4); } 30% { transform: translate(-50%, -90%) rotate(-8deg) scale(1.15); } 100% { transform: translate(-50%, -190%) rotate(-8deg); opacity: 0; } }
+  .fl.pixel { font-family: "Courier New", monospace; font-weight: 900; color: var(--gnot); letter-spacing: 1px; text-shadow: 3px 3px 0 var(--ink); animation: flyp 0.9s steps(6) forwards; }
+  @keyframes flyp { to { transform: translate(-50%, -190%); opacity: 0; } }
+  .fl.gold { background: linear-gradient(#fff7c9, #f2c14e 55%, #b9822a); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 2px 0 var(--ink)) drop-shadow(0 0 6px rgba(255, 216, 107, 0.8)); font-size: 1.5rem; }
+
+  /* ── The pay sheet and toasts, inside a phone ── */
+  .veil { position: absolute; inset: 0; z-index: 40; display: grid; align-items: end; background: rgba(8, 4, 14, 0.62); animation: fade 0.2s ease-out; }
+  @keyframes fade { from { opacity: 0; } }
+  .sheet { padding: 16px 16px 26px; border-top: 3px solid var(--gnot); border-radius: 26px 26px 0 0; background: #24163a; animation: up 0.3s cubic-bezier(0.3, 1.2, 0.4, 1); }
+  @keyframes up { from { transform: translateY(100%); } }
+  .sheet .what { display: grid; grid-template-columns: 76px 1fr; gap: 12px; align-items: center; }
+  .sheet .what svg { width: 76px; height: 76px; }
+  .sheet .what b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.25rem; color: var(--gold-hi); }
+  .sheet .what small { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+  .sheet .sum { margin: 12px 0; padding: 8px 10px; border-radius: 12px; background: rgba(0, 0, 0, 0.3); font-size: 0.86rem; font-weight: 600; display: grid; gap: 3px; }
+  .sheet .sum span { display: flex; justify-content: space-between; }
+  .sheet .sum b { font-family: "Lilita One", sans-serif; font-weight: 400; }
+  .sheet .note { margin: 10px 0; font-size: 0.72rem; font-weight: 600; color: #cdeeff; line-height: 1.35; text-align: center; }
+  .sheet .card { background: linear-gradient(#d8ffe9, #7fe0b0); }
+  .toast { position: absolute; left: 14px; right: 14px; top: 70px; z-index: 50; padding: 10px 12px; border: 2px solid var(--mint); border-radius: 14px; background: #14301f; font-size: 0.82rem; font-weight: 700; color: #d9ffe9;
+    animation: toast 2.8s ease-out forwards; pointer-events: none; }
+  .toast b { color: var(--mint); }
+  @keyframes toast { 0% { transform: translateY(-20px); opacity: 0; } 12%, 80% { transform: none; opacity: 1; } 100% { opacity: 0; } }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="page-head">
+    <h1>Tap Wars · the shop, round 2: a nugget corner</h1>
+    <p>Today the shop is the <b>fitting room</b>: nugget items (the Moss collection, two gestures, frames and titles) sit among the premium ones, and the cheapest costs 150. Here, nuggets get <b>their own part of the shop</b>, with <b>cheap items</b> a player can buy after one good session, and goals worth saving for.</p>
+    <p><b>Pick a layout</b>, and say which items you want. The four phones are live and share one purse: buy, wear, try on, tap the crystal. Switch the player to see what each one can afford.</p>
+    <div class="who" role="radiogroup" aria-label="Who is shopping" id="who">
+      <button role="radio" data-preset="new">New player · 90 nuggets</button>
+      <button role="radio" data-preset="regular">Plays most days · 420</button>
+      <button role="radio" data-preset="saver">Saver · 1,240</button>
+    </div>
+  </header>
+
+  <section class="option">
+    <h2>Nugget items that sell easily</h2>
+    <p>What a player earns today, from the challenges. <b>Cheap means one session</b>: the first price under 100, so a player who just won spends at once and comes back for the next one. Everything stays a look: nothing plays better, and nothing hides what an attack is.</p>
+    <div class="earn-tiles" id="earnTiles"></div>
+    <div class="tiers" id="tiers"></div>
+    <div class="boxes">
+      <div class="box">
+        <h3>The deal of the day (layouts A and B)</h3>
+        <p>One nugget item a day at <b>−30%</b>, the same for everyone, picked by the date like the challenges, and gone at <b>midnight UTC</b> with them. A reason to open the shop every day; no randomness, the price is shown.</p>
+      </div>
+      <div class="box warn">
+        <h3>Two ideas that bend a rule: your call</h3>
+        <p><b>Streak saver, 100 nuggets.</b> Keeps your streak if you miss one day; you hold one at most. It is the best seller of its kind in other games, but it is not a look: nuggets would buy more than looks ( says they buy only looks).</p>
+        <p><b>Try a premium skin for 3 matches, 40 nuggets.</b> Wear a Lava or Frost item for three matches, then buy it or give it back. It leads players to premium; the server would count the matches.</p>
+        <p><b>Not proposed:</b> a random chest for nuggets. It looks like gambling, which rules out.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="option">
+    <h2>Four shops with a nugget corner</h2>
+    <p>Gold buttons cost nuggets, blue buttons show the dollar price and its test GNOT. A grey button says how many nuggets are missing. Premium stays in every layout, but in its own part.</p>
+    <div class="phones">
+      <figure class="view"><div class="phone"><div class="screen" id="pa"></div></div><figcaption><b>A · Two counters</b>A switch at the top: the nugget counter, sorted by what a price means in play (pocket money, a day of play, worth saving for), or the premium counter.<i>The simplest to build: a second tab next to the fitting room.</i></figcaption></figure>
+      <figure class="view"><div class="phone"><div class="screen" id="pb"></div></div><figcaption><b>B · The Trader's stall</b>A trader sells four picks a day for nuggets, one at −30%, with a countdown. Everything else is always in stock below; premium waits behind the Crystal Vault door.<i>The most "come back tomorrow".</i></figcaption></figure>
+      <figure class="view"><div class="phone"><div class="screen" id="pc"></div></div><figcaption><b>C · The goal jar</b>You pin a goal; a jar fills with your nuggets and says how many days of challenges are left. Small treats you can afford now sit just below.<i>The most "keep playing": it ties the shop to the challenges.</i></figcaption></figure>
+      <figure class="view"><div class="phone"><div class="screen" id="pd"></div></div><figcaption><b>D · Decorate your island</b>The fitting room we have, with a "Decorate" tab for nuggets: hats, island props, tap sounds and numbers, tried on your island. Tap the crystal to hear and see your taps.<i>Closest to today's shop: it keeps the 3D island on top.</i></figcaption></figure>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+  const INK = "#160f24";
+  const NUG = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 15c-1-4 2-8.2 6.2-9.2 3-.8 6 .1 8 2 3 2.4 3.2 6.2 1 8.8-2 2.2-6 3.2-9 3-3-.2-5.4-1.8-6.2-4.6z" fill="#f2c14e" stroke="#160f24" stroke-width="2.2" stroke-linejoin="round"/><path d="M8.6 9.4c1.2-1 2.8-1.6 4.4-1.6" stroke="#fff3c4" stroke-width="2" stroke-linecap="round" fill="none"/><circle cx="15.5" cy="13.5" r="1.3" fill="#c9952a"/></svg>`;
+  const GEM = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 L20 9 L12 21 L4 9 Z" fill="#7fd3ff" stroke="#160f24" stroke-width="2.2" stroke-linejoin="round"/><path d="M4 9 H20 M9 9 L12 21 L15 9 M8 4.5 L9 9 M16 4.5 L15 9" fill="none" stroke="#160f24" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+  const CHEST = `<svg viewBox="0 0 64 56" aria-hidden="true"><path d="M32 20 L20 0 M32 20 L32 -4 M32 20 L44 0" stroke="#ffd86b" stroke-width="4" stroke-linecap="round"/><path d="M6 26h52v22a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5z" fill="#8a5a35" stroke="#160f24" stroke-width="4" stroke-linejoin="round"/><path d="M6 36h52" stroke="#160f24" stroke-width="3"/><path d="M6 26c0-11 8-17 26-17s26 6 26 17z" fill="#a8703f" stroke="#160f24" stroke-width="4" stroke-linejoin="round"/><rect x="26" y="22" width="12" height="14" rx="3" fill="#f2c14e" stroke="#160f24" stroke-width="3"/></svg>`;
+  const fmt = (n) => n.toLocaleString("en-US");
+  const RATE = 15; // test GNOT per dollar, set by the admin (SetRate)
+  const usd = (d) => `$${d.toFixed(2)}`;
+  const gnot = (d) => `${(d * RATE).toLocaleString("en-US", { maximumFractionDigits: 2 })} test GNOT`;
+  const DAY_FULL = 140; // three challenges (~90) and the chest (50)
+  let uid = 0;
+
+  // ── Palettes of the island and the crystal ──
+  const PAL = {
+    base: { bg: ["#3b2759", "#1a0f26"], top: "#7a5a9a", side: "#3e2a5a", cr: ["#c3a3f2", "#8f5bd6", "#efe4ff"], glow: "#a47bff" },
+    lava: { bg: ["#3a1010", "#120609"], top: "#3d2b33", side: "#1d1218", cr: ["#ffb35c", "#ff5a1f", "#ffe2a8"], glow: "#ff6a00" },
+    frost: { bg: ["#123459", "#081322"], top: "#e6f6ff", side: "#7fb6dc", cr: ["#d6f8ff", "#4fc0ec", "#ffffff"], glow: "#7fe0ff" },
+    moss: { bg: ["#16331f", "#0a160d"], top: "#5aa24f", side: "#2c5a2a", cr: ["#b6f5a8", "#3bb37f", "#eaffe6"], glow: "#5be0a0" },
+    founder: { bg: ["#2e1a4a", "#140b22"], top: "#7a5a9a", side: "#3e2a5a", cr: ["#ffe38f", "#8f5bd6", "#fff7d6"], glow: "#ffd86b" },
+  };
+
+  // ── Art: each piece draws at (x, y) ──
+  function crystal(p, x, y, s = 1) {
+    const [a, b, c] = p.cr;
+    return `<circle cx="${x}" cy="${y - 34 * s}" r="${46 * s}" fill="${p.glow}" opacity="0.26"/>
+      <path d="M${x} ${y - 70 * s} L${x + 24 * s} ${y - 42 * s} L${x + 18 * s} ${y} L${x - 18 * s} ${y} L${x - 24 * s} ${y - 42 * s} Z" fill="${a}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M${x} ${y - 70 * s} L${x + 24 * s} ${y - 42 * s} L${x + 18 * s} ${y} L${x + 4 * s} ${y} Z" fill="${b}"/>
+      <path d="M${x - 8 * s} ${y - 54 * s} L${x - 16 * s} ${y - 40 * s} L${x - 10 * s} ${y - 12 * s}" stroke="${c}" stroke-width="${4 * s}" fill="none" stroke-linecap="round"/>
+      <path d="M${x} ${y - 70 * s} L${x + 24 * s} ${y - 42 * s} L${x + 18 * s} ${y} L${x - 18 * s} ${y} L${x - 24 * s} ${y - 42 * s} Z" fill="none" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>`;
+  }
+  function island(name, x, y, w) {
+    const p = PAL[name];
+    let deco = "";
+    if (name === "lava") deco = `<path d="M${x - w * 0.7} ${y + 12} l18 10 l14 -6 l20 14 M${x + w * 0.2} ${y + 16} l16 8 l22 -4 l12 10" stroke="#ff7a1a" stroke-width="4" fill="none" stroke-linecap="round" opacity="0.95"/>`;
+    if (name === "frost") deco = `<path d="M${x - w + 6} ${y + 2} ${Array.from({ length: Math.floor((w * 2 - 12) / 26) }, () => "q13 12 26 0").join(" ")}" fill="#fff" stroke="${INK}" stroke-width="2"/>` +
+      [-0.6, -0.3, 0, 0.3, 0.6].map((d) => `<path d="M${x + d * w} ${y + 26} l5 16 l5 -16z" fill="#dff6ff" stroke="${INK}" stroke-width="2"/>`).join("");
+    if (name === "moss") deco = [-0.7, -0.35, 0.3, 0.7].map((d, i) => `<path d="M${x + d * w} ${y + 4 + (i % 2) * 8} q4 -10 8 0 q4 -12 8 0" fill="#8fe07a" stroke="${INK}" stroke-width="1.8"/>`).join("");
+    if (name === "base" || name === "founder") deco = [-0.55, -0.15, 0.3, 0.65].map((d, i) => `<path d="M${x + d * w} ${y + 6 + (i % 2) * 6} l5 -7 l5 7 l-5 6z" fill="#c3a3f2" stroke="${INK}" stroke-width="1.5"/>`).join("");
+    return `<path d="M${x - w} ${y} Q${x - w + 14} ${y + 50} ${x} ${y + 54} Q${x + w - 14} ${y + 50} ${x + w} ${y} Z" fill="${p.side}" stroke="${INK}" stroke-width="3"/>
+      <ellipse cx="${x}" cy="${y}" rx="${w}" ry="30" fill="${p.top}" stroke="${INK}" stroke-width="3"/>${deco}`;
+  }
+  /** The Gem Slime mascot, its bottom at (0, 0); its head tops out at y = -46. */
+  const SLIME = `<path d="M-26 0 C-30 -18 -22 -44 0 -46 C22 -44 30 -18 26 0 Q13 5 0 2 Q-13 5 -26 0Z" fill="#6fdc5a" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M-15 -34 q6 -7 13 -7" stroke="#eaffd9" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <ellipse cx="-8" cy="-22" rx="3.2" ry="4.6" fill="${INK}"/><ellipse cx="8" cy="-22" rx="3.2" ry="4.6" fill="${INK}"/>
+    <path d="M-6 -12 q6 5 12 0" stroke="${INK}" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <path d="M9 -7 l4 -5 l4 5 l-4 4z" fill="#c3a3f2" stroke="${INK}" stroke-width="1.5"/><circle cx="-12" cy="-6" r="2.6" fill="#f2c14e" stroke="${INK}" stroke-width="1.2"/>`;
+  const flower = (x, y, c) => `<circle cx="${x}" cy="${y}" r="5" fill="${c}" stroke="${INK}" stroke-width="2"/><circle cx="${x}" cy="${y}" r="1.8" fill="#fff3c4"/>`;
+  const HATS = {
+    party: `<path d="M-12 -40 L0 -74 L12 -40 Z" fill="#e05a4f" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M-7 -50 L6 -57 M-10 -43 L9 -51 M-3 -60 L4 -64" stroke="#ffd86b" stroke-width="3"/><circle cx="0" cy="-75" r="5" fill="#ffd86b" stroke="${INK}" stroke-width="2.5"/>`,
+    helmet: `<path d="M-23 -36 q0 -24 23 -24 q23 0 23 24 z" fill="#f2c14e" stroke="${INK}" stroke-width="3"/><path d="M-27 -36 h54" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><path d="M-27 -36 h54" stroke="#c9952a" stroke-width="2" stroke-linecap="round"/><circle cx="0" cy="-49" r="6.5" fill="#fff7c9" stroke="${INK}" stroke-width="2.5"/><path d="M-4 -56 l-6 -12 M4 -56 l6 -12 M0 -57 v-13" stroke="#fff3a0" stroke-width="2.5" stroke-linecap="round" opacity="0.8"/>`,
+    crown: `<path d="M-22 -38 q22 -12 44 0" stroke="#3bb37f" stroke-width="5" fill="none" stroke-linecap="round"/>${flower(-17, -41, "#ff8fc8")}${flower(-6, -46, "#ffd86b")}${flower(6, -46, "#7fd3ff")}${flower(17, -41, "#ff8fc8")}<path d="M-1 -52 q-6 -8 2 -12 q4 6 -2 12z" fill="#5be0a0" stroke="${INK}" stroke-width="1.5"/>`,
+    santa: `<path d="M-20 -38 Q-8 -80 22 -62 Q8 -58 18 -38 Z" fill="#d8332a" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><rect x="-25" y="-44" width="48" height="10" rx="5" fill="#fff" stroke="${INK}" stroke-width="2.5"/><circle cx="23" cy="-62" r="6" fill="#fff" stroke="${INK}" stroke-width="2.5"/>`,
+    leaf: `<path d="M-20 -40 q20 -10 40 0" stroke="#2c5a2a" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M-18 -42 q-8 -14 4 -16 q4 8 -4 16z M18 -42 q8 -14 -4 -16 q-4 8 4 16z M0 -47 q-7 -14 0 -20 q7 6 0 20z" fill="#5be0a0" stroke="${INK}" stroke-width="2"/>`,
+  };
+  const slime = (x, y, s, hat, extra = "") => `<g transform="translate(${x} ${y}) scale(${s})">${extra}${SLIME}${hat ? HATS[hat] : ""}</g>`;
+  /** Island props, their bottom centre at (0, 0). */
+  const PROPS = {
+    mushroom: `<g transform="translate(16 2) scale(0.55)"><path d="M-7 0 q-3 -16 1 -22 h12 q4 6 1 22 z" fill="#f4ecd8" stroke="${INK}" stroke-width="3"/><path d="M-24 -18 q24 -34 48 0 q-24 8 -48 0z" fill="#e05a4f" stroke="${INK}" stroke-width="3.5"/></g>
+      <path d="M-7 0 q-3 -16 1 -22 h12 q4 6 1 22 z" fill="#f4ecd8" stroke="${INK}" stroke-width="2.5"/><path d="M-24 -18 q24 -34 48 0 q-24 8 -48 0z" fill="#e05a4f" stroke="${INK}" stroke-width="3"/>
+      <circle cx="-10" cy="-26" r="4" fill="#fff"/><circle cx="5" cy="-31" r="3" fill="#fff"/><circle cx="13" cy="-22" r="2.5" fill="#fff"/>`,
+    minecart: `<path d="M-40 2 h80" stroke="#8a7d6d" stroke-width="3"/><path d="M-26 -32 l-4 -6 l6 -5 l6 6z M-10 -36 l2 -8 l8 -2 l2 8z M8 -33 l4 -7 l8 1 l-2 7z" fill="#c3a3f2" stroke="${INK}" stroke-width="1.8"/><path d="M-30 -32 h60 l-6 26 h-48z" fill="#7a5a3c" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M-31 -32 h62" stroke="#9fb3c8" stroke-width="5" stroke-linecap="round"/><path d="M-31 -32 h62" stroke="${INK}" stroke-width="1.5"/><circle cx="-15" cy="-4" r="6.5" fill="#3a2a52" stroke="${INK}" stroke-width="2.5"/><circle cx="15" cy="-4" r="6.5" fill="#3a2a52" stroke="${INK}" stroke-width="2.5"/>`,
+    snowman: `<path d="M-14 -36 l-14 -8 M14 -36 l14 -10" stroke="#7a5a3c" stroke-width="3" stroke-linecap="round"/><circle cx="0" cy="-15" r="16" fill="#fff" stroke="${INK}" stroke-width="3"/><circle cx="0" cy="-40" r="12" fill="#fff" stroke="${INK}" stroke-width="3"/><circle cx="-4" cy="-43" r="1.8" fill="${INK}"/><circle cx="4" cy="-43" r="1.8" fill="${INK}"/><path d="M0 -39 l10 3 l-10 2z" fill="#ff8a2a" stroke="${INK}" stroke-width="1.5"/><path d="M-11 -30 q11 6 22 0 l2 6 q-13 5 -26 0z" fill="#e05a4f" stroke="${INK}" stroke-width="2"/><path d="M8 -28 v12" stroke="#e05a4f" stroke-width="5"/><circle cx="0" cy="-16" r="2" fill="${INK}"/><circle cx="0" cy="-8" r="2" fill="${INK}"/>`,
+    lantern: `<path d="M0 0 V-60 h18" stroke="#7a5a3c" stroke-width="5" stroke-linecap="round" fill="none"/><path d="M0 0 V-60 h18" stroke="${INK}" stroke-width="1.5" fill="none" opacity="0.6"/><circle cx="18" cy="-42" r="16" fill="#ffd86b" opacity="0.35"/><path d="M18 -60 v6" stroke="${INK}" stroke-width="2"/><path d="M11 -54 h14 l2 20 h-18z" fill="#ffe38f" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="M9 -54 h18 M8 -34 h20" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><path d="M18 -50 v12" stroke="#fff7c9" stroke-width="3" stroke-linecap="round"/>`,
+    banner: `<path d="M0 0 V-74" stroke="#5c4129" stroke-width="4" stroke-linecap="round"/><circle cx="0" cy="-76" r="3.5" fill="#f2c14e" stroke="${INK}" stroke-width="2"/><path d="M2 -70 h32 l-7 11 l7 11 h-32z" fill="#8f5bd6" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="M16 -66 l5 7 l-5 7 l-5 -7z" fill="#6fdc5a" stroke="${INK}" stroke-width="1.6"/>`,
+  };
+  const prop = (k, x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})">${PROPS[k]}</g>`;
+
+  /** The island scene of layout D: o = { island, crystal, hat, L, R, spots }. */
+  function stage(o) {
+    uid++;
+    const bg = PAL[o.island].bg;
+    const spot = (x, y) => `<ellipse cx="${x}" cy="${y}" rx="22" ry="8" fill="rgba(255,216,107,0.12)" stroke="#ffd86b" stroke-width="2" stroke-dasharray="5 4"/><text x="${x}" y="${y + 5}" text-anchor="middle" font-family="Lilita One, sans-serif" font-size="14" fill="#ffd86b">+</text>`;
+    return `<svg class="scene" viewBox="0 0 320 222" role="img" aria-label="Your island">
+      <defs><linearGradient id="sk${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${bg[0]}"/><stop offset="1" stop-color="${bg[1]}"/></linearGradient></defs>
+      <rect width="320" height="222" fill="url(#sk${uid})"/>
+      <path d="M0 0 h320 v8 l-14 22 l-10 -18 l-16 30 l-12 -26 l-18 16 l-10 -20 l-22 34 l-12 -28 l-20 18 l-14 -22 l-16 26 l-12 -24 l-20 20 l-10 -18 l-18 30 l-14 -26 l-16 20 l-10 -14 l-12 24 l-14 -28 l-10 16 v-24z" fill="#120a1c" opacity="0.7"/>
+      ${island(o.island, 160, 156, 140)}
+      ${o.R ? prop(o.R, 268, 150) : o.spots ? spot(268, 150) : ""}
+      ${crystal(PAL[o.crystal], 150, 142, 1)}
+      ${slime(222, 180, 0.95, o.hat)}
+      ${o.L ? prop(o.L, 70, 182) : o.spots ? spot(70, 182) : ""}
+    </svg>`;
+  }
+
+  // ── The catalogue ──
+  // tier: 0 pocket money (≤ 100), 1 a day of play (≤ 200), 2 worth saving for.
+  const NUGS = [
+    { id: "ph-rematch", cat: "phrases", name: "“Rematch?”", nug: 60, text: "Rematch?" },
+    { id: "ph-shiny", cat: "phrases", name: "“Shiny!”", nug: 60, text: "Shiny!" },
+    { id: "ph-pickaxe", cat: "phrases", name: "“Hold my pickaxe”", nug: 80, text: "Hold my pickaxe" },
+    { id: "ph-mygems", cat: "phrases", name: "“Not my gems!”", nug: 80, text: "Not my gems!" },
+    { id: "snd-pop", cat: "sounds", k: "pop", name: "Pop taps", nug: 60 },
+    { id: "snd-coin", cat: "sounds", k: "coin", name: "Coin taps", nug: 80 },
+    { id: "snd-bell", cat: "sounds", k: "bell", name: "Bell taps", nug: 80 },
+    { id: "snd-crunch", cat: "sounds", k: "crunch", name: "Crunch taps", nug: 80 },
+    { id: "num-comic", cat: "numbers", k: "comic", name: "Comic numbers", nug: 70 },
+    { id: "num-pixel", cat: "numbers", k: "pixel", name: "Pixel numbers", nug: 70 },
+    { id: "num-gold", cat: "numbers", k: "gold", name: "Gold leaf numbers", nug: 100 },
+    { id: "prop-mushroom", cat: "props", k: "mushroom", spot: "L", name: "Mushrooms", nug: 100 },
+    { id: "prop-lantern", cat: "props", k: "lantern", spot: "R", name: "Lantern", nug: 120 },
+    { id: "prop-banner", cat: "props", k: "banner", spot: "R", name: "Race banner", nug: 120 },
+    { id: "prop-minecart", cat: "props", k: "minecart", spot: "L", name: "Minecart", nug: 150 },
+    { id: "prop-snowman", cat: "props", k: "snowman", spot: "L", name: "Snowman", nug: 150, season: true },
+    { id: "hat-party", cat: "hats", k: "party", name: "Party hat", nug: 150 },
+    { id: "hat-helmet", cat: "hats", k: "helmet", name: "Miner's helmet", nug: 150 },
+    { id: "hat-crown", cat: "hats", k: "crown", name: "Flower crown", nug: 180 },
+    { id: "hat-santa", cat: "hats", k: "santa", name: "Winter hat", nug: 200, season: true },
+    { id: "card-stars", cat: "cards", k: "stars", name: "Starry card", nug: 120 },
+    { id: "card-vein", cat: "cards", k: "vein", name: "Gold vein card", nug: 150 },
+    { id: "dance-victory", cat: "dances", name: "Victory wiggle", nug: 250 },
+    { id: "title-night", cat: "titles", k: "Night Shift", name: "Night Shift title", nug: 150, was: true },
+    { id: "frame-moss", cat: "frames", k: "moss", name: "Moss frame", nug: 200, was: true },
+    { id: "title-whisper", cat: "titles", k: "Gem Whisperer", name: "Gem Whisperer title", nug: 250, was: true },
+    { id: "frame-lava", cat: "frames", k: "lava", name: "Lava frame", nug: 300, was: true },
+    { id: "gesture-wave", cat: "gestures", name: "Wave gesture", nug: 300, was: true },
+    { id: "moss-crystal", cat: "moss", k: "crystal", name: "Moss crystal", nug: 500, was: true },
+    { id: "moss-island", cat: "moss", k: "island", name: "Moss island", nug: 600, was: true },
+    { id: "moss-heroes", cat: "moss", k: "heroes", name: "Moss heroes", nug: 800, was: true },
+  ];
+  const PREM = [
+    { id: "founder", kind: "pack", name: "Founder pack", usd: 3.59, pal: "founder", parts: ["crystal"], what: "The title Founder, an animated frame and the Founder crystal. Season 1 only." },
+    { id: "lava-set", kind: "set", name: "Lava Forge collection", usd: 4.99, pal: "lava", parts: ["island", "crystal"], what: "8 skins and a gesture, 41% off" },
+    { id: "frost-set", kind: "set", name: "Frost Cave collection", usd: 4.99, pal: "frost", parts: ["island", "crystal"], what: "8 skins and a gesture, 41% off" },
+    { id: "lava-crystal", kind: "skin", name: "Lava crystal", usd: 1.49, pal: "lava", parts: ["crystal"], what: "A molten crystal" },
+    { id: "frost-crystal", kind: "skin", name: "Frost crystal", usd: 1.49, pal: "frost", parts: ["crystal"], what: "An ice crystal" },
+    { id: "lava-island", kind: "skin", name: "Lava island", usd: 0.99, pal: "lava", parts: ["island"], what: "Obsidian split by lava" },
+    { id: "frost-island", kind: "skin", name: "Frost island", usd: 0.99, pal: "frost", parts: ["island"], what: "Snow and icicles" },
+    { id: "no-ads", kind: "perk", name: "No ads", usd: 6.99, what: "No video ad between matches, on all your devices" },
+  ];
+  const byId = (id) => NUGS.find((i) => i.id === id);
+  const premById = (id) => PREM.find((p) => p.id === id);
+  const slotOf = (it) => ({ hats: "hat", sounds: "sound", numbers: "number", cards: "card" })[it.cat] ?? (it.cat === "props" ? it.spot : null);
+  const DEAL = "prop-lantern";
+  const priceOf = (it) => (it.id === DEAL ? Math.round((it.nug * 0.7) / 5) * 5 : it.nug);
+  const TODAY = [
+    { t: "Mine 1,000 gems by hand", n: 20, done: true },
+    { t: "Land a cave-in", n: 25 },
+    { t: "Win a match", n: 30 },
+  ];
+  const TODAY_LEFT = TODAY.filter((c) => !c.done).reduce((s, c) => s + c.n, 0) + 50;
+
+  // ── Thumbnails, 80 × 80 ──
+  function wrap2(text) {
+    const w = text.split(" ");
+    if (text.length <= 9 || w.length < 2) return [text];
+    let best = [text], diff = Infinity;
+    for (let i = 1; i < w.length; i++) {
+      const a = w.slice(0, i).join(" "), b = w.slice(i).join(" ");
+      if (Math.abs(a.length - b.length) < diff) { diff = Math.abs(a.length - b.length); best = [a, b]; }
+    }
+    return best;
+  }
+  function inner(it) {
+    uid++;
+    const bgc = { sounds: "#1f3350", moss: "#16331f", dances: "#2b1d3f", gestures: "#2b1d3f", props: "#2c2140" }[it.cat] ?? "#2a1b40";
+    const bg = `<rect x="2" y="2" width="76" height="76" rx="16" fill="${it.season ? "#18324a" : bgc}"/>`;
+    switch (it.cat) {
+      case "phrases": {
+        const lines = wrap2(it.text);
+        const fs = lines.length > 1 ? 12 : it.text.length > 7 ? 13 : 15;
+        const ys = lines.length > 1 ? [36, 50] : [44];
+        return bg + `<path d="M10 16 h60 a8 8 0 0 1 8 8 v30 a8 8 0 0 1 -8 8 h-34 l-10 10 v-10 h-16 a8 8 0 0 1 -8 -8 v-30 a8 8 0 0 1 8 -8z" fill="#fff" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>` +
+          lines.map((l, i) => `<text x="40" y="${ys[i]}" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="700" font-size="${fs}" fill="${INK}">${l}</text>`).join("");
+      }
+      case "sounds": {
+        const col = { pop: "#ff8fc8", coin: "#f2c14e", bell: "#7fd3ff", crunch: "#d9a874" }[it.k];
+        const mark = { pop: `<circle cx="62" cy="62" r="6" fill="#ff8fc8" stroke="${INK}" stroke-width="2"/>`, coin: `<circle cx="62" cy="62" r="7" fill="#f2c14e" stroke="${INK}" stroke-width="2"/><path d="M62 58 v8" stroke="#c9952a" stroke-width="2"/>`, bell: `<path d="M56 66 q0 -12 6 -12 q6 0 6 12z" fill="#7fd3ff" stroke="${INK}" stroke-width="2"/><circle cx="62" cy="67" r="2" fill="${INK}"/>`, crunch: `<path d="M55 66 l4 -8 l6 -1 l4 7 l-6 4z" fill="#a39aa8" stroke="${INK}" stroke-width="2"/>` }[it.k];
+        return bg + `<path d="M14 32 h10 l14 -12 v40 l-14 -12 h-10z" fill="${col}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
+          <path d="M45 30 q6 10 0 20 M53 23 q11 17 0 34" stroke="${col}" stroke-width="3.5" fill="none" stroke-linecap="round"/>${mark}`;
+      }
+      case "numbers": {
+        if (it.k === "comic") return bg + `<path d="M18 26 l6 6 M62 24 l-6 7 M16 56 l7 -4 M64 58 l-7 -4" stroke="#ffd86b" stroke-width="3" stroke-linecap="round"/><text x="40" y="50" text-anchor="middle" font-family="Lilita One, sans-serif" font-size="26" fill="#ff8fc8" stroke="${INK}" stroke-width="5" paint-order="stroke" transform="rotate(-9 40 44)">+1.0</text>`;
+        if (it.k === "pixel") return bg + `<text x="40" y="50" text-anchor="middle" font-family="'Courier New', monospace" font-weight="900" font-size="23" fill="#7fd3ff" stroke="${INK}" stroke-width="4" paint-order="stroke">+1.0</text><path d="M14 24 h4 v4 h-4z M62 20 h4 v4 h-4z M58 60 h4 v4 h-4z" fill="#7fd3ff"/>`;
+        return bg + `<defs><linearGradient id="gl${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7c9"/><stop offset="0.55" stop-color="#f2c14e"/><stop offset="1" stop-color="#b9822a"/></linearGradient></defs><circle cx="40" cy="42" r="26" fill="#ffd86b" opacity="0.16"/><text x="40" y="51" text-anchor="middle" font-family="Lilita One, sans-serif" font-size="27" fill="url(#gl${uid})" stroke="${INK}" stroke-width="4.5" paint-order="stroke">+1.0</text><path d="M63 22 q1.5 5 6 6 q-4.5 1 -6 6 q-1.5 -5 -6 -6 q4.5 -1 6 -6z" fill="#fff7c9" stroke="${INK}" stroke-width="1.2"/>`;
+      }
+      case "props": {
+        const at = { mushroom: [36, 70, 1.35], lantern: [30, 72, 1], banner: [26, 75, 0.88], minecart: [40, 66, 0.85], snowman: [40, 72, 1.15] }[it.k];
+        return bg + prop(it.k, ...at);
+      }
+      case "hats": return bg + slime(40, 78, 0.92, it.k);
+      case "cards": {
+        const face = it.k === "stars"
+          ? `<rect x="14" y="8" width="52" height="64" rx="7" fill="#11193d" stroke="${INK}" stroke-width="2.5"/>` + [[22, 18], [56, 16], [34, 28], [60, 34], [20, 46], [48, 22]].map(([x, y], i) => `<path d="M${x} ${y - 3} l1 2 l2 1 l-2 1 l-1 2 l-1 -2 l-2 -1 l2 -1z" fill="${i % 2 ? "#ffd86b" : "#fff"}"/>`).join("") + `<circle cx="54" cy="24" r="6" fill="#fff3c4" opacity="0.9"/><circle cx="57" cy="22" r="5" fill="#11193d"/>`
+          : `<rect x="14" y="8" width="52" height="64" rx="7" fill="#2b2230" stroke="${INK}" stroke-width="2.5"/><path d="M14 22 l12 6 l8 -4 l14 10 l18 -6 M14 44 l10 -4 l16 8 l10 -6 l16 6" stroke="#f2c14e" stroke-width="3" fill="none" stroke-linejoin="round"/><path d="M14 22 l12 6 l8 -4 l14 10 l18 -6" stroke="#fff3c4" stroke-width="1" fill="none"/>`;
+        return bg + face + `<circle cx="40" cy="48" r="9" fill="#8f5bd6" stroke="${INK}" stroke-width="2.5"/><rect x="24" y="61" width="32" height="5" rx="2.5" fill="#f4ecff" opacity="0.85"/>`;
+      }
+      case "dances": return bg + `<path d="M14 40 q-6 -10 2 -18 M66 40 q6 -10 -2 -18" stroke="#ffd86b" stroke-width="3" fill="none" stroke-linecap="round"/>` + [[14, 14, "#e05a4f", 20], [64, 12, "#7fd3ff", -25], [22, 62, "#5be0a0", 40], [60, 60, "#ffd86b", -10], [40, 8, "#ff8fc8", 15]].map(([x, y, c, r]) => `<rect x="${x}" y="${y}" width="7" height="4" fill="${c}" transform="rotate(${r} ${x} ${y})"/>`).join("") + `<g transform="rotate(-12 40 76)">${slime(40, 76, 0.85, "")}</g>`;
+      case "gestures": return bg + `<path d="M58 34 q10 -14 6 -24" stroke="#6fdc5a" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M58 34 q10 -14 6 -24" stroke="${INK}" stroke-width="2" fill="none" opacity="0.4"/><path d="M70 8 q6 4 4 10 M74 16 q4 3 3 8" stroke="#ffd86b" stroke-width="2.5" fill="none" stroke-linecap="round"/>` + slime(38, 76, 0.85, "");
+      case "frames": {
+        const ring = it.k === "moss" ? `<circle cx="40" cy="40" r="27" fill="none" stroke="#3bb37f" stroke-width="7"/><path d="M18 26 q-6 -8 2 -10 q2 6 -2 10z M62 26 q6 -8 -2 -10 q-2 6 2 10z M40 12 q-5 -7 0 -10 q5 3 0 10z" fill="#5be0a0" stroke="${INK}" stroke-width="1.5"/>`
+          : `<circle cx="40" cy="40" r="27" fill="none" stroke="#3d2b33" stroke-width="8"/><circle cx="40" cy="40" r="27" fill="none" stroke="#ff7a1a" stroke-width="3" stroke-dasharray="10 8"/>`;
+        return bg + `<circle cx="40" cy="40" r="22" fill="#8f5bd6" stroke="${INK}" stroke-width="2.5"/>` + slime(40, 56, 0.45, "") + ring;
+      }
+      case "titles": {
+        const lines = wrap2(it.k);
+        return bg + `<path d="M6 32 h68 l-6 10 l6 10 h-68 l6 -10z" fill="#5b2fa0" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>` +
+          lines.map((l, i) => `<text x="40" y="${lines.length > 1 ? 40 + i * 10 : 46}" text-anchor="middle" font-family="Lilita One, sans-serif" font-size="${lines.length > 1 ? 9.5 : 12}" fill="#ffd86b">${l}</text>`).join("");
+      }
+      case "moss": {
+        if (it.k === "crystal") return bg + `<g transform="translate(0 6)">${crystal(PAL.moss, 40, 70, 0.78)}</g>`;
+        if (it.k === "island") return bg + `<g transform="translate(-64 -64) scale(0.65)">${island("moss", 160, 150, 120)}</g>`;
+        return bg + slime(40, 76, 0.85, "leaf");
+      }
+    }
+    return bg;
+  }
+  const thumb = (it) => `<svg class="thumb" viewBox="0 0 80 80" aria-hidden="true">${inner(it)}</svg>`;
+  function premInner(p) {
+    uid++;
+    if (p.kind === "perk") return `<rect x="2" y="2" width="76" height="76" rx="16" fill="#1f3350"/><rect x="12" y="20" width="56" height="38" rx="6" fill="#2a1b40" stroke="${INK}" stroke-width="3"/><path d="M34 31 l12 8 l-12 8z" fill="#f4ecff"/><path d="M30 64 h20" stroke="${INK}" stroke-width="3" stroke-linecap="round"/><path d="M14 14 l52 52" stroke="#e05a4f" stroke-width="6" stroke-linecap="round"/><path d="M14 14 l52 52" stroke="${INK}" stroke-width="1.5"/>`;
+    const k = PAL[p.pal];
+    const bg = `<rect x="2" y="2" width="76" height="76" rx="16" fill="${k.bg[0]}"/>`;
+    if (p.kind === "pack") return bg + `<circle cx="40" cy="40" r="33" fill="none" stroke="#ffd86b" stroke-width="5" stroke-dasharray="10 5"><animateTransform attributeName="transform" type="rotate" from="0 40 40" to="360 40 40" dur="8s" repeatCount="indefinite"/></circle><g transform="translate(0 4)">${crystal(k, 40, 62, 0.6)}</g>`;
+    if (p.parts.length === 1 && p.parts[0] === "crystal") return bg + `<g transform="translate(0 6)">${crystal(k, 40, 70, 0.78)}</g>`;
+    if (p.parts.length === 1) return bg + `<g transform="translate(-64 -64) scale(0.65)">${island(p.pal, 160, 150, 120)}</g>`;
+    return bg + `<g transform="translate(-64 -60) scale(0.65)">${island(p.pal, 160, 150, 120)}</g><g transform="translate(0 -2)">${crystal(k, 40, 52, 0.42)}</g>`;
+  }
+  const premThumb = (p) => `<svg class="thumb" viewBox="0 0 80 80" aria-hidden="true">${premInner(p)}</svg>`;
+
+  // ── Tap sounds, made by the browser like the game's other sounds ──
+  let ac;
+  const audio = () => (ac ??= new (window.AudioContext || window.webkitAudioContext)());
+  function tone(freq, dur, type, vol, when = 0, to) {
+    const a = audio(), t = a.currentTime + when;
+    const o = a.createOscillator(), g = a.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (to) o.frequency.exponentialRampToValueAtTime(to, t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+  }
+  function noise(dur, freq, vol) {
+    const a = audio(), t = a.currentTime;
+    const buf = a.createBuffer(1, Math.floor(a.sampleRate * dur), a.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+    const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+    s.buffer = buf; f.type = "bandpass"; f.frequency.value = freq; f.Q.value = 0.8; g.gain.value = vol;
+    s.connect(f).connect(g).connect(a.destination); s.start(t);
+  }
+  const SOUNDS = {
+    base: () => tone(620, 0.07, "triangle", 0.18),
+    pop: () => tone(260, 0.09, "sine", 0.35, 0, 900),
+    coin: () => { tone(988, 0.07, "square", 0.07); tone(1319, 0.22, "square", 0.07, 0.07); },
+    bell: () => { tone(1046, 0.7, "sine", 0.2); tone(2093, 0.35, "sine", 0.05); tone(1568, 0.5, "sine", 0.06); },
+    crunch: () => { noise(0.11, 1400, 0.6); tone(140, 0.06, "square", 0.05); },
+  };
+  const play = (k) => { try { SOUNDS[k ?? "base"](); } catch { /* no audio here */ } };
+
+  // ── One purse for every phone ──
+  const PRESETS = {
+    new: { nuggets: 90, owned: [], wear: {} },
+    regular: { nuggets: 420, owned: ["ph-rematch", "snd-coin", "hat-party"], wear: { hat: "hat-party", sound: "snd-coin" } },
+    saver: { nuggets: 1240, owned: ["ph-rematch", "ph-shiny", "snd-coin", "num-gold", "hat-helmet", "prop-mushroom", "card-stars", "frame-moss", "title-night"], wear: { hat: "hat-helmet", L: "prop-mushroom", sound: "snd-coin", number: "num-gold", card: "card-stars" } },
+  };
+  const S = { nuggets: 0, owned: new Set(), wear: {}, goal: "moss-crystal", premium: new Set(), premWear: {} };
+  function load(name) {
+    const p = PRESETS[name];
+    Object.assign(S, { nuggets: p.nuggets, owned: new Set(p.owned), wear: { ...p.wear }, goal: "moss-crystal", premium: new Set(), premWear: {} });
+    document.querySelectorAll("#who button").forEach((b) => { const on = b.dataset.preset === name; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
+    for (const ph of phones) Object.assign(ph.st, { trying: null });
+    refresh();
+  }
+
+  // ── Shared pieces ──
+  const bar = (title) => `<div class="bar"><button class="back" aria-label="Back">‹</button><h3>${title}</h3><span class="chip" data-chip>${NUG}${fmt(S.nuggets)}</span></div>`;
+  function nugBtn(it) {
+    if (S.owned.has(it.id)) {
+      const slot = slotOf(it);
+      if (!slot) return `<span class="price yours">Yours</span>`;
+      const on = S.wear[slot] === it.id;
+      return `<button class="price ${on ? "wearing" : "wear"}" data-act="wear" data-id="${it.id}">${on ? "Wearing" : "Wear"}</button>`;
+    }
+    const p = priceOf(it);
+    if (S.nuggets >= p) return `<button class="price nug" data-act="buy" data-id="${it.id}" aria-label="Buy ${it.name} for ${p} nuggets">${NUG}${fmt(p)}</button>`;
+    return `<button class="price need" disabled><span class="l1">${NUG}${fmt(p)}</span><small>${fmt(p - S.nuggets)} more</small></button>`;
+  }
+  const playBtn = (it) => (it.cat === "sounds" ? `<button class="play" data-act="play" data-id="${it.id}" aria-label="Hear ${it.name}">▶</button>` : "");
+  function itemCard(it) {
+    const tag = it.id === DEAL && !S.owned.has(it.id) ? `<span class="tag deal">−30% today</span>` : it.season ? `<span class="tag season">Winter</span>` : "";
+    return `<div class="item ${S.owned.has(it.id) ? "owned" : ""}">${tag}${playBtn(it)}${thumb(it)}<b>${it.name}</b>${nugBtn(it)}</div>`;
+  }
+  const eta = (p) => {
+    const need = p - S.nuggets;
+    if (need <= 0) return "you can buy it";
+    if (need <= TODAY_LEFT) return "today's challenges are enough";
+    const d = Math.ceil(need / DAY_FULL);
+    return `≈ ${d} day${d > 1 ? "s" : ""} of challenges`;
+  };
+  function goalRow(it, pin = false) {
+    const p = priceOf(it), have = Math.min(S.nuggets, p), owned = S.owned.has(it.id);
+    const pinB = pin && !owned ? `<button class="pin ${S.goal === it.id ? "on" : ""}" data-act="goal" data-id="${it.id}" aria-label="Make ${it.name} your goal">${S.goal === it.id ? "★" : "☆"}</button>` : "<span></span>";
+    return `<div class="goal-row ${owned ? "owned" : ""} ${pin && S.goal === it.id && !owned ? "is-goal" : ""}">${thumb(it)}<div><b>${it.name}</b>${owned ? `<small>Yours</small>` : `<div class="meter"><span style="width:${Math.round((have / p) * 100)}%"></span></div><small>${fmt(have)} / ${fmt(p)} · ${eta(p)}</small>`}</div>${pinB}${nugBtn(it)}</div>`;
+  }
+  const premBtn = (p) => (S.premium.has(p.id) ? `<span class="price yours">Yours</span>` : `<button class="price usd" data-act="pay" data-id="${p.id}">${usd(p.usd)}<small>${gnot(p.usd)}</small></button>`);
+  const premRow = (p) => `<div class="prow">${premThumb(p)}<div><b>${p.name}</b><small>${p.what}</small></div>${premBtn(p)}</div>`;
+  const sortByPrice = (a, b) => priceOf(a) - priceOf(b);
+  const testband = `<div class="testband"><b>Test mode, no real money.</b> Your looks are recorded on Gno.land, in your name.</div>`;
+
+  // ── A · Two counters ──
+  function renderA(st) {
+    const nug = st.tab !== "prem";
+    let h = bar("Shop") + `<div class="tabs" role="tablist"><button role="tab" class="${nug ? "on" : ""}" data-act="tab" data-id="nug">${NUG} Nugget counter</button><button role="tab" class="${nug ? "" : "on"}" data-act="tab" data-id="prem">${GEM} Premium</button></div>`;
+    if (!nug) {
+      const f = premById("founder");
+      h += testband;
+      if (!S.premium.has("founder")) h += `<div class="founder">${premThumb(f)}<div><b>Founder pack</b><small>${f.what}</small>${premBtn(f)}</div></div>`;
+      h += `<h4 class="sub">Collections <small>you pay only what you miss</small></h4><div class="sets">${PREM.filter((p) => p.kind === "set").map((p) => `<div class="set">${premThumb(p)}<b>${p.name}</b><small>${p.what}</small>${premBtn(p)}</div>`).join("")}</div>`;
+      h += `<h4 class="sub">Single skins</h4>${PREM.filter((p) => p.kind === "skin").map(premRow).join("")}`;
+      h += `<h4 class="sub">No ads</h4>${premRow(premById("no-ads"))}`;
+      return h;
+    }
+    h += `<div class="earn">${CHEST}<div><b>+${TODAY_LEFT} still to earn today</b><span>Two challenges left, then the chest</span></div><button class="link">Challenges ›</button></div>`;
+    const deal = byId(DEAL);
+    if (!S.owned.has(DEAL)) h += `<div class="deal-mini"><span class="ribbon">Deal of the day</span>${thumb(deal)}<div><b>${deal.name}</b><span><s>${deal.nug}</s> → ${priceOf(deal)} nuggets</span><small>Ends in <span data-clock></span></small></div>${nugBtn(deal)}</div>`;
+    const tiers = [
+      ["Pocket money", "under 100 · half a day of challenges", (p) => p <= 100],
+      ["A day of play", "100 to 200 · three challenges and the chest", (p) => p > 100 && p <= 200],
+    ];
+    for (const [t, sub, f] of tiers) h += `<h4 class="sub">${t} <small>${sub}</small></h4><div class="grid">${NUGS.filter((i) => f(priceOf(i))).sort(sortByPrice).map(itemCard).join("")}</div>`;
+    h += `<h4 class="sub">Worth saving for <small>2 to 6 days</small></h4>${NUGS.filter((i) => priceOf(i) > 200).sort(sortByPrice).map((i) => goalRow(i)).join("")}`;
+    return h;
+  }
+
+  // ── B · The Trader's stall ──
+  function stallSvg() {
+    const stripes = Array.from({ length: 9 }, (_, i) => `<path d="M${i * 40} 12 h40 v30 q-10 12 -20 0 q-10 12 -20 0z" fill="${i % 2 ? "#8f5bd6" : "#f2c14e"}" stroke="${INK}" stroke-width="2.5"/>`).join("");
+    return `<svg viewBox="0 0 360 190" role="img" aria-label="The Trader behind the stall">
+      <rect width="360" height="190" fill="#24163a"/>
+      <circle cx="300" cy="60" r="60" fill="#ffd86b" opacity="0.08"/>
+      <path d="M8 40 V178 M352 40 V178" stroke="#7a5a3c" stroke-width="8"/>
+      ${stripes}
+      <rect x="0" y="4" width="360" height="12" fill="#5c4129" stroke="${INK}" stroke-width="2.5"/>
+      ${slime(250, 150, 1.25, "helmet")}
+      <rect x="0" y="140" width="360" height="50" fill="#a8703f" stroke="${INK}" stroke-width="3"/>
+      <path d="M0 156 h360 M0 172 h360" stroke="#7a5a3c" stroke-width="2.5"/>
+      ${prop("mushroom", 172, 142, 0.7)}${prop("lantern", 318, 142, 0.75)}
+      <g transform="translate(118 142)"><path d="M-12 0 h24 l-3 -14 h-18z" fill="#f2c14e" stroke="${INK}" stroke-width="2"/><path d="M-8 -14 l-2 -6 l6 -3 l4 9 M2 -14 l4 -7 l6 3 l-4 4" fill="#f2c14e" stroke="${INK}" stroke-width="1.8"/></g>
+      <rect x="250" y="150" width="96" height="30" rx="6" fill="#f6ead0" stroke="${INK}" stroke-width="2.5" transform="rotate(-3 298 165)"/>
+      <text x="298" y="171" text-anchor="middle" font-family="Lilita One, sans-serif" font-size="16" fill="${INK}" transform="rotate(-3 298 165)">THE TRADER</text>
+    </svg>`;
+  }
+  const B_PICKS = [DEAL, "hat-party", "ph-pickaxe", "num-gold"];
+  const B_GROUPS = [["hats", "Hats", ["hats"]], ["props", "Island props", ["props"]], ["taps", "Taps", ["sounds", "numbers"]], ["say", "Phrases & moves", ["phrases", "dances", "gestures"]], ["cards", "Cards", ["cards"]], ["looks", "Frames & titles", ["frames", "titles"]], ["moss", "Moss", ["moss"]]];
+  function renderB(st) {
+    const cat = st.cat ?? "hats";
+    const group = B_GROUPS.find((g) => g[0] === cat)[2];
+    let h = bar("The Trader") + `<div class="stall">${stallSvg()}<div class="say">Fresh stock in<br><b data-clock></b></div></div>`;
+    h += `<h4 class="sub">Today's stall <small>new picks every day at midnight UTC</small></h4><div class="picks">${B_PICKS.map((id) => {
+      const it = byId(id), deal = id === DEAL && !S.owned.has(id);
+      return `<div class="pick ${deal ? "is-deal" : ""}">${deal ? `<span class="tag deal">−30% today</span>` : ""}${playBtn(it)}${thumb(it)}<b>${it.name}</b><small>${deal ? `<s>${it.nug}</s> ${priceOf(it)} nuggets` : { phrases: "Say it in a match", numbers: "Flies from every tap", hats: "On your mascot", props: "On your island" }[it.cat] ?? ""}</small>${nugBtn(it)}</div>`;
+    }).join("")}</div>`;
+    h += `<h4 class="sub">Always in stock</h4><div class="cats">${B_GROUPS.map(([id, name]) => `<button class="${id === cat ? "on" : ""}" data-act="cat" data-id="${id}">${name}</button>`).join("")}</div>`;
+    h += `<div class="grid">${NUGS.filter((i) => group.includes(i.cat)).sort(sortByPrice).map(itemCard).join("")}</div>`;
+    h += `<div class="vault"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28" fill="#3a5a7a" stroke="${INK}" stroke-width="3"/><circle cx="32" cy="32" r="20" fill="#5e8fb8" stroke="${INK}" stroke-width="2.5"/>${[0, 60, 120].map((r) => `<path d="M32 18 V46" stroke="${INK}" stroke-width="4" stroke-linecap="round" transform="rotate(${r} 32 32)"/>`).join("")}<circle cx="32" cy="32" r="6" fill="#7fd3ff" stroke="${INK}" stroke-width="2.5"/></svg><div><b>The Crystal Vault</b><small>Premium looks, in dollars and test GNOT</small></div><button data-act="vault">${st.vault ? "Close" : "Open"}</button></div>`;
+    if (st.vault) h += testband + PREM.map(premRow).join("");
+    return h;
+  }
+
+  // ── C · The goal jar ──
+  function jar(level, goal) {
+    uid++;
+    const top = 34, bottom = 128, h = Math.round((bottom - top) * level), y = bottom - h;
+    const bumps = h > 4 ? Array.from({ length: 7 }, (_, i) => `<path transform="translate(${22 + i * 12.5} ${y + (i % 2) * 3}) scale(0.55)" d="M-11 2c-1-6 3-11 9-12 4-1 8 0 11 3 4 3 4 8 1 11-3 3-8 4-12 4-4 0-8-2-9-6z" fill="#f2c14e" stroke="${INK}" stroke-width="3"/>`).join("") : "";
+    return `<svg class="jar" viewBox="0 0 120 140" role="img" aria-label="Goal jar, ${Math.round(level * 100)}% full">
+      <defs><clipPath id="jc${uid}"><path d="M28 30 q-12 6 -12 22 v62 q0 14 14 14 h60 q14 0 14 -14 v-62 q0 -16 -12 -22 z"/></clipPath>
+      <linearGradient id="jf${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd86b"/><stop offset="1" stop-color="#c9952a"/></linearGradient></defs>
+      <path d="M28 30 q-12 6 -12 22 v62 q0 14 14 14 h60 q14 0 14 -14 v-62 q0 -16 -12 -22 z" fill="rgba(255,255,255,0.07)"/>
+      <g clip-path="url(#jc${uid})"><rect x="0" y="${y + 4}" width="120" height="${h + 10}" fill="url(#jf${uid})"/>${bumps}</g>
+      <path d="M28 30 q-12 6 -12 22 v62 q0 14 14 14 h60 q14 0 14 -14 v-62 q0 -16 -12 -22 z" fill="none" stroke="#e8dcff" stroke-width="3"/>
+      <path d="M24 56 v44" stroke="rgba(255,255,255,0.4)" stroke-width="5" stroke-linecap="round"/>
+      <rect x="26" y="16" width="68" height="16" rx="6" fill="#7a5a3c" stroke="${INK}" stroke-width="3"/>
+      <rect x="36" y="58" width="48" height="48" rx="10" fill="#f6ead0" stroke="${INK}" stroke-width="2.5"/>
+      <svg x="40" y="62" width="40" height="40" viewBox="0 0 80 80">${inner(goal)}</svg>
+    </svg>`;
+  }
+  function renderC(st) {
+    const g = byId(S.goal), p = priceOf(g), owned = S.owned.has(g.id);
+    let h = bar("Shop");
+    h += `<div class="jarbox">${jar(owned ? 1 : Math.min(1, S.nuggets / p), g)}<div class="jar-txt"><small>Your goal</small><b>${g.name}</b>`;
+    if (owned) h += `<span class="ok">Yours! Pick your next goal below.</span>`;
+    else {
+      const need = p - S.nuggets;
+      h += `<span class="big">${fmt(Math.min(S.nuggets, p))} <i>/ ${fmt(p)}</i></span>`;
+      h += need <= 0 ? nugBtn(g) : need <= TODAY_LEFT ? `<small>${fmt(need)} to go</small><span class="soon">Finish today's challenges: it's yours tonight</span>` : `<small>${fmt(need)} to go · ${eta(p)}</small>`;
+    }
+    h += `</div></div>`;
+    h += `<div class="today"><h5>Today <b>+${TODAY_LEFT} to earn</b></h5><div class="pills">${TODAY.map((c) => `<span class="pill ${c.done ? "done" : ""}">${c.t} · ${c.n}</span>`).join("")}<span class="pill chest">Chest · 50</span></div></div>`;
+    const treats = NUGS.filter((i) => priceOf(i) <= 100 && !S.owned.has(i.id) && priceOf(i) <= S.nuggets).sort(sortByPrice);
+    h += `<h4 class="sub">Treat yourself <small>under 100, yours now</small></h4>`;
+    h += treats.length ? `<div class="strip">${treats.map(itemCard).join("")}</div>`
+      : `<p class="empty">${S.nuggets < 60 ? `The first treats cost 60. One more challenge and they're yours.` : `You own every treat. Save up for your goal!`}</p>`;
+    h += `<h4 class="sub">Pick a goal <small>tap ☆ to fill the jar for it</small></h4>`;
+    h += NUGS.filter((i) => priceOf(i) > 100).sort(sortByPrice).map((i) => goalRow(i, true)).join("");
+    h += `<h4 class="sub">Premium looks</h4>${testband}${["founder", "lava-set", "frost-set", "no-ads"].map((id) => premRow(premById(id))).join("")}`;
+    return h;
+  }
+
+  // ── D · Decorate your island ──
+  const D_CATS = [["hats", "Hats"], ["props", "Island props"], ["sounds", "Tap sounds"], ["numbers", "Numbers"], ["phrases", "Phrases"]];
+  function dLook(st) {
+    const k = (id) => (id ? byId(id)?.k : null);
+    const o = { island: S.premWear.island ?? "base", crystal: S.premWear.crystal ?? "base", hat: k(S.wear.hat), L: k(S.wear.L), R: k(S.wear.R) };
+    const t = st.trying && (byId(st.trying) || premById(st.trying));
+    if (t?.cat === "hats") o.hat = t.k;
+    if (t?.cat === "props") o[t.spot] = t.k;
+    if (t?.parts) for (const part of t.parts) o[part] = t.pal;
+    o.spots = st.tab !== "prem" && (st.cat ?? "hats") === "props";
+    return { o, t };
+  }
+  function renderD(st) {
+    const nug = st.tab !== "prem";
+    const { o, t } = dLook(st);
+    let h = bar("Shop");
+    const label = t ? `Trying on: <b>${t.name}</b>` : "Tap the crystal to hear your taps";
+    const bubble = t?.cat === "phrases" ? `<div class="d-bubble">${t.text}</div>` : "";
+    h += `<div class="d-stage">${stage(o)}<button class="d-tap" data-act="tap" aria-label="Tap the crystal"></button><div class="d-fl"></div>${bubble}<div class="d-label">${label}</div></div>`;
+    // Actions for the item tried on.
+    let a;
+    const back = `<button class="ghost" data-act="back">Back to mine</button>`;
+    if (!t) a = `<p class="d-pick">Tap an item below to try it on your island.</p>`;
+    else if (t.parts || t.kind) a = (S.premium.has(t.id) ? `<span class="price yours">Yours</span>` : `<button class="price usd" data-act="pay" data-id="${t.id}">${usd(t.usd)}<small>${gnot(t.usd)}</small></button>`) + back;
+    else if (S.owned.has(t.id)) a = nugBtn(t) + back;
+    else {
+      const p = priceOf(t);
+      a = (S.nuggets >= p ? `<button class="price nug" data-act="buy" data-id="${t.id}">${NUG}Buy · ${fmt(p)}</button>` : `<button class="price need" disabled><span class="l1">${NUG}${fmt(p)}</span><small>${fmt(p - S.nuggets)} more to go</small></button>`) + back;
+    }
+    h += `<div class="d-actions">${a}</div>`;
+    h += `<div class="tabs" role="tablist"><button role="tab" class="${nug ? "on" : ""}" data-act="tab" data-id="nug">${NUG} Decorate</button><button role="tab" class="${nug ? "" : "on"}" data-act="tab" data-id="prem">${GEM} Skins</button></div>`;
+    if (nug) {
+      const cat = st.cat ?? "hats";
+      h += `<div class="cats">${D_CATS.map(([id, name]) => `<button class="${id === cat ? "on" : ""}" data-act="cat" data-id="${id}">${name}</button>`).join("")}</div>`;
+      h += `<div class="d-strip">${NUGS.filter((i) => i.cat === cat).sort(sortByPrice).map((i) => {
+        const own = S.owned.has(i.id), slot = slotOf(i), worn = slot && S.wear[slot] === i.id;
+        return `<button class="${st.trying === i.id ? "on" : ""}" data-act="try" data-id="${i.id}"><span class="dot ${own ? "own" : "nug"}"></span>${thumb(i)}<small>${i.name}</small>${own ? `<span class="p y">${worn ? "Wearing" : "Yours"}</span>` : `<span class="p">${NUG}${fmt(priceOf(i))}</span>`}</button>`;
+      }).join("")}</div>`;
+      h += `<p class="hint">${cat === "props" ? "Two spots on the edge of your island, away from intruders." : cat === "sounds" ? "Only you hear your tap sounds." : cat === "numbers" ? "The +1.0 still says the same number." : "Gold dot: nuggets · green dot: yours"}</p>`;
+      const slots = [["hat", "Hat", "hats"], ["L", "Front prop", "props"], ["R", "Back prop", "props"], ["sound", "Tap sound", "sounds"], ["number", "Numbers", "numbers"], ["phrases", "Phrases", "phrases"]];
+      h += `<h4 class="sub">On your island <small>tap one to change it</small></h4><div class="worn">${slots.map(([slot, label, c]) => {
+        if (slot === "phrases") {
+          const n = NUGS.filter((i) => i.cat === "phrases" && S.owned.has(i.id)).length;
+          return `<button data-act="cat" data-id="phrases" class="${n ? "" : "empty-slot"}"><span>${label}<small>${6 + n} to say (${n} bought)</small></span></button>`;
+        }
+        const it = byId(S.wear[slot]);
+        return `<button data-act="cat" data-id="${c}" class="${it ? "" : "empty-slot"}">${it ? thumb(it) : ""}<span>${label}<small>${it ? it.name : "Base look"}</small></span></button>`;
+      }).join("")}</div>`;
+    } else {
+      h += `<div class="d-strip">${PREM.filter((p) => p.kind !== "perk").map((p) => `<button class="${st.trying === p.id ? "on" : ""}" data-act="try" data-id="${p.id}"><span class="dot ${S.premium.has(p.id) ? "own" : "prem"}"></span>${premThumb(p)}<small>${p.name}</small>${S.premium.has(p.id) ? `<span class="p y">Yours</span>` : `<span class="p u">${usd(p.usd)}</span>`}</button>`).join("")}</div>`;
+      h += `<p class="hint">Blue dot: premium, recorded on Gno.land in your name.</p>${premRow(premById("no-ads"))}`;
+    }
+    return h;
+  }
+  function tapCrystal(ph) {
+    const t = ph.st.trying && byId(ph.st.trying);
+    const sound = t?.cat === "sounds" ? t.k : byId(S.wear.sound)?.k;
+    const style = t?.cat === "numbers" ? t.k : byId(S.wear.number)?.k ?? "base";
+    play(sound);
+    const layer = ph.root.querySelector(".d-fl");
+    const f = document.createElement("span");
+    f.className = `fl ${style}`;
+    f.textContent = "+1.0";
+    f.style.left = `${40 + Math.random() * 16}%`;
+    f.style.top = `${28 + Math.random() * 12}%`;
+    layer.append(f);
+    f.addEventListener("animationend", () => f.remove());
+    setTimeout(() => f.remove(), 1500);
+  }
+
+  // ── Phones ──
+  const phones = [
+    { root: document.getElementById("pa"), st: {}, render: renderA },
+    { root: document.getElementById("pb"), st: {}, render: renderB },
+    { root: document.getElementById("pc"), st: {}, render: renderC },
+    { root: document.getElementById("pd"), st: {}, render: renderD },
+  ];
+  function paint(ph) {
+    const y = ph.root.scrollTop;
+    ph.root.innerHTML = ph.render(ph.st);
+    ph.root.scrollTop = y;
+  }
+  function refresh() {
+    phones.forEach(paint);
+    tick();
+  }
+  function toast(ph, html) {
+    const t = document.createElement("div");
+    t.className = "toast";
+    t.innerHTML = html;
+    ph.root.append(t);
+    setTimeout(() => t.remove(), 2900);
+  }
+  const bump = () => document.querySelectorAll("[data-chip]").forEach((c) => { c.classList.remove("bump"); void c.offsetWidth; c.classList.add("bump"); });
+
+  function buy(ph, id) {
+    const it = byId(id), p = priceOf(it);
+    if (S.owned.has(id) || S.nuggets < p) return;
+    S.nuggets -= p;
+    S.owned.add(id);
+    const slot = slotOf(it);
+    if (slot) S.wear[slot] = id;
+    if (S.goal === id) S.goal = NUGS.filter((i) => priceOf(i) > 100 && !S.owned.has(i.id)).sort(sortByPrice).find((i) => priceOf(i) > S.nuggets)?.id ?? S.goal;
+    ph.st.trying = null;
+    refresh();
+    bump();
+    toast(ph, `<b>${it.name}</b> is yours, for ${fmt(p)} nuggets.${slot ? " Wearing it." : it.cat === "phrases" ? " Say it in your next match." : ""}`);
+  }
+  function wear(id) {
+    const slot = slotOf(byId(id));
+    S.wear[slot] = S.wear[slot] === id ? null : id;
+    refresh();
+  }
+  function paySheet(ph, id) {
+    const p = premById(id);
+    const v = document.createElement("div");
+    v.className = "veil";
+    v.dataset.act = "close";
+    v.innerHTML = `<div class="sheet" data-act="stay" role="dialog" aria-label="Buy ${p.name}">
+      <div class="what">${premThumb(p)}<div><b>${p.name}</b><small>${p.what}</small></div></div>
+      <div class="sum"><span>Price <b>${usd(p.usd)}</b></span><span>On chain <b>${gnot(p.usd)}</b></span></div>
+      <button class="gold card" data-act="demo" data-id="${p.id}">Get it on the demo page</button>
+      <p class="note">Demo: free during the test. Your looks are recorded on Gno.land, in your name.</p>
+      <button class="ghost" data-act="close">Cancel</button></div>`;
+    ph.root.append(v);
+  }
+  function demo(ph, id) {
+    const p = premById(id);
+    S.premium.add(id);
+    for (const part of p.parts ?? []) S.premWear[part] = p.pal;
+    ph.st.trying = null;
+    refresh();
+    toast(ph, `<b>${p.name}</b> is yours (demo), recorded on Gno.land.${p.parts ? " Wearing it." : ""}`);
+  }
+
+  for (const ph of phones) {
+    ph.root.addEventListener("click", (e) => {
+      const el = e.target.closest("[data-act]");
+      if (!el || !ph.root.contains(el)) return;
+      const { act, id } = el.dataset;
+      const st = ph.st;
+      switch (act) {
+        case "tab": st.tab = id; st.trying = null; break;
+        case "cat": st.cat = id; break;
+        case "try": {
+          st.trying = st.trying === id ? null : id;
+          const it = byId(id);
+          if (st.trying && it?.cat === "sounds") play(it.k);
+          break;
+        }
+        case "back": st.trying = null; break;
+        case "vault": st.vault = !st.vault; break;
+        case "goal": S.goal = id; refresh(); return;
+        case "buy": buy(ph, id); return;
+        case "wear": wear(id); return;
+        case "play": play(byId(id).k); return;
+        case "tap": tapCrystal(ph); return;
+        case "pay": paySheet(ph, id); return;
+        case "demo": demo(ph, id); return;
+        case "close": el.closest(".veil")?.remove(); return;
+        default: return;
+      }
+      paint(ph);
+      tick();
+    });
+  }
+
+  // ── The countdown to midnight UTC, when the stall and the deal change ──
+  function tick() {
+    const now = new Date();
+    const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+    const s = Math.max(0, Math.floor((next - now.getTime()) / 1000));
+    const txt = [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60].map((n) => String(n).padStart(2, "0")).join(":");
+    document.querySelectorAll("[data-clock]").forEach((c) => (c.textContent = txt));
+  }
+  setInterval(tick, 1000);
+
+  // ── The catalogue section ──
+  document.getElementById("earnTiles").innerHTML = [
+    ["≈ 140", "a full day: three challenges (≈ 90) and the chest (50)"],
+    ["≈ 50", "a short day: one or two challenges"],
+    ["+100", "every 7 days in a row"],
+    ["10 to 25", "each level of Story, the first time"],
+  ].map(([n, t]) => `<div><b>${NUG}${n}</b><span>${t}</span></div>`).join("");
+  const FAMS = [
+    [0, "Phrases", ["ph-rematch", "ph-shiny", "ph-pickaxe", "ph-mygems"], "60–80", "Said in every match and <b>seen by the opponent</b>. The six free phrases get old fast; the premium ones are taunts, these are friendly.", "One line each in the emote list, like the premium phrases."],
+    [0, "Tap sounds", ["snd-pop", "snd-coin", "snd-bell", "snd-crunch"], "60–80", "Heard on <b>every tap</b>, thousands of times a match. Only you hear them, so they bother no one. Press ▶ to hear them.", "Made by the browser like the cave sounds: a few numbers each, no sound file."],
+    [0, "Number styles", ["num-comic", "num-pixel", "num-gold"], "70–100", "The +1.0 that flies from your crystal is <b>what you see most</b>. It still says the same number.", "A font and two colours."],
+    [1, "Island props", ["prop-mushroom", "prop-lantern", "prop-banner", "prop-minecart"], "100–150", "Small and <b>collectible</b>: two spots on your island, many pieces to swap. The opponent sees them all match.", "A few 3D shapes drawn by code, like the skins, at the edge of the island so they never hide an intruder."],
+    [1, "Mascot hats", ["hat-party", "hat-helmet", "hat-crown"], "150–180", "Your mascot is on screen all match and on your card. A hat is <b>the classic cheap look</b>, and it fits every race.", "One 3D shape each, on the mascot's head."],
+    [1, "Card backgrounds", ["card-stars", "card-vein"], "120–150", "Shown on your miner's card, <b>in the ranking and to your friends</b>.", "A background picture behind the card."],
+    [1, "Winter, until January 6", ["prop-snowman", "hat-santa"], "150–200", "<b>A date makes people buy now</b>, and the next season gives a reason to come back.", "Same as props and hats; off sale after the date, kept by those who have them."],
+    [2, "Victory wiggle", ["dance-victory"], "250", "Your mascot celebrates on the results screen when you win: <b>a reason to win in style</b>.", "An animation of the mascot, like the gestures."],
+    [2, "Already in the shop", ["title-night", "frame-moss", "gesture-wave", "moss-crystal", "moss-heroes"], "150–800", "Frames, titles, the Wave and Fist up gestures and the Moss collection stay as they are: they become <b>the goals you save for</b>.", "Nothing to build.", true],
+  ];
+  const TIERS = [
+    ["Pocket money · 60 to 100", "Half a day of challenges: bought on impulse right after a good match."],
+    ["A day of play · 100 to 200", "Three challenges and the chest. Bought the next day."],
+    ["Worth saving for · 250 to 800", "Two to six days: the goal that brings you back."],
+  ];
+  document.getElementById("tiers").innerHTML = TIERS.map(([t, w], n) => `<div class="tier"><h3>${t}</h3><p class="when">${w}</p>${FAMS.filter((f) => f[0] === n).map(([, name, ids, cost, why, made, was]) => `
+    <div class="fam"><div class="fam-head"><b>${name}</b>${was ? `<span class="was">in the game</span>` : ""}<span class="cost">${NUG}${cost}</span></div>
+    <div class="fam-thumbs">${ids.map((id) => { const it = byId(id); return `<div class="t">${it.cat === "sounds" ? `<button class="play" data-play="${it.k}" aria-label="Hear ${it.name}">▶</button>` : ""}${thumb(it)}<small>${it.name.replace(/“|”/g, "")}</small></div>`; }).join("")}</div>
+    <p>${why}</p><p class="made">Made with: ${made}</p></div>`).join("")}</div>`).join("");
+  document.getElementById("tiers").addEventListener("click", (e) => { const b = e.target.closest("[data-play]"); if (b) play(b.dataset.play); });
+  document.getElementById("who").addEventListener("click", (e) => { const b = e.target.closest("[data-preset]"); if (b) load(b.dataset.preset); });
+
+  load("regular");
+})();
+</script>
+</body>
+</html>

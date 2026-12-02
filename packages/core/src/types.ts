@@ -117,6 +117,24 @@ export type SkinCategory = (typeof skinCategories)[number];
 /** The theme each category wears: "base" for the look of the game, or "lava", "frost", "moss", "founder". */
 export type Skins = Record<SkinCategory, string>;
 
+/**
+ * The decorations of the nugget shop: small looks bought with
+ * nuggets, one worn per slot. "hat" sits on the mascot; "front" and "back"
+ * are props at the rim of the island, away from intruders; "tap" is the sound
+ * of a tap on the crystal and "numbers" the style of the gain that flies
+ * from it (both only for their owner); "card" is the background of the
+ * miner's card; "victory" plays on the results screen after a win.
+ */
+export const decorSlots = ["hat", "front", "back", "tap", "numbers", "card", "victory"] as const;
+export type DecorSlot = (typeof decorSlots)[number];
+/**
+ * What a player wears in each slot, by look: hat "party", "helmet", "crown",
+ * "winter"; front "mushrooms", "minecart", "snowman"; back "lantern",
+ * "banner"; tap "pop", "coin", "bell", "crunch"; numbers "comic", "pixel",
+ * "gold"; card "stars", "vein"; victory "wiggle". A slot left out is the base look.
+ */
+export type Decorations = Partial<Record<DecorSlot, string>>;
+
 export interface SeatView {
   seat: number;
   playerId: number;
@@ -126,6 +144,8 @@ export interface SeatView {
   revealed: boolean;
   /** The skins this player wears in the match; absent for the base look. */
   skins?: Skins;
+  /** The decorations this player wears in the match (hat, props, taps, numbers, victory); absent when none. */
+  decorations?: Decorations;
   /** The shop's emotes this player can say, by number (see emoteOf). */
   emotesOwned?: number[];
   surrendered: boolean;
@@ -279,6 +299,11 @@ export const premiumEmotes: ReadonlyArray<{ id: string; text?: string; gesture?:
   { id: "gesture-fist", gesture: "fist", name: "Fist up" },
   { id: "lava-gesture", gesture: "stomp", name: "Lava stomp" },
   { id: "frost-gesture", gesture: "shiver", name: "Frost shiver" },
+  // Bought with nuggets, since 2 December. Always added at the end: an emote's number must not move.
+  { id: "phrase-rematch", text: "Rematch?", name: "“Rematch?”" },
+  { id: "phrase-shiny", text: "Shiny!", name: "“Shiny!”" },
+  { id: "phrase-hold-my-pickaxe", text: "Hold my pickaxe", name: "“Hold my pickaxe”" },
+  { id: "phrase-not-my-gems", text: "Not my gems!", name: "“Not my gems!”" },
 ];
 
 /** What a bubble says for emote number n: its phrase, or the name of its gesture. */
@@ -751,6 +776,8 @@ export interface Badge {
 export interface PlayerLook {
   frame: string;
   title: string;
+  /** The background of the card, a decoration of the shop ("stars", "vein"); absent for the plain card. */
+  background?: string;
   badges: Badge[];
   /** Medals earned, and all there are. */
   medals: number;
@@ -766,12 +793,15 @@ export interface MatchChallenges {
   badges: Array<{ name: string; art: string; tier: number; reward: string }>;
 }
 
-/** An item of the shop: a skin, an emote, a collection, the Founder pack, or No ads (a perk). */
+/** An item of the shop: a skin, an emote, a collection, the Founder pack, No ads (a perk), or a decoration bought with nuggets. */
 export interface ShopItem {
   id: string;
   name: string;
-  kind: "skin" | "emote" | "set" | "pack" | "perk";
+  kind: "skin" | "emote" | "set" | "pack" | "perk" | "decor";
   category?: SkinCategory;
+  /** A decoration: the slot it is worn in, and its look there (see Decorations). */
+  slot?: DecorSlot;
+  look?: string;
   /** The theme of a skin, or of the skins of a collection. */
   theme?: string;
   /** What a collection or a pack gives. */
@@ -781,9 +811,28 @@ export interface ShopItem {
   /** Premium: its price for this player, in US cents and in ugnot (a collection costs only what is missing). */
   cents?: number;
   ugnot?: number;
-  /** Bought with nuggets instead. */
+  /** Bought with nuggets instead: its price today, lower when it is the deal of the day. */
   nuggets?: number;
+  /** The deal of the day: the price before the deal. */
+  fullNuggets?: number;
+  /** A seasonal item: on sale until then (unix seconds); kept by those who have it. */
+  until?: number;
   forSale: boolean;
+}
+
+/**
+ * The Trader's stall: four nugget items a day, the same for everyone,
+ * picked by the UTC date like the challenges; the first is the deal of the
+ * day, at a lower price. A new stall at midnight UTC.
+ */
+export interface TraderView {
+  /** Today's four items, by id; the deal first. */
+  picks: string[];
+  deal: string;
+  /** How much the deal takes off, in percent. */
+  dealOff: number;
+  /** When the stall changes (unix seconds): the next midnight UTC. */
+  endsAt: number;
 }
 
 /** The shop as one player sees it. */
@@ -791,6 +840,9 @@ export interface ShopView {
   items: ShopItem[];
   /** The item worn in each category; "" for the base look. */
   wearing: Record<SkinCategory, string>;
+  /** The decoration worn in each slot, by item id; "" for the base look. */
+  decorations: Record<DecorSlot, string>;
+  trader: TraderView;
   nuggets: number;
   /** Where wallets buy: the shop realm, and the price of one dollar in ugnot. */
   shopPath: string;

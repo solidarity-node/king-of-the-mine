@@ -6,6 +6,10 @@
 
 export type Sound =
   | "tap" // a tap on the crystal
+  | "tapPop" // the same, with a tap sound of the shop: only its owner hears it
+  | "tapCoin"
+  | "tapBell"
+  | "tapCrunch"
   | "hit" // a tap on an intruder or the troll
   | "chased" // an intruder chased out
   | "build" // a building of mine, built or upgraded
@@ -89,12 +93,17 @@ export function installSound() {
   });
 }
 
+/** The sound of a tap on the crystal: the player's tap sound from the shop, or the crystal's own. */
+export function tapSound(look: string | undefined): Sound {
+  return ({ pop: "tapPop", coin: "tapCoin", bell: "tapBell", crunch: "tapCrunch" } as const)[look ?? ""] ?? "tap";
+}
+
 /** Plays a sound now, if the sound is on and the audio started. */
 export function play(name: Sound) {
   if (!ctx || !master || ctx.state !== "running" || !soundOn()) return;
   const now = ctx.currentTime;
   // A sound repeated faster than this would only make noise.
-  const gap = name === "tap" || name === "hit" ? 0.035 : 0.09;
+  const gap = name.startsWith("tap") || name === "hit" ? 0.035 : 0.09;
   if (now - (lastPlayed.get(name) ?? -1) < gap) return;
   lastPlayed.set(name, now);
   recipes[name](ctx, master, now);
@@ -201,6 +210,25 @@ const recipes: Record<Sound, Recipe> = {
     tone(c, out, { type: "sine", freq: 1760 * p, at, dur: 0.11, gain: 0.11 });
     tone(c, out, { type: "sine", freq: 2640 * p, at, dur: 0.07, gain: 0.05 });
     tone(c, out, { type: "triangle", freq: 3520 * p, at, dur: 0.03, gain: 0.02 });
+  },
+  // The tap sounds of the shop: a pop, a coin, a bell, a crunch of rock.
+  tapPop: (c, out, at) => {
+    tone(c, out, { type: "sine", freq: 260 * vary(0.12), to: 900, at, dur: 0.08, gain: 0.2 });
+  },
+  tapCoin: (c, out, at) => {
+    const p = vary(0.04);
+    tone(c, out, { type: "square", freq: 988 * p, at, dur: 0.06, gain: 0.05, lowpass: 5000 });
+    tone(c, out, { type: "square", freq: 1319 * p, at: at + 0.06, dur: 0.16, gain: 0.05, lowpass: 5000 });
+  },
+  tapBell: (c, out, at) => {
+    const p = vary(0.06);
+    tone(c, out, { type: "sine", freq: 1046 * p, at, dur: 0.5, gain: 0.1 });
+    tone(c, out, { type: "sine", freq: 1568 * p, at, dur: 0.35, gain: 0.035 });
+    tone(c, out, { type: "sine", freq: 2093 * p, at, dur: 0.2, gain: 0.025 });
+  },
+  tapCrunch: (c, out, at) => {
+    noise(c, out, { at, dur: 0.09, gain: 0.22, filter: "bandpass", freq: 1400 * vary(0.3), q: 0.8 });
+    tone(c, out, { type: "square", freq: 140 * vary(0.2), at, dur: 0.05, gain: 0.04, lowpass: 800 });
   },
   // A bonk on an intruder.
   hit: (c, out, at) => {

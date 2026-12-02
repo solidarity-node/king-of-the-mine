@@ -1,43 +1,78 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { noAdsItem, premiumEmotes, skinCategories, type ChallengesView, type Look, type ShopItem, type ShopView, type SkinCategory, type Skins } from "@clickerwars/core";
+import { useEffect, useRef, useState } from "react";
+import { decorSlots, noAdsItem, premiumEmotes, skinCategories, type ChallengesView, type Decorations, type Look, type ShopItem, type ShopView, type SkinCategory, type Skins } from "@clickerwars/core";
 import type { CharacterKind } from "./arena/models.ts";
 import type { Showcase } from "./arena/Showcase.ts";
 import { Avatar } from "./Avatar.tsx";
 import { useCaveColors } from "./CaveScene.tsx";
 import { Nugget, NuggetChip, frameClass } from "./Looks.tsx";
 import { RaceArt } from "./RaceArt.tsx";
-import { ItemArt } from "./ShopArt.tsx";
+import { ItemArt, itemArt, stallArt } from "./ShopArt.tsx";
 import type { Session } from "./session.ts";
+import { play, soundOn, tapSound } from "./sound.ts";
 import { buyWithWallet } from "./wallet.ts";
 import { configureAds } from "./ads.ts";
 
-// The shop, as a fitting room (option B of
-// public/mockups/shop.html): your island fills the top, in 3D, with what you
-// wear; tap an item to try it on, mixed with the rest, before you buy or wear
-// it. Gold dots cost nuggets, blue dots are premium, green dots are yours.
-// Premium items are bought on chain: a wallet pays in test GNOT through
-// Adena, any other player gets them from the demo payment page during the
-// test. Frames and titles are the looks of the challenges.
+// The shop, as the Trader's stall (option B of
+// public/mockups/shop-nuggets.html): the Trader sells four nugget items a
+// day, the same for everyone, one of them at 30% off, and a new stall comes
+// at midnight UTC. Below, everything is in stock, in two parts, each sorted
+// by category: what nuggets buy (decorations, phrases, frames and titles,
+// the Moss collection) and the premium looks. Tapping an item opens it: the
+// island in 3D tries it on, mixed with what you wear, or you hear a tap
+// sound, see the numbers fly, before you buy or wear it. Premium items are
+// bought on chain: a wallet pays in test GNOT through Adena, any other player
+// gets them from the demo payment page during the test.
 
-type Cat = SkinCategory | "emotes" | "frames" | "titles";
-const cats: Array<{ id: Cat; name: string }> = [
-  { id: "crystal", name: "Crystal" },
-  { id: "burst", name: "Tap burst" },
-  { id: "island", name: "Island" },
-  { id: "mascot", name: "Mascot" },
-  { id: "pickaxe", name: "Pickaxe" },
-  { id: "attacks", name: "Raiders" },
-  { id: "buildings", name: "Buildings" },
-  { id: "heroes", name: "Heroes" },
-  { id: "emotes", name: "Emotes" },
-  { id: "frames", name: "Frames" },
-  { id: "titles", name: "Titles" },
-];
+type Part = "nuggets" | "premium";
+interface Category {
+  id: string;
+  name: string;
+  /** The shop's items of the category; frames and titles come from the challenges' looks instead. */
+  test?: (i: ShopItem) => boolean;
+  looks?: Look["kind"];
+}
+
+const skinNames: Record<SkinCategory, string> = {
+  crystal: "Crystal",
+  burst: "Tap burst",
+  island: "Island",
+  mascot: "Mascot",
+  pickaxe: "Pickaxe",
+  attacks: "Raiders",
+  buildings: "Buildings",
+  heroes: "Heroes",
+};
+const categories: Record<Part, Category[]> = {
+  nuggets: [
+    { id: "hats", name: "Hats", test: (i) => i.slot === "hat" },
+    { id: "props", name: "Island props", test: (i) => i.slot === "front" || i.slot === "back" },
+    { id: "taps", name: "Taps", test: (i) => i.slot === "tap" || i.slot === "numbers" },
+    { id: "say", name: "Phrases & moves", test: (i) => (i.kind === "emote" && i.nuggets !== undefined) || i.slot === "victory" },
+    { id: "cards", name: "Card backgrounds", test: (i) => i.slot === "card" },
+    { id: "frames", name: "Frames", looks: "frame" },
+    { id: "titles", name: "Titles", looks: "title" },
+    { id: "moss", name: "Moss", test: (i) => i.kind === "skin" && i.nuggets !== undefined },
+  ],
+  premium: [
+    { id: "packs", name: "Packs", test: (i) => i.kind === "pack" || i.kind === "perk" },
+    { id: "sets", name: "Collections", test: (i) => i.kind === "set" },
+    ...skinCategories.map((c): Category => ({ id: c, name: skinNames[c], test: (i) => i.kind === "skin" && i.category === c && i.cents !== undefined })),
+    { id: "emotes", name: "Emotes", test: (i) => i.kind === "emote" && i.cents !== undefined },
+  ],
+};
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 const gnot = (ugnot: number) => `${(ugnot / 1_000_000).toLocaleString("en-US", { maximumFractionDigits: 2 })} test GNOT`;
+const fmt = (n: number) => n.toLocaleString("en-US");
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** A wait in hours, minutes and seconds. */
+const clock = (s: number) => [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60].map((n) => String(n).padStart(2, "0")).join(":");
+/** The day a season ends, in words: the day before `until`, which is a midnight UTC. */
+const lastDay = (until: number) => new Date((until - 86_400) * 1000).toLocaleDateString("en-US", { day: "numeric", month: "long", timeZone: "UTC" });
+
+/** What is open in the sheet: an item of the shop, or a frame or title of the challenges. */
+type Open = { item: string } | { look: string };
 
 export function ShopScreen({
   session,
@@ -58,14 +93,14 @@ export function ShopScreen({
     window.scrollTo(0, 0); // a block: scrollTo returns a promise in some browsers, which an effect must not
   }, []);
   const [shop, setShop] = useState<ShopView | null>(null);
-  const [cat, setCat] = useState<Cat>("crystal");
-  const [trying, setTrying] = useState<string | null>(null);
-  /** The race whose mascot the fitting room shows: skins fit every race. */
-  const [race, setRace] = useState(0);
+  const [part, setPart] = useState<Part>("nuggets");
+  const [cat, setCat] = useState<Record<Part, string>>({ nuggets: "hats", premium: "packs" });
+  const [open, setOpen] = useState<Open | null>(null);
   const [paying, setPaying] = useState<ShopItem | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
 
   useEffect(() => {
     session.server
@@ -73,6 +108,15 @@ export function ShopScreen({
       .then(setShop)
       .catch((e) => setError(message(e)));
   }, [session]);
+  // The stall's countdown; at midnight UTC, a new stall.
+  useEffect(() => {
+    const t = setInterval(() => setNow(Math.floor(Date.now() / 1000)), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const endsAt = shop?.trader.endsAt ?? 0;
+  useEffect(() => {
+    if (endsAt > 0 && now >= endsAt) void session.server.shop().then(setShop).catch(() => undefined);
+  }, [now >= endsAt, endsAt, session]); // eslint-disable-line react-hooks/exhaustive-deps
   // A purchase of No ads stops the ad break at once.
   useEffect(() => {
     if (shop) configureAds({ noAds: shop.items.some((i) => i.id === noAdsItem && i.owned) });
@@ -84,17 +128,7 @@ export function ShopScreen({
   }, [note]);
 
   const item = (id: string | null | undefined) => (id ? shop?.items.find((i) => i.id === id) : undefined);
-  const look = (id: string | null) => (id ? view?.looks.find((l) => l.id === id) : undefined);
-  const isLooks = cat === "frames" || cat === "titles";
-
-  // What the island wears, and what it would wear with the item tried on.
-  const worn = Object.fromEntries(skinCategories.map((c) => [c, item(shop?.wearing[c])?.theme ?? "base"])) as Skins;
-  const tried = isLooks ? undefined : item(trying);
-  let skins = worn;
-  if (tried?.kind === "skin" && tried.category) skins = { ...worn, [tried.category]: tried.theme ?? "base" };
-  if (tried?.kind === "set" && tried.theme) skins = Object.fromEntries(skinCategories.map((c) => [c, tried.theme!])) as Skins;
-  if (tried?.kind === "pack") skins = { ...worn, crystal: "founder" };
-  const emote = tried?.kind === "emote" ? premiumEmotes.find((e) => e.id === tried.id) : undefined;
+  const look = (id: string | null | undefined) => (id ? view?.looks.find((l) => l.id === id) : undefined);
 
   const run = async (fn: () => Promise<ShopView>, done?: string) => {
     setBusy(true);
@@ -108,11 +142,12 @@ export function ShopScreen({
       setBusy(false);
     }
   };
-  const runLooks = async (fn: () => Promise<ChallengesView>) => {
+  const runLooks = async (fn: () => Promise<ChallengesView>, done?: string) => {
     setBusy(true);
     setError(null);
     try {
       onChange(await fn());
+      if (done) setNote(done);
     } catch (e) {
       setError(message(e));
     } finally {
@@ -125,11 +160,12 @@ export function ShopScreen({
       const v = await session.server.buyWithNuggets(i.id);
       onChange(await session.server.challenges());
       return v;
-    }, `${i.name} is yours, for ${i.nuggets} nuggets.`);
+    }, `${i.name} is yours, for ${fmt(i.nuggets!)} nuggets.${i.kind === "skin" || (i.slot && i.slot !== "victory") ? " Wearing it." : i.kind === "emote" ? " Say it in your next match." : ""}`);
   const wear = (i: ShopItem) => {
-    if (!i.category) return;
-    const on = shop?.wearing[i.category] === i.id;
-    void run(() => session.server.wearSkin(i.category!, on ? "" : i.id));
+    const where = i.slot ?? i.category;
+    if (!where) return;
+    const on = i.slot ? shop?.decorations[i.slot] === i.id : shop?.wearing[i.category!] === i.id;
+    void run(() => session.server.wearSkin(where, on ? "" : i.id));
   };
   const wearSet = (set: ShopItem) =>
     run(async () => {
@@ -141,127 +177,25 @@ export function ShopScreen({
       return v;
     }, `Wearing the whole ${set.name.replace(" collection", "")}.`);
 
-  /** The buttons for the item tried on. */
-  const actions = () => {
-    if (isLooks) {
-      const l = look(trying);
-      if (!l) return <p className="fit-pick">Tap a {cat === "frames" ? "frame" : "title"} to try it.</p>;
-      return <LookActions l={l} view={view!} busy={busy} onBuy={() => runLooks(() => session.server.buyLook(l.id))} onWear={(on) => runLooks(() => session.server.wearLook(on ? "" : l.id, l.kind))} />;
-    }
-    const founder = item("founder");
-    if (!tried)
-      return founder && !founder.owned && founder.forSale ? (
-        <>
-          <button className="fit-price prem" disabled={busy} onClick={() => setPaying(founder)}>
-            Founder pack {dollars(founder.cents!)}
-            <small>{gnot(founder.ugnot!)}</small>
-          </button>
-          <button className="fit-price ghost" onClick={() => document.getElementById("fit-sets")?.scrollIntoView({ behavior: "smooth", block: "start" })}>
-            Collections ↓
-          </button>
-        </>
-      ) : (
-        <p className="fit-pick">Tap an item below to try it on.</p>
-      );
-    const back = (
-      <button className="fit-price ghost" onClick={() => setTrying(null)}>
-        Back to mine
-      </button>
-    );
-    if (tried.kind === "set") {
-      if (tried.owned)
-        return (
-          <>
-            <button className="fit-price wear" disabled={busy} onClick={() => void wearSet(tried)}>
-              Wear the whole set
-            </button>
-            {back}
-          </>
-        );
-    }
-    if (tried.owned) {
-      if (tried.kind === "skin") {
-        const on = !!tried.category && shop?.wearing[tried.category] === tried.id;
-        return (
-          <>
-            <button className={`fit-price ${on ? "wearing" : "wear"}`} disabled={busy} onClick={() => wear(tried)}>
-              {on ? "Wearing · take off" : "Wear"}
-            </button>
-            {back}
-          </>
-        );
-      }
-      return (
-        <>
-          <span className="fit-price wearing">Yours{tried.kind === "emote" ? ": say it in a match" : ""}</span>
-          {back}
-        </>
-      );
-    }
-    if (tried.nuggets !== undefined)
-      return (
-        <>
-          <button className="fit-price nug" disabled={busy || (shop?.nuggets ?? 0) < tried.nuggets} onClick={() => void buyNuggets(tried)}>
-            <Nugget size={18} />
-            {tried.nuggets.toLocaleString("en-US")}
-            {(shop?.nuggets ?? 0) < tried.nuggets && <small>{(tried.nuggets - (shop?.nuggets ?? 0)).toLocaleString("en-US")} to go</small>}
-          </button>
-          {back}
-        </>
-      );
-    if (!tried.forSale)
-      return (
-        <>
-          <span className="fit-price ghost">{shop?.chain ? "Not for sale" : "Prices wait for the chain"}</span>
-          {back}
-        </>
-      );
-    return (
-      <>
-        <button className="fit-price prem" disabled={busy} onClick={() => setPaying(tried)}>
-          {tried.kind === "set" && (tried.contents ?? []).some((id) => item(id)?.owned) ? "Complete · " : ""}
-          {dollars(tried.cents!)}
-          <small>{gnot(tried.ugnot!)}</small>
-        </button>
-        {back}
-      </>
-    );
-  };
+  /** Whether an item is worn now. */
+  const worn = (i: ShopItem) => (i.slot ? shop?.decorations[i.slot] === i.id : i.category ? shop?.wearing[i.category] === i.id : false);
 
-  const strip: Array<{ key: string; dot: string; art: ReactNode; name: string }> = isLooks
-    ? (view?.looks ?? [])
-        .filter((l) => l.kind === (cat === "frames" ? "frame" : "title"))
-        .map((l) => ({
-          key: l.id,
-          dot: l.owned ? "own" : l.price > 0 ? "nug" : "lock",
-          art:
-            l.kind === "frame" ? (
-              <span className={`shop-frame ${frameClass(l.id)}`}>
-                <Avatar index={avatar} size={40} />
-              </span>
-            ) : (
-              <span className="fit-title-art">{l.name}</span>
-            ),
-          name: l.kind === "frame" ? l.name.replace(" frame", "") : "Title",
-        }))
-    : (shop?.items ?? [])
-        .filter((i) => (cat === "emotes" ? i.kind === "emote" : i.kind === "skin" && i.category === cat) && (i.forSale || i.owned || i.cents !== undefined))
-        .filter((i) => i.id !== "founder-crystal" || i.owned)
-        .map((i) => ({ key: i.id, dot: i.owned ? "own" : i.nuggets !== undefined ? "nug" : "prem", art: <ItemArt item={i} size={58} />, name: i.name }));
-
-  const sets = (shop?.items ?? []).filter((i) => i.kind === "set");
-  const founder = item("founder");
-  const noAds = item(noAdsItem);
-  const triedName = isLooks ? look(trying)?.name : tried?.name;
+  const nuggets = shop?.nuggets ?? view?.nuggets ?? 0;
+  const left = Math.max(0, endsAt - now);
+  const current = categories[part].find((c) => c.id === cat[part]) ?? categories[part][0]!;
+  const shown = current.test
+    ? (shop?.items ?? []).filter((i) => current.test!(i) && (i.forSale || i.owned || i.cents !== undefined)).sort((a, b) => (a.nuggets ?? a.cents ?? 0) - (b.nuggets ?? b.cents ?? 0))
+    : [];
+  const shownLooks = current.looks ? (view?.looks ?? []).filter((l) => l.kind === current.looks) : [];
 
   return (
-    <div className="mcard-screen shop-screen fit-screen">
+    <div className="mcard-screen shop-screen trader-screen">
       <header className="mcard-bar">
         <button className="mcard-back" onClick={onBack} aria-label="Back">
           ‹
         </button>
         <h1>Shop</h1>
-        {shop && <NuggetChip nuggets={shop.nuggets} />}
+        <NuggetChip nuggets={nuggets} />
       </header>
       {shop?.demo && (
         <p className="fit-test">
@@ -272,99 +206,122 @@ export function ShopScreen({
       {!shop && !error && <p className="center">Opening the shop…</p>}
       {shop && (
         <>
-          <div className="fit-stage">
-            {isLooks ? (
-              <div className="fit-looks">
-                <span className={`shop-frame ${frameClass(cat === "frames" ? (trying ?? view?.wearing.frame ?? "") : (view?.wearing.frame ?? ""))}`}>
-                  <Avatar index={avatar} size={96} />
-                </span>
-                <b>{cat === "titles" ? (look(trying)?.name ?? (look(view?.wearing.title ?? "")?.name || "No title")) : "Your frame"}</b>
-              </div>
-            ) : (
-              <>
-                <Stage skins={skins} gesture={emote?.gesture ?? null} miner={miners[race]!} />
-                <div className="fit-races" role="radiogroup" aria-label="Race shown">
-                  {miners.map((_, r) => (
-                    <button key={r} role="radio" aria-checked={race === r} className={race === r ? "on" : ""} onClick={() => setRace(r)}>
-                      <RaceArt race={r} size={30} />
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-            {emote?.text && <span className="fit-bubble">{emote.text}</span>}
-            <span className="fit-label">{triedName ? <>Trying on: <b>{triedName}</b></> : "What you wear now"}</span>
+          <div className="trader-stall">
+            <span dangerouslySetInnerHTML={{ __html: stallArt() }} />
+            <p className="trader-say">
+              Fresh stock in
+              <br />
+              <b>{clock(left)}</b>
+            </p>
           </div>
-          <div className="fit-actions">{actions()}</div>
-          <div className="fit-cats" role="tablist" aria-label="Categories">
-            {cats.map((c) => (
-              <button
-                key={c.id}
-                role="tab"
-                aria-selected={cat === c.id}
-                className={cat === c.id ? "on" : ""}
-                onClick={() => {
-                  setCat(c.id);
-                  setTrying(null);
+          <h2 className="mcard-sub shop-sub">
+            Today's stall <small>new every day at midnight UTC</small>
+          </h2>
+          <div className="trader-picks">
+            {shop.trader.picks.map((id) => {
+              const i = item(id);
+              if (!i) return null;
+              const deal = id === shop.trader.deal && !i.owned;
+              return (
+                <button key={id} className={`trader-pick ${deal ? "deal" : ""}`} onClick={() => setOpen({ item: id })}>
+                  {deal && <span className="trader-tag deal">−{shop.trader.dealOff}% today</span>}
+                  <ItemArt item={i} size={64} />
+                  <span className="trader-pick-name">
+                    <b>{i.name}</b>
+                    <PriceTag item={i} worn={worn(i)} nuggets={nuggets} />
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="trader-parts" role="tablist" aria-label="What to pay with">
+            {(["nuggets", "premium"] as const).map((p) => (
+              <button key={p} role="tab" aria-selected={part === p} className={`${p} ${part === p ? "on" : ""}`} onClick={() => setPart(p)}>
+                {p === "nuggets" ? (
+                  <>
+                    <Nugget size={18} /> Nuggets
+                  </>
+                ) : (
+                  <>
+                    <span aria-hidden="true">◆</span> Premium
+                  </>
+                )}
+              </button>
+            ))}
+          </div>
+          <div className={`trader-cats ${part}`} role="tablist" aria-label="Categories">
+            {categories[part].map((c) => (
+              <button key={c.id} role="tab" aria-selected={c.id === current.id} className={c.id === current.id ? "on" : ""} onClick={(e) => {
+                  setCat({ ...cat, [part]: c.id });
+                  e.currentTarget.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
                 }}
               >
                 {c.name}
               </button>
             ))}
           </div>
-          <div className="fit-strip">
-            {strip.length === 0 && <p className="hint">Nothing here yet.</p>}
-            {strip.map((s) => (
-              <button key={s.key} className={trying === s.key ? "on" : ""} aria-pressed={trying === s.key} onClick={() => setTrying(trying === s.key ? null : s.key)}>
-                <i className={`dot ${s.dot}`} />
-                {s.art}
-                <small>{s.name}</small>
+          {part === "premium" && !shop.chain && <p className="shop-hint">Premium prices wait for the chain; try again in a minute.</p>}
+          <div className="trader-grid">
+            {shown.map((i) => (
+              <button key={i.id} className={`trader-item ${i.owned ? "owned" : ""}`} onClick={() => setOpen({ item: i.id })}>
+                {i.fullNuggets !== undefined && !i.owned && <span className="trader-tag deal">−{shop.trader.dealOff}% today</span>}
+                {i.fullNuggets === undefined && i.until !== undefined && i.forSale && <span className="trader-tag season">Winter</span>}
+                <ItemArt item={i} size={68} />
+                <b>{i.name}</b>
+                <PriceTag item={i} worn={worn(i)} nuggets={nuggets} />
               </button>
             ))}
-          </div>
-          <h2 className="mcard-sub shop-sub" id="fit-sets">
-            Collections
-          </h2>
-          <div className="fit-sets">
-            {sets.map((s) => (
-              <button key={s.id} className={trying === s.id && !isLooks ? "on" : ""} onClick={() => (setCat("crystal"), setTrying(s.id))}>
-                <ItemArt item={s} size={44} />
-                <span>
-                  {s.name.replace(" collection", "")}
-                  <small>{s.owned ? "Yours · tap to wear it all" : s.forSale ? `Set ${dollars(s.cents!)} · ${saving(s, shop)}` : "Prices wait for the chain"}</small>
+            {shownLooks.map((l) => (
+              <button key={l.id} className={`trader-item ${l.owned ? "owned" : ""}`} onClick={() => setOpen({ look: l.id })}>
+                <LookArt l={l} avatar={avatar} size={44} />
+                <b>{l.name}</b>
+                <span className={`trader-price ${l.owned ? "yours" : l.price > 0 ? (nuggets >= l.price ? "nug" : "need") : "lock"}`}>
+                  {l.owned ? (
+                    view?.wearing[l.kind] === l.id ? "Wearing" : "Yours"
+                  ) : l.price > 0 ? (
+                    <>
+                      <Nugget size={14} /> {fmt(l.price)}
+                    </>
+                  ) : (
+                    "🔒 Earn it"
+                  )}
                 </span>
               </button>
             ))}
-            {founder && (
-              <button className={trying === "founder" ? "on" : ""} onClick={() => (setCat("crystal"), setTrying("founder"))}>
-                <ItemArt item={founder} size={44} />
-                <span>
-                  Founder pack
-                  <small>{founder.owned ? "Yours" : founder.forSale ? `${dollars(founder.cents!)} · Season 1 only` : "Prices wait for the chain"}</small>
-                </span>
-              </button>
-            )}
-            {noAds && (
-              <button
-                onClick={() => {
-                  if (noAds.owned) setNote("No ads is yours: no ad between matches.");
-                  else if (noAds.forSale) setPaying(noAds);
-                  else setNote(shop.chain ? "No ads is not for sale right now." : "Prices wait for the chain.");
-                }}
-              >
-                <ItemArt item={noAds} size={44} />
-                <span>
-                  No ads
-                  <small>{noAds.owned ? "Yours · no ad between matches" : noAds.forSale ? `${dollars(noAds.cents!)} · forever, on all your devices` : "Prices wait for the chain"}</small>
-                </span>
-              </button>
-            )}
+            {shown.length + shownLooks.length === 0 && <p className="hint">Nothing here yet.</p>}
           </div>
           <p className="shop-hint">
-            Green: yours. Gold: nuggets, earned with challenges. Blue: premium, at a shown price. A skin changes how your mine looks, never how it plays. Your looks are
-            recorded on Gno.land, in your name.
+            Nuggets come from the challenges: about 140 on a day with all three and the chest. Premium looks have a shown price. A look changes how your mine looks, never how it
+            plays. Your premium looks are recorded on Gno.land, in your name.
           </p>
         </>
+      )}
+
+      {open && shop && "item" in open && item(open.item) && (
+        <ItemSheet
+          item={item(open.item)!}
+          shop={shop}
+          nuggets={nuggets}
+          busy={busy}
+          worn={worn(item(open.item)!)}
+          onClose={() => setOpen(null)}
+          onBuy={(i) => void buyNuggets(i)}
+          onWear={wear}
+          onWearSet={(s) => void wearSet(s)}
+          onPay={(i) => setPaying(i)}
+        />
+      )}
+      {open && view && "look" in open && look(open.look) && (
+        <LookSheet
+          l={look(open.look)!}
+          view={view}
+          avatar={avatar}
+          busy={busy}
+          onClose={() => setOpen(null)}
+          onBuy={(l) => void runLooks(() => session.server.buyLook(l.id), `${l.name} is yours.`)}
+          onWear={(l, on) => void runLooks(() => session.server.wearLook(on ? "" : l.id, l.kind))}
+        />
       )}
       {paying && shop && (
         <PaySheet
@@ -399,43 +356,251 @@ export function ShopScreen({
   );
 }
 
-/** How much a collection saves on its items bought one by one. */
-function saving(set: ShopItem, shop: ShopView): string {
-  const retail = (set.contents ?? []).reduce((s, id) => s + (shop.items.find((i) => i.id === id)?.cents ?? 0), 0);
-  const left = (set.contents ?? []).filter((id) => !shop.items.find((i) => i.id === id)?.owned).length;
-  if (left < (set.contents?.length ?? 0)) return `${left} items left`;
-  return retail > 0 ? `save ${Math.round((1 - (set.cents ?? 0) / retail) * 100)} %` : "";
+/** What an item costs, or that it is yours. */
+function PriceTag({ item: i, worn, nuggets }: { item: ShopItem; worn: boolean; nuggets: number }) {
+  if (i.owned) return <span className="trader-price yours">{worn ? "Wearing" : "Yours"}</span>;
+  if (i.nuggets !== undefined)
+    return (
+      <span className={`trader-price ${nuggets >= i.nuggets ? "nug" : "need"}`}>
+        <Nugget size={14} />
+        {i.fullNuggets !== undefined && <s>{fmt(i.fullNuggets)}</s>} {fmt(i.nuggets)}
+      </span>
+    );
+  if (!i.forSale) return <span className="trader-price lock">{i.cents !== undefined ? "Waits for the chain" : "Not for sale"}</span>;
+  return <span className="trader-price prem">{dollars(i.cents!)}</span>;
 }
 
-/** The buttons of a frame or a title of the challenges. */
-function LookActions({ l, view, busy, onBuy, onWear }: { l: Look; view: ChallengesView; busy: boolean; onBuy: () => void; onWear: (on: boolean) => void }) {
-  const on = view.wearing[l.kind] === l.id;
-  if (l.owned)
+/** A frame around the avatar, or a title. */
+function LookArt({ l, avatar, size }: { l: Look; avatar: number; size: number }) {
+  if (l.kind === "frame")
     return (
-      <button className={`fit-price ${on ? "wearing" : "wear"}`} disabled={busy} onClick={() => onWear(on)}>
-        {on ? "Wearing · take off" : "Wear"}
-      </button>
+      <span className={`shop-frame ${frameClass(l.id)}`} style={{ width: size + 24, height: size + 24 }}>
+        <Avatar index={avatar} size={size} />
+      </span>
     );
-  if (l.price > 0)
-    return (
-      <button className="fit-price nug" disabled={busy || view.nuggets < l.price} onClick={onBuy}>
-        <Nugget size={18} />
-        {l.price.toLocaleString("en-US")}
-        {view.nuggets < l.price && <small>{(l.price - view.nuggets).toLocaleString("en-US")} to go</small>}
-      </button>
-    );
-  return <span className="fit-price ghost">🔒 Earn it: {l.from}</span>;
+  return <span className="fit-title-art">{l.name}</span>;
 }
 
 /** The mascot of each race in 3D (raceMiner in arena/models.ts, kept here so three.js loads only with the stage). */
 const miners: CharacterKind[] = ["grower", "slime", "golem", "wisps"];
 
-/** The island in 3D, loaded with three.js when the shop opens; the base drawing without 3D. */
-function Stage({ skins, gesture, miner }: { skins: Skins; gesture: string | null; miner: CharacterKind }) {
+/** An item opened from the shop: tried on, heard or seen, with what it costs and its buttons. */
+function ItemSheet({
+  item: i,
+  shop,
+  nuggets,
+  busy,
+  worn,
+  onClose,
+  onBuy,
+  onWear,
+  onWearSet,
+  onPay,
+}: {
+  item: ShopItem;
+  shop: ShopView;
+  nuggets: number;
+  busy: boolean;
+  worn: boolean;
+  onClose: () => void;
+  onBuy: (i: ShopItem) => void;
+  onWear: (i: ShopItem) => void;
+  onWearSet: (s: ShopItem) => void;
+  onPay: (i: ShopItem) => void;
+}) {
+  const [race, setRace] = useState(0);
+  const byId = (id: string) => shop.items.find((x) => x.id === id);
+  const emote = i.kind === "emote" ? premiumEmotes.find((e) => e.id === i.id) : undefined;
+  const in3D = i.kind === "skin" || i.kind === "set" || i.kind === "pack" || i.kind === "emote" || i.slot === "hat" || i.slot === "front" || i.slot === "back";
+
+  // What the island wears, with the item tried on.
+  let skins = Object.fromEntries(skinCategories.map((c) => [c, byId(shop.wearing[c])?.theme ?? "base"])) as Skins;
+  if (i.kind === "skin" && i.category) skins = { ...skins, [i.category]: i.theme ?? "base" };
+  if (i.kind === "set" && i.theme) skins = Object.fromEntries(skinCategories.map((c) => [c, i.theme!])) as Skins;
+  if (i.kind === "pack") skins = { ...skins, crystal: "founder" };
+  const decorations: Decorations = Object.fromEntries(decorSlots.flatMap((s) => (byId(shop.decorations[s])?.look ? [[s, byId(shop.decorations[s])!.look!]] : [])));
+  if (i.slot && i.look) decorations[i.slot] = i.look;
+
+  let buttons;
+  if (i.owned) {
+    if (i.kind === "set") buttons = <button className="fit-price wear" disabled={busy} onClick={() => onWearSet(i)}>Wear the whole set</button>;
+    else if (i.kind === "skin" || (i.kind === "decor" && i.slot !== "victory"))
+      buttons = (
+        <button className={`fit-price ${worn ? "wearing" : "wear"}`} disabled={busy} onClick={() => onWear(i)}>
+          {worn ? "Wearing · take off" : "Wear"}
+        </button>
+      );
+    else buttons = <span className="fit-price wearing">{i.kind === "emote" ? "Yours: say it in a match" : i.slot === "victory" ? "Yours: win to see it" : "Yours"}</span>;
+  } else if (i.nuggets !== undefined) {
+    buttons = (
+      <button className="fit-price nug" disabled={busy || !i.forSale || nuggets < i.nuggets} onClick={() => onBuy(i)}>
+        <Nugget size={18} />
+        {i.fullNuggets !== undefined && <s>{fmt(i.fullNuggets)}</s>}
+        {fmt(i.nuggets)}
+        {nuggets < i.nuggets && <small>{fmt(i.nuggets - nuggets)} more to go</small>}
+      </button>
+    );
+  } else if (!i.forSale) buttons = <span className="fit-price ghost">{shop.chain ? "Not for sale" : "Prices wait for the chain"}</span>;
+  else
+    buttons = (
+      <button className="fit-price prem" disabled={busy} onClick={() => onPay(i)}>
+        {i.kind === "set" && (i.contents ?? []).some((id) => byId(id)?.owned) ? "Complete · " : ""}
+        {dollars(i.cents!)}
+        <small>{gnot(i.ugnot!)}</small>
+      </button>
+    );
+
+  return (
+    <div className="fit-veil" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="fit-sheet item-sheet" role="dialog" aria-label={i.name}>
+        <div className="item-preview">
+          {in3D ? (
+            <>
+              <Stage skins={skins} decorations={decorations} gesture={emote?.gesture ?? null} miner={miners[race]!} />
+              <div className="fit-races" role="radiogroup" aria-label="Race shown">
+                {miners.map((_, r) => (
+                  <button key={r} role="radio" aria-checked={race === r} className={race === r ? "on" : ""} onClick={() => setRace(r)}>
+                    <RaceArt race={r} size={30} />
+                  </button>
+                ))}
+              </div>
+              {emote?.text && <span className="fit-bubble">{emote.text}</span>}
+            </>
+          ) : i.slot === "tap" || i.slot === "numbers" ? (
+            <TapSample tap={i.slot === "tap" ? i.look! : decorations.tap} numbers={i.slot === "numbers" ? i.look! : decorations.numbers} hear={i.slot === "tap"} />
+          ) : i.slot === "card" ? (
+            <div className={`mcard-face mcard-front item-card bg-${i.look}`}>
+              <Avatar index={0} size={64} />
+              <b>Your card</b>
+            </div>
+          ) : i.slot === "victory" ? (
+            <div className="item-victory">
+              <span className="result-wiggle">
+                <RaceArt race={race} size={110} />
+              </span>
+              <b>Victory!</b>
+            </div>
+          ) : (
+            <div className="item-flat">
+              <ItemArt item={i} size={140} />
+            </div>
+          )}
+        </div>
+        <div className="fit-what">
+          <ItemArt item={i} size={64} />
+          <div>
+            <b>{i.name}</b>
+            <small>{i.what}</small>
+            {i.until !== undefined && (
+              <small className="item-season">{i.forSale ? `Winter: on sale until ${lastDay(i.until)}.` : "Winter is over: kept by those who have it."}</small>
+            )}
+          </div>
+        </div>
+        <div className="fit-actions">
+          {buttons}
+          <button className="fit-price ghost" onClick={onClose}>
+            Back to the stall
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** A crystal to tap: plays a tap sound and floats the gain in a numbers style. */
+function TapSample({ tap, numbers, hear }: { tap?: string; numbers?: string; hear: boolean }) {
+  const host = useRef<HTMLDivElement>(null);
+  const float = () => {
+    const f = document.createElement("span");
+    f.className = `arena-float ${numbers ? `num-${numbers}` : ""}`;
+    f.textContent = "+1.0";
+    f.style.left = `${42 + Math.random() * 16}%`;
+    f.style.top = `${30 + Math.random() * 10}%`;
+    host.current?.appendChild(f);
+    setTimeout(() => f.remove(), 950);
+  };
+  // The numbers fly by themselves, so they show without a tap.
+  useEffect(() => {
+    const t = setInterval(float, 900);
+    return () => clearInterval(t);
+  }, [numbers]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="item-tap" ref={host}>
+      <button
+        className="item-tap-crystal"
+        aria-label="Tap the crystal"
+        onClick={() => {
+          play(tapSound(tap));
+          float();
+        }}
+        dangerouslySetInnerHTML={{ __html: itemArt({ id: "base-crystal", kind: "skin", category: "crystal", theme: "base" }) }}
+      />
+      <small>{!hear ? "Only you see your numbers fly" : soundOn() ? "Tap the crystal to hear it. Only you hear it" : "The sound is off: turn it on in the menu to hear it"}</small>
+    </div>
+  );
+}
+
+/** A frame or a title of the challenges, opened from the shop. */
+function LookSheet({
+  l,
+  view,
+  avatar,
+  busy,
+  onClose,
+  onBuy,
+  onWear,
+}: {
+  l: Look;
+  view: ChallengesView;
+  avatar: number;
+  busy: boolean;
+  onClose: () => void;
+  onBuy: (l: Look) => void;
+  onWear: (l: Look, on: boolean) => void;
+}) {
+  const on = view.wearing[l.kind] === l.id;
+  let button;
+  if (l.owned)
+    button = (
+      <button className={`fit-price ${on ? "wearing" : "wear"}`} disabled={busy} onClick={() => onWear(l, on)}>
+        {on ? "Wearing · take off" : "Wear"}
+      </button>
+    );
+  else if (l.price > 0)
+    button = (
+      <button className="fit-price nug" disabled={busy || view.nuggets < l.price} onClick={() => onBuy(l)}>
+        <Nugget size={18} />
+        {fmt(l.price)}
+        {view.nuggets < l.price && <small>{fmt(l.price - view.nuggets)} more to go</small>}
+      </button>
+    );
+  else button = <span className="fit-price ghost">🔒 Earn it: {l.from}</span>;
+  return (
+    <div className="fit-veil" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="fit-sheet item-sheet" role="dialog" aria-label={l.name}>
+        <div className="item-preview">
+          <div className="fit-looks">
+            {l.kind === "frame" ? <LookArt l={l} avatar={avatar} size={96} /> : <span className="fit-title-art big">{l.name}</span>}
+            <b>{l.kind === "frame" ? "Around your avatar" : "Under your name"}</b>
+          </div>
+        </div>
+        <div className="fit-actions">
+          {button}
+          <button className="fit-price ghost" onClick={onClose}>
+            Back to the stall
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The island in 3D, loaded with three.js when an item opens; the base drawing without 3D. */
+function Stage({ skins, decorations, gesture, miner }: { skins: Skins; decorations: Decorations; gesture: string | null; miner: CharacterKind }) {
   const host = useRef<HTMLDivElement>(null);
   const showcase = useRef<Showcase | null>(null);
-  const latest = useRef({ skins, gesture, miner });
-  latest.current = { skins, gesture, miner };
+  const latest = useRef({ skins, decorations, gesture, miner });
+  latest.current = { skins, decorations, gesture, miner };
   const [flat, setFlat] = useState(false);
   useEffect(() => {
     let gone = false;
@@ -443,7 +608,8 @@ function Stage({ skins, gesture, miner }: { skins: Skins; gesture: string | null
       if (gone || !host.current) return;
       if (!canShow3D()) return setFlat(true);
       showcase.current = new Showcase(host.current);
-      showcase.current.show(latest.current.skins, latest.current.miner, latest.current.gesture);
+      const l = latest.current;
+      showcase.current.show(l.skins, l.miner, l.gesture, l.decorations);
     });
     return () => {
       gone = true;
@@ -451,13 +617,14 @@ function Stage({ skins, gesture, miner }: { skins: Skins; gesture: string | null
       showcase.current = null;
     };
   }, []);
-  const key = `${skinCategories.map((c) => skins[c]).join(",")}|${gesture ?? ""}|${miner}`;
+  const key = `${skinCategories.map((c) => skins[c]).join(",")}|${decorSlots.map((s) => decorations[s] ?? "").join(",")}|${gesture ?? ""}|${miner}`;
   useEffect(() => {
-    showcase.current?.show(latest.current.skins, latest.current.miner, latest.current.gesture);
+    const l = latest.current;
+    showcase.current?.show(l.skins, l.miner, l.gesture, l.decorations);
   }, [key]);
   return (
     <div className="fit-3d" ref={host}>
-      {flat && <p className="fit-flat">Skins show in 3D, and this device can't draw it: you will see the base look in matches.</p>}
+      {flat && <p className="fit-flat">Looks show in 3D, and this device can't draw it: you will see the base look in matches.</p>}
     </div>
   );
 }

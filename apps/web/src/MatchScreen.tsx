@@ -16,7 +16,7 @@ import { RacePicker } from "./RacePicker.tsx";
 import { Results } from "./Results.tsx";
 import { useMatchSounds } from "./matchSounds.ts";
 import { SoundToggle } from "./SoundToggle.tsx";
-import { play } from "./sound.ts";
+import { play, tapSound } from "./sound.ts";
 import { afterMatch, countMatch } from "./ads.ts";
 import { reportClicks, type Session } from "./session.ts";
 
@@ -160,7 +160,7 @@ export function MatchScreen({
     const mine = open
       ? () => {
           const counted = batcher.click(me.clickGain);
-          if (counted) play("tap");
+          if (counted) play(tapSound(me.decorations?.tap));
           return counted;
         }
       : null;

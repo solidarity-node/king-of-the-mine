@@ -1653,6 +1653,41 @@ html.in-cave body {
   gap: 2px;
 }
 
+/* The Victory wiggle of the shop: a winner's mascot celebrates. */
+.result-wiggle {
+  position: relative;
+  display: inline-block;
+  transform-origin: 50% 100%;
+  animation: result-wiggle 0.5s ease-in-out infinite alternate;
+}
+
+.result-wiggle::after {
+  content: "✦ ✦";
+  position: absolute;
+  left: 50%;
+  top: -14px;
+  transform: translateX(-50%);
+  font-size: 0.8rem;
+  color: #ffd86b;
+  white-space: nowrap;
+  animation: result-sparkle 1s ease-in-out infinite;
+}
+
+@keyframes result-wiggle {
+  from {
+    transform: rotate(-10deg);
+  }
+  to {
+    transform: rotate(10deg) translateY(-6px);
+  }
+}
+
+@keyframes result-sparkle {
+  50% {
+    opacity: 0.2;
+  }
+}
+
 .result-hero.defeat .result-side.me .result-mascots {
   filter: grayscale(0.7);
 }
@@ -2533,6 +2568,47 @@ html.in-cave body {
   transform: translateX(-50%);
   pointer-events: none;
   animation: arena-rise 0.9s ease-out forwards;
+}
+
+/* The numbers of the shop: the same gain, in another style. */
+.arena-float.num-comic {
+  font-size: 1.75rem;
+  color: #ff8fc8;
+  text-shadow: 0 3px 0 #160f24, 3px 0 0 #160f24, -3px 0 0 #160f24, 0 -3px 0 #160f24;
+  animation-name: arena-rise-comic;
+  animation-timing-function: cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+
+@keyframes arena-rise-comic {
+  0% {
+    transform: translateX(-50%) rotate(-12deg) scale(0.4);
+  }
+  30% {
+    transform: translate(-50%, -18px) rotate(-8deg) scale(1.15);
+  }
+  100% {
+    transform: translate(-50%, -60px) rotate(-8deg);
+    opacity: 0;
+  }
+}
+
+.arena-float.num-pixel {
+  font-family: "Courier New", ui-monospace, monospace;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #7fd3ff;
+  text-shadow: 3px 3px 0 #160f24;
+  animation-timing-function: steps(6);
+}
+
+.arena-float.num-gold {
+  font-size: 1.7rem;
+  background: linear-gradient(#fff7c9, #f2c14e 55%, #b9822a);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: none;
+  filter: drop-shadow(0 2px 0 #160f24) drop-shadow(0 0 6px rgba(255, 216, 107, 0.8));
 }
 
 .arena-float.power {
@@ -3541,6 +3617,34 @@ img.tint-crystal {
 
 .mcard-front > * {
   position: relative;
+}
+
+/* The card's backgrounds of the shop. */
+.mcard-front.bg-stars {
+  background:
+    radial-gradient(circle at 78% 16%, #fff3c4 0 7px, transparent 8px),
+    radial-gradient(1.5px 1.5px at 18% 22%, #fff 99%, transparent),
+    radial-gradient(1.5px 1.5px at 40% 12%, #ffd86b 99%, transparent),
+    radial-gradient(1px 1px at 62% 30%, #fff 99%, transparent),
+    radial-gradient(1.5px 1.5px at 85% 48%, #fff 99%, transparent),
+    radial-gradient(1px 1px at 12% 62%, #ffd86b 99%, transparent),
+    radial-gradient(1.5px 1.5px at 30% 84%, #fff 99%, transparent),
+    radial-gradient(1px 1px at 72% 78%, #fff 99%, transparent),
+    radial-gradient(1.5px 1.5px at 90% 90%, #ffd86b 99%, transparent),
+    linear-gradient(170deg, #1b2a66, #11193d 55%, #0b0f26);
+}
+
+.mcard-front.bg-vein {
+  background:
+    linear-gradient(160deg, transparent 18%, rgba(242, 193, 78, 0.85) 18.5%, rgba(255, 243, 196, 0.9) 19.2%, transparent 20%),
+    linear-gradient(20deg, transparent 58%, rgba(242, 193, 78, 0.7) 58.5%, rgba(255, 243, 196, 0.8) 59.1%, transparent 60%),
+    linear-gradient(115deg, transparent 76%, rgba(242, 193, 78, 0.6) 76.4%, transparent 77.4%),
+    linear-gradient(165deg, #3a2f3f, #2b2230 55%, #1c161f);
+}
+
+.mcard-front.bg-stars::before,
+.mcard-front.bg-vein::before {
+  opacity: 0.45;
 }
 
 .mcard-back-face {
@@ -7089,4 +7193,422 @@ button.nugget-chip {
 .sound-toggle small {
   font-weight: 500;
   opacity: 0.7;
+}
+
+/* ── The shop as the Trader's stall: today's four picks, then the
+   nugget part and the premium part, each by category. ── */
+.trader-stall {
+  position: relative;
+  margin: 0 10px;
+  overflow: hidden;
+  border: 3px solid #160f24;
+  border-radius: 22px;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.4);
+}
+
+.trader-stall svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.trader-say {
+  position: absolute;
+  left: 12px;
+  top: 30%;
+  margin: 0;
+  padding: 6px 10px;
+  border: 3px solid #160f24;
+  border-radius: 14px 14px 14px 4px;
+  background: #fff;
+  color: #160f24;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.trader-say b {
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  font-weight: 400;
+  color: #e05a4f;
+  font-variant-numeric: tabular-nums;
+}
+
+.shop-sub small {
+  margin-left: 4px;
+  font-family: "Fredoka", sans-serif;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #c9b7e6;
+}
+
+.trader-picks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 8px;
+  margin: 0 14px;
+}
+
+.trader-pick {
+  position: relative;
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 8px 8px;
+  border: 2px solid #f2c14e;
+  border-radius: 16px;
+  background: linear-gradient(160deg, rgba(242, 193, 78, 0.16), rgba(20, 12, 34, 0.9));
+  color: #f4ecff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.trader-pick.deal {
+  border-color: #e05a4f;
+  background: linear-gradient(160deg, rgba(224, 90, 79, 0.3), rgba(20, 12, 34, 0.9));
+}
+
+.trader-pick-name {
+  display: grid;
+  gap: 4px;
+}
+
+.trader-pick-name b {
+  font-size: 0.8rem;
+  line-height: 1.15;
+}
+
+.trader-tag {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  z-index: 1;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.trader-tag.deal {
+  background: #e05a4f;
+  color: #fff;
+}
+
+.trader-tag.season {
+  background: #dff6ff;
+  color: #160f24;
+}
+
+.trader-price {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  justify-self: start;
+  padding: 2px 9px 2px 5px;
+  border-radius: 999px;
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  font-size: 0.88rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.trader-price s {
+  font-family: "Fredoka", sans-serif;
+  font-size: 0.72rem;
+  opacity: 0.7;
+}
+
+.trader-price.nug {
+  background: #f2c14e;
+  color: #160f24;
+}
+
+.trader-price.nug .nugget path:first-child {
+  fill: #d38f22;
+}
+
+.trader-price.need {
+  background: #3a2a52;
+  color: #d9cdee;
+}
+
+.trader-price.prem {
+  padding-left: 9px;
+  background: #5ec2f2;
+  color: #160f24;
+}
+
+.trader-price.yours {
+  padding-left: 9px;
+  border: 2px solid rgba(91, 224, 160, 0.45);
+  color: #5be0a0;
+  font-family: "Fredoka", sans-serif;
+  font-weight: 700;
+  font-size: 0.78rem;
+}
+
+.trader-price.lock {
+  padding-left: 9px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #c9b7e6;
+  font-family: "Fredoka", sans-serif;
+  font-weight: 700;
+  font-size: 0.72rem;
+}
+
+/* The two parts, then their categories, which stay on screen while the items scroll. */
+.trader-parts {
+  display: flex;
+  gap: 6px;
+  margin: 22px 14px 0;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.trader-parts button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 6px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: #c9b7e6;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.trader-parts button.nuggets.on {
+  background: #f2c14e;
+  color: #160f24;
+}
+
+.trader-parts button.nuggets.on .nugget path:first-child {
+  fill: #d38f22;
+}
+
+.trader-parts button.premium.on {
+  background: #5ec2f2;
+  color: #160f24;
+}
+
+.trader-cats {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 10px 14px;
+  background: linear-gradient(#1a0f26 75%, rgba(26, 15, 38, 0));
+  scrollbar-width: none;
+}
+
+.trader-cats::-webkit-scrollbar {
+  display: none;
+}
+
+.trader-cats button {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border: 2px solid rgba(255, 216, 107, 0.3);
+  border-radius: 999px;
+  background: rgba(20, 12, 34, 0.82);
+  color: #c9b7e6;
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.trader-cats.nuggets button.on {
+  border-color: #f2c14e;
+  background: #f2c14e;
+  color: #160f24;
+}
+
+.trader-cats.premium button {
+  border-color: rgba(127, 211, 255, 0.3);
+}
+
+.trader-cats.premium button.on {
+  border-color: #5ec2f2;
+  background: #5ec2f2;
+  color: #160f24;
+}
+
+.trader-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px 8px;
+  margin: 2px 14px 0;
+}
+
+.trader-grid .hint {
+  grid-column: 1 / -1;
+  color: #c9b7e6;
+  text-align: center;
+}
+
+.trader-item {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 5px;
+  padding: 10px 6px 8px;
+  border: 2px solid rgba(255, 216, 107, 0.3);
+  border-radius: 16px;
+  background: rgba(20, 12, 34, 0.82);
+  color: #f4ecff;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.trader-item.owned {
+  border-color: rgba(91, 224, 160, 0.5);
+}
+
+.trader-item > b {
+  display: grid;
+  place-items: center;
+  min-height: 2.3em;
+  font-size: 0.74rem;
+  line-height: 1.15;
+}
+
+.trader-item .trader-price {
+  justify-self: center;
+}
+
+.trader-item .shop-frame {
+  display: grid;
+  place-items: center;
+}
+
+.trader-item .fit-title-art {
+  height: 68px;
+  padding: 0 4px;
+}
+
+/* An item opened: tried on in 3D, heard, or seen. */
+.item-sheet {
+  max-height: 92vh;
+  overflow-y: auto;
+}
+
+.item-preview {
+  position: relative;
+  overflow: hidden;
+  border: 3px solid #160f24;
+  border-radius: 18px;
+  background: #1a1029;
+}
+
+.item-preview .fit-3d {
+  height: 240px;
+}
+
+.item-flat,
+.item-victory,
+.item-tap {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  height: 220px;
+}
+
+.item-victory b {
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  font-weight: 400;
+  font-size: 1.4rem;
+  color: #ffd86b;
+}
+
+.item-tap {
+  position: relative;
+}
+
+.item-tap-crystal {
+  width: 120px;
+  height: 120px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.item-tap-crystal:active {
+  transform: scale(0.94);
+}
+
+.item-tap-crystal svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.item-tap small {
+  color: #c9b7e6;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.item-card {
+  width: 170px;
+  height: 200px;
+  margin: 10px auto;
+  padding: 12px;
+}
+
+.item-card b {
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  font-weight: 400;
+  color: #ffd86b;
+}
+
+.item-season {
+  display: block;
+  margin-top: 3px;
+  color: #bfefff !important;
+}
+
+.fit-price s {
+  font-family: "Fredoka", sans-serif;
+  font-size: 0.78rem;
+  opacity: 0.65;
+}
+
+.fit-title-art.big {
+  height: auto;
+  padding: 8px 14px;
+  border: 3px solid #160f24;
+  border-radius: 10px;
+  background: #5b2fa0;
+  color: #ffd86b;
+  font-size: 1.3rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .result-wiggle,
+  .result-wiggle::after {
+    animation: none;
+  }
+}
+
+/* A nugget on a gold button would vanish: a darker gold there. */
+.fit-price.nug .nugget path:first-child {
+  fill: #d38f22;
 }

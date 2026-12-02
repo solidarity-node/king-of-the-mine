@@ -52,6 +52,12 @@ export class PlayerController {
     return this.card(me, Number(id), fresh === "1");
   }
 
+  /** A player's frame, title and medals, with the card's background from the shop. */
+  private look(address: string) {
+    const background = this.ctx.shop.decorations(address).card;
+    return { ...this.ctx.challenges.look(address), ...(background ? { background } : {}) };
+  }
+
   private async card(me: string, of: number | null, fresh: boolean) {
     const { accounts, challenges, rankings } = this.ctx;
     const mine = of === null;
@@ -59,8 +65,8 @@ export class PlayerController {
       const id = mine ? await this.ctx.chainIdOf(me) : of;
       if (id === null) {
         // A new email account has no player on chain until its first action: an empty card it can fill.
-        if (accounts.pendingOf(me)) return { card: { ...(await rankings.card(0)), ranked: true }, look: challenges.look(me) };
-        return { card: null, look: challenges.look(me) }; // a guest the chain has not seen yet
+        if (accounts.pendingOf(me)) return { card: { ...(await rankings.card(0)), ranked: true }, look: this.look(me) };
+        return { card: null, look: this.look(me) }; // a guest the chain has not seen yet
       }
       if (mine) challenges.learn(id, me);
       if (fresh) rankings.forgetCard(id);
@@ -69,7 +75,7 @@ export class PlayerController {
       if (mine && accounts.pendingOf(me)) card = { ...card, ranked: true };
       if (!mine && card.since === 0) return reply(404, { error: "no such player" });
       const owner = mine ? me : challenges.addressOf(id);
-      return { card, look: owner ? challenges.look(owner) : null };
+      return { card, look: owner ? this.look(owner) : null };
     } catch (err) {
       if (err instanceof Error && "status" in err) throw err;
       console.warn("card:", err instanceof Error ? err.message : err);

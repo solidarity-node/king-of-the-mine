@@ -21,6 +21,7 @@ import type {
   ShopView,
   AdsView,
   SkinCategory,
+  DecorSlot,
 } from "./types.ts";
 
 /**
@@ -200,8 +201,8 @@ export class GameServer implements MatchReader {
     return this.request("GET", "/ads");
   }
 
-  /** Wears an item in its category; "" goes back to the base look. */
-  wearSkin(category: SkinCategory, item: string): Promise<ShopView> {
+  /** Wears an item in its category, or a decoration in its slot; "" goes back to the base look. */
+  wearSkin(category: SkinCategory | DecorSlot, item: string): Promise<ShopView> {
     return this.request("POST", "/shop/wear", { category, item });
   }
 

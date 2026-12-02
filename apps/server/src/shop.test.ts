@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { emoteOf, emotes, type KeyValueStorage } from "@clickerwars/core";
 import { Challenges } from "./challenges.ts";
-import { Shop, ShopError, catalogueCalls, demoPerDay, shopItems, type ChainCatalog, type ShopChain } from "./shop.ts";
+import { Shop, ShopError, catalogueCalls, dealOff, dealPrice, demoPerDay, shopItems, traderPicks, winterEnds, type ChainCatalog, type ShopChain } from "./shop.ts";
 import { Stat, numStats } from "./game/match.ts";
 
 let kv = new Map<string, string>();
@@ -53,6 +53,14 @@ const newShop = (demo = true) =>
 function earnNuggets() {
   const tally = Array.from({ length: numStats }, (_, i) => (i === Stat.Chased ? 250 : i === Stat.Stolen ? 10_000_000 : 0));
   challenges().count("alice", 1, 20_000, { won: false, finished: true, race: 0, format: 0, length: 0, beatHardBot: false, buildings: [1, 0, 0, 0, 0], tally, trolls: 10 });
+}
+
+/** Sets a player's nuggets, as if earned with challenges. */
+function setNuggets(address: string, nuggets: number) {
+  challenges().view(address); // creates the player's entry
+  const key = `challenges/${address}`;
+  const p = JSON.parse(kv.get(key) ?? "{}") as { nuggets: number };
+  kv.set(key, JSON.stringify({ ...p, nuggets }));
 }
 
 beforeEach(() => {
@@ -183,5 +191,97 @@ describe("the shop", () => {
     expect(calls.find((c) => c[0] === "no-ads")).toEqual(["no-ads", "699", ""]);
     expect(calls.some((c) => c[0].startsWith("moss") || c[0] === "founder-crystal")).toBe(false);
     expect(catalogueCalls(new Set(calls.map((c) => c[0])))).toEqual([]);
+  });
+});
+
+describe("the Trader's stall and the decorations", () => {
+  test("four items a day, the same for everyone, from four shelves; a new stall at midnight UTC", async () => {
+    const shop = newShop();
+    const a = await shop.view("alice");
+    const b = await shop.view("bob");
+    expect(a.trader.picks).toHaveLength(4);
+    expect(new Set(a.trader.picks).size).toBe(4);
+    expect(b.trader).toEqual(a.trader);
+    expect(a.trader.deal).toBe(a.trader.picks[0]);
+    expect(a.trader.endsAt).toBe(now + 86_400);
+    // Every pick is a nugget item on sale; two props never share the stall.
+    const defs = a.trader.picks.map((id) => shopItems.find((i) => i.id === id)!);
+    expect(defs.every((d) => d.nuggets !== undefined)).toBe(true);
+    expect(defs.filter((d) => d.slot === "front" || d.slot === "back").length).toBeLessThanOrEqual(1);
+    // Within the day the stall holds; the next day it changes (over a week, at least once).
+    expect(traderPicks(now + 86_399)).toEqual(a.trader.picks);
+    const week = Array.from({ length: 7 }, (_, d) => traderPicks(now + (d + 1) * 86_400).join());
+    expect(week.some((w) => w !== a.trader.picks.join())).toBe(true);
+  });
+
+  test("the deal of the day costs 30% less, today only", async () => {
+    const shop = newShop();
+    const { deal } = (await shop.view("alice")).trader;
+    const full = shopItems.find((i) => i.id === deal)!.nuggets!;
+    const v = await shop.view("alice");
+    expect(dealOff).toBe(30);
+    expect(v.items.find((i) => i.id === deal)).toMatchObject({ nuggets: dealPrice(full), fullNuggets: full });
+    expect(dealPrice(120)).toBe(85);
+    expect(dealPrice(250)).toBe(175);
+    // Another item keeps its price, without a full price beside it.
+    const other = v.items.find((i) => i.nuggets !== undefined && i.id !== deal)!;
+    expect(other.fullNuggets).toBeUndefined();
+    setNuggets("alice", 1000);
+    const after = await shop.buyWithNuggets("alice", deal);
+    expect(after.nuggets).toBe(1000 - dealPrice(full));
+    // The next day, the same item is back at its full price.
+    now += 86_400;
+    if (traderPicks(now)[0] !== deal) expect((await shop.view("bob")).items.find((i) => i.id === deal)!.nuggets).toBe(full);
+  });
+
+  test("a decoration is worn when bought, one per slot, and brought into a match without the card", async () => {
+    // A day whose deal is none of these items, so the prices are the full ones.
+    while (["hat-party", "hat-helmet", "tap-coin", "card-stars"].includes(traderPicks(now)[0]!)) now += 86_400;
+    const shop = newShop();
+    setNuggets("alice", 2000);
+    await shop.buyWithNuggets("alice", "hat-party");
+    await shop.buyWithNuggets("alice", "tap-coin");
+    const v = await shop.buyWithNuggets("alice", "card-stars");
+    expect(v.nuggets).toBe(2000 - 150 - 80 - 120);
+    expect(v.decorations).toMatchObject({ hat: "hat-party", tap: "tap-coin", card: "card-stars", front: "", back: "" });
+    expect(shop.seatExtras("alice").decorations).toEqual({ hat: "party", tap: "coin" });
+    expect(shop.decorations("alice")).toMatchObject({ card: "stars" });
+    // A new hat takes the place of the old one.
+    await shop.buyWithNuggets("alice", "hat-helmet");
+    expect(shop.seatExtras("alice").decorations?.hat).toBe("helmet");
+    await shop.wear("alice", "hat", "hat-party");
+    expect(shop.seatExtras("alice").decorations?.hat).toBe("party");
+    // Taking it off; wearing what one lacks, or in the wrong slot, is refused.
+    await shop.wear("alice", "hat", "");
+    expect(shop.seatExtras("alice").decorations?.hat).toBeUndefined();
+    await expect(shop.wear("alice", "hat", "hat-crown")).rejects.toThrow("you do not have it yet");
+    await expect(shop.wear("alice", "front", "hat-party")).rejects.toThrow("not a decoration of that slot");
+    await expect(shop.wear("alice", "crystal", "hat-party")).rejects.toThrow("not a skin of that category");
+  });
+
+  test("a phrase bought with nuggets can be said in a match", async () => {
+    while (traderPicks(now)[0] === "phrase-rematch") now += 86_400;
+    const shop = newShop();
+    setNuggets("alice", 100);
+    await shop.buyWithNuggets("alice", "phrase-rematch");
+    const owned = shop.seatExtras("alice").emotesOwned ?? [];
+    expect(owned.map((n) => emoteOf(n)?.text)).toEqual(["Rematch?"]);
+    expect(owned[0]).toBeGreaterThanOrEqual(emotes.length);
+  });
+
+  test("a Winter item leaves the shop with its season, and who has it keeps it", async () => {
+    now = winterEnds - 3600;
+    while (["hat-winter", "prop-snowman"].includes(traderPicks(now)[0]!)) now -= 86_400;
+    const shop = newShop();
+    setNuggets("alice", 1000);
+    await shop.buyWithNuggets("alice", "hat-winter");
+    expect((await shop.view("alice")).items.find((i) => i.id === "prop-snowman")).toMatchObject({ forSale: true, until: winterEnds });
+    now = winterEnds;
+    const v = await shop.view("alice");
+    expect(v.items.find((i) => i.id === "prop-snowman")!.forSale).toBe(false);
+    expect(v.items.find((i) => i.id === "hat-winter")).toMatchObject({ owned: true, forSale: false });
+    expect(v.trader.picks).not.toContain("prop-snowman");
+    expect(shop.seatExtras("alice").decorations?.hat).toBe("winter");
+    await expect(shop.buyWithNuggets("alice", "prop-snowman")).rejects.toThrow("no longer on sale");
   });
 });

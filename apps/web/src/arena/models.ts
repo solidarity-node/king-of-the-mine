@@ -24,7 +24,9 @@ export type HeroKind = Exclude<CharacterKind, "grower" | "slime" | "golem" | "wi
  * dressed by its builder; `squish`: the jelly a gesture squashes; `idle`:
  * what moves while it stands (the slime's jelly, the embers, snow or
  * fireflies of an outfit), to call every frame, `lively` above 1 while it
- * dances; `light`: the glow inside the slime.
+ * dances; `light`: the glow inside the slime; `head`: where a mascot wears
+ * a hat of the shop, an empty at the top of its head, turned and sized to
+ * it, on the part that moves with the head.
  */
 export interface Character extends THREE.Group {
   userData: {
@@ -36,6 +38,7 @@ export interface Character extends THREE.Group {
     squish?: THREE.Object3D;
     idle?: (time: number, dt: number, lively: number) => void;
     light?: THREE.PointLight;
+    head?: THREE.Object3D;
   };
 }
 
@@ -568,6 +571,11 @@ export function createKit(seedStart = 7) {
       }
       eyesAt(torso, 0.12, 0.06, 0.37);
       if (f.decor !== "none") folkDecor(torso, t, [[0.25, -0.1, 0.25], [-0.28, 0.05, 0.2], [0.05, -0.25, 0.3], [-0.15, 0.2, 0.3], [0.3, 0.12, 0.12]], 0.08);
+      // A hat sits on top of the boulder, leaning forward, off the crystals of its back.
+      const head = at(new THREE.Group(), 0, 0.45, 0.05);
+      head.rotation.x = 0.15;
+      head.scale.setScalar(1.1);
+      torso.add(head);
       torso.position.y = 0.55;
       g.add(torso);
       for (const x of [-0.18, 0.18]) {
@@ -581,7 +589,7 @@ export function createKit(seedStart = 7) {
       armR.position.set(0.4, 0.62, 0.05);
       inHand(armR, pickaxe(), -0.3).rotation.x = Math.PI / 2;
       g.add(armL, armR);
-      g.userData = { torso, armL, armR, folk: true };
+      g.userData = { torso, armL, armR, folk: true, head };
       return g;
     },
     // The Gem Slimes (attack): a see-through jelly, the loot it swallowed floating inside, bubbles rising, a crystal glowing in its belly.
@@ -666,6 +674,10 @@ export function createKit(seedStart = 7) {
         }
         torso.add(w.ride(sprout));
       }
+      // A hat sits on the tip of the jelly and sways with it.
+      const head = w.ride(at(new THREE.Group(), 0, top - 0.01, 0));
+      head.scale.setScalar(0.95);
+      torso.add(head);
       // Jelly arms hanging from its shoulders; the right one holds the pickaxe.
       const arm = (side: number) => {
         const pivot = new THREE.Group();
@@ -686,7 +698,7 @@ export function createKit(seedStart = 7) {
         loot.position.y = Math.sin(time * 1.3) * 0.02;
         bubbles.tick(time);
       };
-      g.userData = { torso, armL, armR, folk: true, squish: torso, idle, light };
+      g.userData = { torso, armL, armR, folk: true, squish: torso, idle, light, head };
       return g;
     },
     // The Rock Golems (defense): stacked stone, a strongbox in the chest, a crystal lamp on the head.
@@ -707,6 +719,11 @@ export function createKit(seedStart = 7) {
       lamp.scale.y = 1.5;
       torso.add(lamp);
       folkDecor(torso, t, [[0.3, 0.9, 0], [-0.3, 0.9, 0], [0.18, 1.13, -0.05]], 0.09);
+      // A hat sits small on the crystal lamp, which stays in sight under it.
+      const head = at(new THREE.Group(), 0, 1.3, 0);
+      head.rotation.z = 0.12;
+      head.scale.setScalar(0.55);
+      torso.add(head);
       g.add(torso);
       for (const x of [-0.15, 0.15]) g.add(at(mesh(roughen(new THREE.BoxGeometry(0.16, 0.24, 0.18), 0.02), stoneM), x, 0.12, 0));
       const armL = limb(0.3, 0.09, stoneM), armR = limb(0.3, 0.09, stoneM);
@@ -715,7 +732,7 @@ export function createKit(seedStart = 7) {
       armR.position.set(0.42, 0.8, 0);
       inHand(armR, pickaxe(), -0.42).rotation.x = Math.PI / 2;
       g.add(armL, armR);
-      g.userData = { torso, armL, armR, folk: true };
+      g.userData = { torso, armL, armR, folk: true, head };
       return g;
     },
     // The Spark Wisps (clicks): a swarm of crackling balls of light.
@@ -728,8 +745,15 @@ export function createKit(seedStart = 7) {
         [0, 0.6, 0.15, c1, 0.12],
         [0.05, 1.38, -0.1, c2, 0.08],
       ];
+      let head: THREE.Object3D | undefined;
       for (const [x, y, z, c, r] of spots) {
         const one = new THREE.Group();
+        // A hat sits on the first light, the biggest, sized to it.
+        if (!head) {
+          head = at(new THREE.Group(), 0, r, 0);
+          head.scale.setScalar(r / 0.22);
+          one.add(head);
+        }
         one.add(mesh(new THREE.SphereGeometry(r, 14, 10), mat(c, { emissive: c, emissiveIntensity: 2.2, roughness: 0.3 }), { cast: false }));
         one.add(mesh(new THREE.SphereGeometry(r * 1.7, 14, 10), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.22, depthWrite: false }), { cast: false }));
         for (let k = 0; k < 3; k++) {
@@ -742,7 +766,7 @@ export function createKit(seedStart = 7) {
         g.add(one);
       }
       g.add(at(new THREE.PointLight(c1, 2, 3, 1.8), 0, 0.9, 0.2));
-      g.userData = { flying: true, folk: true };
+      g.userData = { flying: true, folk: true, head };
       return g;
     },
     foreman() {
@@ -1050,6 +1074,13 @@ export function createKit(seedStart = 7) {
       puff.position.set(0, 0.84 + k * 0.04, 0.26 + k * 0.16);
     };
   }
+  /** A small flower of five petals around a gold heart, facing +z. */
+  const flower = (color: string) => {
+    const f = new THREE.Group(), petal = mat(color);
+    for (let i = 0; i < 5; i++) f.add(at(mesh(new THREE.SphereGeometry(0.026, 8, 6), petal), Math.cos((i / 5) * Math.PI * 2) * 0.032, Math.sin((i / 5) * Math.PI * 2) * 0.032, 0));
+    f.add(at(mesh(new THREE.SphereGeometry(0.02, 8, 6), mat("#ffd86b", { emissive: "#a06a00", emissiveIntensity: 0.4 })), 0, 0, 0.012));
+    return f;
+  };
   /** Moss: a crown of leaves with flowers and a mushroom, leaf shoulders and a cloak of leaves, fireflies. */
   function mossOutfit(c: Character, still: THREE.Group, capes: THREE.Object3D[], fit: Fit) {
     const [by, br] = fit.brim, greens = ["#3bb37f", "#2f8a4a", "#5fcf7f", "#4f9a4a"];
@@ -1066,12 +1097,6 @@ export function createKit(seedStart = 7) {
       if (fit.front && Math.abs(Math.sin(a / 2)) < 0.3) continue;
       around(leaf(greens[i % 4]!, 0.15, 0.08), a, by + 0.015, br - 0.01).rotation.x = 1.15;
     }
-    const flower = (color: string) => {
-      const f = new THREE.Group(), petal = mat(color);
-      for (let i = 0; i < 5; i++) f.add(at(mesh(new THREE.SphereGeometry(0.026, 8, 6), petal), Math.cos((i / 5) * Math.PI * 2) * 0.032, Math.sin((i / 5) * Math.PI * 2) * 0.032, 0));
-      f.add(at(mesh(new THREE.SphereGeometry(0.02, 8, 6), mat("#ffd86b", { emissive: "#a06a00", emissiveIntensity: 0.4 })), 0, 0, 0.012));
-      return f;
-    };
     for (const [a, color] of [[fit.front ? 1.2 : -0.55, "#ff9ad5"], [fit.front ? -1.25 : 0.45, "#fff3b0"], [Math.PI - 0.4, "#ff9ad5"]] as const) around(flower(color), a, by + 0.04, br + 0.02);
     const shroom = at(new THREE.Group(), Math.sin(2.1) * br, by + 0.02, Math.cos(2.1) * br);
     shroom.add(at(mesh(new THREE.CylinderGeometry(0.018, 0.024, 0.07, 8), mat("#f4efe6")), 0, 0.035, 0), at(halfSphere(0.05, mat("#e0603a")), 0, 0.065, 0));
@@ -1393,6 +1418,172 @@ export function createKit(seedStart = 7) {
     return g;
   }
 
+  // ── The decorations of the nugget shop: a hat on the mascot, props at the rim of the island ──
+  // Looks only, like a skin: each is built once, its parts baked into
+  // a few meshes, then copied, the copies sharing those meshes. What glows is
+  // only emissive: a decoration adds no light to the scene.
+  /** The hats, in their own units: y = 0 is the top of the head, a ball of radius 0.22 below it, the face toward +z. */
+  const HATS: Record<string, () => THREE.Group> = {
+    // A red cone with gold stripes and a gold pompom.
+    party() {
+      const g = new THREE.Group(), trim = mat("#ffd86b", { roughness: 0.45, metalness: 0.3, emissive: "#6a4500", emissiveIntensity: 0.3 });
+      g.add(at(mesh(new THREE.ConeGeometry(0.14, 0.42, 14), mat("#e05a4f", { roughness: 0.6 })), 0, 0.15, 0));
+      for (const f of [0.16, 0.4, 0.64]) {
+        const stripe = at(mesh(new THREE.TorusGeometry(0.14 * (1 - f) + 0.004, 0.014, 6, 18), trim), 0, -0.06 + 0.42 * f, 0);
+        stripe.rotation.set(Math.PI / 2, 0, 0.22, "ZYX");
+        g.add(stripe);
+      }
+      g.add(at(mesh(new THREE.SphereGeometry(0.05, 10, 8), trim), 0, 0.38, 0));
+      return g;
+    },
+    // A yellow miner's helmet with a brim, and a lamp in front that glows.
+    helmet() {
+      const g = new THREE.Group();
+      g.add(at(halfSphere(0.235, mat("#f2c14e", { roughness: 0.4 })), 0, -0.12, 0));
+      g.add(at(mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.024, 22), mat("#c9952a", { roughness: 0.45 })), 0, -0.118, 0));
+      const housing = at(mesh(new THREE.CylinderGeometry(0.058, 0.064, 0.07, 12), mat("#3a3346", { metalness: 0.6, roughness: 0.4 })), 0, -0.03, 0.225);
+      const lens = at(mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.016, 12), glowing("#fff7c9", "#ffe9a0", 2.6)), 0, -0.03, 0.262);
+      housing.rotation.x = lens.rotation.x = Math.PI / 2;
+      g.add(housing, lens);
+      return g;
+    },
+    // A green ring with four small flowers, pink, gold, blue and pink, and a leaf.
+    crown() {
+      const g = new THREE.Group();
+      g.add(hoop(0.19, 0.028, mat("#3bb37f", { roughness: 0.8 }), -0.1));
+      for (const [a, color] of [[-0.95, "#ff8fc8"], [-0.32, "#ffd86b"], [0.32, "#7fd3ff"], [0.95, "#ff8fc8"]] as const) {
+        const holder = new THREE.Group();
+        holder.rotation.y = a;
+        const f = at(flower(color), 0, -0.08, 0.205);
+        f.rotation.x = -0.5;
+        holder.add(f);
+        g.add(holder);
+      }
+      const l = at(leaf("#5be0a0", 0.15, 0.08), 0, -0.05, 0.2);
+      l.rotation.x = -0.3;
+      g.add(l);
+      return g;
+    },
+    // A red winter hat with a white fur trim and a white pompom, its tip flopped to the side.
+    winter() {
+      const g = new THREE.Group(), white = fur("#ffffff");
+      g.add(tube([[0, -0.12, 0], [0, 0.05, 0], [-0.07, 0.18, 0], [-0.2, 0.13, 0]], [0.205, 0.15, 0.08, 0.03], mat("#d8332a", { roughness: 0.9 })));
+      g.add(furRing(white, 0.205, -0.11, 14, 0.05));
+      g.add(at(mesh(roughen(new THREE.DodecahedronGeometry(0.06, 1), 0.012), white), -0.225, 0.11, 0));
+      return g;
+    },
+  };
+  /** The props, in island units: standing at the origin, their front toward +z. */
+  const PROPS: Record<string, () => THREE.Group> = {
+    // Two red-capped mushrooms with white spots, one small.
+    mushrooms() {
+      const g = new THREE.Group(), stem = mat("#f4ecd8"), cap = mat("#e05a4f", { roughness: 0.6 }), white = mat("#ffffff");
+      const one = (x: number, z: number, s: number, lean: number) => {
+        const m = at(new THREE.Group(), x, 0, z);
+        m.add(at(mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.22, 10), stem), 0, 0.11, 0));
+        const top = at(halfSphere(0.19, cap), 0, 0.2, 0);
+        top.scale.y = 0.7;
+        m.add(top);
+        // White spots on the cap: [around, down from its top].
+        for (const [a, p] of [[0.5, 0.35], [2.2, 0.8], [-0.6, 0.85], [3.8, 0.7], [1.2, 1.05]] as const) {
+          m.add(at(mesh(new THREE.SphereGeometry(0.03, 8, 6), white), Math.sin(a) * Math.sin(p) * 0.19, 0.2 + Math.cos(p) * 0.133, Math.cos(a) * Math.sin(p) * 0.19));
+        }
+        m.scale.setScalar(s);
+        m.rotation.z = lean;
+        return m;
+      };
+      g.add(one(-0.08, 0, 1, 0.08), one(0.2, 0.12, 0.55, -0.18));
+      return g;
+    },
+    // A wooden minecart with a metal rim on a short rail, purple gems on top.
+    minecart() {
+      const g = new THREE.Group(), wood = mat("#7a5a3c"), metal = mat("#9fb3c8", { metalness: 0.7, roughness: 0.35 }), dark = mat("#3a2a52");
+      for (const x of [-0.27, -0.09, 0.09, 0.27]) g.add(at(mesh(new THREE.BoxGeometry(0.07, 0.025, 0.36), mat("#5c4129")), x, 0.0125, 0));
+      for (const z of [-0.12, 0.12]) g.add(at(mesh(new THREE.BoxGeometry(0.72, 0.03, 0.03), metal), 0, 0.04, z));
+      for (const x of [-0.14, 0.14]) {
+        for (const z of [-0.12, 0.12]) {
+          const wheel = at(mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.035, 12), dark), x, 0.117, z);
+          wheel.rotation.x = Math.PI / 2;
+          g.add(wheel);
+        }
+      }
+      // The tub widens up to its rim.
+      const tub = at(mesh(new THREE.CylinderGeometry(0.32, 0.25, 0.22, 4, 1).rotateY(Math.PI / 4), wood), 0, 0.24, 0);
+      tub.scale.z = 0.62;
+      g.add(tub);
+      for (const z of [-0.142, 0.142]) g.add(at(mesh(new THREE.BoxGeometry(0.48, 0.035, 0.035), metal), 0, 0.35, z));
+      for (const x of [-0.228, 0.228]) g.add(at(mesh(new THREE.BoxGeometry(0.035, 0.035, 0.32), metal), x, 0.35, 0));
+      const gem = mat("#c3a3f2", { emissive: "#6a2fd0", emissiveIntensity: 0.6, roughness: 0.2, metalness: 0.1 });
+      for (const [x, z, r] of [[-0.11, 0.02, 0.075], [0.02, -0.03, 0.09], [0.12, 0.03, 0.07]] as const) {
+        const c = at(mesh(new THREE.OctahedronGeometry(r, 0), gem), x, 0.36 + r * 0.5, z);
+        c.rotation.set(rand() * 3, rand() * 3, 0);
+        g.add(c);
+      }
+      return g;
+    },
+    // A snowman of two snowballs, with a carrot nose, a red scarf and stick arms.
+    snowman() {
+      const g = new THREE.Group(), snow = mat("#ffffff", { roughness: 1 }), coal = mat("#231a2e"), scarf = mat("#e05a4f", { roughness: 0.95 });
+      g.add(at(mesh(new THREE.SphereGeometry(0.2, 16, 12), snow), 0, 0.17, 0), at(mesh(new THREE.SphereGeometry(0.14, 16, 12), snow), 0, 0.47, 0));
+      for (const s of [-1, 1]) g.add(at(mesh(new THREE.SphereGeometry(0.018, 6, 4), coal), s * 0.05, 0.5, 0.127));
+      for (const [y, z] of [[0.25, 0.185], [0.15, 0.2]] as const) g.add(at(mesh(new THREE.SphereGeometry(0.02, 6, 4), coal), 0, y, z));
+      const nose = at(mesh(new THREE.ConeGeometry(0.024, 0.12, 8), mat("#ff8a2a")), 0, 0.47, 0.19);
+      nose.rotation.x = Math.PI / 2;
+      const end = at(mesh(new THREE.BoxGeometry(0.06, 0.16, 0.03), scarf), 0.07, 0.28, 0.16);
+      end.rotation.set(-0.4, 0, -0.15);
+      g.add(nose, hoop(0.115, 0.038, scarf, 0.36), end);
+      for (const s of [-1, 1]) g.add(tube([[s * 0.16, 0.3, 0], [s * 0.3, 0.42, 0], [s * 0.36, 0.52, 0.02]], [0.014, 0.011, 0.005], mat("#7a5a3c")));
+      return g;
+    },
+    // A wooden post with a lantern hanging from its arm, glowing.
+    lantern() {
+      const g = new THREE.Group(), wood = mat("#7a5a3c"), iron = mat("#3a3346", { metalness: 0.6, roughness: 0.4 });
+      g.add(at(mesh(roughen(new THREE.DodecahedronGeometry(0.1, 0), 0.02), mat("#5a5266", { roughness: 0.95 })), 0, 0.03, 0));
+      g.add(at(mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.95, 6), wood), 0, 0.475, 0), at(mesh(new THREE.BoxGeometry(0.3, 0.035, 0.035), wood), 0.13, 0.93, 0));
+      const brace = at(mesh(new THREE.BoxGeometry(0.025, 0.17, 0.025), wood), 0.06, 0.855, 0);
+      brace.rotation.z = -Math.PI / 4;
+      g.add(brace);
+      g.add(at(mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.07, 4), iron), 0.24, 0.88, 0), at(mesh(new THREE.ConeGeometry(0.075, 0.06, 6), iron), 0.24, 0.82, 0));
+      g.add(at(mesh(new THREE.CylinderGeometry(0.052, 0.06, 0.14, 6), glowing("#ffe38f", "#ffb347", 2.4)), 0.24, 0.72, 0));
+      g.add(at(mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.024, 6), iron), 0.24, 0.64, 0));
+      return g;
+    },
+    // A pole with a purple pennant, a small green gem on it.
+    banner() {
+      const g = new THREE.Group();
+      g.add(at(mesh(new THREE.CylinderGeometry(0.025, 0.032, 1.15, 6), mat("#5c4129")), 0, 0.575, 0), at(mesh(new THREE.SphereGeometry(0.04, 10, 8), gold()), 0, 1.17, 0));
+      const pennant = new THREE.Shape();
+      pennant.moveTo(0, 0);
+      pennant.lineTo(0.44, 0);
+      pennant.lineTo(0.35, -0.15);
+      pennant.lineTo(0.44, -0.3);
+      pennant.lineTo(0, -0.3);
+      pennant.closePath();
+      g.add(at(mesh(new THREE.ShapeGeometry(pennant), mat("#8f5bd6", { roughness: 0.8, side: THREE.DoubleSide })), 0.02, 1.1, 0));
+      // The gem shows on both faces of the pennant.
+      const gem = at(mesh(new THREE.OctahedronGeometry(0.06, 0), mat("#6fdc5a", { emissive: "#2f8a4a", emissiveIntensity: 0.6, roughness: 0.3 })), 0.2, 0.95, 0);
+      gem.scale.z = 0.4;
+      g.add(gem);
+      return g;
+    },
+  };
+  const built = new Map<string, THREE.Group>();
+  /** A decoration: built and baked the first time, then a copy that shares its meshes. */
+  function decoration(key: string, build: () => THREE.Group) {
+    let g = built.get(key);
+    if (!g) built.set(key, (g = bake(build())));
+    return g.clone();
+  }
+  /** A hat of the shop by its look ("party", "helmet", "crown", "winter"), in hat units; null for an unknown look. */
+  const hat = (look: string) => (Object.hasOwn(HATS, look) ? decoration(`hat:${look}`, HATS[look]!) : null);
+  /** A prop of the shop by its look ("mushrooms", "minecart", "snowman", "lantern", "banner"), standing at the origin; null for an unknown look. */
+  const prop = (look: string) => (Object.hasOwn(PROPS, look) ? decoration(`prop:${look}`, PROPS[look]!) : null);
+  /** Puts a hat of the shop on a mascot's head, where it follows the head's motion; a hero has no place for one. */
+  function wearHat(c: Character, look: string) {
+    const head = c.userData.head, h = head ? hat(look) : null;
+    if (head && h) head.add(h);
+  }
+
   return {
     rand,
     mat,
@@ -1403,11 +1594,16 @@ export function createKit(seedStart = 7) {
     island,
     crystalCluster,
     hoard,
-    /** A character in theme t; `pick`, the theme of the pickaxe in its hands (the miner's own skin). */
-    character: (kind: CharacterKind, t: Theme = base, pick: Theme = base) => {
+    /**
+     * A character in theme t; `pick`, the theme of the pickaxe in its hands
+     * (the miner's own skin); `hatLook`, the hat of the shop a mascot wears
+     * on its head, none when absent.
+     */
+    character: (kind: CharacterKind, t: Theme = base, pick: Theme = base, hatLook?: string) => {
       const c = BUILD[kind](t);
       if (!c.userData.folk) outfit(c, kind as HeroKind, t);
       dressPickaxe(c, pick);
+      if (hatLook) wearHat(c, hatLook);
       c.userData.idle?.(0, 0, 1);
       return c;
     },
@@ -1440,6 +1636,8 @@ export function createKit(seedStart = 7) {
     guardPost,
     troll,
     ferret,
+    hat,
+    prop,
   };
 }
 

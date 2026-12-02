@@ -34,6 +34,7 @@ import {
   type OpenMatch,
   type SeatView,
   type Skins,
+  type Decorations,
   type Status,
   type SummaryPlayer,
 } from "@clickerwars/core";
@@ -107,6 +108,8 @@ export interface SeatState {
   heroLocks?: number[];
   /** The skins the player wears in this match, set when they join; absent for the base look. */
   skins?: Skins;
+  /** The decorations the player wears: a hat, props, tap sounds, numbers; absent when none. */
+  decorations?: Decorations;
   /** The shop's emotes the player owns, by number (see emoteOf in packages/core). */
   emotesOwned?: number[];
   /** What the player did in the match, by Stat, for the challenges; absent until the first count. */
@@ -292,6 +295,7 @@ export interface Joiner {
   /** The level needed to hire each hero, 0 when unlocked. */
   heroLocks?: number[];
   skins?: Skins;
+  decorations?: Decorations;
   emotesOwned?: number[];
   /** The player's number on chain, for a match only for friends; absent for a bot or when the chain does not know them. */
   chainId?: number;
@@ -326,6 +330,7 @@ function newSeat(j: Joiner, team: number, stock = StartingStock): SeatState {
     wallwalk: false,
     heroLocks: j.heroLocks ?? [0, 0, 0, 0, 0, 0],
     ...(j.skins ? { skins: j.skins } : {}),
+    ...(j.decorations && Object.keys(j.decorations).length ? { decorations: j.decorations } : {}),
     ...(j.emotesOwned?.length ? { emotesOwned: j.emotesOwned } : {}),
   };
 }
@@ -1475,6 +1480,7 @@ function seatView(m: MatchState, i: number, s: SeatState, t: number, running: bo
     race: pub ? race : -1,
     revealed: pub,
     ...(s.skins ? { skins: { ...s.skins } } : {}),
+    ...(s.decorations ? { decorations: { ...s.decorations } } : {}),
     ...(s.emotesOwned ? { emotesOwned: [...s.emotesOwned] } : {}),
     surrendered: s.surrendered,
     stock: s.stock,
