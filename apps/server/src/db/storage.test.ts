@@ -32,6 +32,7 @@ describe.skipIf(!url)("Postgres storage", () => {
   const values: Record<string, string> = {
     "session/tok123": JSON.stringify({ address: "g1alice", expires: 1_900_000 }),
     "profile/g1alice": JSON.stringify({ playerId: 4, xp: 1200, level: 4, levelXp: 200, nextLevelXp: 500, title: "", frame: "bronze" }),
+    "xp/g1guest": JSON.stringify({ xp: 620, winDay: 20_420, carried: false }),
     "bots.levels": JSON.stringify({ "3": 0, "12": 2 }),
     "signin/abc": JSON.stringify({ email: "a@example.com", from: "g1guest", expires: 1_000_900 }),
     "account/a@example.com": JSON.stringify({ chainPlayerId: 0, chainAddress: "", home: "g1guest", createdAt: 1_000_000 }),
