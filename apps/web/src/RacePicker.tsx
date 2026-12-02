@@ -2,7 +2,7 @@ import type { Race } from "@clickerwars/core";
 import { RaceArt } from "./RaceArt.tsx";
 import { races } from "./names.ts";
 
-/** The races to pick from; `lockOf` gives the level a race still needs, 0 when it is unlocked. */
+/** The races to pick from; `lockOf` gives the level a race still needs, 0 when it is unlocked. Only the selected race shows its perks. */
 export function RacePicker({ value, onChange, lockOf }: { value: Race; onChange: (r: Race) => void; lockOf?: (r: Race) => number }) {
   return (
     <div className="races" role="radiogroup" aria-label="Race">
@@ -22,7 +22,7 @@ export function RacePicker({ value, onChange, lockOf }: { value: Race; onChange:
             <RaceArt race={r.race} size={56} />
             <span className="race-name">{r.name}</span>
             <span className="race-style">{lock ? `🔒 Level ${lock}` : r.style}</span>
-            <span className="race-perks">{r.perks}</span>
+            {value === r.race && <span className="race-perks">{r.perks}</span>}
           </button>
         );
       })}
