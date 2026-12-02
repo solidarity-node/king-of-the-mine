@@ -1,7 +1,10 @@
-// Sessions and sign-in by email, and the server's health.
+// Sessions and sign-in by email, the server's health,
+// and the numbers of How to play, read from the rules.
 
 import { Controller, Inject, Req, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
+import type { HelpFacts } from "@clickerwars/core";
+import { helpFacts } from "../../game/rules.ts";
 import type { Context } from "../context.ts";
 import { CTX, Caller, Get, Post, SessionGuard, bodyOf, ipOf, reply } from "../http.ts";
 
@@ -13,6 +16,12 @@ export class SessionController {
   health() {
     const { serverAddress, provider, pool, games } = this.ctx;
     return { ok: true, server: serverAddress, chain: provider !== null, bots: pool.size, botsBusy: pool.busy, toRecord: games.toRecord().length };
+  }
+
+  /** The numbers of the How to play cards, from the rules: open to anyone, like the rules themselves. */
+  @Get("help")
+  help(): HelpFacts {
+    return helpFacts();
   }
 
   /** A device proves which address its key holds, once; its requests then carry the token. */

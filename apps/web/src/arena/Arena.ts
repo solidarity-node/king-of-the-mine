@@ -118,6 +118,8 @@ const CAMERA = new THREE.Vector3(0.2, 12.8, 17.4);
 const LOOK_AT = new THREE.Vector3(0.55, 0.2, -3.4);
 /** Half the horizontal field of view, as a tangent: keeps the island's width whatever the stage's shape. */
 const HALF_WIDTH = 0.19;
+/** The least of the scene shown above and below its middle (tan of half the vertical view): about the phone frame on a laptop. */
+const MIN_HALF_HEIGHT = 0.25;
 
 type Spot = [number, number, number?];
 interface Layout {
@@ -624,7 +626,9 @@ export class Arena {
     this.renderer.setSize(w, h);
     this.composer.setSize(w, h);
     this.camera.aspect = w / h;
-    this.camera.fov = (2 * Math.atan(HALF_WIDTH / this.camera.aspect) * 180) / Math.PI;
+    // The width of the scene is fixed; on a wide arena (a tablet, a laptop in landscape) the height would
+    // shrink and cut the islands, so it keeps at least MIN_HALF_HEIGHT and the scene widens instead.
+    this.camera.fov = (2 * Math.atan(Math.max(HALF_WIDTH / this.camera.aspect, MIN_HALF_HEIGHT)) * 180) / Math.PI;
     this.camera.updateProjectionMatrix();
   }
 

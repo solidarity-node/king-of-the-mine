@@ -134,26 +134,31 @@ export function ShopScreen({
   const item = (id: string | null | undefined) => (id ? shop?.items.find((i) => i.id === id) : undefined);
   const look = (id: string | null | undefined) => (id ? view?.looks.find((l) => l.id === id) : undefined);
 
-  const run = async (fn: () => Promise<ShopView>, done?: string) => {
+  /** Runs a call to the server; `bought` plays the sound of a purchase when it succeeds. */
+  const run = async (fn: () => Promise<ShopView>, done?: string, bought = false) => {
     setBusy(true);
     setError(null);
     try {
       setShop(await fn());
       if (done) setNote(done);
+      if (bought) play("buy");
     } catch (e) {
       setError(message(e));
+      play("nope");
     } finally {
       setBusy(false);
     }
   };
-  const runLooks = async (fn: () => Promise<ChallengesView>, done?: string) => {
+  const runLooks = async (fn: () => Promise<ChallengesView>, done?: string, bought = false) => {
     setBusy(true);
     setError(null);
     try {
       onChange(await fn());
       if (done) setNote(done);
+      if (bought) play("buy");
     } catch (e) {
       setError(message(e));
+      play("nope");
     } finally {
       setBusy(false);
     }
@@ -164,13 +169,13 @@ export function ShopScreen({
       const v = await session.server.buyWithNuggets(i.id);
       onChange(await session.server.challenges());
       return v;
-    }, `${i.name} is yours, for ${fmt(i.nuggets!)} nuggets.${i.kind === "skin" || (i.slot && i.slot !== "victory") ? " Wearing it." : i.kind === "emote" ? " Say it in your next match." : ""}`);
+    }, `${i.name} is yours, for ${fmt(i.nuggets!)} nuggets.${i.kind === "skin" || (i.slot && i.slot !== "victory") ? " Wearing it." : i.kind === "emote" ? " Say it in your next match." : ""}`, true);
   const buyDiamonds = (i: ShopItem) =>
     run(async () => {
       const v = await session.server.buyWithDiamonds(i.id);
       onChange(await session.server.challenges()); // the Founder pack gives a frame and a title
       return v;
-    }, `${i.name} is yours, for ${fmt(i.diamonds!)} diamonds.${i.kind === "skin" ? " Wearing it." : i.kind === "emote" ? " Say it in your next match." : ""} Saved on chain ✓`);
+    }, `${i.name} is yours, for ${fmt(i.diamonds!)} diamonds.${i.kind === "skin" ? " Wearing it." : i.kind === "emote" ? " Say it in your next match." : ""} Saved on chain ✓`, true);
   /** Shows the Jeweler's counter, from the diamond chip or an item short of diamonds. */
   const showCounter = () => {
     setOpen(null);
@@ -366,7 +371,7 @@ export function ShopScreen({
           avatar={avatar}
           busy={busy}
           onClose={() => setOpen(null)}
-          onBuy={(l) => void runLooks(() => session.server.buyLook(l.id), `${l.name} is yours.`)}
+          onBuy={(l) => void runLooks(() => session.server.buyLook(l.id), `${l.name} is yours.`, true)}
           onWear={(l, on) => void runLooks(() => session.server.wearLook(on ? "" : l.id, l.kind))}
         />
       )}
@@ -389,7 +394,7 @@ export function ShopScreen({
                 await sleep(2000);
               }
               return session.server.refreshShop();
-            }, `+${fmt(k.diamonds)} diamonds${how === "demo" ? " (demo, free)" : ""}. Saved on chain ✓`);
+            }, `+${fmt(k.diamonds)} diamonds${how === "demo" ? " (demo, free)" : ""}. Saved on chain ✓`, true);
           }}
         />
       )}
@@ -596,6 +601,7 @@ function TapSample({ tap, numbers, hear }: { tap?: string; numbers?: string; hea
     <div className="item-tap" ref={host}>
       <button
         className="item-tap-crystal"
+        data-quiet
         aria-label="Tap the crystal"
         onClick={() => {
           play(tapSound(tap));

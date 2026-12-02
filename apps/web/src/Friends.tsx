@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Format, type FriendInvite, type FriendView, type FriendsView } from "@clickerwars/core";
 import { Avatar, avatarIndex } from "./Avatar.tsx";
+import { RaceArt } from "./RaceArt.tsx";
 import { formatName, lengthName, seconds } from "./names.ts";
 import type { Session } from "./session.ts";
 
@@ -66,137 +67,58 @@ export function FriendFace({ f, size }: { f: FriendView; size: number }) {
   );
 }
 
-/** The panel of the home page, under Online. */
-export function FriendsPanel({
-  view,
-  now,
-  busy,
-  onSheet,
-  onInvite,
-  onAnswer,
-  onWatch,
-  onCard,
-  onSignIn,
-}: {
-  view: FriendsView | null;
-  now: number;
-  busy: boolean;
-  onSheet: (tab: FriendsTab) => void;
-  onInvite: (f: FriendView, format: Format) => void;
-  onAnswer: (f: FriendView, accept: boolean) => void;
-  onWatch: (matchId: number) => void;
-  onCard: (playerId: number) => void;
-  onSignIn?: () => void;
-}) {
-  const [picked, setPicked] = useState<number | null>(null);
-  const online = view?.friends.filter((f) => f.status !== "offline").length ?? 0;
-  const p = view?.friends.find((f) => f.playerId === picked) ?? view?.friends[0] ?? null;
-  const request = view?.received[0] ?? null;
-  const place = view?.me ? rankOf(view, "1v1") : null;
-
-  return (
-    <section className="home-mode friends" aria-label="Friends">
-      <div className="home-mode-head">
-        <h2>Friends</h2>
-        {view && !view.need && <small className={online > 0 ? "on" : ""}>{online > 0 ? `${online} online` : `${view.friends.length} ${view.friends.length === 1 ? "friend" : "friends"}`}</small>}
+/**
+ * Friends on the home page, as a thin strip under the play panel (option A
+ * of public/mockups/home-play.html, 2 December): their faces, who is online
+ * or playing, and the requests to answer; a tap opens the friends sheet,
+ * where one adds, invites and watches. A guest sees why to sign in.
+ */
+export function FriendsStrip({ view, now, onSheet, onSignIn }: { view: FriendsView | null; now: number; onSheet: (tab: FriendsTab) => void; onSignIn?: () => void }) {
+  if (view?.need)
+    return (
+      <div className="home-friends">
+        <span className="home-friends-faces" aria-hidden="true">
+          <RaceArt race={1} size={30} />
+          <RaceArt race={2} size={30} />
+        </span>
+        <span className="home-friends-text">
+          <b>Play with friends</b>
+          <small>{view.need === "signin" ? "Sign in to add them, and invite them to a match only for you" : "Play one match first: then you can add them"}</small>
+        </span>
+        {view.need === "signin" && onSignIn && (
+          <button className="home-friends-btn" onClick={onSignIn}>
+            Sign in
+          </button>
+        )}
       </div>
-
-      {view?.need === "match" ? (
-        <div className="friends-empty">
-          <p>Play one match first: then Gno.land knows you, and you can add friends and invite them.</p>
-        </div>
-      ) : view?.need === "signin" ? (
-        <div className="friends-empty">
-          <p>Sign in to add friends, see when they play, and invite them to a match only for you.</p>
-          {onSignIn && (
-            <button className="friends-btn gold" onClick={onSignIn}>
-              Sign in
-            </button>
-          )}
-        </div>
-      ) : (
-        <>
-          {request && (
-            <div className="friends-request">
-              <FriendFace f={request} size={34} />
-              <span className="friends-request-text">
-                <b>{friendName(request)}</b> wants to be friends
-                {view!.received.length > 1 && (
-                  <button className="friends-link" onClick={() => onSheet("requests")}>
-                    +{view!.received.length - 1} more
-                  </button>
-                )}
-              </span>
-              <button className="friends-btn mint" disabled={busy} onClick={() => onAnswer(request, true)}>
-                Accept
-              </button>
-              <button className="friends-btn ghost" disabled={busy} onClick={() => onAnswer(request, false)} aria-label={`Decline ${friendName(request)}`}>
-                ✕
-              </button>
-            </div>
-          )}
-
-          <div className="friends-strip">
-            <button className="friends-tok add" onClick={() => onSheet("friends")} aria-label="Add a friend">
-              <span className="friends-plus" aria-hidden="true">
-                +
-              </span>
-              <span className="friends-nm">Add</span>
-            </button>
-            {view?.friends.map((f) => (
-              <button key={f.playerId} className={`friends-tok ${p?.playerId === f.playerId ? "on" : ""}`} aria-pressed={p?.playerId === f.playerId} onClick={() => setPicked(f.playerId)}>
-                <FriendFace f={f} size={50} />
-                <span className="friends-nm">{friendName(f)}</span>
-              </button>
-            ))}
-          </div>
-
-          {!view && <p className="friends-note">Looking for your friends…</p>}
-          {view && view.friends.length === 0 && <p className="friends-note">Add a friend by their name, or from their card in the ranking. They accept, and you can invite them.</p>}
-
-          {p && (
-            <>
-              <div className="friends-picked">
-                <FriendFace f={p} size={38} />
-                <span className="friends-picked-text">
-                  <b>{friendName(p)}</b>
-                  <small>
-                    Lv {p.level} · {whereText(p, now)}
-                  </small>
-                </span>
-              </div>
-              <div className="friends-acts">
-                {p.status === "online" && (
-                  <>
-                    <button className="friends-btn gold" disabled={busy} onClick={() => onInvite(p, Format.Duel)}>
-                      Invite 1 vs 1
-                    </button>
-                    <button className="friends-btn gold" disabled={busy} onClick={() => onInvite(p, Format.Teams)}>
-                      Team up 2 vs 2
-                    </button>
-                  </>
-                )}
-                {p.status === "match" && p.matchId && (
-                  <button className="friends-btn ghost" onClick={() => onWatch(p.matchId!)}>
-                    Watch their match
-                  </button>
-                )}
-                {p.status === "offline" && <small className="friends-later">Invite them when they're online</small>}
-                <button className="friends-btn ghost" onClick={() => onCard(p.playerId)}>
-                  Card
-                </button>
-              </div>
-            </>
-          )}
-
-          {view && view.friends.length > 0 && place && (
-            <button className="friends-link wide" onClick={() => onSheet("ranking")}>
-              Ranking of friends · you're {ordinal(place.rank)} of {place.of} ›
-            </button>
-          )}
-        </>
-      )}
-    </section>
+    );
+  const online = view?.friends.filter((f) => f.status !== "offline") ?? [];
+  const playing = online.filter((f) => f.status === "match");
+  // The faces: who is online first.
+  const faces = [...(view?.friends ?? [])].sort((a, b) => Number(b.status !== "offline") - Number(a.status !== "offline")).slice(0, 3);
+  const requests = view?.received.length ?? 0;
+  const line = !view
+    ? "Looking for your friends…"
+    : view.friends.length === 0
+      ? "By their name, or from their card in the ranking"
+      : playing.length === 1
+        ? `${friendName(playing[0]!)} · ${whereText(playing[0]!, now)}`
+        : playing.length > 1
+          ? `${playing.length} playing now`
+          : online.length > 0
+            ? `${online.slice(0, 2).map(friendName).join(" and ")} ${online.length === 1 ? "is" : "are"} online`
+            : "Invite them when they're online";
+  return (
+    <button className="home-friends" onClick={() => onSheet(requests > 0 ? "requests" : "friends")}>
+      <span className="home-friends-faces" aria-hidden="true">
+        {faces.length > 0 ? faces.map((f) => <FriendFace key={f.playerId} f={f} size={30} />) : <span className="home-friends-plus">+</span>}
+      </span>
+      <span className="home-friends-text">
+        <b>{view && view.friends.length === 0 ? "Add your first friend" : `Friends${view ? ` · ${online.length} online` : ""}`}</b>
+        <small>{line}</small>
+      </span>
+      {requests > 0 ? <span className="home-friends-badge">{requests} to answer</span> : <span className="home-friends-btn">Open</span>}
+    </button>
   );
 }
 

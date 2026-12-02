@@ -8,7 +8,7 @@
 // integers, rounded towards zero as in Go, so the results are the ones the
 // realm gave.
 
-import { AttackKind, Building, Fork, Format, Hero, Length, Race, Upgrade } from "@clickerwars/core";
+import { AttackKind, Building, Fork, Format, Hero, Length, Race, Upgrade, type HelpFacts } from "@clickerwars/core";
 
 export const MG = 1000;
 export const BP = 10000;
@@ -689,4 +689,18 @@ export function mineCredit(gems: number, gain: number, bank: number): { credited
   let used = div(credited * 1000 + perSecond - 1, perSecond);
   if (used > bank) used = bank;
   return { credited, used };
+}
+
+// ── How to play ──
+
+/** The numbers the How to play cards show, read from these rules, so that the page never says what they no longer do. */
+export function helpFacts(): HelpFacts {
+  return {
+    lengths: offeredLengths.map(secondsOf),
+    tapsPerSecond: MaxClicksPerSecond,
+    maxHeroes: MaxHeroes,
+    milestones: [...milestoneCounts],
+    buildings: [Building.Burrow, Building.Prospector, Building.MineShaft, Building.CrystalForge].map((b) => ({ building: b, cost: buildingSpecs[b]!.baseCost, rate: buildingSpecs[b]!.rate })),
+    trollsPerMatch: trollOffsets(Length.Short).length,
+  };
 }

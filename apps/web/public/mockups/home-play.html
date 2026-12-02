@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tap Wars · The play part of the home page, four ways</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #160f24; --gold: #f2c14e; --gold-hi: #ffd86b; --text: #f4ecff; --muted: #c9b7e6; --red: #e05a4f; --mint: #5be0a0; --panel: rgba(20, 12, 34, 0.82); --line: rgba(255, 216, 107, 0.3); --ice: #8fdcff; --gem: #8f5bd6; }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+  img { display: block; }
+  .page { max-width: 1760px; margin: 0 auto; padding: 28px 20px 80px; }
+  .page-head h1 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2rem; color: var(--gold-hi); }
+  .page-head p { margin: 0 0 8px; max-width: 100ch; color: var(--muted); line-height: 1.45; }
+  .page-head b { color: var(--text); }
+  .page-head ul { margin: 4px 0 8px; padding-left: 20px; max-width: 100ch; color: var(--muted); line-height: 1.45; }
+  .who { display: inline-flex; gap: 4px; margin-top: 6px; padding: 4px; border-radius: 22px; background: rgba(0, 0, 0, 0.35); }
+  .who button { padding: 6px 14px; border: 0; border-radius: 999px; background: none; font-weight: 700; color: var(--muted); }
+  .who button.on { background: var(--gold); color: var(--ink); }
+  .phones { display: flex; flex-wrap: wrap; gap: 30px; align-items: flex-start; margin-top: 24px; }
+  .view { display: grid; gap: 10px; justify-items: center; margin: 0; }
+  .view figcaption { font-weight: 600; color: var(--muted); font-size: 0.9rem; text-align: center; max-width: 390px; line-height: 1.35; }
+  .view figcaption b { color: var(--gold-hi); font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.2rem; display: block; }
+  .view figcaption i { display: block; margin-top: 4px; font-style: normal; color: #cdeeff; font-size: 0.82rem; }
+  .phone { position: relative; width: 390px; height: 844px; border: 11px solid #0b0712; border-radius: 54px; overflow: clip; transform: translateZ(0);
+    box-shadow: 0 0 0 2px #4a3668, 0 0 0 5px #0b0712, 0 26px 70px rgba(0, 0, 0, 0.55); background: #1a0f26; }
+  .screen { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; padding-bottom: 28px;
+    background: radial-gradient(ellipse at 50% 18%, rgba(143, 91, 214, 0.35), transparent 60%), #1a0f26; }
+  .screen::-webkit-scrollbar { display: none; }
+
+  /* What stays the same above: the header, the race to riches, the crew. */
+  .hdr { display: flex; justify-content: space-between; align-items: center; padding: 16px 14px 10px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 4px; border: 2px solid var(--gold); border-radius: 999px; background: var(--panel); font-family: "Lilita One", sans-serif; font-size: 0.95rem; color: var(--gold-hi); }
+  .pill img { width: 28px; height: 28px; border-radius: 50%; }
+  .pill small { font-family: "Fredoka", sans-serif; font-weight: 700; font-size: 0.7rem; color: var(--muted); }
+  .pill.gold { padding-left: 12px; background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink); border-color: var(--ink); }
+  .hero { position: relative; border-block: 3px solid var(--ink); }
+  .hero img { width: 100%; height: 150px; object-fit: cover; object-position: 50% 45%; }
+  .hero::after { content: ""; position: absolute; inset: auto 0 0; height: 55%; background: linear-gradient(transparent, rgba(22, 15, 36, 0.75)); }
+  .hero b { position: absolute; left: 50%; bottom: 8px; z-index: 1; transform: translateX(-50%) rotate(-2deg); font-family: "Lilita One", sans-serif; font-size: 2.3rem; color: var(--gold-hi); -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; white-space: nowrap; }
+  .crew { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin: 10px 14px 0; }
+  .crew button { display: grid; justify-items: center; gap: 2px; padding: 5px 3px; border: 2px solid var(--line); border-radius: 14px; background: var(--panel); font-size: 0.68rem; font-weight: 700; }
+  .crew button.on { border-color: var(--gold-hi); background: rgba(242, 193, 78, 0.2); }
+  .crew img { width: 54px; height: 54px; border-radius: 22%; }
+
+  .label { margin: 16px 14px 8px; font-family: "Lilita One", sans-serif; font-size: 1.1rem; color: var(--gold-hi); }
+  .label small { margin-left: 6px; font-family: "Fredoka", sans-serif; font-size: 0.72rem; font-weight: 700; color: var(--muted); }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); }
+  .seg button { padding: 6px 4px; border: 0; border-radius: 999px; background: none; font-weight: 700; font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+  .seg button.on { background: var(--gold); color: var(--ink); }
+  .go { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 11px 14px; border: 3px solid var(--ink); border-radius: 16px; background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink); text-align: left; box-shadow: 0 4px 0 var(--ink); }
+  .go:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+  .go b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.25rem; }
+  .go small { display: block; font-weight: 700; font-size: 0.74rem; opacity: 0.8; }
+  .go i { font-style: normal; font-family: "Lilita One", sans-serif; font-size: 1.6rem; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; }
+  .badge.ranked { background: rgba(91, 224, 160, 0.18); color: var(--mint); }
+  .badge.unranked { background: rgba(255, 255, 255, 0.1); color: var(--muted); }
+  .sign { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; margin: 14px 14px 0; padding: 8px 12px; border: 3px solid #5c4129; border-radius: 12px; background: repeating-linear-gradient(0deg, #a8703f 0 14px, #9d6838 14px 15px); color: var(--ink); text-align: left; width: calc(100% - 28px); }
+  .sign .notes { display: flex; gap: 4px; }
+  .sign .notes img { width: 30px; height: 30px; padding: 3px; border-radius: 6px; background: #f6ead0; transform: rotate(-3deg); }
+  .sign .notes img.done { outline: 3px solid var(--mint); }
+  .sign b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.05rem; color: #fff6e0; -webkit-text-stroke: 3px #5c4129; paint-order: stroke fill; }
+  .sign small { font-weight: 700; font-size: 0.72rem; color: #fff1d6; }
+  .sign .chest { width: 34px; height: 34px; }
+  .friends-strip { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; margin: 12px 14px 0; padding: 8px 12px; border: 2px solid rgba(255, 154, 213, 0.45); border-radius: 16px; background: rgba(120, 50, 90, 0.4); }
+  .friends-strip .faces { display: flex; }
+  .friends-strip .faces img { width: 30px; height: 30px; margin-left: -8px; border: 2px solid var(--ink); border-radius: 50%; }
+  .friends-strip .faces img:first-child { margin-left: 0; }
+  .friends-strip b { display: block; font-size: 0.88rem; }
+  .friends-strip small { font-size: 0.72rem; font-weight: 600; color: var(--muted); }
+  .mini { padding: 5px 12px; border: 2px solid var(--ink); border-radius: 12px; background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink); font-weight: 700; font-size: 0.8rem; }
+  .mini.ghost { border-color: rgba(255, 216, 107, 0.4); background: none; color: var(--gold-hi); }
+
+  /* A · Three modes as big tiles. */
+  .a-modes { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 0 14px; }
+  .a-mode { position: relative; display: grid; justify-items: center; gap: 4px; padding: 10px 6px 8px; border: 3px solid var(--ink); border-radius: 18px; font-weight: 700; font-size: 0.78rem; box-shadow: 0 4px 0 var(--ink); }
+  .a-mode .art { display: flex; justify-content: center; height: 56px; align-items: center; }
+  .a-mode .art img { width: 48px; height: 48px; border-radius: 22%; }
+  .a-mode .art img + img { margin-left: -14px; }
+  .a-mode b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.05rem; }
+  .a-mode small { font-size: 0.66rem; opacity: 0.85; }
+  .a-mode.story { background: linear-gradient(#b9f3d2, #6ccf9c); color: var(--ink); }
+  .a-mode.online { background: linear-gradient(#c9a8ff, #8f5bd6); color: var(--ink); }
+  .a-mode.bots { background: linear-gradient(#a8e6ff, #5ec2f2); color: var(--ink); }
+  .a-mode.on { outline: 4px solid var(--gold-hi); outline-offset: 2px; }
+  .a-play { margin: 12px 14px 0; padding: 12px; border: 2px solid var(--line); border-radius: 18px; background: var(--panel); display: grid; gap: 10px; }
+  .a-play .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .a-play .head { display: flex; justify-content: space-between; align-items: center; }
+  .a-play .head b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.1rem; color: var(--gold-hi); }
+  .stars { display: flex; gap: 4px; align-items: center; font-weight: 700; font-size: 0.8rem; color: var(--muted); }
+  .map { display: flex; align-items: center; gap: 6px; }
+  .map span { display: grid; place-items: center; width: 34px; height: 34px; border: 2px solid var(--ink); border-radius: 50%; background: #3a2a52; font-weight: 700; font-size: 0.8rem; color: var(--muted); }
+  .map span.here { background: var(--gold); color: var(--ink); box-shadow: 0 0 0 4px rgba(255, 216, 107, 0.3); }
+  .map i { flex: 1; height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.15); }
+
+  /* B · One card, tabs on top, the Play button always at the same place. */
+  .b-card { margin: 16px 14px 0; border: 3px solid var(--ink); border-radius: 22px; background: linear-gradient(#3d2766, #2a1b48); box-shadow: 0 5px 0 var(--ink); overflow: hidden; }
+  .b-tabs { display: grid; grid-template-columns: repeat(4, 1fr); background: rgba(0, 0, 0, 0.3); }
+  .b-tabs button { display: grid; justify-items: center; gap: 2px; padding: 8px 2px 6px; border: 0; border-bottom: 3px solid transparent; background: none; font-weight: 700; font-size: 0.74rem; color: var(--muted); }
+  .b-tabs button img { width: 26px; height: 26px; border-radius: 22%; }
+  .b-tabs button.on { border-bottom-color: var(--gold); background: rgba(242, 193, 78, 0.14); color: var(--gold-hi); }
+  .b-body { display: grid; gap: 10px; padding: 12px; min-height: 230px; align-content: start; }
+  .b-body p { margin: 0; font-size: 0.84rem; line-height: 1.4; color: var(--muted); }
+  .b-body p b { color: var(--text); }
+  .b-friend { display: grid; grid-template-columns: 36px 1fr auto; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 12px; background: rgba(0, 0, 0, 0.25); font-weight: 700; font-size: 0.84rem; }
+  .b-friend img { width: 36px; height: 36px; border-radius: 50%; }
+  .b-friend small { display: block; font-weight: 600; font-size: 0.7rem; color: var(--mint); }
+
+  /* C · The last match again, in one tap. */
+  .c-quick { margin: 16px 14px 0; padding: 12px; border: 3px solid var(--ink); border-radius: 22px; background: linear-gradient(#ffe9a3, #f2c14e); color: var(--ink); box-shadow: 0 5px 0 var(--ink); display: grid; gap: 10px; }
+  .c-quick .top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .c-quick .top b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.45rem; }
+  .c-quick .top small { font-weight: 700; font-size: 0.76rem; opacity: 0.8; }
+  .c-quick .tags { display: flex; flex-wrap: wrap; gap: 5px; }
+  .c-quick .tags span { padding: 2px 9px; border: 2px solid var(--ink); border-radius: 999px; background: rgba(255, 255, 255, 0.5); font-weight: 700; font-size: 0.74rem; }
+  .c-quick .edit { padding: 5px 10px; border: 2px solid var(--ink); border-radius: 12px; background: rgba(255, 255, 255, 0.55); font-weight: 700; font-size: 0.78rem; color: var(--ink); }
+  .c-quick .play { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border: 3px solid var(--ink); border-radius: 14px; background: var(--ink); color: var(--gold-hi); font-family: "Lilita One", sans-serif; font-size: 1.2rem; }
+  .c-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 14px 0; }
+  .c-tile { display: grid; grid-template-columns: 40px 1fr; gap: 8px; align-items: center; padding: 9px 10px; border: 2px solid var(--line); border-radius: 16px; background: var(--panel); text-align: left; }
+  .c-tile img { width: 40px; height: 40px; border-radius: 22%; }
+  .c-tile b { display: block; font-size: 0.9rem; }
+  .c-tile small { font-size: 0.7rem; font-weight: 600; color: var(--muted); }
+  .c-tile.story { border-color: rgba(108, 207, 156, 0.6); background: rgba(40, 110, 80, 0.35); }
+  .sheet-demo { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; padding: 12px 14px 22px; border-top: 3px solid var(--gold); border-radius: 24px 24px 0 0; background: #24163a; display: grid; gap: 10px; transform: translateY(105%); transition: transform 0.25s; }
+  .sheet-demo.open { transform: none; }
+  .sheet-demo h4 { margin: 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.2rem; color: var(--gold-hi); }
+  .sheet-demo .lab { font-size: 0.74rem; font-weight: 700; color: var(--muted); }
+
+  /* D · What to do next, then the modes. */
+  .d-next { margin: 16px 14px 0; padding: 12px; border: 3px solid var(--gold); border-radius: 22px; background: radial-gradient(circle at 90% 10%, rgba(255, 216, 107, 0.25), transparent 50%), #2a1b48; display: grid; grid-template-columns: 70px 1fr; gap: 12px; align-items: center; }
+  .d-next img { width: 70px; height: 70px; }
+  .d-next small { font-weight: 700; font-size: 0.72rem; color: var(--gold-hi); letter-spacing: 0.04em; text-transform: uppercase; }
+  .d-next b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.2rem; }
+  .d-next p { margin: 2px 0 8px; font-size: 0.8rem; color: var(--muted); }
+  .d-next .meter { height: 7px; margin: 0 0 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+  .d-next .meter span { display: block; width: 66%; height: 100%; background: var(--gold); }
+  .d-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 14px 0; }
+  .d-mode { position: relative; display: grid; gap: 4px; padding: 10px; border: 3px solid var(--ink); border-radius: 18px; text-align: left; box-shadow: 0 4px 0 var(--ink); min-height: 112px; align-content: end; overflow: hidden; }
+  .d-mode img.bg { position: absolute; right: -6px; top: -6px; width: 70px; height: 70px; border-radius: 22%; opacity: 0.95; }
+  .d-mode b { position: relative; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.15rem; color: var(--ink); }
+  .d-mode small { position: relative; font-weight: 700; font-size: 0.7rem; color: rgba(22, 15, 36, 0.8); }
+  .d-mode.online { background: linear-gradient(160deg, #d6bdff, #8f5bd6); }
+  .d-mode.bots { background: linear-gradient(160deg, #c9f0ff, #5ec2f2); }
+  .d-mode.story { background: linear-gradient(160deg, #c9f7dd, #6ccf9c); }
+  .d-mode.friends { background: linear-gradient(160deg, #ffd0e6, #e07aa8); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="page-head">
+    <h1>Tap Wars · the play part of the home page, four ways</h1>
+    <p>Below the crew, the home page has <b>four blocks of four styles</b>: Online (purple), Friends (wine), Story (mint) and the Challenges sign (wood). What gets in the way today:</p>
+    <ul>
+      <li>seven small chips before the Play button, and <b>“Signed in at level 5: ranked”</b> reads like your status when it is a rule;</li>
+      <li>for a guest, Friends is a big block that only says “Sign in”;</li>
+      <li>Story, the way to learn, sits under the rest; the Challenges come last though they say what to play today.</li>
+    </ul>
+    <p>The phones are live: tap the modes, the tabs and the chips. Switch the player to see a guest and a signed-in player at level 6. <span class="who" id="who"><button class="on" data-who="guest">A guest, level 3</button><button data-who="pro">Signed in, level 6</button></span></p>
+  </header>
+
+  <div class="phones">
+    <!-- A · Three modes -->
+    <figure class="view">
+      <div class="phone"><div class="screen" data-top>
+        <div class="label">Play <small>pick a mode</small></div>
+        <div class="a-modes" id="a-modes">
+          <button class="a-mode story" data-a="story"><span class="art"><img src="/art/mine-shaft.svg" alt=""></span><b>Story</b><small>Level 1 · ★ 0/36</small></button>
+          <button class="a-mode online on" data-a="online"><span class="art"><img src="/races/growers.webp" alt=""><img src="/races/slimes.webp" alt=""></span><b>Online</b><small>vs players</small></button>
+          <button class="a-mode bots" data-a="bots"><span class="art"><img src="/art/hero-engineer.svg" alt=""></span><b>Bots</b><small>practice</small></button>
+        </div>
+        <div class="a-play" id="a-play"></div>
+        <button class="sign" data-sign></button>
+        <div data-friends-strip></div>
+      </div></div>
+      <figcaption><b>A · Three modes, one panel</b>Story, Online and Bots as three big tiles; the panel below shows only what the chosen mode needs, and its Play button. Friends becomes a thin strip. <i>Clear, and Story moves up next to Online.</i></figcaption>
+    </figure>
+
+    <!-- B · One card with tabs -->
+    <figure class="view">
+      <div class="phone"><div class="screen" data-top>
+        <button class="sign" data-sign style="margin-top: 16px"></button>
+        <div class="b-card">
+          <div class="b-tabs" id="b-tabs">
+            <button class="on" data-b="online"><img src="/races/slimes.webp" alt="">Online</button>
+            <button data-b="bots"><img src="/art/hero-engineer.svg" alt="">Bots</button>
+            <button data-b="story"><img src="/art/mine-shaft.svg" alt="">Story</button>
+            <button data-b="friends"><img src="/races/golems.webp" alt="">Friends</button>
+          </div>
+          <div class="b-body" id="b-body"></div>
+        </div>
+      </div></div>
+      <figcaption><b>B · One card, four tabs</b>The challenges first, then a single card: Online, Bots, Story and Friends as tabs, and the gold button always at the same place. <i>The most compact: everything fits on one screen.</i></figcaption>
+    </figure>
+
+    <!-- C · The last match again -->
+    <figure class="view">
+      <div class="phone"><div class="screen" data-top>
+        <div class="c-quick">
+          <div class="top"><span><small>Play again</small><b>1 vs 1 · 3 min</b></span><button class="edit" id="c-edit">Change ▾</button></div>
+          <div class="tags" id="c-tags"></div>
+          <button class="play" id="c-play">Find a player <span>›</span></button>
+        </div>
+        <div class="c-grid">
+          <button class="c-tile story"><img src="/art/mine-shaft.svg" alt=""><span><b>Story</b><small>Level 1 · ★ 0/36</small></span></button>
+          <button class="c-tile" id="c-bots"><img src="/art/hero-engineer.svg" alt=""><span><b>Vs bots</b><small>Practice, now</small></span></button>
+        </div>
+        <button class="sign" data-sign></button>
+        <div data-friends-strip></div>
+      </div>
+      <div class="sheet-demo" id="c-sheet">
+        <h4>Your match</h4>
+        <span class="lab">Against</span><div class="seg"><button class="on" data-c-against="players">Players</button><button data-c-against="bots">Bots</button></div>
+        <span class="lab">Length</span><div class="seg"><button class="on">3 min</button><button>6 min</button></div>
+        <span class="lab">Format</span><div class="seg"><button class="on">1 vs 1</button><button>2 vs 2</button></div>
+        <button class="go" id="c-done"><span><b>Done</b></span><i>✓</i></button>
+      </div></div>
+      <figcaption><b>C · The last match again</b>One big card replays what you played last, in one tap; “Change” opens the choices in a sheet. Story and Bots as two tiles beside each other. <i>The fastest for a regular; the choices hide one tap away.</i></figcaption>
+    </figure>
+
+    <!-- D · What next -->
+    <figure class="view">
+      <div class="phone"><div class="screen" data-top>
+        <div class="d-next" id="d-next"></div>
+        <div class="d-modes">
+          <button class="d-mode online"><img class="bg" src="/races/slimes.webp" alt=""><b>Online</b><small data-rank-d></small></button>
+          <button class="d-mode bots"><img class="bg" src="/art/hero-engineer.svg" alt=""><b>Vs bots</b><small>Easy, Normal, Hard</small></button>
+          <button class="d-mode story"><img class="bg" src="/art/mine-shaft.svg" alt=""><b>Story</b><small>Level 1 · ★ 0/36</small></button>
+          <button class="d-mode friends"><img class="bg" src="/races/golems.webp" alt=""><b>Friends</b><small data-friends-d></small></button>
+        </div>
+        <button class="sign" data-sign></button>
+      </div></div>
+      <figcaption><b>D · What to do next</b>A card at the top tells the one thing to do now, from the challenges and the story (“Knock out a troll”, with its button), then four mode tiles. <i>Guides a new player best; the choices (length, format) open after the tile.</i></figcaption>
+    </figure>
+  </div>
+</div>
+
+<script>
+  let who = "guest";
+  const art = (n) => `/art/${n}.svg`;
+  const rankBadge = () => (who === "pro" ? `<span class="badge ranked">● Ranked</span>` : `<span class="badge unranked">Unranked · ranked from level 5, signed in</span>`);
+  const topHtml = `
+    <div class="hdr"><span class="pill"><img src="/races/growers.webp" alt=""><span data-name></span></span><span class="pill gold">Shop · 140</span></div>
+    <div class="hero"><img src="/art/home-race.webp" alt=""><b>TAP WARS</b></div>
+    <div class="crew">${["growers", "slimes", "golems", "wisps"].map((r, i) => `<button class="${i === 0 ? "on" : ""}"><img src="/races/${r}.webp" alt="">${["Economy", "Attack", "Defense", "Lv 5"][i]}</button>`).join("")}</div>`;
+  document.querySelectorAll("[data-top]").forEach((s) => s.insertAdjacentHTML("afterbegin", topHtml));
+  const signHtml = `<span class="notes"><img src="${art("raid")}" alt=""><img class="done" src="${art("gem")}" alt=""><img src="${art("troll")}" alt=""></span><span><b>Challenges · 1/3</b><small>1 day in a row · tap to see them</small></span><img class="chest" src="${art("strongbox")}" alt="">`;
+  document.querySelectorAll("[data-sign]").forEach((s) => (s.innerHTML = signHtml));
+  const seg = (items, on) => `<div class="seg">${items.map((x) => `<button class="${x === on ? "on" : ""}">${x}</button>`).join("")}</div>`;
+
+  function render() {
+    document.querySelectorAll("[data-name]").forEach((n) => (n.innerHTML = who === "pro" ? `Mira <small>Lv 6</small>` : `Player <small>Lv 3</small>`));
+    document.querySelectorAll("[data-friends-strip]").forEach((f) => (f.innerHTML = who === "pro"
+      ? `<div class="friends-strip"><span class="faces"><img src="/races/slimes.webp" alt=""><img src="/races/golems.webp" alt=""><img src="/races/wisps.webp" alt=""></span><span><b>Friends · 1 playing</b><small>Basalt is online</small></span><button class="mini">Invite</button></div>`
+      : `<div class="friends-strip"><span class="faces"><img src="/races/slimes.webp" alt=""><img src="/races/golems.webp" alt=""></span><span><b>Play with friends</b><small>Sign in to add them</small></span><button class="mini ghost">Sign in</button></div>`));
+    aShow(aMode); bShow(bTab); cShow(); dShow();
+  }
+
+  // A
+  let aMode = "online";
+  function aShow(m) {
+    aMode = m;
+    document.querySelectorAll("#a-modes .a-mode").forEach((b) => b.classList.toggle("on", b.dataset.a === m));
+    const p = document.getElementById("a-play");
+    if (m === "story") p.innerHTML = `<div class="head"><b>The Crystal · level 1</b><span class="stars">★ 0/36</span></div><div class="map"><span class="here">1</span><i></i><span>2</span><i></i><span>3</span><i></i><span>4</span></div><button class="go"><span><b>First Swing</b><small>Tap the crystal, then let a Prospector dig</small></span><i>›</i></button>`;
+    else if (m === "online") p.innerHTML = `<div class="head"><b>Vs players</b>${rankBadge()}</div><div class="row">${seg(["3 min", "6 min"], "3 min")}${seg(["1 vs 1", "2 vs 2"], "1 vs 1")}</div><button class="go"><span><b>Find a player</b><small>Bots fill the empty seats after a while</small></span><i>›</i></button>`;
+    else p.innerHTML = `<div class="head"><b>Vs bots</b><span class="badge unranked">Practice · no Elo</span></div>${seg(["Easy", "Normal", "Hard"], "Normal")}<div class="row">${seg(["3 min", "6 min"], "3 min")}${seg(["1 vs 1", "2 vs 2"], "1 vs 1")}</div><button class="go"><span><b>Play vs bots</b><small>Starts at once</small></span><i>›</i></button>`;
+  }
+  document.getElementById("a-modes").addEventListener("click", (e) => { const b = e.target.closest(".a-mode"); if (b) aShow(b.dataset.a); });
+
+  // B
+  let bTab = "online";
+  function bShow(t) {
+    bTab = t;
+    document.querySelectorAll("#b-tabs button").forEach((b) => b.classList.toggle("on", b.dataset.b === t));
+    const body = document.getElementById("b-body");
+    if (t === "online") body.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><p><b>Real players</b>, from all over.</p>${rankBadge()}</div>${seg(["3 min", "6 min"], "3 min")}${seg(["1 vs 1", "2 vs 2"], "1 vs 1")}<button class="go"><span><b>Find a player</b><small>Bots fill the empty seats after a while</small></span><i>›</i></button>`;
+    else if (t === "bots") body.innerHTML = `<p><b>Practice</b> against the cave's bots, as long as you like. No Elo at stake.</p>${seg(["Easy", "Normal", "Hard"], "Normal")}${seg(["3 min", "6 min"], "3 min")}<button class="go"><span><b>Play vs bots</b><small>Starts at once</small></span><i>›</i></button>`;
+    else if (t === "story") body.innerHTML = `<p><b>The descent into the mine</b>: 12 levels that teach the game, a boss at the end of each chapter.</p><div class="map"><span class="here">1</span><i></i><span>2</span><i></i><span>3</span><i></i><span>4</span></div><button class="go"><span><b>Level 1 · First Swing</b><small>★ 0/36 so far</small></span><i>›</i></button>`;
+    else body.innerHTML = who === "pro"
+      ? `<div class="b-friend"><img src="/races/golems.webp" alt=""><span>Basalt<small>Online</small></span><button class="mini">Invite</button></div><div class="b-friend"><img src="/races/slimes.webp" alt=""><span>Ember<small style="color:var(--gold-hi)">In a match · 2:10 left</small></span><button class="mini ghost">Watch</button></div><button class="go"><span><b>Add a friend</b><small>By their name or their card</small></span><i>+</i></button>`
+      : `<p><b>Play with your friends</b>: see when they play, and invite them to a match only for you. It needs an account: an email or a wallet, free.</p><button class="go"><span><b>Sign in</b><small>Your guest progress comes along</small></span><i>›</i></button>`;
+  }
+  document.getElementById("b-tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) bShow(b.dataset.b); });
+
+  // C
+  let cAgainst = "players";
+  function cShow() {
+    document.getElementById("c-tags").innerHTML = `<span>${cAgainst === "players" ? "Vs players" : "Vs Normal bots"}</span><span>as Crystal Growers</span>${cAgainst === "players" ? (who === "pro" ? `<span>● Ranked</span>` : `<span>Unranked</span>`) : ""}`;
+    document.getElementById("c-play").innerHTML = `${cAgainst === "players" ? "Find a player" : "Play vs bots"} <span>›</span>`;
+  }
+  document.getElementById("c-edit").onclick = () => document.getElementById("c-sheet").classList.add("open");
+  document.getElementById("c-done").onclick = () => document.getElementById("c-sheet").classList.remove("open");
+  document.querySelectorAll("[data-c-against]").forEach((b) => (b.onclick = () => { cAgainst = b.dataset.cAgainst; document.querySelectorAll("[data-c-against]").forEach((x) => x.classList.toggle("on", x === b)); cShow(); }));
+  document.getElementById("c-bots").onclick = () => { cAgainst = "bots"; cShow(); };
+
+  // D
+  function dShow() {
+    document.getElementById("d-next").innerHTML = who === "pro"
+      ? `<img src="${art("troll")}" alt=""><span><small>Today's challenge</small><b>Knock out a troll</b><p>A 6-minute match has two. 25 nuggets, and the chest after.</p><button class="go" style="padding:8px 12px"><span><b style="font-size:1.05rem">Play 6 min</b></span><i>›</i></button></span>`
+      : `<img src="${art("mine-shaft")}" alt=""><span><small>Start here</small><b>Story · First Swing</b><p>Learn the game in 12 short levels. 1 of 12 done.</p><div class="meter"><span style="width:8%"></span></div><button class="go" style="padding:8px 12px"><span><b style="font-size:1.05rem">Play level 1</b></span><i>›</i></button></span>`;
+    document.querySelectorAll("[data-rank-d]").forEach((s) => (s.textContent = who === "pro" ? "Ranked · 3 or 6 min" : "Unranked until level 5"));
+    document.querySelectorAll("[data-friends-d]").forEach((s) => (s.textContent = who === "pro" ? "1 playing now" : "Sign in to add them"));
+  }
+
+  document.getElementById("who").addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    who = b.dataset.who;
+    document.querySelectorAll("#who button").forEach((x) => x.classList.toggle("on", x === b));
+    render();
+  });
+  // The chips of each phone toggle within their row.
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest(".seg button"); if (!b) return;
+    b.parentElement.querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+  });
+  render();
+</script>
+</body>
+</html>

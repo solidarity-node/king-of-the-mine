@@ -11,6 +11,8 @@ import { dailyWinMinPlay, dayOf, matchXP, profileOf, rewardMinPlay } from "./gam
 
 /** The level that unlocks each race, by Race. */
 export const raceLevels: number[] = [1, 1, 3, 5];
+/** The level a signed-in player needs for a ranked match: the same as rankedLevel in clickerwars/v1, which checks it on chain. */
+export const rankedLevel = 5;
 /** The level that unlocks each hero, by Hero. */
 export const heroLevels: number[] = [1, 2, 1, 4, 1, 5];
 /**

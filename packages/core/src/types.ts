@@ -560,6 +560,8 @@ export interface PlayerProfile extends Profile {
   heroLevels: number[];
   /** The level that unlocks each avatar, by its number in avatarArt. */
   avatarLevels: number[];
+  /** The level a signed-in player needs for a ranked match. */
+  rankedLevel: number;
 }
 
 export interface MatchView {
@@ -869,6 +871,22 @@ export interface ShopView {
   demo: boolean;
   /** False when the chain could not be read: premium prices and purchases wait. */
   chain: boolean;
+}
+
+/**
+ * The numbers of the How to play cards, read from the server's rules
+ * (GET /help) so that the page never says what the rules no longer do.
+ */
+export interface HelpFacts {
+  /** The lengths a new match may have, in seconds. */
+  lengths: number[];
+  tapsPerSecond: number;
+  maxHeroes: number;
+  /** The counts of a building at which it mines twice as much. */
+  milestones: number[];
+  /** The Burrow, the Prospector, the Mine Shaft and the Crystal Forge: the first one's price and what one mines a second, in milli-gems. */
+  buildings: Array<{ building: Building; cost: number; rate: number }>;
+  trollsPerMatch: number;
 }
 
 /** The premium item that removes the ad break. */

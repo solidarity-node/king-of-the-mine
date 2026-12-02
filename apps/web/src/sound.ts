@@ -1,5 +1,5 @@
 // The sounds of the game: no music, only the noises
-// of the cave and of the match. The browser makes them (Web Audio API), so
+// of the cave, of the match and of the buttons. The browser makes them (Web Audio API), so
 // there is no file to download and none to license. The player turns them
 // off in the menu; the choice stays on the device. Browsers play nothing
 // before a first touch or click: unlockSound starts the audio then.
@@ -27,7 +27,13 @@ export type Sound =
   | "go"
   | "end"
   | "win"
-  | "lose";
+  | "lose"
+  | "hover" // the pointer comes onto a button (with a mouse only)
+  | "press" // a button pressed
+  | "tab" // a tab or a choice among several
+  | "back" // back, close, not now
+  | "buy" // a purchase made
+  | "nope"; // an action refused
 
 const storageKey = "cw.sound";
 
@@ -91,6 +97,41 @@ export function installSound() {
     if (document.hidden) void ctx.suspend();
     else void ctx.resume();
   });
+  installButtonSounds();
+}
+
+/**
+ * The buttons' sounds, for the whole app at once: a tick when a mouse comes
+ * onto a button, a soft knock when one is pressed, by touch, click or key.
+ * Tabs and choices flick, back and close knock lower. A button with
+ * data-quiet, or inside one, keeps its own sound (the shop's crystal to tap);
+ * the arena's taps go to its canvas, not to a button, so they stay apart.
+ */
+function installButtonSounds() {
+  const mouse = matchMedia("(hover: hover) and (pointer: fine)");
+  const target = (t: EventTarget | null) => {
+    const el = t instanceof Element ? t.closest("button, a[href], [role='button'], [role='tab'], [role='radio'], summary") : null;
+    if (!el || el.closest("[data-quiet]") || el.matches(":disabled, [aria-disabled='true']")) return null;
+    return el;
+  };
+  let hovered: Element | null = null;
+  document.addEventListener("pointerover", (e) => {
+    const el = e.pointerType === "mouse" && mouse.matches ? target(e.target) : null;
+    if (el !== hovered && el) play("hover");
+    hovered = el;
+  });
+  // In the capture phase, before the app handles the click: a button it disables or removes still sounds.
+  document.addEventListener(
+    "click",
+    (e) => {
+      const el = target(e.target);
+      if (!el) return;
+      if (el.matches("[role='tab'], [role='radio']")) play("tab");
+      else if (el.matches(".mcard-back, .fit-cancel, button.fit-price.ghost, [aria-label^='Back'], [aria-label='Close']")) play("back");
+      else play("press");
+    },
+    true,
+  );
 }
 
 /** The sound of a tap on the crystal: the player's tap sound from the shop, or the crystal's own. */
@@ -103,7 +144,7 @@ export function play(name: Sound) {
   if (!ctx || !master || ctx.state !== "running" || !soundOn()) return;
   const now = ctx.currentTime;
   // A sound repeated faster than this would only make noise.
-  const gap = name.startsWith("tap") || name === "hit" ? 0.035 : 0.09;
+  const gap = name.startsWith("tap") || name === "hit" ? 0.035 : name === "hover" ? 0.04 : 0.09;
   if (now - (lastPlayed.get(name) ?? -1) < gap) return;
   lastPlayed.set(name, now);
   recipes[name](ctx, master, now);
@@ -320,6 +361,34 @@ const recipes: Record<Sound, Recipe> = {
     tone(c, out, { type: "sine", freq: 330, at, dur: 0.45, gain: 0.09 });
     tone(c, out, { type: "sine", freq: 247, at: at + 0.2, dur: 0.7, gain: 0.09 });
     tone(c, out, { type: "sine", freq: 80, to: 45, at: at + 0.2, dur: 0.5, gain: 0.15 });
+  },
+  // The buttons: a tiny glassy tick under the mouse, quieter than anything else.
+  hover: (c, out, at) => {
+    tone(c, out, { type: "sine", freq: 2900 * vary(0.06), at, dur: 0.03, gain: 0.014 });
+  },
+  // A soft knock of wood: the button went down.
+  press: (c, out, at) => {
+    tone(c, out, { type: "sine", freq: 640 * vary(0.06), to: 380, at, dur: 0.07, gain: 0.09 });
+    noise(c, out, { at, dur: 0.018, gain: 0.03, filter: "bandpass", freq: 2600, q: 1.5 });
+  },
+  // A light flick, rising: another tab, another choice.
+  tab: (c, out, at) => {
+    tone(c, out, { type: "sine", freq: 900 * vary(0.05), to: 1300, at, dur: 0.045, gain: 0.05 });
+  },
+  // The same knock, falling: back, close.
+  back: (c, out, at) => {
+    tone(c, out, { type: "sine", freq: 560 * vary(0.05), to: 290, at, dur: 0.08, gain: 0.08 });
+  },
+  // Coins in the hand, and a sparkle: bought.
+  buy: (c, out, at) => {
+    tone(c, out, { type: "triangle", freq: 1319, at, dur: 0.12, gain: 0.06 });
+    tone(c, out, { type: "triangle", freq: 1760, at: at + 0.07, dur: 0.28, gain: 0.06 });
+    for (let i = 0; i < 4; i++) tone(c, out, { type: "sine", freq: 2600 * vary(0.3), at: at + 0.12 + i * 0.045, dur: 0.05, gain: 0.025 });
+  },
+  // Two low knocks, falling: that did not work.
+  nope: (c, out, at) => {
+    tone(c, out, { type: "square", freq: 196, at, dur: 0.08, gain: 0.04, lowpass: 900 });
+    tone(c, out, { type: "square", freq: 147, at: at + 0.1, dur: 0.12, gain: 0.04, lowpass: 800 });
   },
 };
 

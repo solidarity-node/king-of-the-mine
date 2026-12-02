@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { bigScreen, onViewChange, setViewMode, viewMode } from "./view.ts";
 import { onSoundChange, setSoundOn, soundOn, unlockSound } from "./sound.ts";
 
 /** Turns the noises of the game on or off (sound.ts); the choice stays on the device. */
@@ -33,6 +34,36 @@ function SpeakerIcon({ on }: { on: boolean }) {
       ) : (
         <path d="M21.5 12.5l7 7M28.5 12.5l-7 7" fill="none" stroke="#160f24" strokeWidth="2.6" strokeLinecap="round" />
       )}
+    </svg>
+  );
+}
+
+/** The view on a big screen (view.ts): the tablet or the phone. Not shown on a phone. */
+export function ViewToggle({ className = "" }: { className?: string }) {
+  const [view, setView] = useState(viewMode);
+  useEffect(() => onViewChange(setView), []);
+  if (!bigScreen()) return null;
+  const tablet = view === "tablet";
+  return (
+    <button type="button" className={className} aria-pressed={tablet} onClick={() => setViewMode(tablet ? "phone" : "tablet")}>
+      <DeviceIcon tablet={tablet} />
+      <span>
+        View: {tablet ? "tablet" : "phone"}
+        <small>{tablet ? "Bigger on this screen. Tap for the phone's size" : "The phone's size. Tap for a bigger tablet"}</small>
+      </span>
+    </button>
+  );
+}
+
+function DeviceIcon({ tablet }: { tablet: boolean }) {
+  return (
+    <svg viewBox="0 0 32 32" width="24" height="24" aria-hidden="true">
+      {tablet ? (
+        <rect x="5" y="4" width="22" height="25" rx="3.5" fill="#ffd25a" stroke="#160f24" strokeWidth="2.4" />
+      ) : (
+        <rect x="9" y="3" width="14" height="26" rx="3.5" fill="#ffd25a" stroke="#160f24" strokeWidth="2.4" />
+      )}
+      <circle cx="16" cy="25" r="1.4" fill="#160f24" />
     </svg>
   );
 }

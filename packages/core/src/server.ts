@@ -22,6 +22,7 @@ import type {
   AdsView,
   SkinCategory,
   DecorSlot,
+  HelpFacts,
 } from "./types.ts";
 
 /**
@@ -199,6 +200,11 @@ export class GameServer implements MatchReader {
   /** Reads the shop again after a purchase made with a wallet. */
   refreshShop(): Promise<ShopView> {
     return this.request("POST", "/shop/refresh", {});
+  }
+
+  /** The numbers of the How to play cards, from the server's rules. */
+  help(): Promise<HelpFacts> {
+    return this.request("GET", "/help");
   }
 
   /** The ad break: which ads play, and whether the session's player owns No ads. */

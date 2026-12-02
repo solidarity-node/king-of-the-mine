@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tap Wars · A tablet format on the laptop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #160f24; --gold: #f2c14e; --gold-hi: #ffd86b; --text: #f4ecff; --muted: #c9b7e6; --red: #e05a4f; --mint: #5be0a0; --panel: rgba(20, 12, 34, 0.82); --line: rgba(255, 216, 107, 0.3); --ice: #8fdcff; --gem: #8f5bd6; }
+  * { box-sizing: border-box; }
+  html { background: #0d0816; }
+  body { margin: 0; color: var(--text); font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+  img { display: block; }
+  .page { max-width: 1900px; margin: 0 auto; padding: 28px 20px 80px; }
+  .page-head h1 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2rem; color: var(--gold-hi); }
+  .page-head p { margin: 0 0 8px; max-width: 104ch; color: var(--muted); line-height: 1.45; }
+  .page-head b { color: var(--text); }
+  .option { margin-top: 44px; }
+  .option > h2 { margin: 0 0 4px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.6rem; color: var(--gold-hi); }
+  .option > p { margin: 0 0 14px; max-width: 104ch; color: var(--muted); line-height: 1.45; }
+  .option > p b { color: var(--text); }
+  .cost { display: inline-block; margin-left: 8px; padding: 1px 10px; border-radius: 999px; background: rgba(143, 220, 255, 0.15); color: #cdeeff; font-family: "Fredoka", sans-serif; font-size: 0.82rem; font-weight: 700; vertical-align: 4px; }
+  .cost.rec { background: var(--gold); color: var(--ink); }
+  .pair { display: flex; flex-wrap: wrap; gap: 24px; }
+  .shot { margin: 0; display: grid; gap: 8px; }
+  .shot figcaption { font-weight: 600; font-size: 0.88rem; color: var(--muted); }
+  .shot figcaption b { color: var(--text); }
+
+  /* A laptop screen of 1280 × 800, drawn at 70 %. */
+  .laptop-wrap { width: 896px; height: 560px; border: 10px solid #2b2238; border-radius: 16px; box-shadow: 0 0 0 2px #4a3668, 0 24px 60px rgba(0, 0, 0, 0.5); overflow: hidden; background: #120b1e; }
+  .laptop { position: relative; width: 1280px; height: 800px; transform: scale(0.7); transform-origin: 0 0; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 35%, #3b2759 0%, #1d1430 55%, #120b1e 100%); display: grid; place-items: center; }
+  .frame { position: relative; overflow: hidden; border: 12px solid #0b0712; box-shadow: 0 0 0 2px #4a3668, 0 0 0 5px #0b0712, 0 30px 80px rgba(0, 0, 0, 0.55); background: #160f24; }
+  .frame.phone { width: 414px; height: 760px; border-radius: 56px; }
+  .frame.tablet { width: 560px; height: 760px; border-radius: 40px; }
+  .frame.wide { width: 1040px; height: 760px; border-radius: 40px; display: grid; grid-template-columns: 414px 1fr; }
+  .full { position: absolute; inset: 0; display: grid; }
+  .scroll { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(ellipse at 50% 18%, rgba(143, 91, 214, 0.35), transparent 60%), #1a0f26; }
+
+  /* The pieces of the app, simplified. */
+  .hdr { display: flex; justify-content: space-between; align-items: center; padding: 14px 14px 10px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px 4px 4px; border: 2px solid var(--gold); border-radius: 999px; background: var(--panel); font-family: "Lilita One", sans-serif; font-size: 0.95rem; color: var(--gold-hi); }
+  .pill img { width: 28px; height: 28px; border-radius: 50%; }
+  .pill small { font-family: "Fredoka", sans-serif; font-weight: 700; font-size: 0.7rem; color: var(--muted); }
+  .pill.gold { padding-left: 12px; background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink); border-color: var(--ink); }
+  .hero { position: relative; border-block: 3px solid var(--ink); }
+  .hero img { width: 100%; height: auto; }
+  .hero::after { content: ""; position: absolute; inset: auto 0 0; height: 45%; background: linear-gradient(transparent, rgba(22, 15, 36, 0.7)); }
+  .logo { position: absolute; left: 50%; bottom: 6%; z-index: 1; transform: translateX(-50%) rotate(-2deg); font-family: "Lilita One", sans-serif; font-size: 2.6em; color: var(--gold-hi); -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; white-space: nowrap; }
+  .h5 { margin: 12px 14px 6px; font-family: "Lilita One", sans-serif; font-size: 1.05rem; color: var(--gold-hi); }
+  .crew { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin: 0 14px; }
+  .crew div { display: grid; justify-items: center; gap: 2px; padding: 6px 4px; border: 2px solid var(--line); border-radius: 14px; background: var(--panel); font-size: 0.7rem; font-weight: 700; }
+  .crew div.on { border-color: var(--gold-hi); background: rgba(242, 193, 78, 0.2); }
+  .crew img { width: 100%; max-width: 74px; aspect-ratio: 1; border-radius: 22%; }
+  .panel { margin: 12px 14px 0; padding: 10px 12px; border: 2px solid rgba(143, 91, 214, 0.6); border-radius: 18px; background: rgba(72, 44, 120, 0.55); }
+  .panel b.t { font-family: "Lilita One", sans-serif; font-size: 1.15rem; color: var(--gold-hi); }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+  .chips span { padding: 3px 10px; border: 2px solid var(--line); border-radius: 999px; font-size: 0.72rem; font-weight: 700; color: var(--muted); }
+  .chips span.on { border-color: var(--gold); background: var(--gold); color: var(--ink); }
+  .go { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding: 10px 12px; border: 3px solid var(--ink); border-radius: 14px; background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink); font-family: "Lilita One", sans-serif; font-size: 1.05rem; box-shadow: 0 4px 0 var(--ink); }
+  .rows { display: grid; gap: 6px; margin: 12px 14px 0; }
+  .rows div { display: grid; grid-template-columns: 30px 1fr auto; gap: 8px; align-items: center; padding: 6px 10px; border: 2px solid var(--line); border-radius: 14px; background: var(--panel); font-weight: 700; font-size: 0.82rem; }
+  .rows img { width: 28px; height: 28px; }
+  .rows small { font-weight: 600; font-size: 0.7rem; color: var(--muted); }
+  .board { display: grid; grid-template-columns: auto 1fr; gap: 10px; align-items: center; margin: 12px 14px 0; padding: 8px 12px; border: 3px solid #5c4129; border-radius: 12px; background: #a8703f; color: var(--ink); font-weight: 700; font-size: 0.82rem; }
+  .board .notes { display: flex; gap: 4px; }
+  .board .notes img { width: 26px; height: 26px; padding: 2px; border-radius: 6px; background: #f6ead0; }
+
+  /* The match, portrait: their island on top, mine below, the actions at the bottom. */
+  .mbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 12px 0; }
+  .round { display: grid; place-items: center; width: 34px; height: 34px; border: 2px solid var(--gold); border-radius: 50%; background: var(--panel); font-weight: 700; color: var(--gold-hi); }
+  .timer { padding: 3px 14px; border: 2px solid var(--gold); border-radius: 999px; background: var(--panel); font-family: "Lilita One", sans-serif; color: var(--gold-hi); }
+  .arena { position: relative; }
+  .arena svg { display: block; width: 100%; height: 100%; }
+  .scores { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 12px; }
+  .scores div { display: flex; justify-content: space-between; align-items: center; padding: 6px 10px; border: 2px solid var(--gold); border-radius: 14px; background: var(--panel); font-family: "Lilita One", sans-serif; color: var(--gold-hi); }
+  .scores div.them { border-color: #ff9a8d; color: #ffb0a8; }
+  .scores small { font-family: "Fredoka", sans-serif; font-size: 0.68rem; font-weight: 700; color: var(--muted); }
+  .scores img { width: 30px; height: 30px; border-radius: 22%; }
+  .tiles { position: absolute; inset: auto 0 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 10px 12px 16px; border-top: 2px solid rgba(255, 216, 107, 0.25); background: rgba(20, 12, 34, 0.95); }
+  .tiles div { display: grid; justify-items: center; gap: 2px; padding: 8px 4px; border: 2px solid var(--line); border-radius: 14px; background: #2a1d42; font-weight: 700; font-size: 0.78rem; }
+  .tiles img { width: 30px; height: 30px; }
+
+  /* The side panel: what opens in a sheet on the phone, shown beside the column. */
+  .side { position: relative; overflow: hidden; border-left: 3px solid var(--ink); background: linear-gradient(#21153a, #170f28); padding: 16px 18px; }
+  .side h4 { margin: 0 0 8px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.25rem; color: var(--gold-hi); }
+  .side h4 small { margin-left: 6px; font-family: "Fredoka", sans-serif; font-size: 0.75rem; color: var(--muted); }
+  .cards { display: grid; gap: 7px; margin-bottom: 16px; }
+  .card { display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; align-items: center; padding: 7px 10px; border: 2px solid var(--line); border-radius: 14px; background: var(--panel); font-size: 0.84rem; font-weight: 700; }
+  .card img { width: 40px; height: 40px; border-radius: 10px; }
+  .card small { display: block; font-weight: 600; font-size: 0.72rem; color: var(--muted); }
+  .card .meter { height: 6px; margin-top: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+  .card .meter span { display: block; height: 100%; background: var(--gold); }
+  .card .price { padding: 3px 10px; border: 2px solid var(--ink); border-radius: 10px; background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink); font-family: "Lilita One", sans-serif; font-size: 0.85rem; }
+  .card .price.off { background: #3a2a52; color: var(--muted); border-color: #0b0712; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .tabs span { flex: 1; padding: 6px; border: 2px solid var(--line); border-radius: 999px; text-align: center; font-weight: 700; font-size: 0.8rem; color: var(--muted); }
+  .tabs span.on { border-color: var(--gold); background: var(--gold); color: var(--ink); }
+  .journal { display: grid; gap: 4px; font-size: 0.78rem; color: var(--muted); }
+  .journal b { color: var(--text); }
+  .alert { margin-bottom: 10px; padding: 8px 12px; border: 2px solid #ff9a8d; border-radius: 14px; background: rgba(224, 90, 79, 0.18); font-weight: 700; font-size: 0.84rem; color: #ffd0ca; }
+
+  /* The Phone / Tablet switch, in the player's menu. */
+  .menu { position: absolute; z-index: 5; width: 250px; padding: 10px; border: 2px solid var(--gold); border-radius: 16px; background: #24163a; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); font-size: 0.82rem; font-weight: 700; }
+  .menu div { padding: 6px 8px; color: var(--muted); }
+  .menu .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 4px; padding: 3px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); }
+  .menu .seg span { padding: 5px; border-radius: 999px; text-align: center; color: var(--muted); }
+  .menu .seg span.on { background: var(--gold); color: var(--ink); }
+  .callout { position: absolute; z-index: 6; padding: 6px 10px; border: 2px solid var(--ink); border-radius: 12px; background: var(--ice); color: var(--ink); font-weight: 700; font-size: 0.85rem; box-shadow: 0 4px 0 var(--ink); }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="page-head">
+    <h1>Tap Wars · a tablet format on the laptop</h1>
+    <p>Today, on a laptop, the whole game sits in a <b>phone of 414 px</b>, the same screen as on a phone. Each mockup below is a <b>laptop screen of 1280 × 800</b>, drawn at 70 %, with the home page and a match. The arena is drawn flat here; in the game it stays in 3D.</p>
+    <p>What decides it: on a laptop, <b>the height is short</b> (800 px, less with the browser's bars). A tablet standing up can't be much wider than the phone; the room is <b>in the width</b>. Whatever you pick, a real tablet (an iPad) gets the app on its whole screen, without a frame, and the player can switch back to the phone in their menu.</p>
+  </header>
+
+  <section class="option">
+    <h2>Today · the phone frame</h2>
+    <p>The same screen everywhere; on a laptop, two thirds of the screen stay empty, and the arena is small.</p>
+    <div class="pair">
+      <figure class="shot"><div class="laptop-wrap"><div class="laptop"><div class="frame phone"><div class="scroll" data-home></div></div></div></div><figcaption><b>Home</b></figcaption></figure>
+      <figure class="shot"><div class="laptop-wrap"><div class="laptop"><div class="frame phone"><div class="scroll" data-match></div></div></div></div><figcaption><b>Match</b></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="option">
+    <h2>A · A tablet standing up <span class="cost">about a day</span></h2>
+    <p>The frame grows to a tablet of <b>560 × 760</b>: the most a laptop's height allows. The same screens, a third wider: bigger pictures, a bigger arena. <b>Little to gain on a laptop</b>, but it is also the layout a real tablet held upright gets.</p>
+    <div class="pair">
+      <figure class="shot"><div class="laptop-wrap"><div class="laptop"><div class="frame tablet"><div class="scroll" data-home></div></div>
+        <div class="menu" style="left: 380px; top: 80px"><div>Your card</div><div>Challenges</div><div>View<span class="seg"><span>Phone</span><span class="on">Tablet</span></span></div><div>Sound: on</div></div>
+        <span class="callout" style="left: 650px; top: 214px">← the switch, in the player's menu</span>
+      </div></div><figcaption><b>Home</b>, with the player's menu open</figcaption></figure>
+      <figure class="shot"><div class="laptop-wrap"><div class="laptop"><div class="frame tablet"><div class="scroll" data-match></div></div></div></div><figcaption><b>Match</b></figcaption></figure>
+    </div>
+  </section>
+
+  <section class="option">
+    <h2>B · The phone, and a panel beside it <span class="cost rec">recommended · about two days</span></h2>
+    <p>A wide frame of <b>1040 × 760</b>: on the left, the screen of the phone as it is; on the right, <b>a panel with what opens in a sheet on the phone</b>. At home: the challenges, friends and the ranking, always in sight. In a match: <b>the actions in a column</b> (Build, Heroes, Attack), the alerts and the journal, while <b>the arena stays as it is</b>. No new 3D: the match keeps working the same way, and a sheet becomes the panel.</p>
+    <div class="pair">
+      <figure class="shot"><div class="laptop-wrap"><div class="laptop"><div class="frame wide"><div style="position:relative"><div class="scroll" data-home></div></div>
+        <aside class="side">
+          <h4>Challenges <small>2 of 3 today</small></h4>
+          <div class="cards">
+            <div class="card"><img src="/art/gem.svg" alt=""><span>Win a match<small>+30 nuggets</small><span class="meter"><span style="width:100%"></span></span></span><span class="price">Done</span></div>
+            <div class="card"><img src="/art/prospector.svg" alt=""><span>Build 10 Prospectors<small>+20 nuggets</small><span class="meter"><span style="width:60%"></span></span></span><span class="price off">6/10</span></div>
+            <div class="card"><img src="/art/troll.svg" alt=""><span>Knock out a troll<small>+25 nuggets</small><span class="meter"><span style="width:100%"></span></span></span><span class="price">Done</span></div>
+          </div>
+          <h4>Friends <small>1 playing</small></h4>
+          <div class="cards">
+            <div class="card"><img src="/races/slimes.webp" alt=""><span>Mira<small>In a match · 3 min</small></span><span class="price off">Watch</span></div>
+            <div class="card"><img src="/races/golems.webp" alt=""><span>Basalt<small>Online</small></span><span class="price">Invite</span></div>
+          </div>
+          <h4>Ranking <small>this week</small></h4>
+          <div class="cards">
+            <div class="card"><img src="/races/wisps.webp" alt=""><span>1 · Ember<small>1,412 Elo</small></span><span></span></div>
+            <div class="card"><img src="/races/growers.webp" alt=""><span>2 · You<small>1,388 Elo</small></span><span></span></div>
+          </div>
+        </aside>
+      </div></div></div><figcaption><b>Home</b>: the panel shows the challenges, friends and ranking</figcaption></figure>
+      <figure class="shot"><div class="laptop-wrap"><div class="laptop"><div class="frame wide"><div style="position:relative"><div class="scroll" data-match data-notiles></div></div>
+        <aside class="side">
+          <div class="alert">Rats come in 0:12 — tap them in your mine</div>
+          <div class="tabs"><span class="on">Build</span><span>Heroes 1/3</span><span>Attack</span></div>
+          <div class="cards">
+            <div class="card"><img src="/art/prospector.svg" alt=""><span>Prospector<small>+1 gem a second · 6 built</small></span><span class="price">72</span></div>
+            <div class="card"><img src="/art/mine-shaft.svg" alt=""><span>Mine Shaft<small>+5 a second · 1 built</small></span><span class="price">460</span></div>
+            <div class="card"><img src="/art/crystal-forge.svg" alt=""><span>Crystal Forge<small>+30 a second</small></span><span class="price off">3,000</span></div>
+            <div class="card"><img src="/art/strongbox.svg" alt=""><span>Strongbox<small>Keeps 30 % of your gems from thieves</small></span><span class="price">100</span></div>
+            <div class="card"><img src="/art/dwarf-warden.svg" alt=""><span>Guard post<small>Taps intruders for you</small></span><span class="price">68</span></div>
+          </div>
+          <h4>Journal</h4>
+          <div class="journal"><span><b>0:58</b> Flint's rats ate 12 of your gems.</span><span><b>1:10</b> Your raid got away with 40 gems.</span><span><b>1:24</b> You built a Mine Shaft.</span></div>
+        </aside>
+      </div></div></div><figcaption><b>Match</b>: the actions in a column, the arena unchanged</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="option">
+    <h2>C · The whole laptop, in landscape <span class="cost">3 to 5 days</span></h2>
+    <p>No frame: the game on the whole screen. Home in columns, and <b>a match redone for landscape</b>: the two islands side by side with the bridge between them, the scores on top, the actions on the right. The best use of a laptop, but the 3D camera and the islands' places must be redone, and the match screen is what other work changes most until the freeze on 15 December.</p>
+    <div class="pair">
+      <figure class="shot"><div class="laptop-wrap"><div class="laptop" style="place-items: stretch"><div class="full" style="grid-template-rows: auto 1fr; background: radial-gradient(ellipse at 50% 18%, rgba(143, 91, 214, 0.35), transparent 60%), #1a0f26">
+        <div class="hdr" style="padding: 16px 28px"><span class="pill"><img src="/races/growers.webp" alt="">Player <small>Lv 3</small></span><span class="pill gold">Shop · 0</span></div>
+        <div style="display: grid; grid-template-columns: 1fr 360px; gap: 22px; padding: 0 28px 24px; min-height: 0">
+          <div style="display: grid; grid-template-rows: auto auto 1fr; gap: 14px; min-height: 0">
+            <div class="hero" style="border: 3px solid var(--ink); border-radius: 22px; overflow: hidden; height: 300px"><img src="/art/home-race.webp" alt="" style="height: 100%; object-fit: cover"><b class="logo" style="font-size: 3.6em">TAP WARS</b></div>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px">
+              <div><div class="h5" style="margin: 0 0 6px">Your crew</div><div class="crew" style="margin: 0" data-crew></div></div>
+              <div class="panel" style="margin: 0"><b class="t">Online</b><div class="chips"><span class="on">Vs players</span><span>Vs bots</span><span class="on">3 min</span><span>6 min</span><span class="on">1 vs 1</span><span>2 vs 2</span></div><div class="go">Find a player <span>›</span></div></div>
+            </div>
+            <div class="rows" style="margin: 0; grid-template-columns: repeat(5, 1fr)" data-rows></div>
+          </div>
+          <aside class="side" style="border: 2px solid var(--line); border-radius: 22px">
+            <h4>Challenges <small>2 of 3 today</small></h4>
+            <div class="cards">
+              <div class="card"><img src="/art/gem.svg" alt=""><span>Win a match<small>+30 nuggets</small></span><span class="price">Done</span></div>
+              <div class="card"><img src="/art/prospector.svg" alt=""><span>Build 10 Prospectors<small>6 of 10</small></span><span class="price off">6/10</span></div>
+            </div>
+            <h4>Friends</h4>
+            <div class="cards"><div class="card"><img src="/races/slimes.webp" alt=""><span>Mira<small>In a match</small></span><span class="price off">Watch</span></div></div>
+            <h4>Ranking</h4>
+            <div class="cards"><div class="card"><img src="/races/wisps.webp" alt=""><span>1 · Ember<small>1,412 Elo</small></span><span></span></div></div>
+          </aside>
+        </div>
+      </div></div></div><figcaption><b>Home</b>: in columns, on the whole screen</figcaption></figure>
+      <figure class="shot"><div class="laptop-wrap"><div class="laptop" style="place-items: stretch"><div class="full" style="grid-template-rows: auto 1fr; background: #1a0f26">
+        <div style="display: grid; grid-template-columns: 34px 1fr auto 1fr 34px 34px; gap: 12px; align-items: center; padding: 14px 24px">
+          <span class="round">‹</span>
+          <div class="scores" style="margin: 0; grid-template-columns: 1fr"><div><span style="display:flex;gap:8px;align-items:center"><img src="/races/growers.webp" alt="">1,240</span><small>You · +14.5/s</small></div></div>
+          <span class="timer" style="font-size: 1.3rem">2:41</span>
+          <div class="scores" style="margin: 0; grid-template-columns: 1fr"><div class="them"><small>Flint (bot) · +11/s</small><span style="display:flex;gap:8px;align-items:center">980<img src="/races/slimes.webp" alt=""></span></div></div>
+          <span class="round">…</span><span class="round">?</span>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 340px; gap: 0; min-height: 0">
+          <div class="arena" data-wide-arena></div>
+          <aside class="side">
+            <div class="alert">Rats come in 0:12 — tap them in your mine</div>
+            <div class="tabs"><span class="on">Build</span><span>Heroes</span><span>Attack</span></div>
+            <div class="cards">
+              <div class="card"><img src="/art/prospector.svg" alt=""><span>Prospector<small>+1 a second</small></span><span class="price">72</span></div>
+              <div class="card"><img src="/art/mine-shaft.svg" alt=""><span>Mine Shaft<small>+5 a second</small></span><span class="price">460</span></div>
+              <div class="card"><img src="/art/strongbox.svg" alt=""><span>Strongbox<small>Keeps 30 % safe</small></span><span class="price">100</span></div>
+              <div class="card"><img src="/art/dwarf-warden.svg" alt=""><span>Guard post<small>Taps for you</small></span><span class="price">68</span></div>
+            </div>
+          </aside>
+        </div>
+      </div></div></div><figcaption><b>Match</b>: the islands side by side, the actions on the right</figcaption></figure>
+    </div>
+  </section>
+</div>
+
+<script>
+  const races = ["growers", "slimes", "golems", "wisps"];
+  const crew = () => races.map((r, i) => `<div class="${i === 0 ? "on" : ""}"><img src="/races/${r}.webp" alt="">${["Economy", "Attack", "Defense", "Lv 5"][i]}</div>`).join("");
+  const rows = () => [["crystal-forge", "Ranking", "Three boards"], ["strongbox", "My matches", "4 played"], ["prospector", "Create a match", "Anyone joins"], ["raid", "Join a match", "1 open"], ["gem", "How to play", "In cards"]]
+    .map(([a, l, n]) => `<div><img src="/art/${a}.svg" alt=""><span>${l}<br><small>${n}</small></span><span></span></div>`).join("");
+  const home = () => `
+    <div class="hdr"><span class="pill"><img src="/races/growers.webp" alt="">Player <small>Lv 3</small></span><span class="pill gold">Shop · 0</span></div>
+    <div class="hero"><img src="/art/home-race.webp" alt=""><b class="logo">TAP WARS</b></div>
+    <div class="h5">Your crew</div><div class="crew">${crew()}</div>
+    <div class="panel"><b class="t">Online</b><div class="chips"><span class="on">Vs players</span><span>Vs bots</span></div><div class="chips"><span class="on">3 min</span><span>6 min</span><span class="on">1 vs 1</span><span>2 vs 2</span></div><div class="go">Find a player <span>›</span></div></div>
+    <div class="board"><span class="notes"><img src="/art/gem.svg" alt=""><img src="/art/prospector.svg" alt=""><img src="/art/troll.svg" alt=""></span><span>Challenges · 2/3<br><small>tap to see them</small></span></div>
+    <div class="rows">${rows()}</div>`;
+  // An island seen from above: rock, its crystal, its race, a heap of gems.
+  const island = (x, y, w, race, mine) => `
+    <ellipse cx="${x}" cy="${y + w * 0.08}" rx="${w}" ry="${w * 0.42}" fill="#120b1e"/>
+    <ellipse cx="${x}" cy="${y}" rx="${w}" ry="${w * 0.4}" fill="${mine ? "#3b2a5c" : "#33264f"}" stroke="${mine ? "#f2c14e" : "#ff9a8d"}" stroke-width="3"/>
+    <polygon points="${x - w * 0.12},${y - w * 0.02} ${x},${y - w * 0.5} ${x + w * 0.12},${y - w * 0.02}" fill="#8f5bd6" stroke="#160f24" stroke-width="3"/>
+    <circle cx="${x - w * 0.5}" cy="${y + w * 0.02}" r="${w * 0.16}" fill="#f2c14e" opacity="0.85"/>
+    <image href="/races/${race}.webp" x="${x + w * 0.22}" y="${y - w * 0.3}" width="${w * 0.34}" height="${w * 0.34}" clip-path="circle(48%)"/>`;
+  const portraitArena = (h) => `<svg viewBox="0 0 390 ${h}" preserveAspectRatio="xMidYMid meet">
+    ${island(270, h * 0.2, 80, "slimes", false)}
+    <path d="M230 ${h * 0.27} L170 ${h * 0.55}" stroke="#a8703f" stroke-width="12" stroke-dasharray="4 6"/>
+    ${island(160, h * 0.68, 150, "growers", true)}
+    <image href="/art/rats.svg" x="250" y="${h * 0.66}" width="40" height="40"/>
+  </svg>`;
+  const match = (tiles) => `
+    <div class="mbar"><span class="round">‹</span><span class="timer">⏱ 2:41</span><span style="display:flex;gap:6px"><span class="round">…</span><span class="round">?</span></span></div>
+    <div class="arena" style="height: ${tiles ? 470 : 560}px">${portraitArena(tiles ? 470 : 560)}</div>
+    <div class="scores"><div><span style="display:flex;gap:6px;align-items:center"><img src="/races/growers.webp" alt="">1,240</span><small>You</small></div><div class="them"><small>Flint</small><span style="display:flex;gap:6px;align-items:center">980<img src="/races/slimes.webp" alt=""></span></div></div>
+    ${tiles ? `<div class="tiles">${[["prospector", "Build"], ["hero-foreman", "Heroes 1/3"], ["raid", "Attack"], ["gem", "Click"]].map(([a, l]) => `<div><img src="/art/${a}.svg" alt="">${l}</div>`).join("")}</div>` : ""}`;
+  document.querySelectorAll("[data-home]").forEach((el) => (el.innerHTML = home()));
+  document.querySelectorAll("[data-match]").forEach((el) => (el.innerHTML = match(!el.hasAttribute("data-notiles"))));
+  document.querySelectorAll("[data-crew]").forEach((el) => (el.innerHTML = crew()));
+  document.querySelectorAll("[data-rows]").forEach((el) => (el.innerHTML = rows()));
+  document.querySelectorAll("[data-wide-arena]").forEach((el) => (el.innerHTML = `<svg viewBox="0 0 940 690" style="width:100%;height:100%">
+    ${island(250, 400, 210, "growers", true)}
+    <path d="M460 390 L560 390" stroke="#a8703f" stroke-width="16" stroke-dasharray="5 7"/>
+    ${island(710, 380, 170, "slimes", false)}
+    <image href="/art/rats.svg" x="330" y="390" width="48" height="48"/>
+    <image href="/art/troll.svg" x="478" y="320" width="64" height="64"/>
+  </svg>`));
+</script>
+</body>
+</html>

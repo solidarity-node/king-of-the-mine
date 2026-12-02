@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tap Wars · How to play, four pages</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #160f24; --gold: #f2c14e; --gold-hi: #ffd86b; --text: #f4ecff; --muted: #c9b7e6; --red: #e05a4f; --mint: #5be0a0; --panel: rgba(20, 12, 34, 0.82); --line: rgba(255, 216, 107, 0.3); --ice: #8fdcff; }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+  img { display: block; }
+
+  .page { max-width: 1760px; margin: 0 auto; padding: 28px 20px 80px; }
+  .page-head h1 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2rem; color: var(--gold-hi); }
+  .page-head p { margin: 0 0 8px; max-width: 98ch; color: var(--muted); line-height: 1.45; }
+  .page-head b { color: var(--text); }
+  .phones { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; margin-top: 26px; }
+  .view { display: grid; gap: 10px; justify-items: center; margin: 0; }
+  .view figcaption { font-weight: 600; color: var(--muted); font-size: 0.9rem; text-align: center; max-width: 390px; line-height: 1.35; }
+  .view figcaption b { color: var(--gold-hi); font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.2rem; display: block; }
+  .view figcaption i { display: block; margin-top: 4px; font-style: normal; color: #cdeeff; font-size: 0.82rem; }
+  .phone { position: relative; width: 390px; max-width: calc(100vw - 32px); height: 844px; border: 11px solid #0b0712; border-radius: 54px; overflow: clip; transform: translateZ(0);
+    box-shadow: 0 0 0 2px #4a3668, 0 0 0 5px #0b0712, 0 26px 70px rgba(0, 0, 0, 0.55); background: #1a0f26; }
+  .screen { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; padding-bottom: 28px;
+    background: radial-gradient(ellipse at 50% 18%, rgba(143, 91, 214, 0.35), transparent 60%), #1a0f26; }
+  .screen::-webkit-scrollbar { display: none; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 18px 14px 8px; }
+  .bar .back { flex: 0 0 auto; width: 36px; height: 36px; border: 2px solid var(--gold); border-radius: 50%; background: var(--panel); font-size: 1.3rem; line-height: 1; }
+  .bar h3 { flex: 1; margin: 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.35rem; color: var(--gold-hi); }
+  .gold { display: block; width: 100%; padding: 12px; border: 3px solid var(--ink); border-radius: 16px; background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink);
+    font-family: "Lilita One", sans-serif; font-size: 1.15rem; box-shadow: 0 4px 0 var(--ink); }
+  .gold:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+  .ghost { padding: 10px 14px; border: 2px solid var(--line); border-radius: 14px; background: none; font-weight: 700; color: var(--muted); }
+  .tip { margin: 8px 0 0; padding: 8px 11px; border-radius: 12px; background: rgba(255, 216, 107, 0.1); border-left: 4px solid var(--gold); font-size: 0.8rem; font-weight: 600; color: #f6e6b8; line-height: 1.35; }
+  .tip b { color: var(--gold-hi); }
+
+  /* ── A · The illustrated guide ── */
+  .a-hero { position: relative; margin: 0 0 6px; border-block: 3px solid var(--ink); }
+  .a-hero img { width: 100%; height: 190px; object-fit: cover; object-position: 50% 40%; }
+  .a-hero::after { content: ""; position: absolute; inset: auto 0 0; height: 60%; background: linear-gradient(transparent, rgba(22, 15, 36, 0.85)); }
+  .a-hero h2 { position: absolute; left: 14px; bottom: 10px; z-index: 1; margin: 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.9rem; color: var(--gold-hi); text-shadow: 0 3px 0 var(--ink); }
+  .a-hero small { position: absolute; right: 14px; bottom: 16px; z-index: 1; font-weight: 700; font-size: 0.78rem; color: var(--text); }
+  .a-toc { position: sticky; top: 0; z-index: 3; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 10px 14px; background: linear-gradient(#1a0f26 75%, transparent); }
+  .a-toc::-webkit-scrollbar { display: none; }
+  .a-toc button { flex: 0 0 auto; padding: 6px 12px; border: 2px solid var(--line); border-radius: 999px; background: var(--panel); font-weight: 700; font-size: 0.8rem; color: var(--muted); }
+  .a-toc button.on { border-color: var(--gold); background: var(--gold); color: var(--ink); }
+  .a-sec { margin: 6px 14px 18px; scroll-margin-top: 54px; }
+  .a-sec h4 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.3rem; color: var(--gold-hi); }
+  .a-sec h4 span { display: grid; place-items: center; width: 28px; height: 28px; border: 2px solid var(--ink); border-radius: 50%; background: var(--gold); color: var(--ink); font-size: 0.95rem; }
+  .a-art { display: flex; justify-content: center; gap: 8px; padding: 12px 8px; border: 2px solid var(--line); border-radius: 18px; background: radial-gradient(circle at 50% 30%, rgba(143, 91, 214, 0.35), rgba(20, 12, 34, 0.9)); }
+  .a-art img { width: 70px; height: 70px; }
+  .a-art.big img { width: 110px; height: 110px; }
+  .a-art.races img { width: 76px; height: 76px; border-radius: 22%; }
+  .a-sec p { margin: 8px 0 0; font-size: 0.88rem; line-height: 1.45; color: var(--text); }
+  .a-sec p b { color: var(--gold-hi); }
+  .a-list { display: grid; gap: 6px; margin-top: 8px; }
+  .a-list div { display: grid; grid-template-columns: 40px 1fr; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 12px; background: var(--panel); font-size: 0.8rem; line-height: 1.3; color: var(--muted); }
+  .a-list img { width: 40px; height: 40px; border-radius: 10px; }
+  .a-list b { display: block; color: var(--text); font-size: 0.86rem; }
+
+  /* ── B · Cards to swipe ── */
+  .b-wrap { position: absolute; inset: 0; display: grid; grid-template-rows: auto 1fr auto; }
+  .b-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .b-track::-webkit-scrollbar { display: none; }
+  .b-card { flex: 0 0 100%; scroll-snap-align: start; display: grid; grid-template-rows: 1fr auto; gap: 12px; padding: 6px 18px 0; }
+  .b-pic { position: relative; display: grid; place-items: center; border: 3px solid var(--ink); border-radius: 28px; overflow: hidden; background: radial-gradient(circle at 50% 40%, rgba(143, 91, 214, 0.55), #241638 70%); box-shadow: 0 6px 0 var(--ink); }
+  .b-pic.photo img { width: 100%; height: 100%; object-fit: cover; }
+  .b-pic .stack { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 16px; }
+  .b-pic .stack img { width: 92px; height: 92px; }
+  .b-pic .solo img { width: 190px; height: 190px; }
+  .b-pic .races img { width: 120px; height: 120px; border-radius: 22%; border: 3px solid var(--ink); }
+  .b-pic .num { position: absolute; top: 12px; left: 12px; padding: 2px 10px; border: 2px solid var(--ink); border-radius: 999px; background: var(--gold); color: var(--ink); font-family: "Lilita One", sans-serif; font-size: 0.9rem; }
+  .b-text h4 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.55rem; color: var(--gold-hi); }
+  .b-text p { margin: 0; font-size: 0.95rem; line-height: 1.45; }
+  .b-text p b { color: var(--gold-hi); }
+  .b-foot { display: grid; gap: 12px; padding: 14px 18px 22px; }
+  .b-dots { display: flex; justify-content: center; gap: 7px; }
+  .b-dots span { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, 0.22); transition: width 0.2s; }
+  .b-dots span.on { width: 24px; border-radius: 999px; background: var(--gold); }
+  .b-btns { display: grid; grid-template-columns: auto 1fr; gap: 10px; }
+
+  /* ── C · The manual, by chapter ── */
+  .c-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 2px 14px 12px; }
+  .c-tabs button { display: grid; justify-items: center; gap: 2px; padding: 8px 4px 6px; border: 2px solid var(--line); border-radius: 14px; background: var(--panel); font-weight: 700; font-size: 0.74rem; color: var(--muted); }
+  .c-tabs button img { width: 30px; height: 30px; }
+  .c-tabs button.on { border-color: var(--gold); background: rgba(242, 193, 78, 0.18); color: var(--gold-hi); }
+  .c-intro { margin: 0 14px 10px; font-size: 0.86rem; line-height: 1.45; }
+  .c-intro b { color: var(--gold-hi); }
+  .c-row { display: grid; grid-template-columns: 58px 1fr; gap: 10px; align-items: start; margin: 0 14px 8px; padding: 9px 10px; border: 2px solid var(--line); border-radius: 16px; background: var(--panel); }
+  .c-row img { width: 58px; height: 58px; border-radius: 12px; }
+  .c-row b { display: block; font-size: 0.95rem; }
+  .c-row span { display: block; margin-top: 2px; font-size: 0.8rem; line-height: 1.35; color: var(--muted); }
+  .c-row em { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 999px; background: rgba(143, 220, 255, 0.15); color: #cdeeff; font-style: normal; font-size: 0.7rem; font-weight: 700; }
+  .c-tip { margin: 4px 14px 0; }
+
+  /* ── D · Learn by playing ── */
+  .d-step { margin: 2px 14px 10px; padding: 10px 12px; border: 2px solid var(--gold); border-radius: 16px; background: rgba(242, 193, 78, 0.12); }
+  .d-step small { display: block; font-weight: 700; font-size: 0.72rem; color: var(--muted); }
+  .d-step b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.15rem; color: var(--gold-hi); }
+  .d-step p { margin: 2px 0 0; font-size: 0.82rem; line-height: 1.35; }
+  .d-meter { height: 8px; margin-top: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+  .d-meter span { display: block; height: 100%; width: 0; border-radius: 999px; background: linear-gradient(90deg, #f2c14e, #ffd86b); transition: width 0.2s; }
+  .d-island { position: relative; height: 300px; margin: 0 14px; border: 3px solid var(--ink); border-radius: 24px; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 85%, #3b2a5c 0 38%, transparent 39%), radial-gradient(circle at 50% 30%, rgba(143, 91, 214, 0.4), #1d1430 75%); }
+  .d-stock { position: absolute; left: 12px; top: 10px; padding: 3px 10px; border: 2px solid var(--ink); border-radius: 999px; background: var(--panel); font-family: "Lilita One", sans-serif; color: var(--gold-hi); }
+  .d-rate { position: absolute; right: 12px; top: 12px; font-weight: 700; font-size: 0.8rem; color: var(--mint); }
+  .d-crystal { position: absolute; left: 50%; top: 52%; width: 120px; height: 120px; padding: 0; border: 0; background: none; transform: translate(-50%, -50%); }
+  .d-crystal:active { transform: translate(-50%, -50%) scale(0.92); }
+  .d-crystal svg { width: 100%; height: 100%; filter: drop-shadow(0 0 18px rgba(195, 163, 242, 0.7)); }
+  .d-build { position: absolute; left: 14px; bottom: 14px; display: flex; gap: 4px; }
+  .d-build img { width: 44px; height: 44px; }
+  .d-rat { position: absolute; width: 54px; height: 54px; padding: 0; border: 0; background: none; animation: d-walk 6s linear forwards; }
+  .d-rat img { width: 100%; height: 100%; }
+  .d-rat i { position: absolute; left: 50%; top: -12px; transform: translateX(-50%); padding: 0 6px; border-radius: 999px; background: var(--red); color: #fff; font-style: normal; font-weight: 700; font-size: 0.7rem; }
+  @keyframes d-walk { from { left: 100%; } to { left: 10%; } }
+  .d-pop { position: absolute; pointer-events: none; font-family: "Lilita One", sans-serif; color: var(--gold-hi); text-shadow: 0 2px 0 var(--ink); animation: d-pop 0.8s ease-out forwards; }
+  @keyframes d-pop { to { transform: translateY(-46px); opacity: 0; } }
+  .d-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 14px 0; }
+  .d-actions button { display: grid; grid-template-columns: 40px 1fr; gap: 6px; align-items: center; padding: 6px 8px; border: 2px solid var(--line); border-radius: 14px; background: var(--panel); text-align: left; font-size: 0.78rem; font-weight: 700; color: var(--muted); }
+  .d-actions button img { width: 40px; height: 40px; }
+  .d-actions button b { display: block; color: var(--text); font-size: 0.86rem; }
+  .d-actions button:disabled { opacity: 0.45; cursor: default; }
+  .d-actions button.hint { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(255, 216, 107, 0.3); }
+  .d-done { display: none; margin: 12px 14px 0; }
+  .d-done.on { display: block; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="page-head">
+    <h1>Tap Wars · How to play, four pages</h1>
+    <p>Today “How to play” is a sheet of five lines. Here, it opens <b>a page of its own, with pictures</b>: the game's drawings (buildings, attacks, heroes, the troll), the race portraits and the race to riches. The four phones are live: scroll, swipe, tap the tabs, and play the last one.</p>
+    <p>Whichever you pick, <b>the numbers come from the server</b> (what a Prospector costs, how many taps a second…), so the page never says something the rules no longer do. A fifth idea for later: <b>short clips of a real match</b> in the pictures, once the 3D settles.</p>
+  </header>
+
+  <div class="phones">
+    <!-- A · The illustrated guide -->
+    <figure class="view">
+      <div class="phone"><div class="screen" id="a-screen">
+        <div class="bar"><button class="back">‹</button><h3>How to play</h3></div>
+        <div class="a-hero"><img src="/art/home-race.webp" alt=""><h2>Race to riches</h2><small>3 or 6 minutes</small></div>
+        <nav class="a-toc" id="a-toc"></nav>
+        <div id="a-body"></div>
+        <div style="margin: 4px 14px 0"><button class="gold">Play a match vs bots</button></div>
+      </div></div>
+      <figcaption><b>A · The illustrated guide</b>One page to scroll: the race to riches on top, a chapter per idea with its pictures, the chapters' chips stuck on top to jump. <i>Everything at a glance; long, but each part is short.</i></figcaption>
+    </figure>
+
+    <!-- B · Cards to swipe -->
+    <figure class="view">
+      <div class="phone"><div class="b-wrap">
+        <div class="bar"><button class="back">‹</button><h3>How to play</h3><button class="ghost" style="padding:6px 10px;font-size:.8rem" data-b-skip>Skip</button></div>
+        <div class="b-track" id="b-track"></div>
+        <div class="b-foot">
+          <div class="b-dots" id="b-dots"></div>
+          <div class="b-btns"><button class="ghost" data-b-prev>Back</button><button class="gold" data-b-next>Next</button></div>
+        </div>
+      </div></div>
+      <figcaption><b>B · Cards to swipe</b>One idea per card, a big picture and two sentences, like the first pages of a mobile game. Swipe, or Next; the last card starts a match. <i>The easiest to read on a phone; also good to show once, after the first sign-in.</i></figcaption>
+    </figure>
+
+    <!-- C · The manual -->
+    <figure class="view">
+      <div class="phone"><div class="screen">
+        <div class="bar"><button class="back">‹</button><h3>How to play</h3></div>
+        <div class="c-tabs" id="c-tabs"></div>
+        <div id="c-body"></div>
+      </div></div>
+      <figcaption><b>C · The manual</b>Six chapters as tiles: Basics, Build, Heroes, Attack, Defend, Races. Each lists its pieces with a picture, what it does and its numbers. <i>For looking something up during the week; less of a story.</i></figcaption>
+    </figure>
+
+    <!-- D · Learn by playing -->
+    <figure class="view">
+      <div class="phone"><div class="screen">
+        <div class="bar"><button class="back">‹</button><h3>How to play</h3></div>
+        <div class="d-step"><small id="d-count">Step 1 of 4</small><b id="d-title">Tap the crystal</b><p id="d-text">Each tap mines gems by hand. Tap it 10 times.</p><div class="d-meter"><span id="d-meter"></span></div></div>
+        <div class="d-island" id="d-island">
+          <span class="d-stock" id="d-stock">0 gems</span>
+          <span class="d-rate" id="d-rate"></span>
+          <button class="d-crystal" id="d-crystal" aria-label="Tap the crystal"><svg viewBox="0 0 64 64"><polygon points="16,9 48,9 60,25 32,58 4,25" fill="#8f5bd6" stroke="#160f24" stroke-width="4" stroke-linejoin="round"/><polygon points="24,25 32,9 40,25" fill="#c3a3f2" stroke="#160f24" stroke-width="3" stroke-linejoin="round"/><polyline points="4,25 60,25" fill="none" stroke="#160f24" stroke-width="3"/><polyline points="16,9 24,25 32,58 40,25 48,9" fill="none" stroke="#160f24" stroke-width="3" stroke-linejoin="round"/></svg></button>
+          <div class="d-build" id="d-build"></div>
+        </div>
+        <div class="d-actions">
+          <button id="d-buy" disabled><img src="/art/prospector.svg" alt=""><span><b>Prospector</b>10 gems · +1/s</span></button>
+          <button id="d-attack" disabled><img src="/art/rats.svg" alt=""><span><b>Rats</b>Coming to you…</span></button>
+        </div>
+        <div class="d-done" id="d-done"><p class="tip"><b>That's the game.</b> Mine, build, attack, defend: when time runs out, the most gems wins. Spent gems don't count.</p><button class="gold" style="margin-top:10px">Play a match vs bots</button></div>
+      </div></div>
+      <figcaption><b>D · Learn by playing</b>A tiny match in four steps, on a pretend island: tap the crystal, build a Prospector, chase a rat, see the gems pile up. Then the real match. <i>The fastest to understand; the most work to build, and it leaves the rest (heroes, troll, races) to the “?” of each action.</i></figcaption>
+    </figure>
+  </div>
+</div>
+
+<script>
+  const art = (n) => `/art/${n}.svg`;
+  const race = (n) => `/races/${n}.webp`;
+  // What the page says, one chapter per idea. In the app, the numbers would come from the server's rules.
+  const chapters = [
+    { id: "goal", chip: "Goal", title: "Hold the most gems", pics: [art("strongbox")], big: true,
+      text: "A match lasts <b>3 or 6 minutes</b>. When time runs out, <b>the player holding the most gems wins</b>. Gems you spend leave your score: every building, hero and attack must pay for itself before the end.",
+      tip: "<b>A tie?</b> The one who mined the most in all wins it." },
+    { id: "tap", chip: "Tap", title: "Tap the crystal", pics: [art("gem")], big: true,
+      text: "Tap the big crystal of your island to <b>mine gems by hand</b>, up to 6 taps a second. A better Pickaxe makes each tap worth more.",
+      tip: "<b>Away for a moment?</b> Up to a minute of taps waits for you." },
+    { id: "build", chip: "Build", title: "Build, and let them dig", pics: [art("prospector"), art("mine-shaft"), art("crystal-forge")],
+      text: "Buildings <b>mine every second</b>, even when you don't tap. A Prospector pays for itself in a minute; a Crystal Forge needs a long match. Each copy costs a little more.",
+      list: [[art("prospector"), "Prospector", "60 gems · +1 gem a second"], [art("mine-shaft"), "Mine Shaft", "400 gems · +5 a second"], [art("crystal-forge"), "Crystal Forge", "3,000 gems · +30 a second"]],
+      tip: "<b>At 10, 25 and 50 copies</b> a building mines twice as much, and you pick a path: one of two bonuses for the rest of the match." },
+    { id: "heroes", chip: "Heroes", title: "Hire up to 3 heroes", pics: [art("hero-foreman"), art("hero-rat-tamer"), art("hero-sentinel")],
+      text: "Each hero <b>helps all the time</b>, and has <b>a power you fire</b>; then it rests. Level them up to make both stronger.",
+      list: [[art("hero-foreman"), "Foreman", "Buildings mine more · Overtime: twice as much for a moment"], [art("hero-engineer"), "Engineer", "Buildings cost less · Automaton: taps for you"], [art("hero-rat-tamer"), "Rat Tamer", "Your rats eat more · Pack: a free wave of rats"], [art("hero-pilferer"), "Pilferer", "Your raids steal more · Wallwalk: a free raid past the Strongbox"], [art("hero-sentinel"), "Sentinel", "Thieves run slower · Return to Sender"], [art("hero-ferret-breeder"), "Ferret Breeder", "Your taps hit harder · Hunt: chase every intruder at once"]] },
+    { id: "attack", chip: "Attack", title: "Send trouble their way", pics: [art("rats"), art("raid"), art("cave-in")],
+      text: "An attack costs gems and <b>travels down the tunnel</b>: everyone sees it coming, and when it lands, <b>intruders walk into their mine</b>.",
+      list: [[art("rats"), "Rats", "Eat part of their mining, and bring it to you"], [art("raid"), "Raid", "Thieves grab gems and run for the bridge"], [art("cave-in"), "Cave-in", "Rocks stop their best building"], [art("traps"), "Trap", "Cuts their mining for a while"]] },
+    { id: "defend", chip: "Defend", title: "Tap the intruders", pics: [art("ferret"), art("strongbox"), art("dwarf-warden")],
+      text: "Intruders in your mine? <b>Tap them to chase them out</b>: a rat stops eating, a thief drops his sack, the rocks roll away.",
+      list: [[art("strongbox"), "Strongbox", "Keeps part of your gems safe from thieves"], [art("dwarf-warden"), "Guard post", "Taps intruders for you, once a second"]],
+      tip: "<b>A tap on an intruder doesn't mine.</b> Chase what costs you the most first." },
+    { id: "troll", chip: "Troll", title: "Beat the troll", pics: [art("troll")], big: true,
+      text: "Twice a match <b>a troll blocks the tunnel</b>. Everyone hits it. Knocked out, it drops <b>a chest shared by hits</b>; if it survives, it takes gems from whoever hit it least." },
+    { id: "races", chip: "Races", title: "Pick your race", races: true, pics: [race("growers"), race("slimes"), race("golems"), race("wisps")],
+      text: "Four races, four styles. <b>Your race stays secret</b> until the match is full.",
+      list: [[race("growers"), "Crystal Growers", "Economy · buildings mine more, attacks cost more"], [race("slimes"), "Gem Slimes", "Attack · bigger raids, faster attacks"], [race("golems"), "Rock Golems", "Defense · stronger Strongbox, harder taps on intruders"], [race("wisps"), "Spark Wisps", "Taps · each tap mines more, buildings cost more"]] },
+    { id: "team", chip: "2 vs 2", title: "Play as a team", pics: [race("slimes"), race("golems")], races: true,
+      text: "In 2 vs 2, <b>your team's gems add up</b>. Send gems to your teammate when they need them; the other team can intercept the convoy on its way." },
+  ];
+
+  // A · the illustrated guide
+  const aBody = document.getElementById("a-body"), aToc = document.getElementById("a-toc");
+  aBody.innerHTML = chapters.map((c, i) => `<section class="a-sec" id="a-${c.id}"><h4><span>${i + 1}</span>${c.title}</h4>
+    <div class="a-art ${c.big ? "big" : ""} ${c.races ? "races" : ""}">${c.pics.map((p) => `<img src="${p}" alt="">`).join("")}</div>
+    <p>${c.text}</p>
+    ${c.list ? `<div class="a-list">${c.list.map(([p, n, t]) => `<div><img src="${p}" alt=""><span><b>${n}</b>${t}</span></div>`).join("")}</div>` : ""}
+    ${c.tip ? `<p class="tip">${c.tip}</p>` : ""}</section>`).join("");
+  aToc.innerHTML = chapters.map((c, i) => `<button class="${i === 0 ? "on" : ""}" data-a="${c.id}">${c.chip}</button>`).join("");
+  aToc.addEventListener("click", (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    document.getElementById(`a-${b.dataset.a}`).scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  const aScreen = document.getElementById("a-screen");
+  aScreen.addEventListener("scroll", () => {
+    let on = chapters[0].id;
+    for (const c of chapters) if (document.getElementById(`a-${c.id}`).offsetTop - 70 <= aScreen.scrollTop) on = c.id;
+    aToc.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.a === on));
+  });
+
+  // B · cards to swipe
+  const bCards = [
+    { pic: `<div class="b-pic photo"><img src="/art/home-race.webp" alt=""></div>`, title: "Race to riches", text: "Four cave creatures race for gems. In <b>3 or 6 minutes</b>, end up holding the most." },
+    ...chapters.map((c, i) => ({ pic: `<div class="b-pic"><span class="num">${i + 1}/${chapters.length}</span><div class="${c.big ? "solo" : c.races ? "stack races" : "stack"}">${c.pics.map((p) => `<img src="${p}" alt="">`).join("")}</div></div>`, title: c.title, text: c.text })),
+  ];
+  const track = document.getElementById("b-track"), dots = document.getElementById("b-dots");
+  track.innerHTML = bCards.map((c) => `<div class="b-card">${c.pic}<div class="b-text"><h4>${c.title}</h4><p>${c.text}</p></div></div>`).join("");
+  dots.innerHTML = bCards.map(() => "<span></span>").join("");
+  const bAt = () => Math.round(track.scrollLeft / track.clientWidth);
+  const bShow = () => {
+    const k = bAt();
+    dots.querySelectorAll("span").forEach((d, i) => d.classList.toggle("on", i === k));
+    document.querySelector("[data-b-next]").textContent = k === bCards.length - 1 ? "Play a match vs bots" : "Next";
+  };
+  track.addEventListener("scroll", () => requestAnimationFrame(bShow));
+  document.querySelector("[data-b-next]").onclick = () => track.scrollTo({ left: Math.min(bAt() + 1, bCards.length - 1) * track.clientWidth, behavior: "smooth" });
+  document.querySelector("[data-b-prev]").onclick = () => track.scrollTo({ left: Math.max(bAt() - 1, 0) * track.clientWidth, behavior: "smooth" });
+  document.querySelector("[data-b-skip]").onclick = () => track.scrollTo({ left: (bCards.length - 1) * track.clientWidth, behavior: "smooth" });
+  bShow();
+
+  // C · the manual
+  const cChapters = [
+    { id: "basics", name: "Basics", icon: art("gem"), intro: chapters[0].text, rows: [[art("gem"), "Tap the crystal", "Mine gems by hand, up to 6 taps a second.", "a better Pickaxe: more per tap"], [art("burrow"), "Burrow", "Your first building, free: 1 gem a second.", ""], [art("troll"), "The troll", "Twice a match. Knock it out together for a chest.", "if it survives, it robs who hit least"]], tip: chapters[0].tip },
+    { id: "build", name: "Build", icon: art("prospector"), intro: chapters[2].text, rows: chapters[2].list.map(([p, n, t]) => [p, n, t, "×2 at 10, 25, 50"]), tip: chapters[2].tip },
+    { id: "heroes", name: "Heroes", icon: art("hero-foreman"), intro: chapters[3].text, rows: chapters[3].list.map(([p, n, t]) => [p, n, t.split(" · ")[0], t.split(" · ")[1]]) },
+    { id: "attack", name: "Attack", icon: art("raid"), intro: chapters[4].text, rows: chapters[4].list.map(([p, n, t]) => [p, n, t, ""]) },
+    { id: "defend", name: "Defend", icon: art("ferret"), intro: chapters[5].text, rows: [[art("ferret"), "Tap an intruder", "Chase it out before it does its damage.", "a tap here doesn't mine"], ...chapters[5].list.map(([p, n, t]) => [p, n, t, ""])], tip: chapters[5].tip },
+    { id: "races", name: "Races", icon: race("growers"), intro: chapters[7].text, rows: chapters[7].list.map(([p, n, t]) => [p, n, t.split(" · ")[1], t.split(" · ")[0]]) },
+  ];
+  const cTabs = document.getElementById("c-tabs"), cBody = document.getElementById("c-body");
+  cTabs.innerHTML = cChapters.map((c, i) => `<button class="${i === 0 ? "on" : ""}" data-c="${c.id}"><img src="${c.icon}" alt="" style="${c.id === "races" ? "border-radius:22%" : ""}">${c.name}</button>`).join("");
+  const cShow = (id) => {
+    const c = cChapters.find((x) => x.id === id);
+    cTabs.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.c === id));
+    cBody.innerHTML = `<p class="c-intro">${c.intro}</p>${c.rows.map(([p, n, t, e]) => `<div class="c-row"><img src="${p}" alt=""><div><b>${n}</b><span>${t}</span>${e ? `<em>${e}</em>` : ""}</div></div>`).join("")}${c.tip ? `<p class="tip c-tip">${c.tip}</p>` : ""}`;
+  };
+  cTabs.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) cShow(b.dataset.c); });
+  cShow("basics");
+
+  // D · learn by playing: a pretend match in four steps
+  const steps = [
+    { title: "Tap the crystal", text: "Each tap mines gems by hand. Tap it 10 times.", goal: 10 },
+    { title: "Build a Prospector", text: "It mines a gem every second, even when you don't tap. Buy one for 10 gems.", goal: 1 },
+    { title: "Chase the rat", text: "Someone sent rats! They eat your gems. Tap the rat until it runs away.", goal: 3 },
+    { title: "Watch the gems pile up", text: "Your Prospector keeps digging. Wait until you hold 25 gems.", goal: 25 },
+  ];
+  let step = 0, gems = 0, taps = 0, prospectors = 0, ratHits = 0, rat = null;
+  const $ = (id) => document.getElementById(id);
+  const island = $("d-island");
+  const pop = (text, x, y) => { const p = document.createElement("span"); p.className = "d-pop"; p.textContent = text; p.style.left = `${x}px`; p.style.top = `${y}px`; island.appendChild(p); setTimeout(() => p.remove(), 800); };
+  function dShow() {
+    const s = steps[step];
+    $("d-count").textContent = step < steps.length ? `Step ${step + 1} of ${steps.length}` : "Done!";
+    if (s) { $("d-title").textContent = s.title; $("d-text").textContent = s.text; }
+    const progress = [taps / 10, prospectors, ratHits / 3, gems / 25][step] ?? 1;
+    $("d-meter").style.width = `${Math.min(1, progress) * 100}%`;
+    $("d-stock").textContent = `${Math.floor(gems)} ${Math.floor(gems) === 1 ? "gem" : "gems"}`;
+    $("d-rate").textContent = prospectors ? `+${prospectors}/s` : "";
+    $("d-buy").disabled = step !== 1 || gems < 10;
+    $("d-buy").classList.toggle("hint", step === 1);
+    $("d-build").innerHTML = Array.from({ length: prospectors }, () => `<img src="/art/prospector.svg" alt="">`).join("");
+  }
+  function next() {
+    step++;
+    if (step === 2) {
+      $("d-attack").querySelector("span").innerHTML = "<b>Rats</b>Here they come!";
+      rat = document.createElement("button");
+      rat.className = "d-rat"; rat.style.top = "180px"; rat.innerHTML = `<img src="/art/rats.svg" alt=""><i>3</i>`;
+      rat.onclick = (e) => { e.stopPropagation(); ratHits++; rat.querySelector("i").textContent = String(3 - ratHits); pop("bonk!", rat.offsetLeft, rat.offsetTop); if (ratHits >= 3) { rat.remove(); rat = null; next(); } dShow(); };
+      island.appendChild(rat);
+    }
+    if (step === steps.length) $("d-done").classList.add("on");
+    dShow();
+  }
+  $("d-crystal").onclick = (e) => {
+    gems += 1; taps++;
+    const r = island.getBoundingClientRect();
+    pop("+1", e.clientX - r.left - 8, e.clientY - r.top - 30);
+    if (step === 0 && taps >= 10) next();
+    dShow();
+  };
+  $("d-buy").onclick = () => { if (gems < 10) return; gems -= 10; prospectors++; if (step === 1) next(); dShow(); };
+  setInterval(() => {
+    if (!prospectors) return;
+    gems += rat ? prospectors * 0.5 : prospectors;
+    if (step === 3 && gems >= 25) next();
+    dShow();
+  }, 1000);
+  dShow();
+</script>
+</body>
+</html>

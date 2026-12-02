@@ -1913,13 +1913,20 @@ html.in-cave body {
   object-fit: cover;
 }
 
-/* The race to riches (Lobby.tsx): an image, framed like the cards of the cave. */
+/* The race to riches (Lobby.tsx): an image from edge to edge of the screen, past the app's padding (.app). */
 .home-hero {
+  justify-self: stretch;
+  margin: 0 -16px;
   overflow: hidden;
-  border: 3px solid #160f24;
-  border-radius: 20px;
+  border-block: 3px solid #160f24;
   background: #2a1d42;
-  box-shadow: 0 5px 0 #160f24;
+}
+
+/* Without the frame (a phone, a touch tablet), past the app's own margins too, when the screen is wider than the app. */
+@media (max-width: 639px), (max-height: 599px), (pointer: coarse) {
+  .home-hero {
+    margin-inline: min(-16px, calc(50% - 50vw));
+  }
 }
 
 .home-hero img {
@@ -2014,38 +2021,9 @@ html.in-cave body {
   vertical-align: 3px;
 }
 
-/* Online: who you play against, the length and the format, then one button. */
-.home-mode {
-  width: 100%;
-  margin-top: 14px;
-  padding: 12px;
-  border: 3px solid #160f24;
-  border-radius: 20px;
-  background: linear-gradient(#5a4380, #3b2b5c);
-  box-shadow: 0 5px 0 #160f24;
-  text-align: left;
-}
 
-.home-mode-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-}
 
-.home-mode-head h2 {
-  margin: 0;
-  font-family: "Lilita One", "Fredoka", sans-serif;
-  font-weight: 400;
-  font-size: 1.35rem;
-  color: #ffd86b;
-}
 
-.home-mode-head small {
-  color: #c9b7e6;
-  font-weight: 600;
-  font-size: 0.74rem;
-}
 
 .home-chips {
   display: flex;
@@ -2122,13 +2100,7 @@ html.in-cave body {
   background: linear-gradient(#ffe38f, #f2b43e);
 }
 
-.home-go.mint {
-  background: linear-gradient(#9bf5c8, #3fbf86);
-}
 
-.home-story-go {
-  margin-top: 14px;
-}
 
 .home-go-arrow {
   font-family: "Lilita One", "Fredoka", sans-serif;
@@ -2246,14 +2218,6 @@ html.in-cave body {
 .home-sheet p {
   margin: 0;
   line-height: 1.4;
-}
-
-.home-steps {
-  margin: 0;
-  padding-left: 22px;
-  display: grid;
-  gap: 8px;
-  line-height: 1.35;
 }
 
 /* ── The arena of the match (ArenaView.tsx, arena/Arena.ts) ──
@@ -2823,7 +2787,7 @@ html.in-cave body {
    (the cqw and cqh units above; without a frame they fall back to the
    screen) and, with its transform, the containing block of the fixed dock,
    sheet and cave scene: they stay inside it while its screen scrolls. */
-@media (min-width: 640px) and (min-height: 600px) {
+@media (min-width: 640px) and (min-height: 600px) and (pointer: fine) {
   :root,
   html.in-cave {
     background: radial-gradient(ellipse at 50% 35%, #3b2759 0%, #1d1430 55%, #120b1e 100%);
@@ -3461,7 +3425,7 @@ html.in-cave body {
 }
 
 /* In the phone frame, .app scrolls and its padding would leave a gap under the dock. */
-@media (min-width: 640px) and (min-height: 600px) {
+@media (min-width: 640px) and (min-height: 600px) and (pointer: fine) {
   .vs-dock {
     bottom: -16px;
   }
@@ -6770,17 +6734,10 @@ button.nugget-chip {
   }
 }
 
-/* ── Friends (option A of public/mockups/friends.html) ──
-   A panel of the home page under Online: faces in a row, green when online,
-   gold in a match; the sheet; and the invite that arrives at the top. */
-.home-mode.friends {
-  background: linear-gradient(#6a3a5c, #3f2340);
-}
 
-.home-mode-head small.on {
-  color: #9bf5c8;
-}
 
+/* ── Friends: faces green when online, gold in a match; the strip of
+   the home page (FriendsStrip), the sheet, and the invite that arrives at the top. ── */
 .friend-face {
   position: relative;
   display: block;
@@ -6884,145 +6841,22 @@ button.nugget-chip {
   color: #f4ecff;
 }
 
-.friends-empty .friends-btn {
-  margin-top: 10px;
-}
 
-.friends-request {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 10px;
-  padding: 8px 10px;
-  border: 2px solid rgba(255, 138, 125, 0.6);
-  border-radius: 14px;
-  background: rgba(22, 15, 36, 0.4);
-  color: #f4ecff;
-  font-size: 0.8rem;
-}
 
-.friends-request-text {
-  flex: 1;
-  min-width: 0;
-  line-height: 1.25;
-}
 
-.friends-strip {
-  display: flex;
-  gap: 10px;
-  margin: 10px -12px 0;
-  padding: 3px 12px 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
 
-.friends-strip::-webkit-scrollbar {
-  display: none;
-}
 
-.friends-tok {
-  display: grid;
-  justify-items: center;
-  gap: 3px;
-  width: 58px;
-  flex: 0 0 auto;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: #f4ecff;
-  font: inherit;
-  font-size: 0.68rem;
-  font-weight: 600;
-  cursor: pointer;
-}
 
-.friends-tok.on .avatar {
-  outline: 3px solid #ffd86b;
-  outline-offset: 2px;
-}
 
-.friends-nm {
-  display: block;
-  width: 58px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-align: center;
-}
 
-.friends-plus {
-  display: grid;
-  place-items: center;
-  width: 50px;
-  height: 50px;
-  border: 3px dashed rgba(242, 193, 78, 0.7);
-  border-radius: 50%;
-  color: #ffd86b;
-  font-family: "Lilita One", "Fredoka", sans-serif;
-  font-size: 1.6rem;
-}
 
-.friends-picked {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-top: 10px;
-  padding: 8px 10px;
-  border-radius: 14px;
-  background: rgba(22, 15, 36, 0.45);
-  color: #f4ecff;
-}
 
-.friends-picked-text {
-  display: grid;
-  min-width: 0;
-}
 
-.friends-picked b {
-  font-family: "Lilita One", "Fredoka", sans-serif;
-  font-weight: 400;
-  font-size: 1.05rem;
-}
 
-.friends-picked small {
-  color: #c9b7e6;
-  font-weight: 600;
-  font-size: 0.74rem;
-}
 
-.friends-acts {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-top: 8px;
-}
 
-.friends-later {
-  color: #c9b7e6;
-  font-weight: 600;
-  font-size: 0.76rem;
-}
 
-.friends-link {
-  margin-left: 6px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: #ffd86b;
-  font: inherit;
-  font-weight: 700;
-  font-size: 0.78rem;
-  cursor: pointer;
-}
 
-.friends-link.wide {
-  display: block;
-  width: 100%;
-  margin: 10px 0 0;
-  text-align: center;
-  color: #c9b7e6;
-}
 
 /* An invite that arrives, at the top of the home page. */
 .friends-invite {
@@ -7750,4 +7584,512 @@ button.nugget-chip {
 .fit-price.need-dia small {
   flex-basis: 100%;
   color: #8fdcff;
+}
+
+/* ── How to play (HowToPlay.tsx): cards to swipe over the whole
+   screen, one idea each, a big picture and two sentences. ── */
+.howto {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  color: #f4ecff;
+  background: radial-gradient(ellipse at 50% 18%, rgba(143, 91, 214, 0.35), transparent 60%), #1a0f26;
+}
+
+.howto-skip {
+  margin-left: auto;
+  padding: 6px 12px;
+  border: 2px solid rgba(255, 216, 107, 0.3);
+  border-radius: 999px;
+  background: none;
+  color: #c9b7e6;
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.howto-track {
+  display: flex;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.howto-track::-webkit-scrollbar {
+  display: none;
+}
+
+.howto-card {
+  flex: 0 0 100%;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 14px;
+  min-height: 0;
+  padding: 6px 18px 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+.howto-pic {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  overflow: hidden;
+  border: 3px solid #160f24;
+  border-radius: 28px;
+  background: radial-gradient(circle at 50% 40%, rgba(143, 91, 214, 0.55), #241638 70%);
+  box-shadow: 0 6px 0 #160f24;
+}
+
+.howto-pic.photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.howto-num {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 2px 10px;
+  border: 2px solid #160f24;
+  border-radius: 999px;
+  background: #f2c14e;
+  color: #160f24;
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  font-size: 0.9rem;
+}
+
+.howto-art {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  max-height: 100%;
+  padding: 16px;
+}
+
+.howto-art img {
+  width: min(124px, 30%);
+  height: auto;
+}
+
+.howto-art.solo img {
+  width: min(220px, 66%);
+}
+
+.howto-art.races img {
+  width: min(130px, 42%);
+  border: 3px solid #160f24;
+}
+
+.howto-text h2 {
+  margin: 0 0 6px;
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  font-weight: 400;
+  font-size: 1.55rem;
+  color: #ffd86b;
+}
+
+.howto-text p {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.howto-text b {
+  color: #ffd86b;
+}
+
+.howto-foot {
+  display: grid;
+  gap: 12px;
+  padding: 14px 18px 22px;
+}
+
+.howto-dots {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+}
+
+.howto-dots span {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.22);
+  transition: width 0.2s;
+}
+
+.howto-dots span.on {
+  width: 24px;
+  border-radius: 999px;
+  background: #f2c14e;
+}
+
+.howto-buttons {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+}
+
+.howto-back,
+.howto-next {
+  padding: 12px 16px;
+  border-radius: 16px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.howto-back {
+  border: 2px solid rgba(255, 216, 107, 0.3);
+  background: none;
+  color: #c9b7e6;
+  font-weight: 700;
+}
+
+.howto-back:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.howto-next {
+  border: 3px solid #160f24;
+  background: linear-gradient(#ffe38f, #f2c14e);
+  color: #160f24;
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  font-size: 1.15rem;
+  box-shadow: 0 4px 0 #160f24;
+}
+
+.howto-next:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #160f24;
+}
+
+.howto-skip:focus-visible,
+.howto-back:focus-visible,
+.howto-next:focus-visible {
+  outline: 3px solid #ffd86b;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .howto-dots span {
+    transition: none;
+  }
+}
+
+/* ── Play (Lobby.tsx, option A of public/mockups/home-play.html): three modes
+   as tiles, then a panel with only what the chosen mode needs, and its button. ── */
+.home-modes {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+  width: 100%;
+  margin-top: 2px;
+}
+
+.home-mode-tile {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 10px 6px 9px;
+  border: 3px solid #160f24;
+  border-radius: 18px;
+  color: #160f24;
+  font: inherit;
+  box-shadow: 0 4px 0 #160f24;
+  cursor: pointer;
+}
+
+.home-mode-tile:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 #160f24;
+}
+
+.home-mode-tile.mode-story {
+  background: linear-gradient(#b9f3d2, #6ccf9c);
+}
+
+.home-mode-tile.mode-online {
+  background: linear-gradient(#d6bdff, #8f5bd6);
+}
+
+.home-mode-tile.mode-bots {
+  background: linear-gradient(#c9f0ff, #5ec2f2);
+}
+
+.home-mode-tile.on {
+  outline: 4px solid #ffd86b;
+  outline-offset: 2px;
+}
+
+.home-mode-tile:focus-visible {
+  outline: 4px solid #fff;
+  outline-offset: 2px;
+}
+
+.home-mode-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 50px;
+}
+
+.home-mode-art .race-art + .race-art {
+  margin-left: -14px;
+}
+
+.home-mode-tile b {
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  font-weight: 400;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.home-mode-tile small {
+  font-weight: 700;
+  font-size: 0.68rem;
+  opacity: 0.85;
+}
+
+.home-play {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px;
+  border: 2px solid rgba(255, 216, 107, 0.3);
+  border-radius: 18px;
+  background: rgba(20, 12, 34, 0.82);
+  text-align: left;
+}
+
+.home-play-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.home-play-head b {
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  font-weight: 400;
+  font-size: 1.15rem;
+  color: #ffd86b;
+}
+
+.home-badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: #c9b7e6;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-align: right;
+}
+
+.home-badge.ranked {
+  background: rgba(91, 224, 160, 0.18);
+  color: #5be0a0;
+}
+
+.home-seg-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.home-seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.home-seg button {
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: #c9b7e6;
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.home-seg button.on {
+  background: #f2c14e;
+  color: #160f24;
+}
+
+.home-seg button:focus-visible {
+  outline: 3px solid #ffd86b;
+  outline-offset: 1px;
+}
+
+/* The story's chapter: its levels as stones on a path, the next one in gold. */
+.home-map {
+  display: flex;
+  align-items: center;
+}
+
+.home-map-step {
+  display: flex;
+  flex: 1;
+  align-items: center;
+}
+
+.home-map-step:first-child {
+  flex: 0 0 auto;
+}
+
+.home-map-step i {
+  flex: 1;
+  height: 4px;
+  margin: 0 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.home-map-step span {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 2px solid #160f24;
+  border-radius: 50%;
+  background: #3a2a52;
+  color: #c9b7e6;
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+
+.home-map-step span.done {
+  background: #6ccf9c;
+  color: #160f24;
+}
+
+.home-map-step span.here {
+  background: #f2c14e;
+  color: #160f24;
+  box-shadow: 0 0 0 4px rgba(255, 216, 107, 0.3);
+}
+
+/* Friends, as a thin strip (FriendsStrip in Friends.tsx). */
+.home-friends {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  margin-top: 12px;
+  padding: 8px 12px;
+  border: 2px solid rgba(255, 154, 213, 0.45);
+  border-radius: 16px;
+  background: rgba(120, 50, 90, 0.4);
+  color: #f4ecff;
+  font: inherit;
+  text-align: left;
+}
+
+button.home-friends {
+  cursor: pointer;
+}
+
+.home-friends-faces {
+  display: flex;
+}
+
+.home-friends-faces > * + * {
+  margin-left: -8px;
+}
+
+.home-friends-faces .race-art {
+  border: 2px solid #160f24;
+  border-radius: 50%;
+}
+
+.home-friends-plus {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2px dashed rgba(255, 216, 107, 0.6);
+  border-radius: 50%;
+  color: #ffd86b;
+  font-weight: 700;
+}
+
+.home-friends-text b {
+  display: block;
+  font-size: 0.88rem;
+}
+
+.home-friends-text small {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #c9b7e6;
+}
+
+.home-friends-btn,
+.home-friends-badge {
+  padding: 5px 12px;
+  border: 2px solid #160f24;
+  border-radius: 12px;
+  background: linear-gradient(#ffe38f, #f2c14e);
+  color: #160f24;
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+span.home-friends-btn {
+  border-color: rgba(255, 216, 107, 0.4);
+  background: none;
+  color: #ffd86b;
+}
+
+button.home-friends-btn {
+  cursor: pointer;
+}
+
+.home-friends-badge {
+  background: #e05a4f;
+  color: #fff;
+}
+
+/* ── The view on a big screen (view.ts, option A of public/mockups/tablet.html):
+   on a laptop, a tablet standing up instead of the phone, as wide as the
+   screen's height allows; on a real tablet (a touch screen), no frame, and
+   the tablet view makes the column wider. The frame's rules above only apply
+   with a mouse or a trackpad (pointer: fine). ── */
+@media (min-width: 640px) and (min-height: 600px) and (pointer: fine) {
+  html.view-tablet .phone {
+    width: min(620px, calc((100dvh - 40px) * 0.74), calc(100vw - 40px));
+    border-radius: 40px;
+  }
+}
+
+@media (min-width: 640px) and (min-height: 600px) and (pointer: coarse) {
+  html.view-tablet .app {
+    max-width: 720px;
+  }
 }

@@ -6,7 +6,7 @@
 import { Controller, Inject, Param, Query, UseGuards } from "@nestjs/common";
 import { qevalValues, type RankingBoard } from "@clickerwars/core";
 import { TopUpRefused, checkName, saveNeeds } from "../../cards.ts";
-import { avatarLevels, heroLevels, raceLevels } from "../../progression.ts";
+import { avatarLevels, heroLevels, raceLevels, rankedLevel } from "../../progression.ts";
 import { rankingBoards } from "../../ranking.ts";
 import type { Context } from "../context.ts";
 import { CTX, Caller, Get, HttpError, Post, SessionGuard, reply } from "../http.ts";
@@ -19,7 +19,7 @@ export class PlayerController {
   @UseGuards(SessionGuard)
   me(@Caller() me: string) {
     const { profiles, games } = this.ctx;
-    return { playerId: games.player(me).id, address: me, ...profiles.get(me), raceLevels, heroLevels, avatarLevels };
+    return { playerId: games.player(me).id, address: me, ...profiles.get(me), raceLevels, heroLevels, avatarLevels, rankedLevel };
   }
 
   @Get("ranking")

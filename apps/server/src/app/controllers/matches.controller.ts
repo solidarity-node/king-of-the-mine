@@ -7,7 +7,7 @@ import type { Request } from "express";
 import { BotLevel, type Format, type Length, type Race } from "@clickerwars/core";
 import type { Move } from "../../game/games.ts";
 import { offeredLengths } from "../../game/rules.ts";
-import { raceLocked } from "../../progression.ts";
+import { raceLocked, rankedLevel } from "../../progression.ts";
 import type { Context } from "../context.ts";
 import { CTX, Caller, Get, HttpError, Post, SessionGuard, bodyOf, ipOf, num, reply } from "../http.ts";
 
@@ -40,10 +40,10 @@ export class MatchesController {
     const locked = raceLocked(profiles.get(me).level, race);
     if (locked) return reply(409, { error: locked });
     if (this.ctx.games.busy(me)) return reply(409, { error: "you are playing a match already: finish it first" });
-    // Ranked players meet ranked players first: signed in, and at level 5.
+    // Ranked players meet ranked players first: signed in, and at the ranked level.
     const id = await this.ctx.chainIdOf(me).catch(() => null);
     const card = id === null ? null : await rankings.card(id).catch(() => null);
-    const ranked = (!!card?.ranked || accounts.pendingOf(me) !== null) && profiles.get(me).level >= 5;
+    const ranked = (!!card?.ranked || accounts.pendingOf(me) !== null) && profiles.get(me).level >= rankedLevel;
     return matchQueue.join(me, format as Format, length as Length, race as Race, ranked);
   }
 
