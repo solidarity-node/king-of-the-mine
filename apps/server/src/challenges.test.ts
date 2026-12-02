@@ -195,9 +195,20 @@ describe("settled matches", () => {
     const c = newChallenges();
     g.onSettle = (m) => c.settle(m);
     g.player("flint", true, "Flint (bot)");
+    // A bot that surrenders in the countdown: the match gives nothing.
+    const early = g.create("alice", Format.Duel, Length.Short, Race.Gnome);
+    g.join(early, "flint", Race.Goblin);
+    t += 10;
+    g.play(early, "flint", [{ kind: "surrender" }]);
+    t += 11;
+    g.sweep();
+    expect(g.match(early).seats[0]!.bonusXP).toBeUndefined();
+    expect(c.view("alice").achievements.find((a) => a.id === "bot-breaker")!.got).toBe(0);
+
+    // After two minutes of play, it counts.
     const id = g.create("alice", Format.Duel, Length.Short, Race.Gnome);
     g.join(id, "flint", Race.Goblin);
-    t += 10;
+    t = g.match(id).startAt + 130;
     g.play(id, "flint", [{ kind: "surrender" }]);
     t += 11;
     g.sweep();

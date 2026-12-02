@@ -6,6 +6,7 @@ import { Nugget, frameClass } from "./Looks.tsx";
 import { useProfile } from "./Progress.tsx";
 import { shortAddress } from "./names.ts";
 import { signOut, type Session } from "./session.ts";
+import { SoundToggle } from "./SoundToggle.tsx";
 
 // The header of the home page (option A of
 // public/mockups/header.html): on the left, the player, whose pill opens a
@@ -153,6 +154,9 @@ export function Header({
                     </b>
                   )}
                 </button>
+              </li>
+              <li>
+                <SoundToggle className="" />
               </li>
               {account && !!card?.playerId && (
                 <li>

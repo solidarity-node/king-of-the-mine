@@ -15,6 +15,7 @@
 
 import { BotLevel, Building, Format, Length, Race, type Achievement, type ArtName, type Badge, type ChallengesView, type KeyValueStorage, type Look, type LookKind, type MatchChallenges, type PlayerLook } from "@clickerwars/core";
 import { Stat, end, type MatchState } from "./game/match.ts";
+import { rewardMinPlay } from "./game/xp.ts";
 
 const day = 86_400;
 const mg = 1000;
@@ -323,6 +324,8 @@ export class Challenges {
    * writes on the seat (bonusXP) for the result on chain.
    */
   settle(m: MatchState) {
+    // Under two minutes of play, a match counts for nothing: no challenge, no medal, no nugget (rewardMinPlay).
+    if (end(m) - m.startAt < rewardMinPlay) return;
     const today = Math.floor(end(m) / day);
     for (const [i, s] of m.seats.entries()) {
       if (s.bot) continue;

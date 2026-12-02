@@ -7,7 +7,7 @@
 
 import { Race, type KeyValueStorage, type Profile } from "@clickerwars/core";
 import { end, type MatchState } from "./game/match.ts";
-import { dailyWinMinPlay, dayOf, matchXP, profileOf } from "./game/xp.ts";
+import { dailyWinMinPlay, dayOf, matchXP, profileOf, rewardMinPlay } from "./game/xp.ts";
 
 /** The level that unlocks each race, by Race. */
 export const raceLevels: number[] = [1, 1, 3, 5];
@@ -95,7 +95,8 @@ export class Profiles {
       const won = m.winner >= 0 && s.team === m.winner;
       const firstWin = won && played >= dailyWinMinPlay && e.winDay !== today;
       s.xpBefore = e.xp;
-      s.xp = matchXP(played, won, firstWin, s.bonusXP ?? 0);
+      // Under two minutes of play, a match gives nothing (rewardMinPlay).
+      s.xp = played >= rewardMinPlay ? matchXP(played, won, firstWin, s.bonusXP ?? 0) : 0;
       e.xp += s.xp;
       if (firstWin) e.winDay = today;
       this.save(home, e);

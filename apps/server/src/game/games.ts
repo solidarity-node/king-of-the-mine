@@ -81,6 +81,12 @@ export class Games {
   onSettle: ((m: M.MatchState) => void) | null = null;
   /** Called when a lobby fills: the server notes then each seat's player on chain (freezeChainId). */
   onFull: ((m: M.MatchState) => void) | null = null;
+  /**
+   * The holder of a key: every key of a player gives the same holder (their
+   * home, homes.ts), so that a player plays one match at a time on all their
+   * devices. Without it, each key is its own holder.
+   */
+  holderOf: (address: string) => string = (address) => address;
   /** What a player brings into a match from the shop: the skins they wear and the emotes they own. */
   seatExtras: ((address: string) => { skins?: Skins; emotesOwned?: number[] }) | null = null;
 
@@ -131,6 +137,7 @@ export class Games {
 
   create(address: string, format: Format, length: Length, race: Race, chainId?: number): number {
     if (!offeredLengths.includes(length)) throw new M.GameError("matches last 4 or 8 minutes for now");
+    this.freeFor(address);
     const m = M.newMatch(this.nextMatchId + 1, format, length, this.clock(), this.joiner(address, race, chainId));
     this.nextMatchId = m.id;
     this.matches.set(m.id, m);
@@ -176,6 +183,7 @@ export class Games {
 
   /** A story level for one player, waiting for its bot: never listed among the open lobbies, never recorded on chain. */
   createLevel(address: string, race: Race, def: LevelDef): number {
+    this.freeFor(address);
     const m = M.newLevelMatch(this.nextMatchId + 1, this.clock(), this.joiner(address, race), def);
     this.nextMatchId = m.id;
     this.matches.set(m.id, m);
@@ -186,9 +194,43 @@ export class Games {
   /** Seats a player; `chainId`, their number on chain, opens a match only for friends to the ones invited. */
   join(id: number, address: string, race: Race, team = -1, chainId?: number) {
     const m = this.match(id);
+    if (!M.seatOf(m, address)) this.freeFor(address, id);
     M.join(m, this.joiner(address, race, chainId), team, this.clock());
     this.changed();
     if (M.full(m) && !m.level) this.onFull?.(m);
+  }
+
+  /**
+   * One match at a time per player: a player who
+   * takes a seat leaves the lobbies they wait in, and cannot take one while
+   * a match of theirs starts or runs. Bots play several matches at once.
+   */
+  private freeFor(address: string, except?: number) {
+    if (this.player(address).bot) return;
+    const holder = this.holderOf(address);
+    const t = this.clock();
+    for (const m of this.matches.values()) {
+      if (m.id === except) continue;
+      const st = M.status(m, t);
+      if (st !== "lobby" && st !== "starting" && st !== "running") continue;
+      for (const s of [...m.seats]) {
+        if (s.bot || this.holderOf(s.address) !== holder) continue;
+        if (st !== "lobby") throw new M.GameError("you are playing a match already: finish it first");
+        M.leave(m, s.address, t);
+        this.changed();
+      }
+    }
+  }
+
+  /** Whether a player has a match that starts or runs, on any of their keys. */
+  busy(address: string): boolean {
+    const holder = this.holderOf(address);
+    const t = this.clock();
+    for (const m of this.matches.values()) {
+      const st = M.status(m, t);
+      if ((st === "starting" || st === "running") && m.seats.some((s) => !s.bot && this.holderOf(s.address) === holder)) return true;
+    }
+    return false;
   }
 
   changeRace(id: number, address: string, race: Race) {

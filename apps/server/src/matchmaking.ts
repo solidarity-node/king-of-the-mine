@@ -40,6 +40,8 @@ export interface MatchMaker {
   join(id: number, address: string, race: Race, team: number): void;
   /** Fills the empty seats of a match with bots. */
   fillWithBots(id: number): Promise<unknown>;
+  /** Whether a player plays a match already: they leave the queue (one match at a time). */
+  busy?(address: string): boolean;
 }
 
 const seatsOf = (f: Format) => (f === 1 ? 4 : 2);
@@ -79,6 +81,8 @@ export class Queue {
 
   /** Pairs the players who can play together, and fills with bots the seats of those who waited long enough. */
   async tick(): Promise<void> {
+    // A player who started a match elsewhere leaves the queue: one match at a time.
+    if (this.maker.busy) this.waiting = this.waiting.filter((w) => !this.maker.busy!(w.address));
     this.pair();
     const t = this.clock();
     for (const [address, f] of this.found) if (t - f.at > this.rules.keepFound) this.found.delete(address);

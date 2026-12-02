@@ -7058,3 +7058,35 @@ button.nugget-chip {
   font-weight: 600;
   font-size: 0.86rem;
 }
+
+/* The sound switch in the match menu (SoundToggle, sound.ts). */
+.sound-toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sound-toggle:hover {
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.sound-toggle span {
+  display: flex;
+  flex-direction: column;
+}
+
+.sound-toggle small {
+  font-weight: 500;
+  opacity: 0.7;
+}

@@ -122,6 +122,7 @@ export async function createContext() {
       create: (address, format, length, race) => games.create(address, format, length, race),
       join: (id, address, race, team) => games.join(id, address, race, team),
       fillWithBots: (id) => pool.fill(id),
+      busy: (address) => games.busy(address),
     },
     () => games.clock(),
   );
@@ -137,6 +138,8 @@ export async function createContext() {
     accountHome: (address) => accounts.pendingOf(address)?.home ?? "",
   });
   const home = (address: string) => homes.of(address);
+  // One match at a time per player, on all their keys.
+  games.holderOf = home;
   // Friends: kept here, by number on chain; who is in the app, noted at each request of a session.
   const friends = new Friends(store, () => games.clock());
   const presence = new Presence(() => games.clock());

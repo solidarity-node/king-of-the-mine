@@ -2,6 +2,7 @@ import "./polyfills.ts";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
+import { installSound } from "./sound.ts";
 // Self-hosted fonts (no request to a font service): Fredoka for the text,
 // Lilita One for the big numbers.
 import "@fontsource/fredoka/latin-500.css";
@@ -9,6 +10,9 @@ import "@fontsource/fredoka/latin-600.css";
 import "@fontsource/fredoka/latin-700.css";
 import "@fontsource/lilita-one/latin-400.css";
 import "./styles.css";
+
+// The noises of the cave and of the match (sound.ts) start at the first touch.
+installSound();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

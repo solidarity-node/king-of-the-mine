@@ -61,22 +61,43 @@ describe("games", () => {
     const g = newGames();
     expect(g.openMatches()).toEqual([]);
     const first = g.create("alice", Format.Duel, Length.Short, Race.Gnome);
-    const second = g.create("alice", Format.Duel, Length.Short, Race.Gnome);
+    const second = g.create("carol", Format.Duel, Length.Short, Race.Gnome);
     expect(g.openMatches()).toEqual([
       { id: first, format: 0, length: 0, taken: 1, seats: 2, free: [0, 1], lobbyDeadline: now + 300 },
       expect.objectContaining({ id: second }),
     ]);
     g.join(first, "bob", Race.Goblin);
     expect(g.openMatches().map((m) => m.id)).toEqual([second]); // a full match is no longer open
-    expect(g.playerMatches(g.player("alice").id)).toEqual([
-      { id: second, format: 0, length: 0, status: "lobby" },
-      { id: first, format: 0, length: 0, status: "starting" },
-    ]);
+    expect(g.playerMatches(g.player("alice").id)).toEqual([{ id: first, format: 0, length: 0, status: "starting" }]);
     expect(g.playerMatches(999)).toEqual([]);
     expect(() => g.view(42)).toThrow(NotFound);
   });
 
-  test("moves sent together apply all or none", () => {
+  test("one match at a time: a new seat leaves the lobbies, and a match that starts or runs refuses another", () => {
+    const g = newGames();
+    const holders = new Map([["alice-laptop", "alice"]]);
+    g.holderOf = (a) => holders.get(a) ?? a;
+    g.player("flint", true, "Flint (bot)");
+    const a = g.create("alice", Format.Duel, Length.Short, Race.Gnome);
+    const b = g.create("alice", Format.Duel, Length.Short, Race.Gnome);
+    expect(g.match(a).cancelled).toBe(true); // alice left her first lobby, empty now
+    expect(g.openMatches().map((m) => m.id)).toEqual([b]);
+
+    g.join(b, "bob", Race.Goblin);
+    expect(g.busy("alice")).toBe(true);
+    expect(g.busy("alice-laptop")).toBe(true); // another key of alice
+    expect(() => g.create("alice", Format.Duel, Length.Short, Race.Gnome)).toThrow("you are playing a match already");
+    expect(() => g.create("alice-laptop", Format.Duel, Length.Short, Race.Gnome)).toThrow("you are playing a match already");
+
+    // A bot plays several matches at once.
+    const c = g.create("carol", Format.Duel, Length.Short, Race.Gnome);
+    const d = g.create("dave", Format.Duel, Length.Short, Race.Gnome);
+    g.join(c, "flint", Race.Goblin);
+    g.join(d, "flint", Race.Goblin);
+    expect([c, d].map((id) => g.match(id).seats.length)).toEqual([2, 2]);
+  });
+
+    test("moves sent together apply all or none", () => {
     const g = newGames();
     const id = g.create("alice", Format.Duel, Length.Short, Race.Gnome);
     g.join(id, "bob", Race.Gnome);

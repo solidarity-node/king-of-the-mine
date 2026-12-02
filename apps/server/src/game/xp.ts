@@ -1,5 +1,6 @@
 // Experience and levels: the rules. The game server
-// counts the experience of every match it settles: 10 XP per minute of play,
+// counts the experience of every match it settles of two minutes of play at
+// least (rewardMinPlay): 10 XP per minute of play,
 // half as much again for a win, and 100 more for the first win of the day
 // (UTC) in a match of two minutes at least, plus what the player's challenges
 // earned. A level costs 50 XP more than the one before up to level
@@ -13,6 +14,13 @@ export const xpPerMinute = 10;
 export const dailyWinXP = 100;
 /** Seconds of play for the daily win bonus. */
 export const dailyWinMinPlay = 120;
+/**
+ * Seconds of play a match needs to give anything: experience, the progress
+ * of the challenges, medals and nuggets (2 December). A match given up
+ * sooner, by surrender or in the countdown, gives nothing; its rating still
+ * changes when it is ranked.
+ */
+export const rewardMinPlay = 120;
 /** The XP a level costs more than the one before… */
 export const xpStep = 50;
 /** …up to this level; then every level costs xpStep × xpStepLevels. */

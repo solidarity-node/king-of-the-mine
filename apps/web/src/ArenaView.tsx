@@ -5,6 +5,7 @@ import type { Arena, ArenaState, HeroSpot, IntruderSpot, SideState } from "./are
 import type { CharacterKind } from "./arena/models.ts";
 import { activeWhy, fireActive } from "./HeroTiles.tsx";
 import { gems, percent, seconds, trapNames } from "./names.ts";
+import { play } from "./sound.ts";
 
 // The arena of the match screen: the 3D scene (arena/Arena.ts), loaded only
 // when a match opens, with the HTML on top of it (the bar, the lead, the
@@ -261,6 +262,7 @@ export function ArenaView(input: ArenaInput & { children: ReactNode; fallback: R
             const { props } = latest.current;
             if (!trollUp(props.view, props.t)) return "Gone";
             trollHits.current++;
+            play("hit");
             return "Hit!";
           },
           onChase: (attack: number, index: number) => {
@@ -277,6 +279,7 @@ export function ArenaView(input: ArenaInput & { children: ReactNode; fallback: R
             c.unsent++;
             chases.current.set(key, c);
             arena.current?.update(arenaState(latest.current, chases.current));
+            play(left === 1 ? "chased" : "hit");
             return { text: left === 1 ? "Chased!" : "", counted: true };
           },
           onHero: (h: Hero) => {
@@ -286,6 +289,7 @@ export function ArenaView(input: ArenaInput & { children: ReactNode; fallback: R
             const why = activeWhy(props, h, v);
             if (why) return why;
             props.act(() => fireActive(props, h));
+            play("hero");
             return `${heroActive[h]}!`;
           },
         });

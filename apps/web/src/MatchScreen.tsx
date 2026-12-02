@@ -14,6 +14,9 @@ import { formatName, gems, lengthName, perSecond, seconds } from "./names.ts";
 import { raceLock, useProfile } from "./Progress.tsx";
 import { RacePicker } from "./RacePicker.tsx";
 import { Results } from "./Results.tsx";
+import { useMatchSounds } from "./matchSounds.ts";
+import { SoundToggle } from "./SoundToggle.tsx";
+import { play } from "./sound.ts";
 import { afterMatch, countMatch } from "./ads.ts";
 import { reportClicks, type Session } from "./session.ts";
 
@@ -43,6 +46,8 @@ export function MatchScreen({
   before.current ??= profile;
   const unseen = useUnseen(batcher);
   const myId = session.playerId;
+  const seated = live.view?.players?.find((p) => p.playerId === session.playerId) ?? null;
+  useMatchSounds(live.view, seated?.seat ?? null, seated?.team ?? (live.view?.summary?.find((p) => p.playerId === session.playerId)?.team ?? null), clock + live.offset);
   const [error, setError] = useState<string | null>(null);
   const [targetSeat, setTargetSeat] = useState<number | null>(null);
   const [menu, setMenu] = useState(false);
@@ -152,7 +157,13 @@ export function MatchScreen({
     const rival = target ? target.name || `Player #${target.playerId}` : "Them";
     const lead = Math.abs(ours - theirs) < 1 ? "Tied" : weLead ? `${duo ? "Your team leads" : "You lead"} +${gems(ours - theirs)}` : `${duo ? "They lead" : `${rival} leads`} +${gems(theirs - ours)}`;
     const open = running && t < view.endAt;
-    const mine = open ? () => batcher.click(me.clickGain) : null;
+    const mine = open
+      ? () => {
+          const counted = batcher.click(me.clickGain);
+          if (counted) play("tap");
+          return counted;
+        }
+      : null;
     const left = view.status === "running" ? seconds(view.endAt - t) : view.status === "starting" ? seconds(view.startAt - t) : "0 s";
     return (
       <div className="match cave arena-mode with-dock">
@@ -262,6 +273,7 @@ export function MatchScreen({
                 </button>
               </div>
               <HowToPlay />
+              <SoundToggle />
               <Journal view={view} myId={myId} />
               {!me.surrendered && running && (
                 <p className="center">
