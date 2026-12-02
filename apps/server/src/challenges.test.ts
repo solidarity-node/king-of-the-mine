@@ -151,15 +151,16 @@ describe("achievements, nuggets and looks", () => {
 
   test("buying a look with nuggets", () => {
     const c = newChallenges();
-    expect(() => c.buy("alice", "moss")).toThrow("it costs 200 nuggets; you have 0");
+    expect(() => c.buy("alice", "moss")).toThrow("it costs 300 nuggets; you have 0");
     expect(() => c.buy("alice", "lantern")).toThrow("earn it: Loyal Miner, silver");
     expect(() => c.buy("alice", "nope")).toThrow("unknown look");
     c.count("alice", 1, today, lost({ tally: tally({ [Stat.Chased]: 250 }) })); // 120 nuggets
     c.count("alice", 2, today, { ...everything(today), tally: tally({ [Stat.Chased]: 0 }) }); // a first win, and maybe a challenge
+    c.giveNuggets("alice", 300); // a look costs two full days of challenges (minNuggets)
     const before = c.view("alice").nuggets;
-    expect(before).toBeGreaterThanOrEqual(150);
+    expect(before).toBeGreaterThanOrEqual(300);
     const after = c.buy("alice", "night-shift");
-    expect(after.nuggets).toBe(before - 150);
+    expect(after.nuggets).toBe(before - 300);
     expect(after.looks.find((l) => l.id === "night-shift")!.owned).toBe(true);
     expect(() => c.buy("alice", "night-shift")).toThrow("you have it already");
   });

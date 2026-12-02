@@ -5,25 +5,35 @@ import (
 	"strings"
 )
 
-// Render shows the catalogue: each item, its price in dollars and in GNOT.
+// Render shows the packs of diamonds, in dollars and in GNOT, then the
+// catalogue in diamonds. It reads no path: the page is the same for everyone.
 func Render(_ string) string {
 	var b strings.Builder
-	b.WriteString("# Clicker Wars — Shop\n\n")
-	b.WriteString("Premium items of Clicker Wars: looks, emotes, and no-ads, which removes the video ad between matches. None of them changes how the game plays. ")
-	b.WriteString("**Test mode**: on this testnet, no real money. Wallets pay in test GNOT; other players get items from a demo page.\n\n")
-	b.WriteString("- One dollar: " + gnot(rate) + "\n\n")
-	b.WriteString("| Item | Price | In GNOT | Gives |\n|---|---|---|---|\n")
-	for _, it := range items {
+	b.WriteString("# Tap Wars — Shop\n\n")
+	b.WriteString("Premium items of Tap Wars: looks, emotes, and no-ads, which removes the video ad between matches. None of them changes how the game plays. ")
+	b.WriteString("They cost **diamonds**, bought in packs: the bigger the pack, the more diamonds per dollar. Diamonds can only be spent here. ")
+	b.WriteString("**Test mode**: on this testnet, no real money. Wallets pay in test GNOT; other players get diamonds from a demo page.\n\n")
+	b.WriteString("## Diamonds\n\n- One dollar: " + gnot(rate) + "\n\n")
+	b.WriteString("| Pack | Diamonds | Price | In GNOT |\n|---|---|---|---|\n")
+	for _, p := range packs {
 		price, inGnot := "not for sale", "—"
-		if it.cents > 0 {
-			price = dollars(it.cents)
-			inGnot = gnot(ugnotOf(it.cents))
+		if p.cents > 0 {
+			price = dollars(p.cents)
+			inGnot = gnot(ugnotOf(p.cents))
+		}
+		b.WriteString("| " + p.id + " | " + strconv.FormatInt(p.diamonds, 10) + " | " + price + " | " + inGnot + " |\n")
+	}
+	b.WriteString("\n## Items\n\n| Item | Diamonds | Gives |\n|---|---|---|\n")
+	for _, it := range items {
+		price := "not for sale"
+		if it.diamonds > 0 {
+			price = strconv.FormatInt(it.diamonds, 10)
 		}
 		gives := "itself"
 		if it.contents != 0 {
 			gives = strings.Join(idsOf(it.contents, func(id string) string { return id }), ", ")
 		}
-		b.WriteString("| " + it.id + " | " + price + " | " + inGnot + " | " + gives + " |\n")
+		b.WriteString("| " + it.id + " | " + price + " | " + gives + " |\n")
 	}
 	return b.String()
 }

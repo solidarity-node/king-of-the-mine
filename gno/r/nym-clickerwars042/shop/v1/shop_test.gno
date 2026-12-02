@@ -21,181 +21,272 @@ var (
 	stranger  = testutils.TestAddress("stranger")
 )
 
-// reset puts the realm in a known state: three skins of a collection, at the
-// default rate. testing.SetRealm applies to the frame that calls it, so each
-// test calls it directly rather than through a helper.
+// reset puts the realm in a known state: three skins of a collection and two
+// packs, at the default rate. testing.SetRealm applies to the frame that
+// calls it, so each test calls it directly rather than through a helper.
 func reset() {
 	admin = adminAddr
 	rate = DefaultRate
 	owned = packed.Map{}
+	balances = packed.Map{}
 	lastPayment = 0
 	items = []item{
-		{id: "lava-crystal", cents: 149},
-		{id: "lava-burst", cents: 99},
-		{id: "lava-island", cents: 99},
-		{id: "lava-set", cents: 199, contents: bitOf(0) | bitOf(1) | bitOf(2)},
+		{id: "lava-crystal", diamonds: 150},
+		{id: "lava-burst", diamonds: 100},
+		{id: "lava-island", diamonds: 100},
+		{id: "lava-set", diamonds: 250, contents: bitOf(0) | bitOf(1) | bitOf(2)},
+	}
+	packs = []pack{
+		{id: "pouch", diamonds: 400, cents: 390},
+		{id: "sack", diamonds: 1100, cents: 890},
 	}
 }
 
 func ugnot(n int64) chain.Coins { return chain.Coins{{Denom: "ugnot", Amount: n}} }
+
+// keyOf is where an address without a player keeps its diamonds and items.
+func keyOf(addr address) []string { return []string{"a" + addr.String()} }
 
 func TestCatalogue(cur realm, t *testing.T) {
 	reset()
 
 	testing.SetRealm(testing.NewUserRealm(stranger))
 	uassert.AbortsWithMessage(t, cur, "shop: only the admin can do this", func() {
-		AddItem(cross(cur), "frost-crystal", 149, "")
+		AddItem(cross(cur), "frost-crystal", 150, "")
+	})
+	uassert.AbortsWithMessage(t, cur, "shop: only the admin can do this", func() {
+		AddPack(cross(cur), "chest", 2800, 2090)
 	})
 
 	testing.SetRealm(testing.NewUserRealm(adminAddr))
-	AddItem(cross(cur), "frost-crystal", 149, "")
-	AddItem(cross(cur), "frost-set", 499, "frost-crystal,lava-burst")
+	AddItem(cross(cur), "frost-crystal", 150, "")
+	AddItem(cross(cur), "frost-set", 400, "frost-crystal,lava-burst")
 	uassert.AbortsWithMessage(t, cur, "shop: an item id is 1 to 32 lowercase letters, digits and hyphens", func() {
-		AddItem(cross(cur), "Frost!", 99, "")
+		AddItem(cross(cur), "Frost!", 100, "")
 	})
 	uassert.AbortsWithMessage(t, cur, "shop: this item exists already", func() {
-		AddItem(cross(cur), "frost-crystal", 99, "")
+		AddItem(cross(cur), "frost-crystal", 100, "")
 	})
 	uassert.AbortsWithMessage(t, cur, "shop: unknown item in the collection: nope", func() {
-		AddItem(cross(cur), "bad-set", 99, "frost-crystal,nope")
+		AddItem(cross(cur), "bad-set", 100, "frost-crystal,nope")
 	})
 	uassert.AbortsWithMessage(t, cur, "shop: a collection cannot hold a collection", func() {
-		AddItem(cross(cur), "bad-set", 99, "lava-set")
+		AddItem(cross(cur), "bad-set", 100, "lava-set")
 	})
 	uassert.AbortsWithMessage(t, cur, "shop: an item appears twice in the collection", func() {
-		AddItem(cross(cur), "bad-set", 99, "lava-burst,lava-burst")
+		AddItem(cross(cur), "bad-set", 100, "lava-burst,lava-burst")
 	})
-	uassert.AbortsWithMessage(t, cur, "shop: a price is between 0 and 10000 cents", func() {
-		AddItem(cross(cur), "dear", 10_001, "")
+	uassert.AbortsWithMessage(t, cur, "shop: a price is between 0 and 100000 diamonds", func() {
+		AddItem(cross(cur), "dear", 100_001, "")
+	})
+	SetPrice(cross(cur), "frost-crystal", 200)
+
+	AddPack(cross(cur), "chest", 2800, 2090)
+	uassert.AbortsWithMessage(t, cur, "shop: this pack exists already", func() {
+		AddPack(cross(cur), "chest", 2800, 2090)
+	})
+	uassert.AbortsWithMessage(t, cur, "shop: a pack id is 1 to 32 lowercase letters, digits and hyphens", func() {
+		AddPack(cross(cur), "Big Chest", 2800, 2090)
+	})
+	uassert.AbortsWithMessage(t, cur, "shop: a pack gives 1 to 100000 diamonds", func() {
+		AddPack(cross(cur), "empty", 0, 100)
+	})
+	uassert.AbortsWithMessage(t, cur, "shop: a pack costs between 0 and 10000 cents", func() {
+		AddPack(cross(cur), "dear", 100, 10_001)
+	})
+	SetPack(cross(cur), "sack", 1200, 990)
+	uassert.AbortsWithMessage(t, cur, "shop: unknown pack", func() {
+		SetPack(cross(cur), "nope", 100, 100)
+	})
+	for len(packs) < MaxPacks {
+		AddPack(cross(cur), "pack-"+strconv.Itoa(len(packs)), 100, 100)
+	}
+	uassert.AbortsWithMessage(t, cur, "shop: there are at most 8 packs", func() {
+		AddPack(cross(cur), "one-more", 100, 100)
 	})
 
-	SetPrice(cross(cur), "frost-crystal", 199)
 	SetRate(cross(cur), 20_000_000)
 	uassert.Equal(t, int64(20_000_000), Rate())
 	uassert.AbortsWithMessage(t, cur, "shop: the rate must be between 100 and 10^12 ugnot per dollar", func() {
 		SetRate(cross(cur), 99)
 	})
-	uassert.True(t, strings.Contains(CatalogJSON(""), `{"id":"frost-crystal","cents":199,"ugnot":39800000,"forSale":true,"owned":false,"contents":[]}`))
-	uassert.True(t, strings.Contains(CatalogJSON(""), `"contents":["lava-burst","frost-crystal"]`))
-	uassert.True(t, strings.Contains(Render(""), "| frost-crystal | $1.99 | 39.8 GNOT | itself |"))
-	uassert.True(t, strings.Contains(Render(""), "| frost-set | $4.99 | 99.8 GNOT | lava-burst, frost-crystal |"))
+	catalog := CatalogJSON("")
+	uassert.True(t, strings.Contains(catalog, `"lastPayment":0,"diamonds":0,`))
+	uassert.True(t, strings.Contains(catalog, `{"id":"chest","diamonds":2800,"cents":2090,"ugnot":418000000,"forSale":true}`))
+	uassert.True(t, strings.Contains(catalog, `{"id":"sack","diamonds":1200,"cents":990,"ugnot":198000000,"forSale":true}`))
+	uassert.True(t, strings.Contains(catalog, `{"id":"frost-crystal","diamonds":200,"forSale":true,"owned":false,"contents":[]}`))
+	uassert.True(t, strings.Contains(catalog, `"contents":["lava-burst","frost-crystal"]`))
+	page := Render("")
+	uassert.True(t, strings.Contains(page, "| chest | 2800 | $20.90 | 418 GNOT |"))
+	uassert.True(t, strings.Contains(page, "| frost-crystal | 200 | itself |"))
+	uassert.True(t, strings.Contains(page, "| frost-set | 400 | lava-burst, frost-crystal |"))
+}
+
+func TestBuyDiamonds(cur realm, t *testing.T) {
+	reset()
+
+	// $3.90 at 15 GNOT per dollar: 58.5 GNOT.
+	testing.SetRealm(testing.NewUserRealm(alice))
+	testing.SetOriginSend(ugnot(58_500_000))
+	BuyDiamonds(cross(cur), "pouch")
+	uassert.Equal(t, int64(400), DiamondsOf(alice))
+	BuyDiamonds(cross(cur), "pouch")
+	uassert.Equal(t, int64(800), DiamondsOf(alice))
+	uassert.True(t, strings.Contains(CatalogJSON(alice), `"diamonds":800,"packs"`))
+
+	testing.SetOriginSend(ugnot(1))
+	uassert.AbortsWithMessage(t, cur, "shop: send exactly 133500000ugnot", func() {
+		BuyDiamonds(cross(cur), "sack")
+	})
+	testing.SetOriginSend(nil)
+	uassert.AbortsWithMessage(t, cur, "shop: send exactly 133500000ugnot", func() {
+		BuyDiamonds(cross(cur), "sack")
+	})
+	uassert.AbortsWithMessage(t, cur, "shop: unknown pack", func() {
+		BuyDiamonds(cross(cur), "nope")
+	})
+	packs[1].cents = 0
+	uassert.AbortsWithMessage(t, cur, "shop: this pack is not for sale", func() {
+		BuyDiamonds(cross(cur), "sack")
+	})
+	uassert.Equal(t, int64(800), DiamondsOf(alice))
+}
+
+// A code realm between the wallet and BuyDiamonds could keep the coins of
+// the transaction and still pass an amount check: only direct calls count.
+func TestBuyDiamondsThroughACodeRealm(cur realm, t *testing.T) {
+	reset()
+	wrapper := "gno.land/r/attacker/wrapper"
+	testing.SetRealm(testing.NewCodeRealm(wrapper))
+	testing.SetOriginSend(ugnot(58_500_000))
+	uassert.AbortsWithMessage(t, cur, "shop: BuyDiamonds must be called directly by a wallet", func() {
+		BuyDiamonds(cross(cur), "pouch")
+	})
+	testing.SetOriginSend(nil)
+	uassert.Equal(t, int64(0), DiamondsOf(chain.PackageAddress(wrapper)))
+}
+
+func TestGrantDiamonds(cur realm, t *testing.T) {
+	reset()
+
+	testing.SetRealm(testing.NewUserRealm(stranger))
+	uassert.AbortsWithMessage(t, cur, "shop: only the game server can do this", func() {
+		GrantDiamonds(cross(cur), bob, "sack", 1)
+	})
+
+	grantDiamonds(bob, "sack", 1)
+	uassert.Equal(t, int64(1100), DiamondsOf(bob))
+	uassert.True(t, strings.Contains(CatalogJSON(""), `"lastPayment":1,`))
+	uassert.PanicsWithMessage(t, cur, "shop: this payment was already used", func() {
+		grantDiamonds(alice, "pouch", 1)
+	})
+	uassert.PanicsWithMessage(t, cur, "shop: this payment was already used", func() {
+		grantDiamonds(alice, "pouch", 0)
+	})
+	uassert.PanicsWithMessage(t, cur, "shop: unknown pack", func() {
+		grantDiamonds(alice, "nope", 2)
+	})
+	uassert.Equal(t, int64(1), lastPayment, "a refused grant keeps its number free")
+	// Numbers may skip: a payment refused on the server never reached the chain.
+	grantDiamonds(alice, "pouch", 7)
+	uassert.Equal(t, int64(400), DiamondsOf(alice))
 }
 
 func TestBuy(cur realm, t *testing.T) {
 	reset()
+	credit(keyOf(alice), 400)
 
-	// $1.49 at 15 GNOT per dollar: 22.35 GNOT.
 	testing.SetRealm(testing.NewUserRealm(alice))
-	testing.SetOriginSend(ugnot(22_350_000))
 	Buy(cross(cur), "lava-crystal")
 	uassert.Equal(t, `["lava-crystal"]`, OwnedJSON(alice))
+	uassert.Equal(t, int64(250), DiamondsOf(alice))
 	uassert.AbortsWithMessage(t, cur, "shop: you have it already", func() {
 		Buy(cross(cur), "lava-crystal")
 	})
 
-	testing.SetOriginSend(ugnot(1))
-	uassert.AbortsWithMessage(t, cur, "shop: send exactly 14850000ugnot", func() {
-		Buy(cross(cur), "lava-burst")
-	})
-	testing.SetOriginSend(nil)
-	uassert.AbortsWithMessage(t, cur, "shop: send exactly 14850000ugnot", func() {
-		Buy(cross(cur), "lava-burst")
-	})
-
-	// The collection costs what is missing: $1.99 × 1.98 / 3.47 = $1.13.
-	uassert.True(t, strings.Contains(CatalogJSON(alice), `{"id":"lava-set","cents":113,"ugnot":16950000,"forSale":true,"owned":false`))
-	uassert.True(t, strings.Contains(CatalogJSON(alice), `{"id":"lava-crystal","cents":149,"ugnot":22350000,"forSale":true,"owned":true`))
-	testing.SetOriginSend(ugnot(16_950_000))
+	// The collection costs what is missing: 250 × 200 / 350 = 142.
+	uassert.True(t, strings.Contains(CatalogJSON(alice), `{"id":"lava-set","diamonds":142,"forSale":true,"owned":false`))
+	uassert.True(t, strings.Contains(CatalogJSON(alice), `{"id":"lava-crystal","diamonds":150,"forSale":true,"owned":true`))
 	Buy(cross(cur), "lava-set")
 	uassert.Equal(t, `["lava-crystal","lava-burst","lava-island"]`, OwnedJSON(alice))
-	uassert.True(t, strings.Contains(CatalogJSON(alice), `{"id":"lava-set","cents":199,"ugnot":29850000,"forSale":true,"owned":true`))
+	uassert.Equal(t, int64(108), DiamondsOf(alice))
+	uassert.True(t, strings.Contains(CatalogJSON(alice), `{"id":"lava-set","diamonds":250,"forSale":true,"owned":true`))
 	uassert.Equal(t, bitOf(0)|bitOf(1)|bitOf(2), bitsOf("a"+alice.String()), "one number holds what an owner has")
-	uassert.AbortsWithMessage(t, cur, "shop: you have it already", func() {
-		Buy(cross(cur), "lava-set")
-	})
-	testing.SetOriginSend(nil)
 
-	// Never less than $0.99 for a collection.
+	// Not enough diamonds.
+	testing.SetRealm(testing.NewUserRealm(bob))
+	uassert.AbortsWithMessage(t, cur, "shop: it costs 100 diamonds; you have 0", func() {
+		Buy(cross(cur), "lava-burst")
+	})
+
+	// Never less than 100 diamonds for a collection.
 	owned = packed.Map{}
 	owned.Set("a"+alice.String(), strconv.FormatUint(bitOf(0)|bitOf(2), 10))
-	uassert.True(t, strings.Contains(CatalogJSON(alice), `{"id":"lava-set","cents":99,`))
+	uassert.True(t, strings.Contains(CatalogJSON(alice), `{"id":"lava-set","diamonds":100,`))
 
-	// Off sale.
-	items[1].cents = 0
-	testing.SetOriginSend(ugnot(14_850_000))
+	// Off sale, or unknown.
+	items[1].diamonds = 0
+	credit(keyOf(bob), 500)
 	uassert.AbortsWithMessage(t, cur, "shop: this item is not for sale", func() {
 		Buy(cross(cur), "lava-burst")
 	})
 	uassert.AbortsWithMessage(t, cur, "shop: unknown item", func() {
 		Buy(cross(cur), "nope")
 	})
-	testing.SetOriginSend(nil)
+	uassert.Equal(t, int64(500), DiamondsOf(bob), "a refused purchase spends nothing")
 }
 
-// A code realm between the wallet and Buy could keep the coins of the
-// transaction and still pass an amount check: Buy only takes direct calls.
-func TestBuyThroughACodeRealm(cur realm, t *testing.T) {
+// The game server buys for a player without a wallet, with that player's
+// diamonds; nobody else can.
+func TestBuyFor(cur realm, t *testing.T) {
 	reset()
-	testing.SetRealm(testing.NewCodeRealm("gno.land/r/attacker/wrapper"))
-	testing.SetOriginSend(ugnot(22_350_000))
-	uassert.AbortsWithMessage(t, cur, "shop: Buy must be called directly by a wallet", func() {
-		Buy(cross(cur), "lava-crystal")
-	})
-	testing.SetOriginSend(nil)
-	uassert.Equal(t, `[]`, OwnedJSON(testutils.TestAddress("wrapper")))
-}
-
-func TestGrant(cur realm, t *testing.T) {
-	reset()
+	credit(keyOf(bob), 200)
 
 	testing.SetRealm(testing.NewUserRealm(stranger))
-	uassert.AbortsWithMessage(t, cur, "shop: only the game server can grant an item", func() {
-		Grant(cross(cur), bob, "lava-set", 1)
+	uassert.AbortsWithMessage(t, cur, "shop: only the game server can do this", func() {
+		BuyFor(cross(cur), bob, "lava-crystal")
 	})
+	uassert.Equal(t, int64(200), DiamondsOf(bob))
 
-	grant(bob, "lava-set", 1)
-	uassert.Equal(t, `["lava-crystal","lava-burst","lava-island"]`, OwnedJSON(bob))
-	uassert.True(t, strings.Contains(CatalogJSON(""), `"lastPayment":1,`))
-	uassert.PanicsWithMessage(t, cur, "shop: this payment was already used", func() {
-		grant(alice, "lava-crystal", 1)
-	})
-	uassert.PanicsWithMessage(t, cur, "shop: this payment was already used", func() {
-		grant(alice, "lava-crystal", 0)
-	})
-	uassert.PanicsWithMessage(t, cur, "shop: you have it already", func() {
-		grant(bob, "lava-crystal", 2)
-	})
-	uassert.Equal(t, int64(1), lastPayment, "a refused grant keeps its number free")
-	grant(alice, "lava-crystal", 2)
-	uassert.Equal(t, `["lava-crystal"]`, OwnedJSON(alice))
-	// Numbers may skip: a payment refused on the server never reached the chain.
-	grant(alice, "lava-island", 7)
-	uassert.Equal(t, `["lava-crystal","lava-island"]`, OwnedJSON(alice))
+	spend(bob, "lava-crystal")
+	uassert.Equal(t, `["lava-crystal"]`, OwnedJSON(bob))
+	uassert.Equal(t, int64(50), DiamondsOf(bob))
 }
 
-// What a player owns follows them: a purchase made by an address before it
-// joined a player still counts, and new ones go under the player.
+// What a player owns and their diamonds follow them: what an address had
+// before it joined a player still counts, new ones go under the player, and
+// a purchase spends the player's diamonds first.
 func TestOwnersOf(cur realm, t *testing.T) {
 	reset()
-	owned.Set("a"+alice.String(), strconv.FormatUint(bitOf(0), 10))
+	keys := []string{"a" + alice.String(), "p7"}
+	owned.Set(keys[0], strconv.FormatUint(bitOf(0), 10))
 	owned.Set("p7", strconv.FormatUint(bitOf(1), 10))
-	uassert.Equal(t, bitOf(0)|bitOf(1), ownedBits([]string{"a" + alice.String(), "p7"}))
-	give([]string{"a" + alice.String(), "p7"}, 3)
+	uassert.Equal(t, bitOf(0)|bitOf(1), ownedBits(keys))
+	give(keys, 3)
 	uassert.Equal(t, bitOf(0)|bitOf(1)|bitOf(2), bitsOf("p7"), "the collection goes under the player")
-	uassert.Equal(t, bitOf(0), bitsOf("a"+alice.String()))
+	uassert.Equal(t, bitOf(0), bitsOf(keys[0]))
+
+	balances.Set(keys[0], "100")
+	credit(keys, 50)
+	uassert.Equal(t, int64(50), balanceAt("p7"), "new diamonds go under the player")
+	uassert.Equal(t, int64(150), balanceOf(keys))
+	debit(keys, 120)
+	uassert.False(t, balances.Has("p7"), "the player's diamonds go first, and an empty key is removed")
+	uassert.Equal(t, int64(30), balanceAt(keys[0]))
 }
 
 func TestCatalogueLimit(cur realm, t *testing.T) {
 	reset()
 	testing.SetRealm(testing.NewUserRealm(adminAddr))
 	for len(items) < MaxItems {
-		AddItem(cross(cur), "item-"+strconv.Itoa(len(items)), 99, "")
+		AddItem(cross(cur), "item-"+strconv.Itoa(len(items)), 100, "")
 	}
 	uassert.AbortsWithMessage(t, cur, "shop: the catalogue holds at most 64 items", func() {
-		AddItem(cross(cur), "one-more", 99, "")
+		AddItem(cross(cur), "one-more", 100, "")
 	})
 	// The last place is a bit like the others.
-	grant(bob, "item-63", 1)
+	credit(keyOf(bob), 100)
+	spend(bob, "item-63")
 	uassert.Equal(t, bitOf(63), bitsOf("a"+bob.String()))
 }
 

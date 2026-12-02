@@ -23,17 +23,24 @@ export class ShopController {
     return { mode, noAds: mode !== "off" && (await this.ctx.shop.noAds(me)) };
   }
 
-  /** The demo payment page: free during the test. */
+  /** The demo payment page, for a pack of diamonds: free during the test. */
   @Post("shop/demo")
   async demoBuy(@Caller() me: string, @Req() req: Request) {
     const { config, recentCount, limits, accounts, shop } = this.ctx;
-    const item = String(bodyOf(req).item ?? "");
+    const pack = String(bodyOf(req).pack ?? "");
     const recent = recentCount(limits.demoBuysByIp, ipOf(req), 3600_000);
     if (recent.length >= config.demoBuysPerIpPerHour) return reply(429, { error: "too many demo purchases from this network; try again in an hour" });
     recent.push(Date.now());
-    // A purchase is kept under the player: the key of an email account is bound first.
+    // Diamonds are kept under the player: the key of an email account is bound first.
     await accounts.ensureBound(me);
-    return shop.demoBuy(me, item);
+    return shop.demoBuy(me, pack);
+  }
+
+  /** A premium item, bought with the player's diamonds: the server buys it for them on chain. */
+  @Post("shop/diamonds")
+  async buyWithDiamonds(@Caller() me: string, @Req() req: Request) {
+    await this.ctx.accounts.ensureBound(me);
+    return this.ctx.shop.buyWithDiamonds(me, String(bodyOf(req).item ?? ""));
   }
 
   @Post("shop/nuggets")

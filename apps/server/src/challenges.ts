@@ -23,6 +23,12 @@ const mg = 1000;
 export const chestNuggets = 50;
 /** The nuggets of every 7th day in a row. */
 export const streakPrize = 100;
+/**
+ * The least a nugget item or look costs, since 2 December: two full
+ * days of challenges, at 145 nuggets at most a day (the best win, the two
+ * best play challenges and the chest). Only the deal of the day goes under it.
+ */
+export const minNuggets = 300;
 /** The most experience the challenges add to one seat; the realm refuses more. */
 export const maxBonusXP = 1000;
 
@@ -175,14 +181,14 @@ interface LookDef {
 
 /** The looks: bought with nuggets (price), or given by an achievement (price 0). */
 export const lookDefs: readonly LookDef[] = [
-  { id: "moss", kind: "frame", name: "Moss frame", price: 200 },
+  { id: "moss", kind: "frame", name: "Moss frame", price: 300 },
   { id: "lava", kind: "frame", name: "Lava frame", price: 300 },
   { id: "frost", kind: "frame", name: "Frost frame", price: 300 },
   { id: "lantern", kind: "frame", name: "Lantern frame", price: 0 },
   { id: "troll-horn", kind: "frame", name: "Troll Horn frame", price: 0 },
   { id: "iron-jaw", kind: "frame", name: "Iron Jaw frame", price: 0 },
-  { id: "night-shift", kind: "title", name: "Night Shift", price: 150 },
-  { id: "gem-whisperer", kind: "title", name: "Gem Whisperer", price: 250 },
+  { id: "night-shift", kind: "title", name: "Night Shift", price: 300 },
+  { id: "gem-whisperer", kind: "title", name: "Gem Whisperer", price: 350 },
   { id: "gem-thief", kind: "title", name: "Gem Thief", price: 0 },
   { id: "convoy-hunter", kind: "title", name: "Convoy Hunter", price: 0 },
   { id: "veteran", kind: "title", name: "Mine Veteran", price: 0 },

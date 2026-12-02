@@ -6,23 +6,25 @@
 // a day, the same for everyone, one of them at 30% off. It changes how the
 // game looks, never how it plays.
 //
-// Premium items are bought on chain, in the shop realm: a wallet pays with
-// Buy, in GNOT; any other player goes through the demo payment page, and the
-// server calls Grant with the number it gave the payment (free during the
-// test). The
-// realm says what each player owns and what a collection costs them. Items
+// Premium items cost diamonds, the premium currency, bought in four packs
+// (since 2 December). Both live on chain, in the shop realm: a wallet buys a
+// pack with BuyDiamonds, in GNOT; any other player goes through the demo
+// payment page, and the server calls GrantDiamonds with the number it gave
+// the payment (free during the test). An item is bought with diamonds: the
+// server calls BuyFor when the player picks it. The realm says what each
+// player owns, their diamonds, and what a collection costs them. Items
 // bought with nuggets, and what each player wears, stay on this server: a
 // change of skin costs no transaction. The server keeps the last premium
 // items it read for each player, so a match knows their skins and emotes
 // without asking the chain.
 
 import { randomUUID } from "node:crypto";
-import { decorSlots, emotes, noAdsItem, premiumEmotes, skinCategories, type Decorations, type DecorSlot, type KeyValueStorage, type ShopItem, type ShopView, type SkinCategory, type Skins, type TraderView } from "@clickerwars/core";
+import { decorSlots, emotes, noAdsItem, premiumEmotes, skinCategories, type Decorations, type DecorSlot, type DiamondPack, type KeyValueStorage, type ShopItem, type ShopView, type SkinCategory, type Skins, type TraderView } from "@clickerwars/core";
 import { random, type Challenges } from "./challenges.ts";
 
 export class ShopError extends Error {}
 
-/** One item of the catalogue. Premium items carry a price in US cents, the same as on chain; the others a price in nuggets. */
+/** One item of the catalogue. Premium items carry a price in diamonds, the same as on chain; the others a price in nuggets. */
 export interface ItemDef {
   id: string;
   name: string;
@@ -35,7 +37,7 @@ export interface ItemDef {
   /** A seasonal item: on sale until then (unix seconds). */
   until?: number;
   what: string;
-  cents?: number;
+  diamonds?: number;
   nuggets?: number;
   contents?: string[];
   /** Given by a pack, never sold alone. */
@@ -66,7 +68,20 @@ const categoryWhat: Record<SkinCategory, string> = {
   buildings: "Prospectors, Mine Shafts, the Forge and the Strongbox.",
   heroes: "A look for the heroes you hire; everyone still knows who is who.",
 };
-const skinCents: Record<SkinCategory, number> = { crystal: 149, burst: 99, island: 99, mascot: 99, pickaxe: 99, attacks: 99, buildings: 99, heroes: 99 };
+// The prices in diamonds (2 December), from the dollar prices before: 100 diamonds for $0.99.
+const skinDiamonds: Record<SkinCategory, number> = { crystal: 150, burst: 100, island: 100, mascot: 100, pickaxe: 100, attacks: 100, buildings: 100, heroes: 100 };
+
+/**
+ * The packs of diamonds: the bigger, the more diamonds per dollar.
+ * Ids, diamonds and prices must match the shop realm (ensureCatalogue adds
+ * them on a local chain).
+ */
+export const diamondPacks: ReadonlyArray<{ id: string; name: string; diamonds: number; cents: number }> = [
+  { id: "pouch", name: "Pouch", diamonds: 400, cents: 390 },
+  { id: "sack", name: "Sack", diamonds: 1100, cents: 890 },
+  { id: "chest", name: "Chest", diamonds: 2800, cents: 2090 },
+  { id: "minecart", name: "Minecart", diamonds: 6000, cents: 4090 },
+];
 const mossNuggets: Record<SkinCategory, number> = { crystal: 500, burst: 300, island: 600, mascot: 400, pickaxe: 400, attacks: 500, buildings: 700, heroes: 800 };
 
 /** The end of the Winter season: its items leave the shop on 7 January 2027, 00:00 UTC; those who have them keep them. */
@@ -81,8 +96,8 @@ function decor(id: string, slot: DecorSlot, look: string, name: string, nuggets:
 /** The catalogue. Premium ids and prices must match the shop realm (ensureCatalog adds them on a local chain). */
 export const shopItems: readonly ItemDef[] = [
   ...themes.flatMap((t) => [
-    ...skinCategories.map((c): ItemDef => ({ id: `${t.id}-${c}`, name: `${t.name} ${categoryNames[c]}`, kind: "skin", category: c, theme: t.id, what: categoryWhat[c], cents: skinCents[c] })),
-    { id: `${t.id}-gesture`, name: premiumEmotes.find((e) => e.id === `${t.id}-gesture`)!.name, kind: "emote", theme: t.id, what: "A gesture of your mascot, on your island.", cents: 99 } as ItemDef,
+    ...skinCategories.map((c): ItemDef => ({ id: `${t.id}-${c}`, name: `${t.name} ${categoryNames[c]}`, kind: "skin", category: c, theme: t.id, what: categoryWhat[c], diamonds: skinDiamonds[c] })),
+    { id: `${t.id}-gesture`, name: premiumEmotes.find((e) => e.id === `${t.id}-gesture`)!.name, kind: "emote", theme: t.id, what: "A gesture of your mascot, on your island.", diamonds: 100 } as ItemDef,
   ]),
   ...themes.map((t): ItemDef => ({
     id: `${t.id}-set`,
@@ -90,16 +105,16 @@ export const shopItems: readonly ItemDef[] = [
     kind: "set",
     theme: t.id,
     what: "Every item of the theme. It costs only what you are missing.",
-    cents: 499,
+    diamonds: 500,
     contents: [...skinCategories.map((c) => `${t.id}-${c}`), `${t.id}-gesture`],
   })),
-  { id: "founder", name: "Founder pack", kind: "pack", what: "The title Founder, an animated frame and the Founder crystal. On sale during Season 1 only: from the mainnet launch until 3 months after.", cents: 359, contents: ["founder", "founder-frame", "founder-crystal"] },
+  { id: "founder", name: "Founder pack", kind: "pack", what: "The title Founder, an animated frame and the Founder crystal. On sale during Season 1 only: from the mainnet launch until 3 months after.", diamonds: 400, contents: ["founder", "founder-frame", "founder-crystal"] },
   {
     id: noAdsItem,
     name: "No ads",
     kind: "perk",
     what: "No more video ads between matches, on every device you sign in with. It changes nothing in a match.",
-    cents: 699,
+    diamonds: 700,
   },
   { id: "founder-crystal", name: "Founder crystal", kind: "skin", category: "crystal", theme: "founder", what: "Gold and violet, from the Founder pack.", packOnly: true },
   ...["phrase-is-that-all", "phrase-gem-rain", "phrase-too-slow", "gesture-dance", "gesture-laugh"].map((id): ItemDef => ({
@@ -107,39 +122,40 @@ export const shopItems: readonly ItemDef[] = [
     name: premiumEmotes.find((e) => e.id === id)!.name,
     kind: "emote",
     what: id.startsWith("phrase") ? "A phrase you can say in a match." : "A gesture of your mascot, on your island.",
-    cents: 99,
+    diamonds: 100,
   })),
   ...skinCategories.map((c): ItemDef => ({ id: `moss-${c}`, name: `Moss ${categoryNames[c]}`, kind: "skin", category: c, theme: "moss", what: categoryWhat[c], nuggets: mossNuggets[c] })),
   { id: "gesture-wave", name: "Wave", kind: "emote", what: "A gesture of your mascot, on your island.", nuggets: 300 },
   { id: "gesture-fist", name: "Fist up", kind: "emote", what: "A gesture of your mascot, on your island.", nuggets: 400 },
-  // Small looks for nuggets (2 December): a price under 100 is about half a day of challenges.
+  // Small looks for nuggets (2 December): none under minNuggets, two full days of challenges, since the evening
+  // of 2 December (60 to 250 before). Only the deal of the day goes under it.
   ...(
     [
-      ["phrase-rematch", 60],
-      ["phrase-shiny", 60],
-      ["phrase-hold-my-pickaxe", 80],
-      ["phrase-not-my-gems", 80],
+      ["phrase-rematch", 300],
+      ["phrase-shiny", 300],
+      ["phrase-hold-my-pickaxe", 350],
+      ["phrase-not-my-gems", 350],
     ] as const
   ).map(([id, nuggets]): ItemDef => ({ id, name: premiumEmotes.find((e) => e.id === id)!.name, kind: "emote", what: "A phrase you can say in a match.", nuggets })),
-  decor("tap-pop", "tap", "pop", "Pop taps", 60, "A pop on every tap of your crystal. Only you hear it."),
-  decor("tap-coin", "tap", "coin", "Coin taps", 80, "A coin on every tap of your crystal. Only you hear it."),
-  decor("tap-bell", "tap", "bell", "Bell taps", 80, "A bell on every tap of your crystal. Only you hear it."),
-  decor("tap-crunch", "tap", "crunch", "Crunch taps", 80, "A crunch of rock on every tap of your crystal. Only you hear it."),
-  decor("numbers-comic", "numbers", "comic", "Comic numbers", 70, "The gems that fly from your crystal, in comic letters. They say the same number."),
-  decor("numbers-pixel", "numbers", "pixel", "Pixel numbers", 70, "The gems that fly from your crystal, in pixel letters. They say the same number."),
-  decor("numbers-gold", "numbers", "gold", "Gold leaf numbers", 100, "The gems that fly from your crystal, in gold leaf. They say the same number."),
-  decor("prop-mushrooms", "front", "mushrooms", "Mushrooms", 100, propWhat),
-  decor("prop-lantern", "back", "lantern", "Lantern", 120, propWhat),
-  decor("prop-banner", "back", "banner", "Race banner", 120, propWhat),
-  decor("prop-minecart", "front", "minecart", "Minecart", 150, propWhat),
-  decor("prop-snowman", "front", "snowman", "Snowman", 150, `${propWhat} Winter: on sale until 6 January.`, winterEnds),
-  decor("hat-party", "hat", "party", "Party hat", 150, hatWhat),
-  decor("hat-helmet", "hat", "helmet", "Miner's helmet", 150, hatWhat),
-  decor("hat-crown", "hat", "crown", "Flower crown", 180, hatWhat),
-  decor("hat-winter", "hat", "winter", "Winter hat", 200, `${hatWhat} Winter: on sale until 6 January.`, winterEnds),
-  decor("card-stars", "card", "stars", "Starry card", 120, cardWhat),
-  decor("card-vein", "card", "vein", "Gold vein card", 150, cardWhat),
-  decor("victory-wiggle", "victory", "wiggle", "Victory wiggle", 250, "Your mascot celebrates on the results screen when you win."),
+  decor("tap-pop", "tap", "pop", "Pop taps", 300, "A pop on every tap of your crystal. Only you hear it."),
+  decor("tap-coin", "tap", "coin", "Coin taps", 350, "A coin on every tap of your crystal. Only you hear it."),
+  decor("tap-bell", "tap", "bell", "Bell taps", 350, "A bell on every tap of your crystal. Only you hear it."),
+  decor("tap-crunch", "tap", "crunch", "Crunch taps", 350, "A crunch of rock on every tap of your crystal. Only you hear it."),
+  decor("numbers-comic", "numbers", "comic", "Comic numbers", 300, "The gems that fly from your crystal, in comic letters. They say the same number."),
+  decor("numbers-pixel", "numbers", "pixel", "Pixel numbers", 300, "The gems that fly from your crystal, in pixel letters. They say the same number."),
+  decor("numbers-gold", "numbers", "gold", "Gold leaf numbers", 400, "The gems that fly from your crystal, in gold leaf. They say the same number."),
+  decor("prop-mushrooms", "front", "mushrooms", "Mushrooms", 350, propWhat),
+  decor("prop-lantern", "back", "lantern", "Lantern", 400, propWhat),
+  decor("prop-banner", "back", "banner", "Race banner", 400, propWhat),
+  decor("prop-minecart", "front", "minecart", "Minecart", 450, propWhat),
+  decor("prop-snowman", "front", "snowman", "Snowman", 450, `${propWhat} Winter: on sale until 6 January.`, winterEnds),
+  decor("hat-party", "hat", "party", "Party hat", 400, hatWhat),
+  decor("hat-helmet", "hat", "helmet", "Miner's helmet", 400, hatWhat),
+  decor("hat-crown", "hat", "crown", "Flower crown", 450, hatWhat),
+  decor("hat-winter", "hat", "winter", "Winter hat", 500, `${hatWhat} Winter: on sale until 6 January.`, winterEnds),
+  decor("card-stars", "card", "stars", "Starry card", 350, cardWhat),
+  decor("card-vein", "card", "vein", "Gold vein card", 400, cardWhat),
+  decor("victory-wiggle", "victory", "wiggle", "Victory wiggle", 600, "Your mascot celebrates on the results screen when you win."),
 ];
 
 const itemOf = (id: string) => shopItems.find((i) => i.id === id);
@@ -187,14 +203,19 @@ const packLooks: Record<string, string[]> = { founder: ["founder-frame", "founde
 /** The shop realm, seen from the server. */
 export interface ShopChain {
   catalog(address: string): Promise<ChainCatalog>;
-  /** Grants an item for the payment numbered `payment`, above the realm's last one. */
-  grant(address: string, item: string, payment: number): Promise<void>;
+  /** Grants the diamonds of a pack for the payment numbered `payment`, above the realm's last one. */
+  grantDiamonds(address: string, pack: string, payment: number): Promise<void>;
+  /** Buys an item for a player with their diamonds. */
+  buyFor(address: string, item: string): Promise<void>;
 }
 export interface ChainCatalog {
   rate: number;
   /** The number of the last payment that gave something on chain. */
   lastPayment: number;
-  items: Array<{ id: string; cents: number; ugnot: number; forSale: boolean; owned: boolean; contents: string[] }>;
+  /** The diamonds of the address read; 0 for the empty address. */
+  diamonds: number;
+  packs: Array<{ id: string; diamonds: number; cents: number; ugnot: number; forSale: boolean }>;
+  items: Array<{ id: string; diamonds: number; forSale: boolean; owned: boolean; contents: string[] }>;
 }
 
 interface PlayerShop {
@@ -204,8 +225,8 @@ interface PlayerShop {
   owned: string[];
   /** What is worn in each skin category and each decoration slot. */
   wearing: Partial<Record<SkinCategory | DecorSlot, string>>;
-  /** The demo payments: when, what, the server's id of the payment, and the number sent to the realm. */
-  payments: Array<{ at: number; item: string; id: string; n: number }>;
+  /** The demo payments: when, the pack of diamonds, the server's id of the payment, and the number sent to the realm. */
+  payments: Array<{ at: number; pack: string; id: string; n: number }>;
 }
 
 export interface ShopDeps {
@@ -214,7 +235,7 @@ export interface ShopDeps {
   /** The shop realm, or null while the chain cannot be reached. */
   chain: () => ShopChain | null;
   shopPath: string;
-  /** Test mode: the demo payment page gives premium items for free. */
+  /** Test mode: the demo payment page gives diamonds for free. */
   demo: boolean;
   clock: () => number;
   /** The address under which a key's progress is kept: the same for every key of a player (homes.ts). The key itself when left out. */
@@ -250,11 +271,10 @@ export class Shop {
     return (await this.view(address)).items.some((i) => i.id === noAdsItem && i.owned);
   }
 
-  /** Gets a premium item from the demo payment page: the server grants it on chain. */
-  async demoBuy(address: string, id: string): Promise<ShopView> {
+  /** Gets a pack of diamonds from the demo payment page: the server grants it on chain. */
+  async demoBuy(address: string, pack: string): Promise<ShopView> {
     if (!this.deps.demo) throw new ShopError("the demo payment page is closed");
-    const item = itemOf(id);
-    if (!item || item.cents === undefined || item.packOnly) throw new ShopError("unknown premium item");
+    if (!diamondPacks.some((d) => d.id === pack)) throw new ShopError("unknown pack");
     const p = this.load(address);
     const now = this.deps.clock();
     if (p.payments.filter((x) => x.at > now - 86_400).length >= demoPerDay) throw new ShopError(`at most ${demoPerDay} demo purchases a day`);
@@ -267,17 +287,20 @@ export class Shop {
     const onChain = (await chain.catalog("")).lastPayment;
     const n = Math.max(onChain, Number(this.deps.store.get(lastPaymentKey) ?? 0)) + 1;
     this.deps.store.set(lastPaymentKey, String(n));
-    try {
-      await chain.grant(address, id, n);
-    } catch (err) {
-      // The realm's refusal, such as "you have it already", goes back to the player.
-      const refusal = (err instanceof Error ? err.message : String(err)).match(/shop: ([^"\n]+)/);
-      if (refusal) throw new ShopError(refusal[1]!.trim());
-      throw err;
-    }
-    p.payments.push({ at: now, item: id, id: paymentId, n });
+    await refused(chain.grantDiamonds(address, pack, n));
+    p.payments.push({ at: now, pack, id: paymentId, n });
     p.payments = p.payments.slice(-50);
     this.save(address, p);
+    return this.view(address);
+  }
+
+  /** Buys a premium item with the player's diamonds: the server buys it for them on chain. */
+  async buyWithDiamonds(address: string, id: string): Promise<ShopView> {
+    const item = itemOf(id);
+    if (!item || item.diamonds === undefined || item.packOnly) throw new ShopError("unknown premium item");
+    const chain = this.deps.chain();
+    if (!chain) throw new ShopError("the chain cannot be reached; try again in a minute");
+    await refused(chain.buyFor(address, id));
     const view = await this.view(address);
     this.wearNew(address, item);
     return { ...view, wearing: this.wearing(address) };
@@ -409,8 +432,18 @@ export class Shop {
         const price = nuggetPrice(d.id, now);
         return { ...base, nuggets: price, ...(price !== d.nuggets ? { fullNuggets: d.nuggets } : {}) };
       }
-      if (d.cents !== undefined) return { ...base, cents: chain?.cents ?? d.cents, ugnot: chain?.ugnot ?? 0 };
+      if (d.diamonds !== undefined) return { ...base, diamonds: chain?.diamonds ?? d.diamonds };
       return base;
+    });
+    const packsOnChain = new Map((catalog?.packs ?? []).map((k) => [k.id, k]));
+    const first = diamondPacks[0]!;
+    const packs: DiamondPack[] = diamondPacks.map((d) => {
+      const k = packsOnChain.get(d.id);
+      const diamonds = k?.diamonds ?? d.diamonds;
+      const cents = k?.cents ?? d.cents;
+      // How many more diamonds per dollar than the smallest pack, in percent, rounded down: never more than it is.
+      const bonus = cents > 0 ? Math.floor((diamonds * first.cents * 100) / (cents * first.diamonds)) - 100 : 0;
+      return { id: d.id, name: d.name, diamonds, cents, ugnot: k?.ugnot ?? 0, bonus, forSale: !!k?.forSale };
     });
     return {
       items,
@@ -418,6 +451,8 @@ export class Shop {
       decorations: this.wornDecorations(p),
       trader,
       nuggets: this.deps.challenges.view(address).nuggets,
+      diamonds: catalog?.diamonds ?? 0,
+      packs,
       shopPath: this.deps.shopPath,
       rate: catalog?.rate ?? 0,
       demo: this.deps.demo,
@@ -436,10 +471,26 @@ export class Shop {
   }
 }
 
-/** The premium items to add to the shop realm, singles before the collections that hold them, as AddItem arguments. */
-export function catalogueCalls(existing: Set<string>): Array<[string, string, string]> {
-  const premium = shopItems.filter((i) => i.cents !== undefined && !existing.has(i.id));
-  const singles = premium.filter((i) => i.kind !== "set").map((i): [string, string, string] => [i.id, String(i.cents), ""]);
-  const sets = premium.filter((i) => i.kind === "set").map((i): [string, string, string] => [i.id, String(i.cents), (i.contents ?? []).join(",")]);
-  return [...singles, ...sets];
+/**
+ * What the shop realm lacks, as calls: the packs of diamonds (AddPack), then
+ * the premium items (AddItem), singles before the collections that hold them.
+ * `existing` holds the ids of the packs and items it has.
+ */
+export function catalogueCalls(existing: Set<string>): Array<{ func: string; args: string[] }> {
+  const packs = diamondPacks.filter((k) => !existing.has(k.id)).map((k) => ({ func: "AddPack", args: [k.id, String(k.diamonds), String(k.cents)] }));
+  const premium = shopItems.filter((i) => i.diamonds !== undefined && !existing.has(i.id));
+  const singles = premium.filter((i) => i.kind !== "set").map((i) => ({ func: "AddItem", args: [i.id, String(i.diamonds), ""] }));
+  const sets = premium.filter((i) => i.kind === "set").map((i) => ({ func: "AddItem", args: [i.id, String(i.diamonds), (i.contents ?? []).join(",")] }));
+  return [...packs, ...singles, ...sets];
+}
+
+/** Waits for a call to the shop realm; its refusal, such as "you have it already", goes back to the player. */
+async function refused(call: Promise<void>): Promise<void> {
+  try {
+    await call;
+  } catch (err) {
+    const refusal = (err instanceof Error ? err.message : String(err)).match(/shop: ([^"\n]+)/);
+    if (refusal) throw new ShopError(refusal[1]!.trim());
+    throw err;
+  }
 }

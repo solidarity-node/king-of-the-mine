@@ -808,9 +808,8 @@ export interface ShopItem {
   contents?: string[];
   what: string;
   owned: boolean;
-  /** Premium: its price for this player, in US cents and in ugnot (a collection costs only what is missing). */
-  cents?: number;
-  ugnot?: number;
+  /** Premium: its price for this player, in diamonds (a collection costs only what is missing). */
+  diamonds?: number;
   /** Bought with nuggets instead: its price today, lower when it is the deal of the day. */
   nuggets?: number;
   /** The deal of the day: the price before the deal. */
@@ -835,6 +834,22 @@ export interface TraderView {
   endsAt: number;
 }
 
+/**
+ * A pack of diamonds, the premium currency: the bigger, the more
+ * diamonds per dollar. Bought in GNOT with a wallet, or on the payment page.
+ */
+export interface DiamondPack {
+  id: string;
+  name: string;
+  diamonds: number;
+  /** Its price in US cents, and in ugnot at the shop's rate (0 until the chain is read). */
+  cents: number;
+  ugnot: number;
+  /** How many more diamonds per dollar than the smallest pack, in percent. */
+  bonus: number;
+  forSale: boolean;
+}
+
 /** The shop as one player sees it. */
 export interface ShopView {
   items: ShopItem[];
@@ -844,10 +859,13 @@ export interface ShopView {
   decorations: Record<DecorSlot, string>;
   trader: TraderView;
   nuggets: number;
+  /** The player's diamonds, read on chain (0 while it does not answer), and the packs that sell them. */
+  diamonds: number;
+  packs: DiamondPack[];
   /** Where wallets buy: the shop realm, and the price of one dollar in ugnot. */
   shopPath: string;
   rate: number;
-  /** Test mode: premium items come free from the demo payment page. */
+  /** Test mode: diamonds come free from the demo payment page. */
   demo: boolean;
   /** False when the chain could not be read: premium prices and purchases wait. */
   chain: boolean;

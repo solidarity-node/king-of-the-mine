@@ -181,9 +181,14 @@ export class GameServer implements MatchReader {
     return this.request("GET", "/shop");
   }
 
-  /** Gets a premium item from the demo payment page: free during the test. */
-  demoBuy(item: string): Promise<ShopView> {
-    return this.request("POST", "/shop/demo", { item });
+  /** Gets a pack of diamonds from the demo payment page: free during the test. */
+  demoBuy(pack: string): Promise<ShopView> {
+    return this.request("POST", "/shop/demo", { pack });
+  }
+
+  /** Buys a premium item with the player's diamonds. */
+  buyWithDiamonds(item: string): Promise<ShopView> {
+    return this.request("POST", "/shop/diamonds", { item });
   }
 
   /** Buys an item with nuggets. */

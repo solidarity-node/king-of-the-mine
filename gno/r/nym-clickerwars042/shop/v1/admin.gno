@@ -13,12 +13,12 @@ func assertAdmin(cur realm) {
 	}
 }
 
-// AddItem adds an item at a price in US cents (0: not for sale yet). For a
+// AddItem adds an item at a price in diamonds (0: not for sale yet). For a
 // collection, contents lists the items it gives, separated by commas; a
 // collection cannot hold another collection. The catalogue holds at most
 // MaxItems items, which keep their place: an item is never removed, only
 // taken off sale.
-func AddItem(cur realm, id string, cents int64, contents string) {
+func AddItem(cur realm, id string, diamonds int64, contents string) {
 	assertAdmin(cur)
 	if !isID(id) {
 		panic("shop: an item id is 1 to 32 lowercase letters, digits and hyphens")
@@ -29,7 +29,7 @@ func AddItem(cur realm, id string, cents int64, contents string) {
 	if len(items) >= MaxItems {
 		panic("shop: the catalogue holds at most " + strconv.Itoa(MaxItems) + " items")
 	}
-	assertCents(cents)
+	assertDiamonds(diamonds)
 	var mask uint64
 	if contents != "" {
 		list := strings.Split(contents, ",")
@@ -50,21 +50,70 @@ func AddItem(cur realm, id string, cents int64, contents string) {
 			mask |= bitOf(j)
 		}
 	}
-	items = append(items, item{id: id, cents: cents, contents: mask})
-	chain.Emit("ItemAdded", "item", id, "cents", strconv.FormatInt(cents, 10))
+	items = append(items, item{id: id, diamonds: diamonds, contents: mask})
+	chain.Emit(
+		"ItemAdded",
+		"item", id,
+		"diamonds", strconv.FormatInt(diamonds, 10),
+	)
 }
 
-// SetPrice changes the price of an item, in US cents; 0 takes it off sale,
+// SetPrice changes the price of an item, in diamonds; 0 takes it off sale,
 // as the Founder pack after Season 1 on mainnet.
-func SetPrice(cur realm, id string, cents int64) {
+func SetPrice(cur realm, id string, diamonds int64) {
 	assertAdmin(cur)
-	assertCents(cents)
-	items[mustItem(id)].cents = cents
-	chain.Emit("PriceSet", "item", id, "cents", strconv.FormatInt(cents, 10))
+	assertDiamonds(diamonds)
+	items[mustItem(id)].diamonds = diamonds
+	chain.Emit(
+		"PriceSet",
+		"item", id,
+		"diamonds", strconv.FormatInt(diamonds, 10),
+	)
+}
+
+// AddPack adds a pack of diamonds at a price in US cents (0: not for sale
+// yet). There are at most MaxPacks packs, never removed, only taken off sale.
+func AddPack(cur realm, id string, diamonds, cents int64) {
+	assertAdmin(cur)
+	if !isID(id) {
+		panic("shop: a pack id is 1 to 32 lowercase letters, digits and hyphens")
+	}
+	if _, ok := lookupPack(id); ok {
+		panic("shop: this pack exists already")
+	}
+	if len(packs) >= MaxPacks {
+		panic("shop: there are at most " + strconv.Itoa(MaxPacks) + " packs")
+	}
+	assertPack(diamonds, cents)
+	packs = append(packs, pack{id: id, diamonds: diamonds, cents: cents})
+	chain.Emit(
+		"PackAdded",
+		"pack", id,
+		"diamonds", strconv.FormatInt(diamonds, 10),
+		"cents", strconv.FormatInt(cents, 10),
+	)
+}
+
+// SetPack changes what a pack gives and its price in US cents; a price of 0
+// takes it off sale.
+func SetPack(cur realm, id string, diamonds, cents int64) {
+	assertAdmin(cur)
+	assertPack(diamonds, cents)
+	i, ok := lookupPack(id)
+	if !ok {
+		panic("shop: unknown pack")
+	}
+	packs[i].diamonds, packs[i].cents = diamonds, cents
+	chain.Emit(
+		"PackSet",
+		"pack", id,
+		"diamonds", strconv.FormatInt(diamonds, 10),
+		"cents", strconv.FormatInt(cents, 10),
+	)
 }
 
 // SetRate sets the price of one dollar in ugnot, as the price of GNOT moves.
-// Every price in GNOT follows.
+// The price of every pack in GNOT follows.
 func SetRate(cur realm, ugnotPerDollar int64) {
 	assertAdmin(cur)
 	if ugnotPerDollar < 100 || ugnotPerDollar > 1_000_000_000_000 {
@@ -89,11 +138,24 @@ func Withdraw(cur realm, to address, ugnot int64) {
 		panic("shop: the treasury holds less than that")
 	}
 	b.SendCoins(cur.Address(), to, chain.Coins{{Denom: "ugnot", Amount: ugnot}})
-	chain.Emit("Withdrawn", "to", to.String(), "ugnot", strconv.FormatInt(ugnot, 10))
+	chain.Emit(
+		"Withdrawn",
+		"to", to.String(),
+		"ugnot", strconv.FormatInt(ugnot, 10),
+	)
 }
 
-func assertCents(cents int64) {
+func assertDiamonds(diamonds int64) {
+	if diamonds < 0 || diamonds > MaxDiamonds {
+		panic("shop: a price is between 0 and " + strconv.FormatInt(MaxDiamonds, 10) + " diamonds")
+	}
+}
+
+func assertPack(diamonds, cents int64) {
+	if diamonds < 1 || diamonds > MaxDiamonds {
+		panic("shop: a pack gives 1 to " + strconv.FormatInt(MaxDiamonds, 10) + " diamonds")
+	}
 	if cents < 0 || cents > MaxCents {
-		panic("shop: a price is between 0 and " + strconv.FormatInt(MaxCents, 10) + " cents")
+		panic("shop: a pack costs between 0 and " + strconv.FormatInt(MaxCents, 10) + " cents")
 	}
 }

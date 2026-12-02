@@ -221,9 +221,13 @@ export async function createContext() {
           const at = accounts.pendingOf(address)?.chainAddress || address;
           return JSON.parse(qevalString(await reader.qeval(config.shopPath, `CatalogJSON("${at}")`))) as ChainCatalog;
         },
-        grant: async (address, item, payment) =>
-          void (await queue.enqueue("Grant a shop item", () =>
-            signer.callMany(config.shopPath, [{ func: "Grant", args: [address, item, String(payment)] }], { gasWanted: GRANT_GAS, simulate: true }),
+        grantDiamonds: async (address, pack, payment) =>
+          void (await queue.enqueue("Grant diamonds", () =>
+            signer.callMany(config.shopPath, [{ func: "GrantDiamonds", args: [address, pack, String(payment)] }], { gasWanted: GRANT_GAS, simulate: true }),
+          )),
+        buyFor: async (address, item) =>
+          void (await queue.enqueue("Buy a shop item", () =>
+            signer.callMany(config.shopPath, [{ func: "BuyFor", args: [address, item] }], { gasWanted: GRANT_GAS, simulate: true }),
           )),
       };
     },
@@ -285,21 +289,23 @@ export async function createContext() {
   }
 
   // On a chain where the server key also deployed the shop (gnodev), it adds
-  // the catalogue itself. Elsewhere the admin adds it with AddItem.
+  // the packs and the catalogue itself. Elsewhere the admin adds them with
+  // AddPack and AddItem.
   async function ensureCatalogue(signer: KeySigner) {
     const admin = (await reader.qeval(config.shopPath, "Admin()")).match(/"(g1[0-9a-z]+)"/)?.[1] ?? "";
-    const existing = new Set((JSON.parse(qevalString(await reader.qeval(config.shopPath, 'CatalogJSON("")'))) as ChainCatalog).items.map((i) => i.id));
+    const catalog = JSON.parse(qevalString(await reader.qeval(config.shopPath, 'CatalogJSON("")'))) as ChainCatalog;
+    const existing = new Set([...catalog.packs, ...catalog.items].map((i) => i.id));
     const calls = catalogueCalls(existing);
     if (calls.length === 0) return;
     if (admin !== serverAddress) {
-      console.warn(`shop: ${calls.length} items are missing from ${config.shopPath}; the admin adds them with AddItem`);
+      console.warn(`shop: ${calls.length} packs and items are missing from ${config.shopPath}; the admin adds them with AddPack and AddItem`);
       return;
     }
     for (let i = 0; i < calls.length; i += 10) {
-      const batch = calls.slice(i, i + 10).map((args) => ({ func: "AddItem", args }));
+      const batch = calls.slice(i, i + 10);
       await queue.enqueue("Add shop items", () => signer.callMany(config.shopPath, batch, { gasWanted: CATALOGUE_GAS, simulate: true }));
     }
-    console.log(`shop: added ${calls.length} items to ${config.shopPath}`);
+    console.log(`shop: added ${calls.length} packs and items to ${config.shopPath}`);
   }
 
   // On a chain where the server key also deployed the campaign (gnodev), it adds

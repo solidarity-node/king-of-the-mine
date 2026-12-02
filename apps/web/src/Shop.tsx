@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { decorSlots, noAdsItem, premiumEmotes, skinCategories, type ChallengesView, type Decorations, type Look, type ShopItem, type ShopView, type SkinCategory, type Skins } from "@clickerwars/core";
+import { decorSlots, noAdsItem, premiumEmotes, skinCategories, type ChallengesView, type Decorations, type DiamondPack, type Look, type ShopItem, type ShopView, type SkinCategory, type Skins } from "@clickerwars/core";
 import type { CharacterKind } from "./arena/models.ts";
 import type { Showcase } from "./arena/Showcase.ts";
 import { Avatar } from "./Avatar.tsx";
 import { useCaveColors } from "./CaveScene.tsx";
-import { Nugget, NuggetChip, frameClass } from "./Looks.tsx";
+import { Diamond, DiamondChip, Nugget, NuggetChip, frameClass } from "./Looks.tsx";
 import { RaceArt } from "./RaceArt.tsx";
-import { ItemArt, itemArt, stallArt } from "./ShopArt.tsx";
+import { ItemArt, itemArt, jewelerArt, packArt, stallArt } from "./ShopArt.tsx";
 import type { Session } from "./session.ts";
 import { play, soundOn, tapSound } from "./sound.ts";
-import { buyWithWallet } from "./wallet.ts";
+import { buyDiamondsWithWallet } from "./wallet.ts";
 import { configureAds } from "./ads.ts";
 
 // The shop, as the Trader's stall (option B of
@@ -19,9 +19,12 @@ import { configureAds } from "./ads.ts";
 // by category: what nuggets buy (decorations, phrases, frames and titles,
 // the Moss collection) and the premium looks. Tapping an item opens it: the
 // island in 3D tries it on, mixed with what you wear, or you hear a tap
-// sound, see the numbers fly, before you buy or wear it. Premium items are
-// bought on chain: a wallet pays in test GNOT through Adena, any other player
-// gets them from the demo payment page during the test.
+// sound, see the numbers fly, before you buy or wear it. Premium items cost
+// diamonds (since 2 December), sold in four packs at the Jeweler's counter,
+// on top of the premium part (option A of public/mockups/diamonds.html): a
+// wallet pays a pack in test GNOT through Adena, any other player gets it
+// from the demo payment page during the test. Diamonds and premium items are
+// kept on chain; the server buys an item for the player with their diamonds.
 
 type Part = "nuggets" | "premium";
 interface Category {
@@ -56,8 +59,8 @@ const categories: Record<Part, Category[]> = {
   premium: [
     { id: "packs", name: "Packs", test: (i) => i.kind === "pack" || i.kind === "perk" },
     { id: "sets", name: "Collections", test: (i) => i.kind === "set" },
-    ...skinCategories.map((c): Category => ({ id: c, name: skinNames[c], test: (i) => i.kind === "skin" && i.category === c && i.cents !== undefined })),
-    { id: "emotes", name: "Emotes", test: (i) => i.kind === "emote" && i.cents !== undefined },
+    ...skinCategories.map((c): Category => ({ id: c, name: skinNames[c], test: (i) => i.kind === "skin" && i.category === c && i.diamonds !== undefined })),
+    { id: "emotes", name: "Emotes", test: (i) => i.kind === "emote" && i.diamonds !== undefined },
   ],
 };
 
@@ -96,7 +99,8 @@ export function ShopScreen({
   const [part, setPart] = useState<Part>("nuggets");
   const [cat, setCat] = useState<Record<Part, string>>({ nuggets: "hats", premium: "packs" });
   const [open, setOpen] = useState<Open | null>(null);
-  const [paying, setPaying] = useState<ShopItem | null>(null);
+  const [paying, setPaying] = useState<DiamondPack | null>(null);
+  const counter = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -161,6 +165,18 @@ export function ShopScreen({
       onChange(await session.server.challenges());
       return v;
     }, `${i.name} is yours, for ${fmt(i.nuggets!)} nuggets.${i.kind === "skin" || (i.slot && i.slot !== "victory") ? " Wearing it." : i.kind === "emote" ? " Say it in your next match." : ""}`);
+  const buyDiamonds = (i: ShopItem) =>
+    run(async () => {
+      const v = await session.server.buyWithDiamonds(i.id);
+      onChange(await session.server.challenges()); // the Founder pack gives a frame and a title
+      return v;
+    }, `${i.name} is yours, for ${fmt(i.diamonds!)} diamonds.${i.kind === "skin" ? " Wearing it." : i.kind === "emote" ? " Say it in your next match." : ""} Saved on chain ✓`);
+  /** Shows the Jeweler's counter, from the diamond chip or an item short of diamonds. */
+  const showCounter = () => {
+    setOpen(null);
+    setPart("premium");
+    setTimeout(() => counter.current?.scrollIntoView({ block: "start", behavior: "smooth" }), 50);
+  };
   const wear = (i: ShopItem) => {
     const where = i.slot ?? i.category;
     if (!where) return;
@@ -181,10 +197,13 @@ export function ShopScreen({
   const worn = (i: ShopItem) => (i.slot ? shop?.decorations[i.slot] === i.id : i.category ? shop?.wearing[i.category] === i.id : false);
 
   const nuggets = shop?.nuggets ?? view?.nuggets ?? 0;
+  const diamonds = shop?.diamonds ?? 0;
+  // The pack with the most diamonds per dollar says so; nothing claims what we cannot show.
+  const best = shop?.packs.reduce<DiamondPack | null>((b, k) => (k.bonus > (b?.bonus ?? 0) ? k : b), null)?.id;
   const left = Math.max(0, endsAt - now);
   const current = categories[part].find((c) => c.id === cat[part]) ?? categories[part][0]!;
   const shown = current.test
-    ? (shop?.items ?? []).filter((i) => current.test!(i) && (i.forSale || i.owned || i.cents !== undefined)).sort((a, b) => (a.nuggets ?? a.cents ?? 0) - (b.nuggets ?? b.cents ?? 0))
+    ? (shop?.items ?? []).filter((i) => current.test!(i) && (i.forSale || i.owned || i.diamonds !== undefined)).sort((a, b) => (a.nuggets ?? a.diamonds ?? 0) - (b.nuggets ?? b.diamonds ?? 0))
     : [];
   const shownLooks = current.looks ? (view?.looks ?? []).filter((l) => l.kind === current.looks) : [];
 
@@ -196,6 +215,7 @@ export function ShopScreen({
         </button>
         <h1>Shop</h1>
         <NuggetChip nuggets={nuggets} />
+        {shop && <DiamondChip diamonds={diamonds} onClick={showCounter} />}
       </header>
       {shop?.demo && (
         <p className="fit-test">
@@ -228,7 +248,7 @@ export function ShopScreen({
                   <ItemArt item={i} size={64} />
                   <span className="trader-pick-name">
                     <b>{i.name}</b>
-                    <PriceTag item={i} worn={worn(i)} nuggets={nuggets} />
+                    <PriceTag item={i} worn={worn(i)} nuggets={nuggets} diamonds={diamonds} />
                   </span>
                 </button>
               );
@@ -250,6 +270,32 @@ export function ShopScreen({
               </button>
             ))}
           </div>
+          {part === "premium" && (
+            <div className="jeweler" ref={counter}>
+              <div className="trader-stall jeweler-stall">
+                <span dangerouslySetInnerHTML={{ __html: jewelerArt() }} />
+                <p className="trader-say">
+                  Diamonds, fresh from the deep.
+                  <br />
+                  <b>More for more!</b>
+                </p>
+              </div>
+              <div className="jeweler-packs">
+                {shop.packs.map((k) => (
+                  <button key={k.id} className={`jeweler-pack ${k.id === best ? "best" : ""}`} disabled={!k.forSale} onClick={() => setPaying(k)}>
+                    {k.id === best && <span className="trader-tag best">Best value</span>}
+                    <span className="jeweler-pack-art" dangerouslySetInnerHTML={{ __html: packArt(k.id) }} />
+                    <span className="jeweler-amount">
+                      <Diamond size={20} />
+                      {fmt(k.diamonds)}
+                    </span>
+                    {k.bonus > 0 && <span className="jeweler-bonus">+{k.bonus}% more</span>}
+                    <span className="trader-price usd">{k.forSale ? dollars(k.cents) : "Waits for the chain"}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <div className={`trader-cats ${part}`} role="tablist" aria-label="Categories">
             {categories[part].map((c) => (
               <button key={c.id} role="tab" aria-selected={c.id === current.id} className={c.id === current.id ? "on" : ""} onClick={(e) => {
@@ -261,7 +307,6 @@ export function ShopScreen({
               </button>
             ))}
           </div>
-          {part === "premium" && !shop.chain && <p className="shop-hint">Premium prices wait for the chain; try again in a minute.</p>}
           <div className="trader-grid">
             {shown.map((i) => (
               <button key={i.id} className={`trader-item ${i.owned ? "owned" : ""}`} onClick={() => setOpen({ item: i.id })}>
@@ -269,7 +314,7 @@ export function ShopScreen({
                 {i.fullNuggets === undefined && i.until !== undefined && i.forSale && <span className="trader-tag season">Winter</span>}
                 <ItemArt item={i} size={68} />
                 <b>{i.name}</b>
-                <PriceTag item={i} worn={worn(i)} nuggets={nuggets} />
+                <PriceTag item={i} worn={worn(i)} nuggets={nuggets} diamonds={diamonds} />
               </button>
             ))}
             {shownLooks.map((l) => (
@@ -292,8 +337,8 @@ export function ShopScreen({
             {shown.length + shownLooks.length === 0 && <p className="hint">Nothing here yet.</p>}
           </div>
           <p className="shop-hint">
-            Nuggets come from the challenges: about 140 on a day with all three and the chest. Premium looks have a shown price. A look changes how your mine looks, never how it
-            plays. Your premium looks are recorded on Gno.land, in your name.
+            Nuggets come from the challenges: about 140 on a day with all three and the chest. Premium looks cost diamonds, sold in packs at the Jeweler's. A look changes how
+            your mine looks, never how it plays. Your diamonds and premium looks are recorded on Gno.land, in your name.
           </p>
         </>
       )}
@@ -303,13 +348,15 @@ export function ShopScreen({
           item={item(open.item)!}
           shop={shop}
           nuggets={nuggets}
+          diamonds={diamonds}
           busy={busy}
           worn={worn(item(open.item)!)}
           onClose={() => setOpen(null)}
           onBuy={(i) => void buyNuggets(i)}
+          onBuyDiamonds={(i) => void buyDiamonds(i)}
+          onGetDiamonds={showCounter}
           onWear={wear}
           onWearSet={(s) => void wearSet(s)}
-          onPay={(i) => setPaying(i)}
         />
       )}
       {open && view && "look" in open && look(open.look) && (
@@ -324,26 +371,25 @@ export function ShopScreen({
         />
       )}
       {paying && shop && (
-        <PaySheet
-          item={paying}
+        <PackSheet
+          pack={paying}
           shop={shop}
           wallet={session.account?.kind === "wallet"}
           onClose={() => setPaying(null)}
           onPay={async (how) => {
-            const it = paying;
+            const k = paying;
             setPaying(null);
             await run(async () => {
-              if (how === "demo") return session.server.demoBuy(it.id);
-              await buyWithWallet(shop.shopPath, it.id, it.ugnot!);
+              if (how === "demo") return session.server.demoBuy(k.id);
+              await buyDiamondsWithWallet(shop.shopPath, k.id, k.ugnot);
               // The chain takes a block or two to show the purchase.
               for (let i = 0; i < 6; i++) {
                 const v = await session.server.refreshShop();
-                if (v.items.find((x) => x.id === it.id)?.owned) return v;
+                if (v.diamonds >= diamonds + k.diamonds) return v;
                 await sleep(2000);
               }
               return session.server.refreshShop();
-            }, `${it.name} is yours${how === "demo" ? " (demo, free)" : ""}. Saved on chain ✓`);
-            onChange(await session.server.challenges());
+            }, `+${fmt(k.diamonds)} diamonds${how === "demo" ? " (demo, free)" : ""}. Saved on chain ✓`);
           }}
         />
       )}
@@ -357,7 +403,7 @@ export function ShopScreen({
 }
 
 /** What an item costs, or that it is yours. */
-function PriceTag({ item: i, worn, nuggets }: { item: ShopItem; worn: boolean; nuggets: number }) {
+function PriceTag({ item: i, worn, nuggets, diamonds }: { item: ShopItem; worn: boolean; nuggets: number; diamonds: number }) {
   if (i.owned) return <span className="trader-price yours">{worn ? "Wearing" : "Yours"}</span>;
   if (i.nuggets !== undefined)
     return (
@@ -366,8 +412,12 @@ function PriceTag({ item: i, worn, nuggets }: { item: ShopItem; worn: boolean; n
         {i.fullNuggets !== undefined && <s>{fmt(i.fullNuggets)}</s>} {fmt(i.nuggets)}
       </span>
     );
-  if (!i.forSale) return <span className="trader-price lock">{i.cents !== undefined ? "Waits for the chain" : "Not for sale"}</span>;
-  return <span className="trader-price prem">{dollars(i.cents!)}</span>;
+  if (!i.forSale) return <span className="trader-price lock">{i.diamonds !== undefined ? "Waits for the chain" : "Not for sale"}</span>;
+  return (
+    <span className={`trader-price ${diamonds >= i.diamonds! ? "prem" : "need-dia"}`}>
+      <Diamond size={14} /> {fmt(i.diamonds!)}
+    </span>
+  );
 }
 
 /** A frame around the avatar, or a title. */
@@ -389,24 +439,29 @@ function ItemSheet({
   item: i,
   shop,
   nuggets,
+  diamonds,
   busy,
   worn,
   onClose,
   onBuy,
+  onBuyDiamonds,
+  onGetDiamonds,
   onWear,
   onWearSet,
-  onPay,
 }: {
   item: ShopItem;
   shop: ShopView;
   nuggets: number;
+  diamonds: number;
   busy: boolean;
   worn: boolean;
   onClose: () => void;
   onBuy: (i: ShopItem) => void;
+  onBuyDiamonds: (i: ShopItem) => void;
+  /** Shows the Jeweler's counter. */
+  onGetDiamonds: () => void;
   onWear: (i: ShopItem) => void;
   onWearSet: (s: ShopItem) => void;
-  onPay: (i: ShopItem) => void;
 }) {
   const [race, setRace] = useState(0);
   const byId = (id: string) => shop.items.find((x) => x.id === id);
@@ -441,13 +496,26 @@ function ItemSheet({
       </button>
     );
   } else if (!i.forSale) buttons = <span className="fit-price ghost">{shop.chain ? "Not for sale" : "Prices wait for the chain"}</span>;
+  else if (diamonds >= i.diamonds!)
+    buttons = (
+      <button className="fit-price prem" disabled={busy} onClick={() => onBuyDiamonds(i)}>
+        {i.kind === "set" && (i.contents ?? []).some((id) => byId(id)?.owned) ? "Complete · " : ""}
+        <Diamond size={18} />
+        {fmt(i.diamonds!)}
+      </button>
+    );
   else
     buttons = (
-      <button className="fit-price prem" disabled={busy} onClick={() => onPay(i)}>
-        {i.kind === "set" && (i.contents ?? []).some((id) => byId(id)?.owned) ? "Complete · " : ""}
-        {dollars(i.cents!)}
-        <small>{gnot(i.ugnot!)}</small>
-      </button>
+      <>
+        <span className="fit-price need-dia">
+          <Diamond size={18} />
+          {fmt(i.diamonds!)}
+          <small>{fmt(i.diamonds! - diamonds)} more to go</small>
+        </span>
+        <button className="fit-price prem" onClick={onGetDiamonds}>
+          Get diamonds at the Jeweler's
+        </button>
+      </>
     );
 
   return (
@@ -629,29 +697,35 @@ function Stage({ skins, decorations, gesture, miner }: { skins: Skins; decoratio
   );
 }
 
-/** Paying for a premium item: test GNOT with a wallet, or the demo card page. */
-function PaySheet({ item, shop, wallet, onClose, onPay }: { item: ShopItem; shop: ShopView; wallet: boolean; onClose: () => void; onPay: (how: "wallet" | "demo") => void }) {
+/** Paying for a pack of diamonds: test GNOT with a wallet, or the demo card page. */
+function PackSheet({ pack: k, shop, wallet, onClose, onPay }: { pack: DiamondPack; shop: ShopView; wallet: boolean; onClose: () => void; onPay: (how: "wallet" | "demo") => void }) {
   return (
     <div className="fit-veil" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="fit-sheet" role="dialog" aria-label={`Buy ${item.name}`}>
+      <div className="fit-sheet" role="dialog" aria-label={`Buy the ${k.name} of diamonds`}>
         <div className="fit-what">
-          <ItemArt item={item} size={72} />
+          <span className="jeweler-pack-art big" dangerouslySetInnerHTML={{ __html: packArt(k.id) }} />
           <div>
-            <b>{item.name}</b>
-            <small>{item.what}</small>
+            <b className="jeweler-amount">
+              <Diamond size={24} />
+              {fmt(k.diamonds)} diamonds
+            </b>
+            <small>
+              {k.name}
+              {k.bonus > 0 ? ` · ${k.bonus}% more diamonds per dollar than the Pouch` : ""}
+            </small>
           </div>
         </div>
         <div className="fit-sum">
           <span>
-            Price <b>{dollars(item.cents!)}</b>
+            Price <b>{dollars(k.cents)}</b>
           </span>
           <span>
-            In test GNOT, at {(shop.rate / 1_000_000).toLocaleString("en-US")} per dollar <b>{gnot(item.ugnot!)}</b>
+            In test GNOT, at {(shop.rate / 1_000_000).toLocaleString("en-US")} per dollar <b>{gnot(k.ugnot)}</b>
           </span>
         </div>
         {wallet ? (
           <button className="gold fit-adena" onClick={() => onPay("wallet")}>
-            Pay {gnot(item.ugnot!)} with Adena
+            Pay {gnot(k.ugnot)} with Adena
           </button>
         ) : (
           <button className="gold fit-card" disabled={!shop.demo} onClick={() => onPay("demo")}>
@@ -660,15 +734,15 @@ function PaySheet({ item, shop, wallet, onClose, onPay }: { item: ShopItem; shop
         )}
         {wallet && shop.demo && (
           <button className="ghost-link" onClick={() => onPay("demo")}>
-            or take it from the demo page
+            or take them from the demo page
           </button>
         )}
         <button className="ghost fit-cancel" onClick={onClose}>
           Not now
         </button>
         <p className="fit-note">
-          {item.kind === "perk" ? `${item.name} is` : "Your looks are"} recorded on Gno.land, in your name, in the shop realm{wallet ? ", signed by your wallet" : "; the game server pays the transaction"}. Test items don't carry over to mainnet; testers get the
-          Pioneer frame there.
+          Your diamonds are recorded on Gno.land, in your name, in the shop realm{wallet ? ", signed by your wallet" : "; the game server pays the transaction"}. They can only be spent in the
+          shop: they can't be sent, sold or turned back into GNOT. Test items don't carry over to mainnet; testers get the Pioneer frame there.
         </p>
       </div>
     </div>

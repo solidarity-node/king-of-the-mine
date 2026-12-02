@@ -56,14 +56,14 @@ async function adenaAccount(): Promise<{ adena: Adena; wallet: string }> {
 }
 
 /**
- * Buys an item of the shop with the wallet: Adena signs Buy in the
- * shop realm, with the exact price in ugnot. The realm keeps the item for the
- * wallet's player, so every device of the player sees it.
+ * Buys a pack of diamonds with the wallet: Adena signs BuyDiamonds in
+ * the shop realm, with the exact price in ugnot. The realm keeps the diamonds
+ * for the wallet's player, so every device of the player sees them.
  */
-export async function buyWithWallet(shopPath: string, item: string, ugnot: number): Promise<void> {
+export async function buyDiamondsWithWallet(shopPath: string, pack: string, ugnot: number): Promise<void> {
   const { adena, wallet } = await adenaAccount();
   const res = await adena.DoContract({
-    messages: [{ type: "/vm.m_call", value: { caller: wallet, send: `${ugnot}ugnot`, pkg_path: shopPath, func: "Buy", args: [item] } }],
+    messages: [{ type: "/vm.m_call", value: { caller: wallet, send: `${ugnot}ugnot`, pkg_path: shopPath, func: "BuyDiamonds", args: [pack] } }],
     gasFee: Math.ceil(gasWanted * config.feePerGas),
     gasWanted,
     memo: "Clicker Wars shop",

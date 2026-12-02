@@ -40,6 +40,31 @@ export function NuggetChip({ nuggets, onClick }: { nuggets: number; onClick?: ()
   );
 }
 
+/** A diamond, the premium currency: icy white and blue, where the gems of a match are purple. Decorative. */
+export function Diamond({ size = 20 }: { size?: number }) {
+  return (
+    <svg className="diamond" viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
+      <path d="M2 9.5 L12 21 L22 9.5Z" fill="#8fdcff" stroke="#160f24" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M6 4.5 H18 L22 9.5 H2Z" fill="#f2fcff" stroke="#160f24" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M9 9.5 L12 21 L15 9.5 M6 4.5 L9 9.5 M18 4.5 L15 9.5" fill="none" stroke="#160f24" strokeWidth="1.3" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** The player's diamonds; a tap shows the Jeweler's counter. */
+export function DiamondChip({ diamonds, onClick }: { diamonds: number; onClick: () => void }) {
+  const text = diamonds.toLocaleString("en-US");
+  return (
+    <button className="nugget-chip diamond-chip" onClick={onClick} aria-label={`${text} diamonds: get more`}>
+      <Diamond size={22} />
+      {text}
+      <span className="diamond-plus" aria-hidden="true">
+        +
+      </span>
+    </button>
+  );
+}
+
 /** The chest of the day, shut or open. Decorative. */
 export function Chest({ open, size = 64 }: { open: boolean; size?: number }) {
   return (

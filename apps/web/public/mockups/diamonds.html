@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tap Wars · Diamonds, the premium currency</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #160f24; --gold: #f2c14e; --gold-hi: #ffd86b; --text: #f4ecff; --muted: #c9b7e6; --red: #e05a4f; --mint: #5be0a0; --panel: rgba(20, 12, 34, 0.82); --line: rgba(255, 216, 107, 0.3);
+    --ice: #8fdcff; --ice-hi: #dff6ff; --ice-line: rgba(143, 220, 255, 0.45); }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+
+  .page { max-width: 1760px; margin: 0 auto; padding: 28px 20px 80px; }
+  .page-head h1 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2rem; color: var(--gold-hi); }
+  .page-head p { margin: 0 0 8px; max-width: 96ch; color: var(--muted); line-height: 1.45; }
+  .page-head b { color: var(--text); }
+  .option { margin-top: 46px; }
+  .option > h2 { margin: 0 0 4px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.6rem; color: var(--gold-hi); }
+  .option > p { margin: 0 0 16px; max-width: 96ch; color: var(--muted); line-height: 1.45; }
+  .option > p b { color: var(--text); }
+
+  /* ── What is decided ── */
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 18px; }
+  .fact { padding: 14px 16px; border: 2px solid var(--ice-line); border-radius: 22px; background: var(--panel); }
+  .fact h3 { margin: 0 0 8px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.25rem; color: var(--ice-hi); }
+  .fact p, .fact li { margin: 4px 0 0; font-size: 0.86rem; line-height: 1.4; color: var(--muted); }
+  .fact ul { margin: 0; padding-left: 18px; }
+  .fact b { color: var(--text); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+  th, td { padding: 5px 6px; text-align: left; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+  th { color: var(--muted); font-weight: 600; font-size: 0.76rem; }
+  td.n { font-family: "Lilita One", sans-serif; color: var(--ice-hi); }
+  td .bonus { padding: 0 7px; border-radius: 999px; background: rgba(91, 224, 160, 0.18); color: var(--mint); font-weight: 700; font-size: 0.72rem; }
+
+  /* ── Phones ── */
+  .phones { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
+  .view { display: grid; gap: 10px; justify-items: center; margin: 0; }
+  .view figcaption { font-weight: 600; color: var(--muted); font-size: 0.9rem; text-align: center; max-width: 390px; line-height: 1.35; }
+  .view figcaption b { color: var(--gold-hi); font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.2rem; display: block; }
+  .view figcaption i { display: block; margin-top: 4px; font-style: normal; color: #cdeeff; font-size: 0.82rem; }
+  .phone { position: relative; width: 390px; max-width: calc(100vw - 32px); height: 844px; border: 11px solid #0b0712; border-radius: 54px; overflow: clip; transform: translateZ(0);
+    box-shadow: 0 0 0 2px #4a3668, 0 0 0 5px #0b0712, 0 26px 70px rgba(0, 0, 0, 0.55); background: #1a0f26; }
+  .screen { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; padding-bottom: 28px;
+    background: radial-gradient(ellipse at 50% 18%, rgba(143, 91, 214, 0.35), transparent 60%), #1a0f26; }
+  .screen::-webkit-scrollbar { display: none; }
+  .bar { display: flex; align-items: center; gap: 6px; padding: 18px 14px 8px; }
+  .bar .back { flex: 0 0 auto; width: 36px; height: 36px; border: 2px solid var(--gold); border-radius: 50%; background: var(--panel); font-size: 1.3rem; line-height: 1; }
+  .bar h3 { flex: 1; margin: 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.35rem; color: var(--gold-hi); }
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px 3px 5px; border: 2px solid var(--gold); border-radius: 999px; background: var(--panel); font-family: "Lilita One", sans-serif; font-size: 1rem; color: var(--gold-hi); white-space: nowrap; }
+  .chip svg { width: 22px; height: 22px; }
+  .chip.dia { border-color: var(--ice); color: var(--ice-hi); }
+  .chip .plus { display: grid; place-items: center; width: 20px; height: 20px; margin-left: 2px; margin-right: -6px; border: 2px solid var(--ink); border-radius: 50%; background: var(--ice); color: var(--ink); font-size: 0.95rem; line-height: 1; }
+  .chip.bump { animation: bump 0.45s cubic-bezier(0.3, 1.8, 0.5, 1); }
+  @keyframes bump { 40% { transform: scale(1.22); } }
+  .sub { margin: 18px 14px 8px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.12rem; color: var(--gold-hi); }
+  .sub small { margin-left: 4px; font-family: "Fredoka", sans-serif; font-size: 0.72rem; font-weight: 600; color: var(--muted); }
+  .tabs { display: flex; gap: 6px; margin: 4px 14px 12px; padding: 4px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); }
+  .tabs button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 5px; padding: 8px 6px; border: 0; border-radius: 999px; background: none; font-weight: 700; color: var(--muted); font-size: 0.9rem; }
+  .tabs button svg { width: 18px; height: 18px; }
+  .tabs button.on { background: var(--ice); color: var(--ink); }
+  .cats { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 14px 10px; }
+  .cats::-webkit-scrollbar { display: none; }
+  .cats button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border: 2px solid var(--ice-line); border-radius: 999px; background: var(--panel); font-weight: 700; font-size: 0.82rem; color: var(--muted); }
+  .cats button svg { width: 16px; height: 16px; }
+  .cats button.on { border-color: var(--ice); background: var(--ice); color: var(--ink); }
+  .testband { margin: 0 14px 10px; padding: 7px 10px; border: 2px dashed rgba(127, 211, 255, 0.55); border-radius: 12px; background: rgba(127, 211, 255, 0.08); font-size: 0.74rem; font-weight: 600; line-height: 1.3; color: #cdeeff; }
+  .hint { margin: 10px 14px 0; font-size: 0.74rem; font-weight: 600; color: var(--muted); text-align: center; line-height: 1.35; }
+
+  /* Price buttons: icy blue for diamonds. */
+  .price { display: inline-flex; align-items: center; justify-content: center; gap: 4px; width: 100%; padding: 6px 4px; border: 3px solid var(--ink); border-radius: 12px; font-family: "Lilita One", sans-serif; font-size: 0.95rem; box-shadow: 0 3px 0 var(--ink); line-height: 1.05; }
+  .price svg { width: 17px; height: 17px; flex: 0 0 auto; }
+  .price:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+  .price.dia { background: linear-gradient(#ecfbff, #8fdcff); color: var(--ink); }
+  .price.need { flex-direction: column; gap: 1px; background: #3a2a52; color: #d9cdee; border-color: #0b0712; box-shadow: 0 3px 0 #0b0712; }
+  .price.need .l1 { display: inline-flex; align-items: center; gap: 3px; opacity: 0.8; }
+  .price.need small { font-family: "Fredoka", sans-serif; font-weight: 700; font-size: 0.62rem; color: var(--ice); }
+  .price.yours { background: none; color: var(--mint); border-color: rgba(91, 224, 160, 0.45); box-shadow: none; font-size: 0.85rem; }
+  .price.usd { background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink); font-size: 1.05rem; }
+
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 8px; margin: 0 14px; }
+  .item { position: relative; display: grid; justify-items: center; align-content: start; gap: 5px; padding: 10px 6px 8px; border: 2px solid var(--ice-line); border-radius: 16px; background: var(--panel); text-align: center; }
+  .item svg.thumb { width: 66px; height: 66px; }
+  .item b { font-size: 0.74rem; line-height: 1.15; min-height: 2.3em; display: grid; place-items: center; }
+  .item.owned { border-color: rgba(91, 224, 160, 0.5); }
+
+  /* Packs. */
+  .pack-art { width: 100%; height: auto; aspect-ratio: 5 / 4; }
+  .bonus-tag { display: inline-block; padding: 0 8px; border-radius: 999px; background: var(--mint); color: var(--ink); font-size: 0.7rem; font-weight: 700; }
+  .best-tag { position: absolute; top: -9px; left: 50%; transform: translateX(-50%); padding: 1px 9px; border-radius: 999px; background: var(--gold); color: var(--ink); font-size: 0.66rem; font-weight: 700; white-space: nowrap; z-index: 1; }
+  .amount { display: inline-flex; align-items: center; gap: 4px; font-family: "Lilita One", sans-serif; font-size: 1.25rem; color: var(--ice-hi); }
+  .amount svg { width: 22px; height: 22px; }
+
+  /* A · The Jeweler's counter. */
+  .jeweler { position: relative; margin: 0 14px; border: 3px solid var(--ink); border-radius: 20px; overflow: hidden; background: linear-gradient(#2c4a66, #1b2c45); box-shadow: 0 4px 0 var(--ink); }
+  .jeweler svg.stall { display: block; width: 100%; height: auto; aspect-ratio: 360 / 150; }
+  .jeweler .say { position: absolute; left: 12px; top: 54px; max-width: 150px; padding: 6px 9px; border: 2px solid var(--ink); border-radius: 12px; background: #fff; color: var(--ink); font-size: 0.74rem; font-weight: 700; line-height: 1.2; }
+  .pack-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 10px; margin: 12px 14px 0; }
+  .pack { position: relative; display: grid; justify-items: center; gap: 4px; padding: 10px 8px 9px; border: 2px solid var(--ice-line); border-radius: 18px; background: linear-gradient(rgba(143, 220, 255, 0.12), rgba(20, 12, 34, 0.85)); }
+  .pack.best { border-color: var(--gold-hi); box-shadow: 0 0 0 2px rgba(255, 216, 107, 0.25); }
+  .pack .pack-art { width: 110px; }
+
+  /* B · The pill and the sheet; C · the sheet that suggests one pack. */
+  .scrim { position: absolute; inset: 0; z-index: 5; background: rgba(8, 4, 14, 0.62); }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 6; max-height: 92%; overflow-y: auto; scrollbar-width: none; padding: 10px 14px 26px; border-top: 3px solid var(--ice); border-radius: 26px 26px 0 0; background: #24163a; }
+  .sheet::-webkit-scrollbar { display: none; }
+  .sheet .grab { width: 44px; height: 5px; margin: 0 auto 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.25); }
+  .sheet h4 { margin: 0 0 2px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.3rem; color: var(--ice-hi); }
+  .sheet .lede { margin: 0 0 10px; font-size: 0.8rem; font-weight: 600; color: var(--muted); line-height: 1.35; }
+  .sheet .close { position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border: 2px solid var(--line); border-radius: 50%; background: none; color: var(--muted); font-size: 1rem; line-height: 1; }
+  .pack-row { position: relative; display: grid; grid-template-columns: 70px 1fr 100px; gap: 10px; align-items: center; margin-bottom: 10px; padding: 8px 10px 8px 6px; border: 2px solid var(--ice-line); border-radius: 18px; background: var(--panel); }
+  .pack-row.best { border-color: var(--gold-hi); }
+  .pack-row.pick { border-color: var(--ice); box-shadow: 0 0 0 3px rgba(143, 220, 255, 0.3); }
+  .pack-row .pack-art { width: 70px; }
+  .pack-row .who { display: grid; gap: 2px; justify-items: start; }
+  .pack-row small { font-size: 0.68rem; font-weight: 600; color: var(--muted); }
+  .covers { margin: 0 0 10px; padding: 9px 11px; border-radius: 14px; background: rgba(143, 220, 255, 0.1); font-size: 0.8rem; font-weight: 600; color: #cdeeff; line-height: 1.35; }
+  .covers b { color: var(--ice-hi); }
+  .more { display: block; width: 100%; margin-top: 2px; padding: 8px; border: 2px solid var(--ice-line); border-radius: 14px; background: none; font-weight: 700; color: var(--muted); font-size: 0.86rem; }
+  .item-head { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: center; margin-bottom: 10px; }
+  .item-head svg { width: 96px; height: 96px; }
+  .item-head b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.2rem; color: var(--gold-hi); }
+  .item-head span { font-size: 0.78rem; font-weight: 600; color: var(--muted); }
+  .gap-line { display: flex; align-items: center; justify-content: space-between; margin: 0 0 10px; padding: 8px 11px; border-radius: 14px; background: rgba(0, 0, 0, 0.3); font-weight: 700; font-size: 0.86rem; }
+  .gap-line span { display: inline-flex; align-items: center; gap: 4px; }
+  .gap-line svg { width: 18px; height: 18px; }
+
+  /* D · Packs on the shelf. */
+  .shelf { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; padding: 12px 14px 6px; scroll-snap-type: x mandatory; }
+  .shelf::-webkit-scrollbar { display: none; }
+  .shelf .pack { flex: 0 0 150px; scroll-snap-align: start; padding: 14px 10px 10px; }
+  .shelf .pack .pack-art { width: 120px; }
+
+  /* The payment sheet, common to every option. */
+  .pay-head { display: grid; grid-template-columns: 90px 1fr; gap: 12px; align-items: center; margin-bottom: 12px; }
+  .pay-head .pack-art { width: 90px; }
+  .pay-head .amount { font-size: 1.5rem; }
+  .pay-head .amount svg { width: 26px; height: 26px; }
+  .demo { margin: 0 0 10px; padding: 8px 10px; border: 2px dashed rgba(127, 211, 255, 0.55); border-radius: 12px; font-size: 0.74rem; font-weight: 600; color: #cdeeff; line-height: 1.3; }
+  .paybtn { display: block; width: 100%; margin-bottom: 8px; padding: 11px; border: 3px solid var(--ink); border-radius: 16px; font-family: "Lilita One", sans-serif; font-size: 1.05rem; box-shadow: 0 4px 0 var(--ink); }
+  .paybtn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+  .paybtn.card { background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink); }
+  .paybtn.adena { background: linear-gradient(#ecfbff, #8fdcff); color: var(--ink); }
+  .paybtn small { display: block; font-family: "Fredoka", sans-serif; font-weight: 700; font-size: 0.68rem; }
+  .onchain { margin: 6px 0 0; font-size: 0.72rem; font-weight: 600; color: var(--muted); text-align: center; line-height: 1.35; }
+  .toast { position: absolute; left: 50%; top: 70px; z-index: 9; transform: translateX(-50%); padding: 8px 14px; border: 3px solid var(--ink); border-radius: 999px; background: var(--ice); color: var(--ink); font-family: "Lilita One", sans-serif; white-space: nowrap; box-shadow: 0 4px 0 var(--ink); animation: toast 2s ease forwards; }
+  @keyframes toast { 0% { opacity: 0; transform: translate(-50%, -10px); } 12%, 80% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; } }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="ice" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#8fdcff"/></linearGradient>
+    <!-- A diamond: icy white and blue with a sparkle, where the gems of a match are purple. -->
+    <symbol id="dia" viewBox="0 0 24 24">
+      <polygon points="6,4.5 18,4.5 22,9.5 12,21 2,9.5" fill="url(#ice)" stroke="#160f24" stroke-width="2" stroke-linejoin="round"/>
+      <polyline points="2,9.5 22,9.5" stroke="#160f24" stroke-width="1.4" fill="none"/>
+      <polyline points="6,4.5 9,9.5 12,21 15,9.5 18,4.5" stroke="#160f24" stroke-width="1.4" fill="none" stroke-linejoin="round"/>
+      <polygon points="9,9.5 12,4.5 15,9.5" fill="#ffffff"/>
+      <path d="M20 1.2 l0.8 1.9 1.9 0.8 -1.9 0.8 -0.8 1.9 -0.8 -1.9 -1.9 -0.8 1.9 -0.8z" fill="#ffffff" stroke="#160f24" stroke-width="0.7"/>
+    </symbol>
+    <symbol id="nug" viewBox="0 0 24 24">
+      <path d="M3.5 15c-1-4 2-8.2 6.2-9.2 3-.8 6 .1 8 2 3 2.4 3.2 6.2 1 8.8-2 2.2-6 3.2-9 3-3-.2-5.4-1.8-6.2-4.6z" fill="#f2c14e" stroke="#160f24" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M8.6 9.4c1.2-1 2.8-1.6 4.4-1.6" stroke="#fff3c4" stroke-width="2" stroke-linecap="round" fill="none"/>
+    </symbol>
+    <!-- The four packs: a pouch, a sack, a chest, a minecart. -->
+    <symbol id="pack-pouch" viewBox="0 0 100 80">
+      <ellipse cx="50" cy="74" rx="30" ry="5" fill="rgba(0,0,0,0.3)"/>
+      <path d="M30 40 q-8 30 20 33 q28 -3 20 -33 z" fill="#b07a45" stroke="#160f24" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M33 40 q17 6 34 0" fill="none" stroke="#160f24" stroke-width="3"/>
+      <path d="M38 52 q12 4 24 0" fill="none" stroke="#8a5a2e" stroke-width="2.5" stroke-linecap="round"/>
+      <use href="#dia" x="34" y="20" width="22" height="22"/><use href="#dia" x="47" y="24" width="20" height="20"/>
+    </symbol>
+    <symbol id="pack-sack" viewBox="0 0 100 80">
+      <ellipse cx="50" cy="74" rx="38" ry="5" fill="rgba(0,0,0,0.3)"/>
+      <path d="M22 38 q-10 34 28 36 q38 -2 28 -36 z" fill="#c08a52" stroke="#160f24" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M26 38 q24 8 48 0" fill="none" stroke="#160f24" stroke-width="3"/>
+      <use href="#dia" x="26" y="16" width="22" height="22"/><use href="#dia" x="40" y="9" width="24" height="24"/><use href="#dia" x="55" y="17" width="22" height="22"/>
+      <use href="#dia" x="68" y="58" width="16" height="16"/>
+    </symbol>
+    <symbol id="pack-chest" viewBox="0 0 100 80">
+      <ellipse cx="50" cy="75" rx="40" ry="5" fill="rgba(0,0,0,0.3)"/>
+      <path d="M16 30 q34 -22 68 0 l-2 6 h-64 z" fill="#8b5a2b" stroke="#160f24" stroke-width="3" stroke-linejoin="round"/>
+      <use href="#dia" x="22" y="20" width="20" height="20"/><use href="#dia" x="36" y="12" width="24" height="24"/><use href="#dia" x="54" y="17" width="22" height="22"/><use href="#dia" x="66" y="24" width="16" height="16"/>
+      <rect x="16" y="36" width="68" height="36" rx="4" fill="#a86b33" stroke="#160f24" stroke-width="3"/>
+      <rect x="16" y="46" width="68" height="6" fill="#f2c14e" stroke="#160f24" stroke-width="2"/>
+      <rect x="44" y="42" width="12" height="16" rx="2" fill="#f2c14e" stroke="#160f24" stroke-width="2.5"/>
+    </symbol>
+    <symbol id="pack-cart" viewBox="0 0 100 80">
+      <ellipse cx="50" cy="76" rx="44" ry="4" fill="rgba(0,0,0,0.3)"/>
+      <use href="#dia" x="12" y="14" width="22" height="22"/><use href="#dia" x="26" y="4" width="26" height="26"/><use href="#dia" x="46" y="6" width="26" height="26"/><use href="#dia" x="64" y="14" width="22" height="22"/>
+      <use href="#dia" x="34" y="20" width="20" height="20"/><use href="#dia" x="54" y="22" width="18" height="18"/>
+      <path d="M8 34 h84 l-8 30 h-68 z" fill="#6a7f96" stroke="#160f24" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M12 44 h76" stroke="#160f24" stroke-width="2"/>
+      <circle cx="28" cy="68" r="8" fill="#3a2a52" stroke="#160f24" stroke-width="3"/><circle cx="72" cy="68" r="8" fill="#3a2a52" stroke="#160f24" stroke-width="3"/>
+    </symbol>
+    <!-- Premium items, in short. -->
+    <symbol id="i-lava-crystal" viewBox="0 0 64 64"><polygon points="32,6 46,26 38,58 26,58 18,26" fill="#ff7a2f" stroke="#160f24" stroke-width="3" stroke-linejoin="round"/><polygon points="32,6 38,26 32,58 26,26" fill="#ffc15a"/><path d="M22 36 l8 4 -4 8" stroke="#7a1d0a" stroke-width="2.5" fill="none"/></symbol>
+    <symbol id="i-frost-crystal" viewBox="0 0 64 64"><polygon points="32,6 46,26 38,58 26,58 18,26" fill="#bfefff" stroke="#160f24" stroke-width="3" stroke-linejoin="round"/><polygon points="32,6 38,26 32,58 26,26" fill="#ffffff"/><path d="M14 14 l4 4 M50 12 l-4 4" stroke="#fff" stroke-width="3" stroke-linecap="round"/></symbol>
+    <symbol id="i-lava-island" viewBox="0 0 64 64"><ellipse cx="32" cy="38" rx="26" ry="14" fill="#2b1d2e" stroke="#160f24" stroke-width="3"/><path d="M14 38 q8 -4 14 2 q8 -6 20 0" stroke="#ff7a2f" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M22 50 l4 -6 M40 50 l-3 -6" stroke="#ff7a2f" stroke-width="2.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-lava-mascot" viewBox="0 0 64 64"><circle cx="32" cy="36" r="18" fill="#8fd16a" stroke="#160f24" stroke-width="3"/><path d="M18 26 l6 -12 6 10 6 -10 6 12" fill="#3a2a2e" stroke="#160f24" stroke-width="3" stroke-linejoin="round"/><circle cx="26" cy="38" r="3" fill="#160f24"/><circle cx="38" cy="38" r="3" fill="#160f24"/></symbol>
+    <symbol id="i-set" viewBox="0 0 64 64"><rect x="10" y="18" width="30" height="34" rx="6" fill="#3a2a52" stroke="#160f24" stroke-width="3" transform="rotate(-10 25 35)"/><rect x="24" y="14" width="30" height="34" rx="6" fill="#4a2a2e" stroke="#160f24" stroke-width="3" transform="rotate(8 39 31)"/><use href="#i-lava-crystal" x="24" y="14" width="30" height="34"/></symbol>
+    <symbol id="i-founder" viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="#f2c14e" stroke-width="5"/><polygon points="32,12 42,28 36,52 28,52 22,28" fill="#9b5bd6" stroke="#160f24" stroke-width="3" stroke-linejoin="round"/><polygon points="32,12 36,28 32,52 28,28" fill="#ffd86b"/></symbol>
+    <symbol id="i-noads" viewBox="0 0 64 64"><rect x="10" y="16" width="44" height="32" rx="6" fill="#3a2a52" stroke="#160f24" stroke-width="3"/><text x="32" y="38" text-anchor="middle" font-family="Lilita One" font-size="14" fill="#c9b7e6">AD</text><path d="M12 52 L52 12" stroke="#e05a4f" stroke-width="5" stroke-linecap="round"/></symbol>
+    <symbol id="i-gesture" viewBox="0 0 64 64"><circle cx="32" cy="38" r="16" fill="#8fd16a" stroke="#160f24" stroke-width="3"/><path d="M14 26 l-6 -10 M50 26 l6 -10" stroke="#160f24" stroke-width="4" stroke-linecap="round"/><path d="M26 42 q6 6 12 0" stroke="#160f24" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M8 40 q-4 -6 0 -10 M56 40 q4 -6 0 -10" stroke="#ffd86b" stroke-width="2.5" fill="none" stroke-linecap="round"/></symbol>
+    <!-- The Jeweler's stall: a Rock Golem behind a blue counter. -->
+    <symbol id="stall" viewBox="0 0 360 150">
+      <rect width="360" height="150" fill="#1e3550"/>
+      <path d="M0 0 h360 v26 q-22 14 -45 0 q-22 14 -45 0 q-22 14 -45 0 q-22 14 -45 0 q-22 14 -45 0 q-22 14 -45 0 q-22 14 -45 0 q-22 14 -45 0 z" fill="#8fdcff" stroke="#160f24" stroke-width="3"/>
+      <path d="M45 0 v26 M135 0 v26 M225 0 v26 M315 0 v26" stroke="#5aa9d6" stroke-width="18"/>
+      <ellipse cx="262" cy="86" rx="40" ry="36" fill="#7d8a99" stroke="#160f24" stroke-width="3.5"/>
+      <path d="M232 74 l14 -8 M278 66 l14 8" stroke="#5f6b78" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="250" cy="82" r="5" fill="#8fdcff" stroke="#160f24" stroke-width="2"/><circle cx="274" cy="82" r="5" fill="#8fdcff" stroke="#160f24" stroke-width="2"/>
+      <path d="M252 98 q10 6 20 0" stroke="#160f24" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <circle cx="274" cy="82" r="10" fill="none" stroke="#f2c14e" stroke-width="3"/><path d="M284 82 h12" stroke="#f2c14e" stroke-width="2.5"/>
+      <rect x="0" y="110" width="360" height="40" fill="#3d5f80" stroke="#160f24" stroke-width="3"/>
+      <rect x="0" y="110" width="360" height="8" fill="#8fdcff"/>
+      <use href="#dia" x="196" y="88" width="22" height="22"/><use href="#dia" x="306" y="90" width="20" height="20"/><use href="#dia" x="326" y="94" width="16" height="16"/>
+      <rect x="226" y="122" width="110" height="22" rx="6" fill="#ecfbff" stroke="#160f24" stroke-width="2.5"/>
+      <text x="281" y="138" text-anchor="middle" font-family="Lilita One" font-size="14" fill="#160f24">THE JEWELER</text>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="page">
+  <header class="page-head">
+    <h1>Tap Wars · Diamonds, the premium currency</h1>
+    <p>Decided on 2 December: the dollar prices leave the items. Premium items cost <b>Diamonds</b>, bought in four packs whose price per diamond goes down with the size. The balance and what a player owns stay <b>on Gno.land</b>, in the <code>shop/v1</code> realm, rewritten before its first deployment on Onyx. Nuggets do not change: they are earned, never sold.</p>
+    <p><b>Pick a way to sell the packs.</b> The phones are live and share one purse that starts at <b>120 diamonds</b>: buy a pack (free in the demo), then buy an item with it.</p>
+  </header>
+
+  <section class="option">
+    <h2>What is decided</h2>
+    <div class="facts">
+      <div class="fact">
+        <h3>The packs</h3>
+        <table>
+          <tr><th>Pack</th><th>Price</th><th>Diamonds</th><th>Bonus</th><th>Per 100</th></tr>
+          <tr><td>Pouch</td><td>$3.90</td><td class="n">400</td><td>—</td><td>$0.98</td></tr>
+          <tr><td>Sack</td><td>$8.90</td><td class="n">1,100</td><td><span class="bonus">+20%</span></td><td>$0.81</td></tr>
+          <tr><td>Chest</td><td>$20.90</td><td class="n">2,800</td><td><span class="bonus">+31%</span></td><td>$0.75</td></tr>
+          <tr><td>Minecart</td><td>$40.90</td><td class="n">6,000</td><td><span class="bonus">+43%</span></td><td>$0.68</td></tr>
+        </table>
+        <p>The bonus compares each pack with the Pouch. Only the Minecart says <b>Best value</b>, which is true; no “Most popular” we could not prove.</p>
+      </div>
+      <div class="fact">
+        <h3>The items, in diamonds</h3>
+        <ul>
+          <li>A skin, a phrase or a gesture of a theme: <b>100</b> (was $0.99); a crystal: <b>150</b> (was $1.49)</li>
+          <li>A whole collection: <b>500</b>, only what you are missing (was $4.99)</li>
+          <li>The Founder pack: <b>400</b>, the Pouch exactly (was $3.59)</li>
+          <li>No ads: <b>700</b> (was $6.99)</li>
+        </ul>
+        <p>The items show diamonds only; dollars appear on the packs.</p>
+      </div>
+      <div class="fact">
+        <h3>On chain</h3>
+        <ul>
+          <li><b>A pack</b>: one transaction. A wallet pays in GNOT with <code>BuyDiamonds(pack)</code>; an email or guest player goes through the card page (a free demo during the test), and the server calls <code>GrantDiamonds</code>.</li>
+          <li><b>An item</b>: one transaction, as today, that spends diamonds instead of GNOT.</li>
+          <li>Diamonds can't be sent, sold or turned back into money: a balance in the shop, not a token.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="option">
+    <h2>Four ways to sell the packs</h2>
+    <p>Each phone is the shop's <b>Premium</b> part. The diamond pill sits beside the nuggets in the shop's bar, and its <b>+</b> always opens the packs.</p>
+    <div class="phones">
+
+      <!-- A · The Jeweler's counter -->
+      <figure class="view">
+        <div class="phone" data-phone>
+          <div class="screen">
+            <div class="bar"><button class="back">‹</button><h3>Shop</h3>
+              <span class="chip"><svg><use href="#nug"/></svg>1,240</span>
+              <button class="chip dia" data-open="packs"><svg><use href="#dia"/></svg><span class="dia-balance">120</span><span class="plus">+</span></button>
+            </div>
+            <div class="tabs"><button><svg><use href="#nug"/></svg>Nuggets</button><button class="on"><svg><use href="#dia"/></svg>Premium</button></div>
+            <div class="jeweler"><svg class="stall"><use href="#stall"/></svg><div class="say">Diamonds, fresh from the deep. More for more!</div></div>
+            <div class="pack-grid">
+              <div class="pack"><svg class="pack-art"><use href="#pack-pouch"/></svg><span class="amount"><svg><use href="#dia"/></svg>400</span><button class="price usd" data-pack="0">$3.90</button></div>
+              <div class="pack"><svg class="pack-art"><use href="#pack-sack"/></svg><span class="amount"><svg><use href="#dia"/></svg>1,100</span><span class="bonus-tag">+20% more</span><button class="price usd" data-pack="1">$8.90</button></div>
+              <div class="pack"><svg class="pack-art"><use href="#pack-chest"/></svg><span class="amount"><svg><use href="#dia"/></svg>2,800</span><span class="bonus-tag">+31% more</span><button class="price usd" data-pack="2">$20.90</button></div>
+              <div class="pack best"><span class="best-tag">Best value</span><svg class="pack-art"><use href="#pack-cart"/></svg><span class="amount"><svg><use href="#dia"/></svg>6,000</span><span class="bonus-tag">+43% more</span><button class="price usd" data-pack="3">$40.90</button></div>
+            </div>
+            <div class="sub">Lava Forge <small>skins and the collection</small></div>
+            <div class="grid" data-items></div>
+            <p class="hint">Your diamonds and your looks are recorded on Gno.land, in your name.</p>
+          </div>
+        </div>
+        <figcaption><b>A · The Jeweler's counter</b>A second stall, opposite the Trader: a Rock Golem with a loupe sells the four packs, on top of the Premium part, then the items. <i>Clear and always in sight, but the packs push the items down the screen.</i></figcaption>
+      </figure>
+
+      <!-- B · The pill and the sheet -->
+      <figure class="view">
+        <div class="phone" data-phone>
+          <div class="screen">
+            <div class="bar"><button class="back">‹</button><h3>Shop</h3>
+              <span class="chip"><svg><use href="#nug"/></svg>1,240</span>
+              <button class="chip dia" data-open="packs"><svg><use href="#dia"/></svg><span class="dia-balance">120</span><span class="plus">+</span></button>
+            </div>
+            <div class="tabs"><button><svg><use href="#nug"/></svg>Nuggets</button><button class="on"><svg><use href="#dia"/></svg>Premium</button></div>
+            <div class="cats"><button>Packs</button><button>Collections</button><button class="on">Crystal</button><button>Island</button><button>Mascot</button><button>Emotes</button></div>
+            <div class="grid" data-items></div>
+            <p class="hint">Tap the <b>+</b> beside your diamonds for more.</p>
+          </div>
+          <div class="scrim" data-sheet="packs"></div>
+          <div class="sheet" data-sheet="packs">
+            <div class="grab"></div><button class="close" data-close>✕</button>
+            <h4>Get diamonds</h4>
+            <p class="lede">The bigger the pack, the more diamonds per dollar.</p>
+            <div class="pack-row"><svg class="pack-art"><use href="#pack-pouch"/></svg><div class="who"><span class="amount"><svg><use href="#dia"/></svg>400</span><small>Pouch</small></div><button class="price usd" data-pack="0">$3.90</button></div>
+            <div class="pack-row"><svg class="pack-art"><use href="#pack-sack"/></svg><div class="who"><span class="amount"><svg><use href="#dia"/></svg>1,100</span><span class="bonus-tag">+20% more</span></div><button class="price usd" data-pack="1">$8.90</button></div>
+            <div class="pack-row"><svg class="pack-art"><use href="#pack-chest"/></svg><div class="who"><span class="amount"><svg><use href="#dia"/></svg>2,800</span><span class="bonus-tag">+31% more</span></div><button class="price usd" data-pack="2">$20.90</button></div>
+            <div class="pack-row best"><span class="best-tag">Best value</span><svg class="pack-art"><use href="#pack-cart"/></svg><div class="who"><span class="amount"><svg><use href="#dia"/></svg>6,000</span><span class="bonus-tag">+43% more</span></div><button class="price usd" data-pack="3">$40.90</button></div>
+            <p class="onchain">Recorded on Gno.land, in your name. Diamonds can't be sent or sold.</p>
+          </div>
+        </div>
+        <figcaption><b>B · The pill and its sheet</b>The shop stays about the items. The packs open in a sheet from the diamond pill, from anywhere in the app. <i>Shown open here; close it to see the shop.</i></figcaption>
+      </figure>
+
+      <!-- C · Just when you need it -->
+      <figure class="view">
+        <div class="phone" data-phone data-suggest>
+          <div class="screen">
+            <div class="bar"><button class="back">‹</button><h3>Shop</h3>
+              <span class="chip"><svg><use href="#nug"/></svg>1,240</span>
+              <button class="chip dia" data-open="packs"><svg><use href="#dia"/></svg><span class="dia-balance">120</span><span class="plus">+</span></button>
+            </div>
+            <div class="tabs"><button><svg><use href="#nug"/></svg>Nuggets</button><button class="on"><svg><use href="#dia"/></svg>Premium</button></div>
+            <div class="cats"><button>Packs</button><button class="on">Collections</button><button>Crystal</button><button>Island</button><button>Mascot</button><button>Emotes</button></div>
+            <div class="grid" data-items></div>
+            <p class="hint">Tap an item you can't afford yet.</p>
+          </div>
+          <div class="scrim" data-sheet="need"></div>
+          <div class="sheet" data-sheet="need">
+            <div class="grab"></div><button class="close" data-close>✕</button>
+            <div class="item-head"><svg><use href="#i-set"/></svg><div><b data-need-name>Lava Forge collection</b><span>Every item of the theme. It costs only what you are missing.</span></div></div>
+            <div class="gap-line"><span>You have <svg><use href="#dia"/></svg><b class="dia-balance">120</b></span><span>It costs <svg><use href="#dia"/></svg><b data-need-cost>500</b></span></div>
+            <p class="covers" data-covers>The <b>Sack</b> covers it, with diamonds to spare.</p>
+            <div data-suggested></div>
+            <button class="more" data-open="packs">See all four packs</button>
+          </div>
+          <div class="scrim" data-sheet="packs" hidden></div>
+          <div class="sheet" data-sheet="packs" hidden>
+            <div class="grab"></div><button class="close" data-close>✕</button>
+            <h4>Get diamonds</h4>
+            <p class="lede">The bigger the pack, the more diamonds per dollar.</p>
+            <div class="pack-row"><svg class="pack-art"><use href="#pack-pouch"/></svg><div class="who"><span class="amount"><svg><use href="#dia"/></svg>400</span><small>Pouch</small></div><button class="price usd" data-pack="0">$3.90</button></div>
+            <div class="pack-row"><svg class="pack-art"><use href="#pack-sack"/></svg><div class="who"><span class="amount"><svg><use href="#dia"/></svg>1,100</span><span class="bonus-tag">+20% more</span></div><button class="price usd" data-pack="1">$8.90</button></div>
+            <div class="pack-row"><svg class="pack-art"><use href="#pack-chest"/></svg><div class="who"><span class="amount"><svg><use href="#dia"/></svg>2,800</span><span class="bonus-tag">+31% more</span></div><button class="price usd" data-pack="2">$20.90</button></div>
+            <div class="pack-row best"><span class="best-tag">Best value</span><svg class="pack-art"><use href="#pack-cart"/></svg><div class="who"><span class="amount"><svg><use href="#dia"/></svg>6,000</span><span class="bonus-tag">+43% more</span></div><button class="price usd" data-pack="3">$40.90</button></div>
+          </div>
+        </div>
+        <figcaption><b>C · Just when you need it</b>An item you can't afford opens with what you have, what it costs, and the smallest pack that covers it, in one tap. The other packs stay one tap away. <i>Shown open on the Lava Forge collection.</i></figcaption>
+      </figure>
+
+      <!-- D · Packs on the shelf -->
+      <figure class="view">
+        <div class="phone" data-phone>
+          <div class="screen">
+            <div class="bar"><button class="back">‹</button><h3>Shop</h3>
+              <span class="chip"><svg><use href="#nug"/></svg>1,240</span>
+              <button class="chip dia" data-open="shelf"><svg><use href="#dia"/></svg><span class="dia-balance">120</span><span class="plus">+</span></button>
+            </div>
+            <div class="tabs"><button><svg><use href="#nug"/></svg>Nuggets</button><button class="on"><svg><use href="#dia"/></svg>Premium</button></div>
+            <div class="cats"><button class="on"><svg><use href="#dia"/></svg>Diamonds</button><button>Packs</button><button>Collections</button><button>Crystal</button><button>Island</button><button>Emotes</button></div>
+            <div class="shelf" data-shelf>
+              <div class="pack"><svg class="pack-art"><use href="#pack-pouch"/></svg><span class="amount"><svg><use href="#dia"/></svg>400</span><small style="font-size:.7rem;color:var(--muted);font-weight:600">Pouch</small><button class="price usd" data-pack="0">$3.90</button></div>
+              <div class="pack"><svg class="pack-art"><use href="#pack-sack"/></svg><span class="amount"><svg><use href="#dia"/></svg>1,100</span><span class="bonus-tag">+20% more</span><button class="price usd" data-pack="1">$8.90</button></div>
+              <div class="pack"><svg class="pack-art"><use href="#pack-chest"/></svg><span class="amount"><svg><use href="#dia"/></svg>2,800</span><span class="bonus-tag">+31% more</span><button class="price usd" data-pack="2">$20.90</button></div>
+              <div class="pack best"><span class="best-tag">Best value</span><svg class="pack-art"><use href="#pack-cart"/></svg><span class="amount"><svg><use href="#dia"/></svg>6,000</span><span class="bonus-tag">+43% more</span><button class="price usd" data-pack="3">$40.90</button></div>
+            </div>
+            <p class="hint" style="margin-top:2px">Swipe for bigger packs →</p>
+            <div class="sub">Crystal <small>the heart of your island</small></div>
+            <div class="grid" data-items></div>
+          </div>
+        </div>
+        <figcaption><b>D · Packs on the shelf</b>“Diamonds” is the first category of Premium: four tall cards to swipe, then the items. <i>Compact, and the same chips as today, but the bigger packs are off-screen at first.</i></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="option">
+    <h2>Paying for a pack, in every option</h2>
+    <p>The sheet that opens when you tap a pack's price. <b>During the test, the card page is a free demo</b>; a wallet pays in test GNOT (15 GNOT a dollar, the admin's rate). The diamonds land at once, and the pill bumps.</p>
+    <div class="phones">
+      <figure class="view">
+        <div class="phone" data-phone>
+          <div class="screen">
+            <div class="bar"><button class="back">‹</button><h3>Shop</h3>
+              <span class="chip"><svg><use href="#nug"/></svg>1,240</span>
+              <button class="chip dia"><svg><use href="#dia"/></svg><span class="dia-balance">120</span><span class="plus">+</span></button>
+            </div>
+            <div class="tabs"><button><svg><use href="#nug"/></svg>Nuggets</button><button class="on"><svg><use href="#dia"/></svg>Premium</button></div>
+            <div class="grid" data-items></div>
+          </div>
+          <div class="scrim" data-sheet="pay" data-static></div>
+          <div class="sheet" data-sheet="pay" data-static></div>
+        </div>
+        <figcaption><b>The payment sheet</b>The pack, its price, then two ways to pay. <i>Try “Pay by card”: free in the demo.</i></figcaption>
+      </figure>
+    </div>
+  </section>
+</div>
+
+<template id="pay-tpl">
+  <div class="grab"></div><button class="close" data-close>✕</button>
+  <div class="pay-head"><svg class="pack-art"><use data-art href="#pack-sack"/></svg><div><span class="amount"><svg><use href="#dia"/></svg><span data-n>1,100</span></span><div><span class="bonus-tag" data-bonus>+20% more</span></div><small style="font-size:.76rem;color:var(--muted);font-weight:600" data-name>Sack of diamonds</small></div></div>
+  <p class="demo">Test mode: no real money. <b>Demo: free during the test.</b> Test items don't carry over to mainnet.</p>
+  <button class="paybtn card" data-confirm>Pay by card · <span data-usd>$8.90</span><small>Demo: free during the test</small></button>
+  <button class="paybtn adena" data-confirm>Pay with Adena · <span data-gnot>133.5</span> GNOT<small>Test GNOT, from the faucet</small></button>
+  <p class="onchain">Your diamonds are recorded on Gno.land, in your name. They can't be sent, sold or refunded in GNOT.</p>
+</template>
+
+<script>
+  const packs = [
+    { n: 400, usd: 3.9, art: "pack-pouch", name: "Pouch of diamonds", bonus: "" },
+    { n: 1100, usd: 8.9, art: "pack-sack", name: "Sack of diamonds", bonus: "+20% more" },
+    { n: 2800, usd: 20.9, art: "pack-chest", name: "Chest of diamonds", bonus: "+31% more" },
+    { n: 6000, usd: 40.9, art: "pack-cart", name: "Minecart of diamonds", bonus: "+43% more" },
+  ];
+  const items = [
+    { id: "lava-set", name: "Lava Forge collection", art: "i-set", cost: 500 },
+    { id: "lava-crystal", name: "Lava crystal", art: "i-lava-crystal", cost: 150 },
+    { id: "frost-crystal", name: "Frost crystal", art: "i-frost-crystal", cost: 150 },
+    { id: "lava-island", name: "Lava island", art: "i-lava-island", cost: 100 },
+    { id: "lava-mascot", name: "Lava mascot", art: "i-lava-mascot", cost: 100 },
+    { id: "gesture-dance", name: "Dance", art: "i-gesture", cost: 100 },
+    { id: "founder", name: "Founder pack", art: "i-founder", cost: 400 },
+    { id: "no-ads", name: "No ads", art: "i-noads", cost: 700 },
+    { id: "lava-gesture", name: "Lava stomp", art: "i-gesture", cost: 100 },
+  ];
+  let balance = 120;
+  const owned = new Set();
+  const fmt = (n) => n.toLocaleString("en-US");
+
+  function priceButton(it) {
+    if (owned.has(it.id)) return `<span class="price yours">Yours</span>`;
+    if (balance >= it.cost) return `<button class="price dia" data-buy="${it.id}"><svg><use href="#dia"/></svg>${fmt(it.cost)}</button>`;
+    return `<button class="price need" data-buy="${it.id}"><span class="l1"><svg><use href="#dia"/></svg>${fmt(it.cost)}</span><small>${fmt(it.cost - balance)} more</small></button>`;
+  }
+  function render() {
+    document.querySelectorAll("[data-items]").forEach((g) => {
+      g.innerHTML = items.map((it) => `<div class="item ${owned.has(it.id) ? "owned" : ""}"><svg class="thumb"><use href="#${it.art}"/></svg><b>${it.name}</b>${priceButton(it)}</div>`).join("");
+    });
+    document.querySelectorAll(".dia-balance").forEach((b) => (b.textContent = fmt(balance)));
+  }
+  function bump(phone) {
+    phone.querySelectorAll(".chip.dia").forEach((c) => { c.classList.remove("bump"); void c.offsetWidth; c.classList.add("bump"); });
+  }
+  function toast(phone, text) {
+    const t = document.createElement("div");
+    t.className = "toast";
+    t.textContent = text;
+    phone.appendChild(t);
+    setTimeout(() => t.remove(), 2100);
+  }
+  function show(phone, name) {
+    phone.querySelectorAll("[data-sheet]").forEach((s) => (s.hidden = s.dataset.sheet !== name));
+  }
+  function hideAll(phone) {
+    phone.querySelectorAll("[data-sheet]").forEach((s) => (s.hidden = true));
+  }
+  function openPay(phone, k) {
+    const p = packs[k];
+    let sheet = phone.querySelector('.sheet[data-sheet="pay"]');
+    if (!sheet) {
+      phone.insertAdjacentHTML("beforeend", '<div class="scrim" data-sheet="pay"></div><div class="sheet" data-sheet="pay"></div>');
+      sheet = phone.querySelector('.sheet[data-sheet="pay"]');
+    }
+    sheet.innerHTML = document.getElementById("pay-tpl").innerHTML;
+    sheet.querySelector("[data-art]").setAttribute("href", `#${p.art}`);
+    sheet.querySelector("[data-n]").textContent = fmt(p.n);
+    sheet.querySelector("[data-name]").textContent = p.name;
+    const bonus = sheet.querySelector("[data-bonus]");
+    bonus.textContent = p.bonus;
+    bonus.hidden = !p.bonus;
+    sheet.querySelector("[data-usd]").textContent = `$${p.usd.toFixed(2)}`;
+    sheet.querySelector("[data-gnot]").textContent = (p.usd * 15).toLocaleString("en-US", { maximumFractionDigits: 1 });
+    sheet.dataset.pack = k;
+    show(phone, "pay");
+  }
+  // The smallest pack that covers what is missing (option C).
+  function suggest(phone, it) {
+    const missing = it.cost - balance;
+    const k = packs.findIndex((p) => p.n >= missing);
+    const p = packs[k];
+    phone.querySelector("[data-need-name]").textContent = it.name;
+    phone.querySelector("[data-need-cost]").textContent = fmt(it.cost);
+    phone.querySelector("[data-covers]").innerHTML = `You need <b>${fmt(missing)} more</b>. The <b>${p.name.split(" ")[0]}</b> covers it${p.n > missing ? `, with ${fmt(p.n - missing)} to spare` : ""}.`;
+    phone.querySelector("[data-suggested]").innerHTML = `<div class="pack-row pick"><svg class="pack-art"><use href="#${p.art}"/></svg><div class="who"><span class="amount"><svg><use href="#dia"/></svg>${fmt(p.n)}</span>${p.bonus ? `<span class="bonus-tag">${p.bonus}</span>` : "<small>Pouch</small>"}</div><button class="price usd" data-pack="${k}">$${p.usd.toFixed(2)}</button></div>`;
+    phone.querySelector(".item-head svg use").setAttribute("href", `#${it.art}`);
+    show(phone, "need");
+  }
+
+  document.addEventListener("click", (e) => {
+    const phone = e.target.closest("[data-phone]");
+    if (!phone) return;
+    const el = e.target.closest("button, .scrim");
+    if (!el) return;
+    if (el.matches(".scrim") || el.matches("[data-close]")) { hideAll(phone); return; }
+    if (el.dataset.open === "packs") {
+      if (phone.querySelector('[data-sheet="packs"]')) show(phone, "packs");
+      else phone.querySelector(".pack-grid")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      return;
+    }
+    if (el.dataset.open === "shelf") { phone.querySelector("[data-shelf]").scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }
+    if (el.dataset.pack !== undefined) { openPay(phone, Number(el.dataset.pack)); return; }
+    if (el.matches("[data-confirm]")) {
+      const p = packs[Number(el.closest(".sheet").dataset.pack)];
+      balance += p.n;
+      hideAll(phone);
+      render();
+      document.querySelectorAll("[data-phone]").forEach(bump);
+      toast(phone, `+${fmt(p.n)} diamonds`);
+      return;
+    }
+    if (el.dataset.buy) {
+      const it = items.find((i) => i.id === el.dataset.buy);
+      if (balance >= it.cost) {
+        balance -= it.cost;
+        owned.add(it.id);
+        render();
+        toast(phone, `${it.name}: yours`);
+      } else if (phone.hasAttribute("data-suggest")) suggest(phone, it);
+      else if (phone.querySelector('[data-sheet="packs"]')) show(phone, "packs");
+      else if (phone.querySelector("[data-shelf]")) phone.querySelector("[data-shelf]").scrollIntoView({ block: "nearest", behavior: "smooth" });
+      else phone.querySelector(".pack-grid")?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+  });
+
+  render();
+  // The payment phone opens on the Sack; option C opens on the collection.
+  openPay(document.querySelector('[data-static]').closest("[data-phone]"), 1);
+  document.querySelectorAll("[data-static]").forEach((s) => s.removeAttribute("data-static"));
+  const c = document.querySelector("[data-suggest]");
+  suggest(c, items[0]);
+</script>
+</body>
+</html>

@@ -239,6 +239,40 @@ export function stallArt(): string {
     <text x="298" y="171" text-anchor="middle" font-family="Lilita One, sans-serif" font-size="16" fill="${INK}" transform="rotate(-3 298 165)">THE TRADER</text></svg>`;
 }
 
+/** A diamond, the premium currency: icy white and blue with a sparkle, where the gems of a match are purple. */
+const diamond = (x: number, y: number, s: number) =>
+  `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-10 -2 L0 9 L10 -2Z" fill="#8fdcff" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M-6 -7.5 H6 L10 -2 H-10Z" fill="#f2fcff" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M-3 -2 L0 9 L3 -2 M-6 -7.5 L-3 -2 M6 -7.5 L3 -2" fill="none" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/><path d="M9 -13 l0.9 2.1 2.1 0.9 -2.1 0.9 -0.9 2.1 -0.9 -2.1 -2.1 -0.9 2.1 -0.9z" fill="#fff" stroke="${INK}" stroke-width="0.8"/></g>`;
+
+/** The drawing of a pack of diamonds: a pouch, a sack, a chest, a minecart, fuller and fuller. */
+export function packArt(id: string): string {
+  const shadow = (w: number) => `<ellipse cx="50" cy="75" rx="${w}" ry="4.5" fill="rgba(0,0,0,0.3)"/>`;
+  const body: Record<string, string> = {
+    pouch: `${shadow(28)}<path d="M30 40 q-8 30 20 33 q28 -3 20 -33z" fill="#b07a45" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M33 40 q17 6 34 0" fill="none" stroke="${INK}" stroke-width="3"/>${diamond(43, 30, 1)}${diamond(58, 33, 0.9)}`,
+    sack: `${shadow(36)}<path d="M22 38 q-10 34 28 36 q38 -2 28 -36z" fill="#c08a52" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M26 38 q24 8 48 0" fill="none" stroke="${INK}" stroke-width="3"/>${diamond(36, 27, 1)}${diamond(52, 21, 1.1)}${diamond(66, 28, 1)}${diamond(76, 66, 0.7)}`,
+    chest: `${shadow(40)}<path d="M16 30 q34 -22 68 0 l-2 6 h-64z" fill="#8b5a2b" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>${diamond(31, 29, 0.9)}${diamond(48, 23, 1.1)}${diamond(65, 27, 1)}${diamond(75, 32, 0.7)}<rect x="16" y="36" width="68" height="36" rx="4" fill="#a86b33" stroke="${INK}" stroke-width="3"/><rect x="16" y="46" width="68" height="6" fill="#f2c14e" stroke="${INK}" stroke-width="2"/><rect x="44" y="42" width="12" height="16" rx="2" fill="#f2c14e" stroke="${INK}" stroke-width="2.5"/>`,
+    minecart: `${shadow(44)}${diamond(23, 25, 1)}${diamond(39, 17, 1.2)}${diamond(59, 19, 1.2)}${diamond(75, 25, 1)}${diamond(44, 30, 0.9)}${diamond(63, 31, 0.8)}<path d="M8 34 h84 l-8 30 h-68z" fill="#6a7f96" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M12 44 h76" stroke="${INK}" stroke-width="2"/><circle cx="28" cy="68" r="8" fill="#3a2a52" stroke="${INK}" stroke-width="3"/><circle cx="72" cy="68" r="8" fill="#3a2a52" stroke="${INK}" stroke-width="3"/>`,
+  };
+  return `<svg viewBox="0 0 100 80" aria-hidden="true">${body[id] ?? body.pouch}</svg>`;
+}
+
+/** The Jeweler's counter, opposite the Trader: a Rock Golem with a loupe sells the diamonds. */
+export function jewelerArt(): string {
+  const stripes = Array.from({ length: 9 }, (_, i) => `<path d="M${i * 40} 12 h40 v30 q-10 12 -20 0 q-10 12 -20 0z" fill="${i % 2 ? "#5aa9d6" : "#dff6ff"}" stroke="${INK}" stroke-width="2.5"/>`).join("");
+  return `<svg viewBox="0 0 360 190" role="img" aria-label="The Jeweler behind the counter">
+    <rect width="360" height="190" fill="#1b2c45"/><circle cx="270" cy="70" r="70" fill="#8fdcff" opacity="0.08"/>
+    <path d="M8 40 V178 M352 40 V178" stroke="#3d5f80" stroke-width="8"/>${stripes}
+    <rect x="0" y="4" width="360" height="12" fill="#2c4a66" stroke="${INK}" stroke-width="2.5"/>
+    <path d="M222 140 C214 96 236 62 266 60 C298 58 316 92 308 140Z" fill="#7d8a99" stroke="${INK}" stroke-width="3.5" stroke-linejoin="round"/>
+    <path d="M240 84 l10 8 M292 80 l-8 10 M230 118 l12 -4" stroke="#5f6b78" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="254" cy="102" r="6" fill="#8fdcff" stroke="${INK}" stroke-width="2.5"/><circle cx="282" cy="102" r="6" fill="#8fdcff" stroke="${INK}" stroke-width="2.5"/>
+    <circle cx="282" cy="102" r="12" fill="none" stroke="#f2c14e" stroke-width="3.5"/><path d="M293 108 l14 10" stroke="#f2c14e" stroke-width="4" stroke-linecap="round"/>
+    <path d="M256 122 q12 7 24 0" stroke="${INK}" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <rect x="0" y="140" width="360" height="50" fill="#3d5f80" stroke="${INK}" stroke-width="3"/><rect x="0" y="140" width="360" height="7" fill="#8fdcff"/><path d="M0 164 h360" stroke="#2c4a66" stroke-width="2.5"/>
+    ${diamond(196, 132, 1.3)}${diamond(214, 134, 0.9)}${diamond(330, 132, 1.1)}
+    <rect x="236" y="152" width="110" height="30" rx="6" fill="#ecfbff" stroke="${INK}" stroke-width="2.5" transform="rotate(-3 291 167)"/>
+    <text x="291" y="173" text-anchor="middle" font-family="Lilita One, sans-serif" font-size="16" fill="${INK}" transform="rotate(-3 291 167)">THE JEWELER</text></svg>`;
+}
+
 /** The drawing of one item, in a rounded square of its theme's colour. */
 export function itemArt(item: Pick<ShopItem, "id" | "kind" | "category" | "theme" | "slot" | "look">): string {
   const t = item.theme ?? "base";
