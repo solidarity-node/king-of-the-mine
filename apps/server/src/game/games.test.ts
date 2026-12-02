@@ -168,4 +168,29 @@ describe("levels", () => {
     const other = g.create("veteran", Format.Duel, Length.Short, Race.Sprite);
     expect(g.view(other).players![0]!.heroLocks).toEqual([0, 0, 0, 0, 0, 0]);
   });
+
+  test("a full lobby notes each seat's player on chain, and a key stays in its match until the result is on chain", () => {
+    let now = 1_000_000;
+    let saved: string | null = null;
+    const store: GameStore = { load: () => saved, save: (json) => (saved = json) };
+    const g = new Games(store, () => now);
+    const full: number[] = [];
+    g.onFull = (m) => full.push(m.id);
+    const id = g.create("alice", Format.Duel, Length.Short, Race.Gnome);
+    expect(full).toEqual([]);
+    g.join(id, "bob", Race.Goblin);
+    expect(full).toEqual([id]);
+
+    g.freezeChainId(id, "bob", 7);
+    g.freezeChainId(id, "bob", 8); // noted once
+    expect(g.match(id).seats[1]!.chainId).toBe(7);
+
+    expect(g.inMatch("bob")).toBe(true);
+    now += 400;
+    g.sweep();
+    expect(g.inMatch("bob")).toBe(true); // settled, not on chain yet
+    g.recorded(id, { ranked: false, eloDeltas: [0, 0], xp: [0, 0] });
+    expect(g.inMatch("bob")).toBe(false);
+    expect(g.inMatch("carol")).toBe(false);
+  });
 });

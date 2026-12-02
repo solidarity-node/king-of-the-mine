@@ -1,15 +1,15 @@
 // A player: their level, the rankings, the miner's cards, the name check,
-// the GNOT a card's save costs, and the faucet.
+// the GNOT a card's save costs. The faucet that gave
+// guests GNOT is gone since 2 December: anyone could drain the server key
+// with it.
 
-import { Controller, Inject, Param, Query, Req, UseGuards } from "@nestjs/common";
-import type { Request } from "express";
+import { Controller, Inject, Param, Query, UseGuards } from "@nestjs/common";
 import { qevalValues, type RankingBoard } from "@clickerwars/core";
-import { addressPattern } from "../../auth.ts";
 import { TopUpRefused, checkName, saveNeeds } from "../../cards.ts";
 import { avatarLevels, heroLevels, raceLevels } from "../../progression.ts";
 import { rankingBoards } from "../../ranking.ts";
 import type { Context } from "../context.ts";
-import { CTX, Caller, Get, HttpError, Post, SessionGuard, bodyOf, ipOf, reply } from "../http.ts";
+import { CTX, Caller, Get, HttpError, Post, SessionGuard, reply } from "../http.ts";
 
 @Controller()
 export class PlayerController {
@@ -104,13 +104,5 @@ export class PlayerController {
       if (err instanceof TopUpRefused) return reply(429, { error: err.message });
       throw err;
     }
-  }
-
-  @Post("faucet")
-  async faucet(@Req() req: Request) {
-    const address = String(bodyOf(req).address ?? "");
-    if (!addressPattern.test(address)) return reply(400, { error: "invalid address" });
-    const out = await this.ctx.faucet(address, ipOf(req));
-    return reply(out.status, out.body);
   }
 }

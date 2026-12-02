@@ -93,12 +93,19 @@ export class ResultRecorder {
     }
     const pending = m.seats.map(pendingOf);
     // A seat is on chain when its player signed in: a wallet's key the chain
-    // knows, or an email account's key. Guests and bots stay off chain.
+    // knows, or an email account's key. Guests and bots stay off chain. A
+    // seat whose player was noted when the lobby filled (chainId) goes to
+    // that player, as "#id", if its key left the player since.
     const onChain: boolean[] = [];
     const known: boolean[] = [];
+    const who: string[] = [];
     for (const [i, s] of m.seats.entries()) {
-      known.push(!s.bot && (await reader.playerIdOf(s.address)) !== null);
-      onChain.push(known[i]! || (!s.bot && pending[i] !== null));
+      const now = s.bot ? null : await reader.playerIdOf(s.address);
+      known.push(now !== null);
+      onChain.push(now !== null || (!s.bot && (pending[i] !== null || s.chainId !== undefined)));
+      if (!onChain[i]) who.push(s.bot ? "bot" : "guest");
+      else if (s.chainId !== undefined && now !== s.chainId && !(pending[i] && pending[i]!.playerId === s.chainId)) who.push(`#${s.chainId}`);
+      else who.push(s.address);
     }
     if (!onChain.some(Boolean)) {
       games.recorded(m.id, { ranked: false, eloDeltas: m.seats.map(() => 0), xp: m.seats.map((s) => s.xp ?? 0) });
@@ -108,19 +115,19 @@ export class ResultRecorder {
     for (const [i, s] of m.seats.entries()) {
       const p = pending[i];
       // A key of an email account: bind it to the account's player, made by BindAddress(0, …) for a new account.
-      if (p && !known[i]) calls.push({ pkgPath: playersPath, func: "MarkGuest", args: [s.address] }, { pkgPath: playersPath, func: "BindAddress", args: [String(p.playerId), s.address] });
+      if (p && !known[i] && who[i] === s.address) calls.push({ pkgPath: playersPath, func: "MarkGuest", args: [s.address] }, { pkgPath: playersPath, func: "BindAddress", args: [String(p.playerId), s.address] });
     }
     const carried: string[] = [];
     const homes = new Set<string>();
     for (const [i, s] of m.seats.entries()) {
       const home = this.deps.carry?.homeOf(s.address);
-      if (!onChain[i] || home === undefined || homes.has(home)) continue;
+      if (who[i] !== s.address || home === undefined || homes.has(home)) continue;
       homes.add(home);
       const xp = this.deps.carry!.toCarry(s.address, s.xpBefore ?? 0);
       if (xp > 0) calls.push({ func: "CarryXP", args: [s.address, String(xp)] });
       carried.push(s.address);
     }
-    calls.push({ func: "RecordMatch", args: recordArgs(m, onChain) });
+    calls.push({ func: "RecordMatch", args: recordArgs(m, who) });
     try {
       const gasWanted = this.deps.gasWanted(m) * 2 ** (this.moreGas.get(m.id) ?? 0);
       const res = await signer.callMany(gamePath, calls, { gasWanted, simulate: true });
@@ -160,17 +167,18 @@ export class ResultRecorder {
  * The arguments of RecordMatch: id, format, length, winner, forfeitTeam,
  * startAt, endedAt, the seats, then the proof: the sha256 of the match's
  * journal of moves, in hex. The seats follow each other in seat order, each
- * as six fields: the address ("guest" or "bot" for a seat off chain), the
+ * as six fields: the address ("guest" or "bot" for a seat off chain, "#id"
+ * for the player noted when the lobby filled, when the key left it), the
  * team, the race, the score and the gems produced, in milli-gems, and the
  * experience the server counted. Each field is its length, as one character
  * ('0' plus the length), then its value: the realm reads it without
  * searching for a separator, which costs gas on chain for every character.
  */
-export function recordArgs(m: MatchState, onChain: boolean[] = m.seats.map((s) => !s.bot)): string[] {
+export function recordArgs(m: MatchState, who: string[] = m.seats.map((s) => (s.bot ? "bot" : s.address))): string[] {
   const seats = m.seats
     .map((s, i) => {
-      const who = onChain[i] ? s.address : s.bot ? "bot" : "guest";
-      return [who, s.team, s.race, s.stock, s.produced, onChain[i] ? (s.xp ?? 0) : 0].map((v) => field(String(v))).join("");
+      const off = who[i] === "guest" || who[i] === "bot";
+      return [who[i], s.team, s.race, s.stock, s.produced, off ? 0 : (s.xp ?? 0)].map((v) => field(String(v))).join("");
     })
     .join("");
   return [String(m.id), String(m.format), String(m.length), String(m.winner), String(m.forfeitTeam), String(m.startAt), String(end(m)), seats, m.proof ?? ""];

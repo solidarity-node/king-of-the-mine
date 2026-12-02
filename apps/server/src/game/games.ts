@@ -79,6 +79,8 @@ export class Games {
 
   /** Called once for every match settled, before its result goes to the chain: the challenges count it there. */
   onSettle: ((m: M.MatchState) => void) | null = null;
+  /** Called when a lobby fills: the server notes then each seat's player on chain (freezeChainId). */
+  onFull: ((m: M.MatchState) => void) | null = null;
   /** What a player brings into a match from the shop: the skins they wear and the emotes they own. */
   seatExtras: ((address: string) => { skins?: Skins; emotesOwned?: number[] }) | null = null;
 
@@ -183,8 +185,10 @@ export class Games {
 
   /** Seats a player; `chainId`, their number on chain, opens a match only for friends to the ones invited. */
   join(id: number, address: string, race: Race, team = -1, chainId?: number) {
-    M.join(this.match(id), this.joiner(address, race, chainId), team, this.clock());
+    const m = this.match(id);
+    M.join(m, this.joiner(address, race, chainId), team, this.clock());
     this.changed();
+    if (M.full(m) && !m.level) this.onFull?.(m);
   }
 
   changeRace(id: number, address: string, race: Race) {
@@ -283,6 +287,28 @@ export class Games {
       if ((st === "starting" || st === "running") && M.seatOf(m, address)) return { id: m.id, endAt: M.end(m) };
     }
     return null;
+  }
+
+  /**
+   * Notes the player on chain of a seat, once the lobby is full: the result
+   * goes to that player even if the key leaves it during the match.
+   * Does nothing for a seat that has one already.
+   */
+  freezeChainId(id: number, address: string, chainId: number) {
+    const s = this.matches.get(id)?.seats.find((x) => x.address === address);
+    if (!s || s.bot || s.chainId !== undefined) return;
+    s.chainId = chainId;
+    this.changed();
+  }
+
+  /**
+   * Whether a key sits in a match whose result is not on chain yet: until
+   * then, it must keep its player, so that a loser cannot move their result
+   * to another account.
+   */
+  inMatch(address: string): boolean {
+    if (this.activeMatchesOf(address).length > 0) return true;
+    return this.toRecord().some((m) => !!M.seatOf(m, address));
   }
 
   /** The matches a player is seated in that are not over: what the bots play. */

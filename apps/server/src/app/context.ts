@@ -11,7 +11,6 @@
 //   DEV=1            use the public gnodev test key, for a local chain only
 //   GAME_PATH, PLAYERS_PATH, SHOP_PATH, CAMPAIGN_PATH (defaults: the v1 realms)
 //   PORT             HTTP port                        (default 8787)
-//   GRANT_UGNOT      amount per grant                 (default 2000000, 2 GNOT)
 //   FEE_PER_GAS      ugnot per gas                    (default 0.001)
 //   RECORD_GAS       gas asked to record a 1v1        (default 30000000; measured 19.0 M with a new bot)
 //   RECORD_GAS_2V2   gas asked to record a 2v2        (default 50000000; measured 30.6 M with two new bots)
@@ -72,10 +71,6 @@ export const config = {
   ads: (env.ADS === "off" ? "off" : "demo") as AdsView["mode"],
   demoBuysPerIpPerHour: env.DEV === "1" ? 1000 : 20,
   port: Number(env.PORT ?? 8787),
-  grant: Number(env.GRANT_UGNOT ?? 2_000_000),
-  topUpBelow: 500_000,
-  // Every local player shares 127.0.0.1: on a dev chain, the limit would stop a test.
-  grantsPerIpPerDay: env.DEV === "1" ? 1000 : 3,
   feePerGas: Number(env.FEE_PER_GAS ?? 0.001),
   recordGas: Number(env.RECORD_GAS ?? 30_000_000),
   recordGas2v2: Number(env.RECORD_GAS_2V2 ?? 50_000_000),
@@ -192,6 +187,18 @@ export async function createContext() {
     clock: () => games.clock(),
     home,
   });
+  // Once a lobby is full, each seat keeps the player the chain knows for its
+  // key: a loser who detaches the key during the match (RevokeKey) cannot
+  // move the result away. A chain that does not answer leaves the
+  // seats as they are.
+  games.onFull = (m) =>
+    void (async () => {
+      for (const s of m.seats) {
+        if (s.bot || s.chainId !== undefined) continue;
+        const id = await reader.playerIdOf(s.address).catch(() => null);
+        if (id !== null) games.freezeChainId(m.id, s.address, id);
+      }
+    })();
   // A story level counts for the story only: no daily challenge, no experience, no result on chain.
   games.onSettle = (m) => {
     if (m.level) return campaign.settle(m);
@@ -231,14 +238,14 @@ export async function createContext() {
     }
   });
 
-  // ── The chain: results, marks, faucet ──
+  // ── The chain: results, marks, transfers ──
 
   const queue = new TxQueue(); // the server key sends one transaction at a time
   const wallet = await GnoWallet.fromMnemonic(mnemonic);
   const serverAddress = await wallet.getAddress();
   let provider: GnoJSONRPCProvider | null = null;
   let chainSigner: KeySigner | null = null;
-  /** Sends the results not on chain yet; null until the chain answers. Shares the server key's queue with the faucet. */
+  /** Sends the results not on chain yet; null until the chain answers. Shares the server key's queue with its other transactions. */
   let recordResults: (() => Promise<void>) | null = null;
 
   function fee(gasWanted: number) {
@@ -370,46 +377,10 @@ export async function createContext() {
   const signinsByIp = new Map<string, number[]>();
   const demoBuysByIp = new Map<string, number[]>();
 
-  const grantsByIp = new Map<string, number[]>();
-  const granting = new Map<string, Promise<{ status: number; body: unknown }>>();
-
   function recentCount(byIp: Map<string, number[]>, ip: string, windowMs: number): number[] {
     const recent = (byIp.get(ip) ?? []).filter((t) => t > Date.now() - windowMs);
     byIp.set(ip, recent);
     return recent;
-  }
-
-  /** Funds a guest key for what costs GNOT (skins, later). Requests for the same address share one grant. */
-  function faucet(address: string, ip: string): Promise<{ status: number; body: unknown }> {
-    const running = granting.get(address);
-    if (running) return running;
-    const p = grant(address, ip).finally(() => granting.delete(address));
-    granting.set(address, p);
-    return p;
-  }
-
-  async function grant(address: string, ip: string): Promise<{ status: number; body: unknown }> {
-    if (!provider) return { status: 503, body: { error: "the chain cannot be reached; try again later" } };
-    let balance = 0;
-    try {
-      balance = await provider.getBalance(address, "ugnot");
-    } catch {
-      balance = 0; // an account the chain has never seen
-    }
-    if (balance >= config.topUpBelow) return { status: 200, body: { granted: 0, balance } };
-    const recent = recentCount(grantsByIp, ip, 24 * 3600_000);
-    if (recent.length >= config.grantsPerIpPerDay) return { status: 429, body: { error: "too many grants from this network today" } };
-    // Mark first: an address that already has a player cannot be marked.
-    if ((await reader.playerIdOf(address)) === null) {
-      try {
-        await callPlayers("MarkGuest", [address]);
-      } catch (err) {
-        console.warn("MarkGuest failed:", err instanceof Error ? err.message : err);
-      }
-    }
-    await transfer(address, config.grant);
-    recent.push(Date.now());
-    return { status: 200, body: { granted: config.grant, balance: balance + config.grant } };
   }
 
   // ── Limits of the HTTP routes ──
@@ -487,7 +458,6 @@ export async function createContext() {
     friends,
     presence,
     friendDeps,
-    faucet,
     recentCount,
     allowRequest,
     limits: { signinsByIp, demoBuysByIp, fillsByIp },

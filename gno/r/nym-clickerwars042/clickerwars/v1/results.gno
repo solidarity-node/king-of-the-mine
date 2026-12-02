@@ -89,7 +89,9 @@ var (
 // and the gems produced, in milli-gems, and the experience the game server
 // counted for the seat. Each field is its length, as one character ('0' plus
 // the length), then its value: "5guest" is the field "guest", "3160" the
-// number 160. Reading the fields this way needs no search for separators,
+// number 160. A seat may name its player "#id" instead of an address: the
+// player the server noted when the lobby filled, whose key left it during
+// the match, so that the result still goes to them. Reading the fields this way needs no search for separators,
 // which costs ~4,400 gas a character on chain. A guest or a bot stays off
 // chain: its seat names "guest" or "bot" instead of an address, and gains
 // nothing here. An address the chain has never seen becomes a player. The match is ranked when every
@@ -158,7 +160,12 @@ func record(cur realm, id uint64, format, length, winner, forfeitTeam int, start
 			continue
 		}
 		onChainSeats++
-		pid := players.PlayerOf(cross(cur), addr)
+		pid := r.players[i].playerID
+		if pid == 0 {
+			pid = players.PlayerOf(cross(cur), addr)
+		} else if _, ok := players.Player(pid); !ok {
+			panic("clickerwars: unknown player")
+		}
 		for j := 0; j < i; j++ {
 			if r.players[j].playerID == pid {
 				panic("clickerwars: a player holds two seats")
@@ -369,11 +376,15 @@ func parseSeats(seats string, n int) ([]address, []resultPlayer) {
 		team, race := parseInt(f[1], 0, 1), parseInt(f[2], 0, numRaces-1)
 		size[team]++
 		rows[i] = resultPlayer{team: int(team), race: int(race), score: parseInt(f[3], 0, maxGems), produced: parseInt(f[4], 0, maxGems)}
-		switch f[0] {
-		case "guest":
+		switch {
+		case f[0] == "guest":
 			rows[i].kind = guestSeat
-		case "bot":
+		case f[0] == "bot":
 			rows[i].kind = botSeat
+		case len(f[0]) > 1 && f[0][0] == '#':
+			// The player the game server noted when the lobby filled, whose key left it since.
+			rows[i].playerID = uint64(parseInt(f[0][1:], 1, maxGems))
+			rows[i].xp = parseInt(f[5], 0, maxSeatXP)
 		default:
 			addr := address(f[0])
 			if !addr.IsValid() {

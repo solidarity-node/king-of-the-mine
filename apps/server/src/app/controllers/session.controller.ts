@@ -41,6 +41,8 @@ export class SessionController {
   @Post("auth/email/finish")
   @UseGuards(SessionGuard)
   async finishEmail(@Req() req: Request, @Caller() me: string) {
+    // A key in a match keeps its account until the result is on chain: a loser cannot move it to another.
+    if (this.ctx.games.inMatch(me)) return reply(409, { error: "finish your match first, then sign in" });
     const out = await this.ctx.accounts.finish(me, bodyOf(req).token);
     if ("error" in out) return reply(out.status, { error: out.error });
     await this.ctx.homes.settle(me);

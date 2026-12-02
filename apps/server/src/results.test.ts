@@ -180,11 +180,45 @@ describe("results", () => {
     await recorder.run();
     expect(txs[0]!.map((c) => c.func)).toEqual(["CarryXP", "RecordMatch"]);
     expect(txs[0]![0]!.args).toEqual(["ana", String(asGuest)]);
-    expect(txs[0]![1]!.args).toEqual(recordArgs(games.match(second), [true, false]));
+    expect(txs[0]![1]!.args).toEqual(recordArgs(games.match(second), ["ana", "bot"]));
 
     duel();
     await recorder.run();
     expect(txs[1]!.map((c) => c.func)).toEqual(["RecordMatch"]);
+  });
+
+  test("a seat whose key left its player during the match goes to the player noted when the lobby filled", async () => {
+    let now = 1_000_000;
+    let saved: string | null = null;
+    const store: GameStore = { load: () => saved, save: (json) => (saved = json) };
+    const games = new Games(store, () => now);
+    const id = games.create("alice", Format.Duel, Length.Short, Race.Gnome);
+    games.join(id, "bob-key", Race.Goblin);
+    games.freezeChainId(id, "alice", 3);
+    games.freezeChainId(id, "bob-key", 4);
+    now += 400;
+    games.sweep();
+    const txs: Array<Array<{ func: string; args: string[] }>> = [];
+    const signer = {
+      callMany: async (_path: string, calls: Array<{ func: string; args: string[] }>) => {
+        txs.push(calls);
+        return { height: 1, gasUsed: 1 };
+      },
+    } as unknown as KeySigner;
+    const reader = {
+      config: { gamePath: "gno.land/r/test/clickerwars/v1", playersPath: "gno.land/r/test/players" },
+      // Bob's wallet detached his key during the match.
+      playerIdOf: async (a: string) => (a === "alice" ? 3 : null),
+      qeval: async () => `(${JSON.stringify(JSON.stringify({ ranked: true, players: [{ playerId: 3, eloDelta: 16 }, { playerId: 4, eloDelta: -16 }] }))} string)`,
+    } as unknown as ChainReader;
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    await new ResultRecorder({ games, reader, signer, gasWanted: () => 10_000_000 }).run();
+    const record = txs[0]!.at(-1)!;
+    expect(txs[0]!.map((c) => c.func)).toEqual(["RecordMatch"]);
+    expect(record.args[7]).toContain(field("alice"));
+    expect(record.args[7]).toContain(field("#4"));
+    expect(record.args[7]).not.toContain("bob-key");
+    expect(games.view(id).summary?.map((p) => p.eloDelta)).toEqual([16, -16]);
   });
 
   test("a seat is six fields, each its length then its value", () => {

@@ -69,7 +69,12 @@ const fail = (message: string): never => {
 export interface SeatState {
   address: string;
   playerId: number;
-  /** The player's number on chain, kept for a match only for friends. */
+  /**
+   * The player's number on chain: set when they join a match only for
+   * friends, and once the lobby is full for a key the chain knows.
+   * The result goes to that player even if the key leaves it during
+   * the match.
+   */
   chainId?: number;
   name: string;
   team: number;

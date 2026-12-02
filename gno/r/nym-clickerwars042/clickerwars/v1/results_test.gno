@@ -262,6 +262,28 @@ func TestGuestsAndBotsStayOffChain(cur realm, t *testing.T) {
 
 // The experience a guest gained before signing in comes once, before their
 // first result on chain.
+// A loser who detaches their key during the match does not escape: the
+// game server names the player it noted when the lobby filled.
+func TestSeatOfANotedPlayer(cur realm, t *testing.T) {
+	setup()
+	alice := testutils.TestAddress("noted_alice")
+	bob := testutils.TestAddress("noted_bob")
+	record(cross(cur), 80, 0, 0, 0, -1, 1_000_000, 1_000_240, seatXP(alice, 0, 0, 2, 2, 600)+seatXP(bob, 1, 0, 1, 1, 600), "")
+	bobID, _ := players.PlayerIDOf(bob)
+	// Bob's key left his player; the server names the player.
+	record(cross(cur), 81, 0, 0, 0, -1, 1_001_000, 1_001_240, seatXP(alice, 0, 0, 2, 2, 60)+offSeat("#"+strconv.FormatUint(bobID, 10), 1, 0, 1, 1, 40), "")
+	has(t, ResultJSON(81), `"ranked":true`)
+	has(t, ResultJSON(81), `{"playerId":`+strconv.FormatUint(bobID, 10)+`,"kind":"player",`)
+	uassert.Equal(t, int64(984), players.Elo(bobID, 0))
+	has(t, ProfileJSON(bobID), `"xp":640,`)
+	uassert.AbortsWithMessage(t, cur, "clickerwars: unknown player", func() {
+		record(cross(cur), 82, 0, 0, 0, -1, 1_002_000, 1_002_240, seat(alice, 0, 0, 2, 2)+offSeat("#999999", 1, 0, 1, 1, 0), "")
+	})
+	uassert.AbortsWithMessage(t, cur, `clickerwars: invalid seat value "x"`, func() {
+		record(cross(cur), 82, 0, 0, 0, -1, 1_002_000, 1_002_240, seat(alice, 0, 0, 2, 2)+offSeat("#x", 1, 0, 1, 1, 0), "")
+	})
+}
+
 func TestCarryXP(cur realm, t *testing.T) {
 	setup()
 	ana := testutils.TestAddress("carry_ana") // a wallet: ranked
