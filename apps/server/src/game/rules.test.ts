@@ -101,10 +101,13 @@ describe("rules", () => {
   });
 
   test("mine bank", () => {
-    expect(R.mineBank(0, 100, 105)).toBe(5_000);
-    expect(R.mineBank(0, 100, 400)).toBe(60_000);
-    expect(R.mineBank(2_000, 100, 105)).toBe(7_000);
-    expect(R.mineBank(2_000, 100, 99)).toBe(2_000);
+    expect(R.tapsWorth(5_000, 1_000)).toBe(15_000); // 5 s × 3 clicks × 1 gem
+    expect(R.tapsWorth(1_000, 1_065)).toBe(3_195);
+    expect(R.tapsWorth(0, 1_000)).toBe(0);
+    expect(R.mineFromWorth(4_500, 10_000, 45_000)).toEqual({ credited: 4_500, used: 1_000, spent: 4_500 }); // a tenth of the worth, a tenth of the time
+    expect(R.mineFromWorth(1_000_000, 9_000, 40_500)).toEqual({ credited: 40_500, used: 9_000, spent: 40_500 });
+    expect(R.mineFromWorth(7_000, 10_000, 21_000)).toEqual({ credited: 7_000, used: 3_334, spent: 7_002 }); // time rounded up, and its worth
+    expect(R.mineFromWorth(1_000, 0, 0).credited).toBe(0);
     expect(R.mineCredit(4_500, 1_500, 10_000)).toEqual({ credited: 4_500, used: 1_000 });
     expect(R.mineCredit(1_000_000, 1_500, 9_000)).toEqual({ credited: 40_500, used: 9_000 });
     expect(R.mineCredit(7_000, 700, 10_000)).toEqual({ credited: 7_000, used: 3_334 }); // time rounded up

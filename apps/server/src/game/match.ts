@@ -92,6 +92,12 @@ export interface SeatState {
   upgrades: number[];
   mineBank: number; // ms of clicking in hand at minedAt
   minedAt: number;
+  /**
+   * What the clicking in hand is worth, in MG: each second at what a tap was
+   * worth when it came into the bank (accrue). Absent in matches saved
+   * before 2 December.
+   */
+  mineValue?: number;
   heroes: number[]; // level of each hero, 0 if not hired
   heroRank: number[]; // hiring order, 1 to 3: it prices the levels
   heroReadyAt: number[];
@@ -312,6 +318,7 @@ function newSeat(j: Joiner, team: number, stock = StartingStock): SeatState {
     upgrades: [0, 0],
     mineBank: 0,
     minedAt: 0,
+    mineValue: 0,
     heroes: [0, 0, 0, 0, 0, 0],
     heroRank: [0, 0, 0, 0, 0, 0],
     heroReadyAt: [0, 0, 0, 0, 0, 0],
@@ -510,7 +517,41 @@ function producedBy(m: MatchState, s: SeatState, t: number): { amount: number; f
   return { amount: R.produced(R.baseRate(s.race, s.buildings, s.heroes, pathsOf(s)), s.effects, last, t), from: last, until: t };
 }
 
+/**
+ * Fills seat s's bank of taps up to t: it holds MineWindow seconds of
+ * clicking at most, and keeps what they are worth, each second at what a tap
+ * was worth then (2 December, after the review of 1 December). Taps kept for
+ * later are not paid at a better price: a Pickaxe bought, a path taken or
+ * the Final Rush counts only for the taps that come after it.
+ */
+function accrue(m: MatchState, s: SeatState, t: number) {
+  const st = start(m);
+  if (st === 0 || t <= st) return;
+  const e = end(m);
+  if (t > e) t = e;
+  if (s.minedAt < st) {
+    s.mineBank = 0;
+    s.mineValue = 0;
+    s.minedAt = st;
+  }
+  // A seat saved before 2 December: its bank at the price of now.
+  s.mineValue ??= R.tapsWorth(s.mineBank, clickGain(m, s, s.minedAt));
+  if (t <= s.minedAt) return;
+  const rushAt = e - R.FinalRushSeconds;
+  let from = s.minedAt;
+  for (const to of from < rushAt && rushAt < t ? [rushAt, t] : [t]) {
+    const ms = Math.min((to - from) * 1000, R.MineWindow * 1000 - s.mineBank);
+    if (ms > 0) {
+      s.mineValue += R.tapsWorth(ms, clickGain(m, s, from));
+      s.mineBank += ms;
+    }
+    from = to;
+  }
+  s.minedAt = t;
+}
+
 function update(m: MatchState, s: SeatState, t: number) {
+  accrue(m, s, t);
   const { amount, from, until } = producedBy(m, s, t);
   s.stock += amount;
   s.produced += amount;
@@ -896,26 +937,30 @@ export function mine(m: MatchState, address: string, gems: number, t: number): n
   const s = callerSeat(m, address);
   resolveUntil(m, t);
   if (!(gems > 0)) fail("mine at least one milli-gem");
-  const at = Math.min(t, end(m));
-  const credited = useClicks(m, s, at, Math.floor(gems), clickGain(m, s, at));
+  accrue(m, s, Math.min(t, end(m)));
+  const { credited, used, spent } = R.mineFromWorth(Math.floor(gems), s.mineBank, s.mineValue ?? 0);
+  s.mineBank -= used;
+  s.mineValue = (s.mineValue ?? 0) - spent;
   s.stock += credited;
   s.produced += credited;
   count(s, Stat.HandMined, credited);
   return credited;
 }
 
-/** Spends taps from seat s's bank: up to `amount`, a tap being worth `gain`; returns what was credited. */
-function useClicks(m: MatchState, s: SeatState, at: number, amount: number, gain: number): number {
-  let since = s.minedAt, bank = s.mineBank;
-  if (since < start(m)) {
-    since = start(m);
-    bank = 0;
+/**
+ * Spends `taps` taps at most from seat s's bank, to chase an intruder or hit
+ * the troll; returns the taps spent. Their share of the bank's worth goes
+ * with them.
+ */
+function spendTaps(m: MatchState, s: SeatState, at: number, taps: number): number {
+  accrue(m, s, at);
+  const { credited, used } = R.mineCredit(taps * 1000, 1000, s.mineBank);
+  if (used > 0) {
+    const worth = s.mineValue ?? 0;
+    s.mineValue = worth - Math.ceil((worth * used) / s.mineBank);
+    s.mineBank -= used;
   }
-  bank = R.mineBank(bank, since, at);
-  const { credited, used } = R.mineCredit(amount, gain, bank);
-  s.mineBank = bank - used;
-  s.minedAt = at;
-  return credited;
+  return Math.floor(credited / 1000);
 }
 
 /**
@@ -933,7 +978,7 @@ export function chase(m: MatchState, address: string, attackId: number, intruder
   if (!x || x.overAt !== 0 || t >= x.until || !(x.health[intruder]! > 0)) return 0;
   const power = R.tapPower(s.race, s.heroes);
   const needed = Math.ceil(x.health[intruder]! / power);
-  const counted = Math.floor(useClicks(m, s, t, Math.min(Math.floor(hits), needed) * 1000, 1000) / 1000);
+  const counted = spendTaps(m, s, t, Math.min(Math.floor(hits), needed));
   x.health[intruder] = Math.max(0, x.health[intruder]! - counted * power);
   if (x.health[intruder] === 0) chaseOut(m, x, intruder, t);
   return counted;
@@ -950,7 +995,7 @@ export function hitTroll(m: MatchState, address: string, hits: number, t: number
   const tr = (m.trolls ?? []).find((x) => !x.over && x.hp > 0 && st + x.offset <= t && t < st + x.offset + x.duration);
   if (!tr) fail("there is no troll to hit");
   if (!(hits > 0)) fail("hit at least once");
-  const counted = Math.floor(useClicks(m, s, t, Math.min(Math.floor(hits), tr!.hp) * 1000, 1000) / 1000);
+  const counted = spendTaps(m, s, t, Math.min(Math.floor(hits), tr!.hp));
   const i = indexOf(m, s);
   tr!.damage[i] = (tr!.damage[i] ?? 0) + counted;
   tr!.hp -= counted;

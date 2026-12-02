@@ -205,9 +205,31 @@ describe("mining and upgrades", () => {
     expect(() => M.upgrade(m, "alice", 2, now)).toThrow("unknown upgrade");
 
     wait(100); // the bank holds a minute at most
-    expect(mine(m, "alice", 1_000_000)).toBe(383_400); // 60 s × 3 clicks × 2.13 gems
+    // 60 s × 3 clicks × 2.13 gems, less one milli-gem: the bank kept 4.843 s from before, worth 30.946 gems once rounded.
+    expect(mine(m, "alice", 1_000_000)).toBe(383_399);
     me = seat(m, 0);
     expect(me.mineBank).toBe(0);
+  });
+
+  // The cheat of the review of 1 December: keep a minute of taps, buy a
+  // Pickaxe, then claim the minute at the new price of a tap.
+  test("taps kept for later are paid at what a tap was worth when they came", () => {
+    const m = duel(Race.Gnome, Race.Gnome);
+    wait(60); // a minute of taps in hand, at 1 gem each
+    M.upgrade(m, "alice", Upgrade.Pickaxe, now); // from now on, a tap is worth 2 gems
+    expect(seat(m, 0).clickGain).toBe(2_000);
+    expect(mine(m, "alice", 1_000_000)).toBe(180_000); // 60 s × 3 clicks × 1 gem, not × 2
+    wait(10);
+    expect(mine(m, "alice", 1_000_000)).toBe(60_000); // the taps after the Pickaxe: 10 s × 3 × 2 gems
+  });
+
+  test("a bank half spent keeps the worth of what is left", () => {
+    const m = duel(Race.Gnome, Race.Gnome);
+    wait(10); // 30 taps worth 30 gems
+    expect(mine(m, "alice", 15_000)).toBe(15_000);
+    expect(seat(m, 0).mineBank).toBe(5_000);
+    M.upgrade(m, "alice", Upgrade.Pickaxe, now);
+    expect(mine(m, "alice", 1_000_000)).toBe(15_000); // the 5 s left, still at 1 gem a tap
   });
 
   test("the last save may come after the end", () => {

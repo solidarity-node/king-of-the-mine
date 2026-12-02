@@ -658,14 +658,29 @@ export function upgradeCost(u: Upgrade, level: number): number {
   return cost;
 }
 
-/** The clicking time in the bank at t, in ms, given that it held `bank` at `at`: it fills in real time, up to MineWindow. */
-export function mineBank(bank: number, at: number, t: number): number {
-  if (t > at) bank += (t - at) * 1000;
-  const limit = MineWindow * 1000;
-  return bank > limit ? limit : bank;
+/** What `ms` of clicking is worth, in MG, a click being worth `gain` MG. */
+export function tapsWorth(ms: number, gain: number): number {
+  if (ms <= 0 || gain <= 0) return 0;
+  return mulDiv(ms, MaxClicksPerSecond * gain, 1000);
 }
 
-/** What a save of `gems` MG is credited from a bank of `bank` ms, a click being worth `gain` MG, and the ms it uses. */
+/**
+ * What a save of `gems` MG is credited from a bank of `bank` ms worth
+ * `worth` MG, the ms it uses, a share of the bank in proportion to the worth
+ * it takes, rounded up, and the worth those ms take from the bank, also
+ * rounded up: what rounding leaves over is lost, as a click cut short.
+ */
+export function mineFromWorth(gems: number, bank: number, worth: number): { credited: number; used: number; spent: number } {
+  if (gems <= 0 || bank <= 0 || worth <= 0) return { credited: 0, used: 0, spent: 0 };
+  if (gems >= worth) return { credited: worth, used: bank, spent: worth };
+  let used = div(mulDiv(gems, bank, 1) + worth - 1, worth);
+  if (used > bank) used = bank;
+  let spent = div(mulDiv(worth, used, 1) + bank - 1, bank);
+  if (spent > worth) spent = worth;
+  return { credited: gems, used, spent };
+}
+
+/** What a save of `gems` MG is credited from a bank of `bank` ms, a click being worth `gain` MG, and the ms it uses. The taps that chase an intruder or hit the troll count this way, a tap being worth 1000. */
 export function mineCredit(gems: number, gain: number, bank: number): { credited: number; used: number } {
   if (gain <= 0 || gems <= 0 || bank <= 0) return { credited: 0, used: 0 };
   const perSecond = MaxClicksPerSecond * gain;
