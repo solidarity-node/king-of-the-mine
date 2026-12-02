@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ChallengesView, PlayerCard } from "@clickerwars/core";
 import { Avatar, avatarIndex } from "./Avatar.tsx";
 import { playerPage } from "./Card.tsx";
-import { Nugget, frameClass } from "./Looks.tsx";
+import { Diamond, Nugget, frameClass } from "./Looks.tsx";
 import { useProfile } from "./Progress.tsx";
 import { shortAddress } from "./names.ts";
 import { signOut, type Session } from "./session.ts";
@@ -12,7 +12,8 @@ import { bigScreen } from "./view.ts";
 // The header of the home page (option A of
 // public/mockups/header.html): on the left, the player, whose pill opens a
 // menu with their card, the challenges and their account; on the right, the
-// shop with their nuggets. A guest shows as "Guest": the g1… address of the
+// shop with their nuggets and their diamonds (since 2 December, at the
+// developer's request). A guest shows as "Guest": the g1… address of the
 // device's key means nothing to a player.
 
 /** The name of the session's player: their pseudonym, or what stands for it. */
@@ -41,6 +42,14 @@ export function Header({
   onSignIn: () => void;
 }) {
   const profile = useProfile(session);
+  // The diamonds, read on chain through the shop, again each time the home page comes back.
+  const [diamonds, setDiamonds] = useState<number | null>(null);
+  useEffect(() => {
+    session.server
+      .shop()
+      .then((v) => setDiamonds(v.chain ? v.diamonds : null))
+      .catch(() => undefined);
+  }, [session]);
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
@@ -101,15 +110,27 @@ export function Header({
         {!account && <span className="hdr-dot" title="Not signed in" />}
       </button>
 
-      <button className="hdr-shop" onClick={onShop} aria-label={challenges ? `Shop, ${challenges.nuggets} nuggets` : "Shop"}>
+      <button
+        className="hdr-shop"
+        onClick={onShop}
+        aria-label={`Shop${challenges ? `, ${challenges.nuggets} nuggets` : ""}${diamonds !== null ? `, ${diamonds} diamonds` : ""}`}
+      >
         <BagIcon />
         <span className="hdr-shop-label">Shop</span>
         {challenges && (
           <>
             <span className="hdr-sep" aria-hidden="true" />
-            <Nugget size={18} />
-            {challenges.nuggets.toLocaleString("en-US")}
+            <span className="hdr-count" title="Nuggets: earned by playing">
+              <Nugget size={18} />
+              {challenges.nuggets.toLocaleString("en-US")}
+            </span>
           </>
+        )}
+        {diamonds !== null && (
+          <span className="hdr-count" title="Diamonds: the premium currency">
+            <Diamond size={18} />
+            {diamonds.toLocaleString("en-US")}
+          </span>
         )}
       </button>
 

@@ -5755,6 +5755,26 @@ button.nugget-chip {
   background: rgba(22, 15, 36, 0.3);
 }
 
+/* The nuggets and the diamonds, side by side in the shop's pill. */
+.hdr-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A nugget on the gold pill would vanish: a darker gold there. */
+.hdr-shop .nugget path:first-child {
+  fill: #d38f22;
+}
+
+/* On a narrow phone, the bag says "shop" alone: the counters keep their room. */
+@media (max-width: 389px) {
+  .hdr-shop-label {
+    display: none;
+  }
+}
+
 .hdr-me:focus-visible,
 .hdr-shop:focus-visible,
 .hdr-menu button:focus-visible,
@@ -7908,6 +7928,30 @@ button.nugget-chip {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
+}
+
+/* A choice of the play panel: its name above, what the picked option means below. */
+.home-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.home-field-label {
+  padding-left: 6px;
+  color: #c9b7e6;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.home-field-hint {
+  padding-left: 6px;
+  color: #c9b7e6;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.25;
 }
 
 .home-seg {

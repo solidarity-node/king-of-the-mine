@@ -41,6 +41,18 @@ const statusText: Record<Status, string> = {
 
 const unfinished = (m: PlayerMatch) => m.status !== "settled" && m.status !== "cancelled";
 
+/** What each length and each bots' level means, under its choice on the home page. */
+const lengthHints: Record<number, string> = {
+  [Length.Short]: "Quick: attacks pay off early",
+  [Length.Medium]: "Time to grow your mines",
+  [Length.Long]: "A long war of economies",
+};
+const botHints: Record<number, string> = {
+  [BotLevel.Easy]: "They tap slowly and rarely attack",
+  [BotLevel.Normal]: "A fair fight",
+  [BotLevel.Hard]: "They play like a strong player",
+};
+
 export function Lobby({
   session,
   onOpen,
@@ -287,28 +299,40 @@ export function Lobby({
             ) : null}
           </div>
           {bots && (
-            <div className="home-seg" role="radiogroup" aria-label="How well the bots play">
-              {[BotLevel.Easy, BotLevel.Normal, BotLevel.Hard].map((l) => (
-                <button key={l} role="radio" aria-checked={level === l} className={level === l ? "on" : ""} onClick={() => setLevel(l)}>
-                  {["Easy", "Normal", "Hard"][l]}
-                </button>
-              ))}
+            <div className="home-field">
+              <span className="home-field-label">Bots</span>
+              <div className="home-seg" role="radiogroup" aria-label="How well the bots play">
+                {[BotLevel.Easy, BotLevel.Normal, BotLevel.Hard].map((l) => (
+                  <button key={l} role="radio" aria-checked={level === l} className={level === l ? "on" : ""} onClick={() => setLevel(l)}>
+                    {["Easy", "Normal", "Hard"][l]}
+                  </button>
+                ))}
+              </div>
+              <small className="home-field-hint">{botHints[level]}</small>
             </div>
           )}
           <div className="home-seg-row">
-            <div className="home-seg" role="radiogroup" aria-label="Length">
-              {lengths.map((l) => (
-                <button key={l} role="radio" aria-checked={length === l} className={length === l ? "on" : ""} onClick={() => setLength(l)}>
-                  {lengthName(l)}
-                </button>
-              ))}
+            <div className="home-field">
+              <span className="home-field-label">Length</span>
+              <div className="home-seg" role="radiogroup" aria-label="Length">
+                {lengths.map((l) => (
+                  <button key={l} role="radio" aria-checked={length === l} className={length === l ? "on" : ""} onClick={() => setLength(l)}>
+                    {lengthName(l)}
+                  </button>
+                ))}
+              </div>
+              <small className="home-field-hint">{lengthHints[length]}</small>
             </div>
-            <div className="home-seg" role="radiogroup" aria-label="Format">
-              {[Format.Duel, Format.Teams].map((f) => (
-                <button key={f} role="radio" aria-checked={format === f} className={format === f ? "on" : ""} onClick={() => setFormat(f)}>
-                  {f === Format.Duel ? "1 vs 1" : "2 vs 2"}
-                </button>
-              ))}
+            <div className="home-field">
+              <span className="home-field-label">Players</span>
+              <div className="home-seg" role="radiogroup" aria-label="Players">
+                {[Format.Duel, Format.Teams].map((f) => (
+                  <button key={f} role="radio" aria-checked={format === f} className={format === f ? "on" : ""} onClick={() => setFormat(f)}>
+                    {f === Format.Duel ? "1 vs 1" : "2 vs 2"}
+                  </button>
+                ))}
+              </div>
+              <small className="home-field-hint">{format === Format.Duel ? (bots ? "You against one bot" : "You against one player") : bots ? "You and a bot against two bots" : "With a teammate: your gems add up"}</small>
             </div>
           </div>
           {finding && !bots ? (
