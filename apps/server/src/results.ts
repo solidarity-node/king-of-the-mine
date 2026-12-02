@@ -1,12 +1,14 @@
-// Writes the result of every settled match with a player on chain: who
-// played, who won, the scores, the experience the server counted, and the
-// ratings (the realm clickerwars/v1 applies the Elo). One transaction per
-// match, paid by the server key. A player is on chain when they signed in,
-// with a wallet or by email; guests and bots stay off chain, so a match of guests and bots only writes nothing. The key
+// Writes on chain the result of every ranked match, the only ones that go
+// there: a match of "Find a player" between ranked
+// players, without a bot. Who played, who won, the scores, the experience
+// the server counted, and the ratings (the realm clickerwars/v1 applies the
+// Elo). One transaction per match, paid by the server key. A player is on
+// chain when they signed in, with a wallet or by email; guests and bots stay
+// off chain, and a result with nobody on chain writes nothing. The key
 // of an email account the chain does not know yet is bound to the account's
 // player in the result's transaction: signing in wrote nothing on chain.
-// At a player's first result on chain, the experience they gained
-// before, as a guest, goes with it (CarryXP).
+// The experience a player gained off chain since their last result
+// there (as a guest, against bots, with friends) goes with it (CarryXP).
 //
 // A result that fails to go out is tried again later, with a growing delay:
 // the match is safe in the server's store until the chain has it. One that
@@ -27,8 +29,8 @@ export interface RecorderDeps {
   onRecorded?: (addresses: string[], chainPlayerIds: number[]) => void;
   /** The email accounts: their keys the chain does not know yet, bound with the result. */
   accounts?: { pendingOf(address: string): PendingKey | null; bound(address: string, playerId: number): void };
-  /** The experience gained off chain, to carry at a player's first result on chain (progression.ts). */
-  carry?: { homeOf(address: string): string; toCarry(address: string, xpBefore: number): number; carried(address: string): void };
+  /** The homes of the keys (progression.ts): the experience gained off chain goes with a player's next result on chain, once for their home. */
+  carry?: { homeOf(address: string): string };
 }
 
 export class ResultRecorder {
@@ -98,10 +100,12 @@ export class ResultRecorder {
     // that player, as "#id", if its key left the player since.
     const onChain: boolean[] = [];
     const known: boolean[] = [];
+    const ids: number[] = [];
     const who: string[] = [];
     for (const [i, s] of m.seats.entries()) {
       const now = s.bot ? null : await reader.playerIdOf(s.address);
       known.push(now !== null);
+      ids.push(now ?? pending[i]?.playerId ?? 0);
       onChain.push(now !== null || (!s.bot && (pending[i] !== null || s.chainId !== undefined)));
       if (!onChain[i]) who.push(s.bot ? "bot" : "guest");
       else if (s.chainId !== undefined && now !== s.chainId && !(pending[i] && pending[i]!.playerId === s.chainId)) who.push(`#${s.chainId}`);
@@ -117,15 +121,20 @@ export class ResultRecorder {
       // A key of an email account: bind it to the account's player, made by BindAddress(0, …) for a new account.
       if (p && !known[i] && who[i] === s.address) calls.push({ pkgPath: playersPath, func: "MarkGuest", args: [s.address] }, { pkgPath: playersPath, func: "BindAddress", args: [String(p.playerId), s.address] });
     }
-    const carried: string[] = [];
+    // The experience a player gained off chain since their last result there
+    // goes first, so that the realm checks the level they have: what
+    // the server counted before this match, less what earlier results not on
+    // chain yet will bring (one may have failed), less what the chain has.
+    const queued = games.toRecord();
+    const earlier = queued.slice(0, Math.max(0, queued.findIndex((x) => x.id === m.id))).flatMap((x) => x.seats);
     const homes = new Set<string>();
     for (const [i, s] of m.seats.entries()) {
       const home = this.deps.carry?.homeOf(s.address);
       if (who[i] !== s.address || home === undefined || homes.has(home)) continue;
       homes.add(home);
-      const xp = this.deps.carry!.toCarry(s.address, s.xpBefore ?? 0);
+      const waiting = earlier.filter((x) => !x.bot && this.deps.carry!.homeOf(x.address) === home).reduce((n, x) => n + (x.xp ?? 0), 0);
+      const xp = (s.xpBefore ?? 0) - waiting - (ids[i] ? await chainXP(reader, ids[i]!) : 0);
       if (xp > 0) calls.push({ func: "CarryXP", args: [s.address, String(xp)] });
-      carried.push(s.address);
     }
     calls.push({ func: "RecordMatch", args: recordArgs(m, who) });
     try {
@@ -135,7 +144,6 @@ export class ResultRecorder {
     } catch (err) {
       if (!(err instanceof Error && err.message.includes("already recorded"))) throw err;
     }
-    for (const a of carried) this.deps.carry?.carried(a);
     const back = await this.readBack(m.id, m.seats.length);
     // Keys bound with this result are no longer pending.
     pending.forEach((p, i) => {
@@ -161,6 +169,12 @@ export class ResultRecorder {
     const r = JSON.parse(raw) as { ranked: boolean; players: Array<{ playerId: number; eloDelta: number; xp: number }> };
     return { ranked: r.ranked, eloDeltas: r.players.map((p) => p.eloDelta), xp: r.players.map((p) => p.xp), playerIds: r.players.map((p) => p.playerId) };
   }
+}
+
+/** The experience the chain has for a player (ProfileJSON in clickerwars/v1). */
+export async function chainXP(reader: ChainReader, playerId: number): Promise<number> {
+  const p = JSON.parse(qevalString(await reader.qeval(reader.config.gamePath, `ProfileJSON(${playerId})`))) as { xp: number };
+  return p.xp;
 }
 
 /**

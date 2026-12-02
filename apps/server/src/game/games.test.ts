@@ -117,13 +117,18 @@ describe("games", () => {
     const g = newGames();
     const id = g.create("alice", Format.Duel, Length.Short, Race.Gnome);
     g.join(id, "bob", Race.Gnome);
+    g.recordOnChain(id); // a ranked match found by the queue
+    const friendly = g.create("carol", Format.Duel, Length.Short, Race.Gnome);
+    g.join(friendly, "dave", Race.Gnome);
     now += 10 + 240;
     expect(g.sweep()).toEqual([]);
     now += 10;
-    expect(g.sweep()).toEqual([id]);
+    expect(g.sweep()).toEqual([id, friendly]);
     expect(g.sweep()).toEqual([]);
-    expect(g.view(id)).toMatchObject({ status: "settled", winner: -1, recorded: false });
+    expect(g.view(id)).toMatchObject({ status: "settled", winner: -1, recorded: false, onChain: true });
+    // Only the ranked match goes on chain; the other one is final at once, on the server.
     expect(g.toRecord().map((m) => m.id)).toEqual([id]);
+    expect(g.view(friendly)).toMatchObject({ status: "settled", recorded: true, ranked: false });
 
     g.recorded(id, { ranked: true, eloDeltas: [16, -16], xp: [160, 40] });
     expect(g.toRecord()).toEqual([]);
@@ -149,6 +154,7 @@ describe("games", () => {
     const g = newGames();
     const id = g.create("alice", Format.Duel, Length.Short, Race.Gnome);
     g.join(id, "bob", Race.Gnome);
+    g.recordOnChain(id);
     now += 400;
     g.sweep();
     now += 8 * 24 * 3600;
@@ -205,13 +211,18 @@ describe("levels", () => {
     g.freezeChainId(id, "bob", 7);
     g.freezeChainId(id, "bob", 8); // noted once
     expect(g.match(id).seats[1]!.chainId).toBe(7);
+    g.recordOnChain(id);
+    // A match that stays on the server holds its keys only while it is played.
+    const friendly = g.create("carol", Format.Duel, Length.Short, Race.Gnome);
+    g.join(friendly, "dave", Race.Goblin);
 
     expect(g.inMatch("bob")).toBe(true);
+    expect(g.inMatch("carol")).toBe(true);
     now += 400;
     g.sweep();
     expect(g.inMatch("bob")).toBe(true); // settled, not on chain yet
+    expect(g.inMatch("carol")).toBe(false);
     g.recorded(id, { ranked: false, eloDeltas: [0, 0], xp: [0, 0] });
     expect(g.inMatch("bob")).toBe(false);
-    expect(g.inMatch("carol")).toBe(false);
   });
 });

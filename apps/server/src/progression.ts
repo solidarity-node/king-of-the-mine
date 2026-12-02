@@ -2,8 +2,8 @@
 // experience of every match it settles (game/xp.ts) and keeps each player's,
 // under their home (homes.ts): it unlocks races and heroes with it. The
 // chain keeps the experience of the players on chain only: it gets each
-// one's with every result, and, at their first result there, what they
-// gained before as a guest. Guests and bots stay off chain.
+// one's with every ranked result, and, with it, what they gained off chain
+// since (results.ts). Guests and bots stay off chain.
 
 import { Race, type KeyValueStorage, type Profile } from "@clickerwars/core";
 import { end, type MatchState } from "./game/match.ts";
@@ -48,8 +48,6 @@ interface Experience {
   xp: number;
   /** The day of the last daily win bonus (dayOf), -1 before any. */
   winDay: number;
-  /** Whether the chain has the experience gained off chain, before the player's first result there. */
-  carried: boolean;
 }
 
 /** Each player's experience, kept by the server under their home. */
@@ -66,7 +64,7 @@ export class Profiles {
     // Until 1 December the chain kept the experience, and the server the last
     // level it read there: that experience is on chain already.
     const read = this.store.get(`profile/${home}`);
-    return read ? { xp: (JSON.parse(read) as Profile).xp, winDay: -1, carried: true } : { xp: 0, winDay: -1, carried: false };
+    return { xp: read ? (JSON.parse(read) as Profile).xp : 0, winDay: -1 };
   }
 
   private save(home: string, e: Experience) {
@@ -103,23 +101,5 @@ export class Profiles {
       if (firstWin) e.winDay = today;
       this.save(home, e);
     }
-  }
-
-  /**
-   * The experience to carry to the chain at a player's first result there:
-   * what they had before the match of that result (xpBefore), gained off
-   * chain; 0 once carried.
-   */
-  toCarry(address: string, xpBefore: number): number {
-    return this.load(this.home(address)).carried ? 0 : Math.max(0, xpBefore);
-  }
-
-  /** Notes that the chain has the player's experience from before their first result there. */
-  carried(address: string) {
-    const home = this.home(address);
-    const e = this.load(home);
-    if (e.carried) return;
-    e.carried = true;
-    this.save(home, e);
   }
 }

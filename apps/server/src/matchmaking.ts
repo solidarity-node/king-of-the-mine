@@ -2,8 +2,10 @@
 // asked for the same format and length. For the first seconds, players who
 // can play a ranked match (signed in, level 5 or more) meet only each
 // other, so that the ranking moves; then any player meets any other; at the
-// end of the wait, bots fill the empty seats. The queue lives in memory: a
-// restart empties it, and the app asks again.
+// end of the wait, bots fill the empty seats. Only a match of ranked players
+// without a bot goes on chain and changes the ratings; every other
+// match stays on the server. The queue lives in memory: a restart empties
+// it, and the app asks again.
 
 import type { Format, Length, Race } from "@clickerwars/core";
 
@@ -40,6 +42,8 @@ export interface MatchMaker {
   join(id: number, address: string, race: Race, team: number): void;
   /** Fills the empty seats of a match with bots. */
   fillWithBots(id: number): Promise<unknown>;
+  /** Notes that a match seats only ranked players: its result goes on chain, with the ratings. */
+  ranked(id: number): void;
   /** Whether a player plays a match already: they leave the queue (one match at a time). */
   busy?(address: string): boolean;
 }
@@ -128,9 +132,12 @@ export class Queue {
       const id = this.maker.create(first.address, first.format, first.length, first.race);
       const perTeam = seatsOf(first.format) / 2;
       others.forEach((p, i) => this.maker.join(id, p.address, p.race, i + 1 < perTeam ? 0 : 1));
+      const full = players.length === seatsOf(first.format);
+      // Only a match of ranked players, without a bot, counts for the ratings and goes on chain.
+      if (full && players.every((p) => p.ranked)) this.maker.ranked(id);
       const t = this.clock();
       for (const p of players) this.found.set(p.address, { matchId: id, at: t });
-      if (withBots && players.length < seatsOf(first.format)) await this.maker.fillWithBots(id);
+      if (withBots && !full) await this.maker.fillWithBots(id);
     } catch (err) {
       // A seat the rules refused (a race locked since): the app asks again.
       console.warn("queue:", err instanceof Error ? err.message : err);

@@ -146,10 +146,12 @@ func (p profile) lastMatches() []lastMatch {
 	return out
 }
 
-// CarryXP adds to the player of addr the experience they gained off chain,
-// as a guest, before their first match on chain:
-// the game server sends it once, before that match's result. Only the server
-// key can call it. An address the chain has never seen becomes a player.
+// CarryXP adds to the player of addr the experience they gained off chain:
+// as a guest, and in the matches that are not
+// ranked, which stay on the game server. The server sends it with the
+// player's next ranked result, or before they save their card. Only the
+// server key can call it. An address the chain has never seen becomes a
+// player.
 func CarryXP(cur realm, addr address, xp int64) {
 	if server := players.Server(); server == "" || cur.Previous().Address() != server {
 		panic("clickerwars: only the game server carries experience")

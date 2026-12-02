@@ -32,7 +32,7 @@ const (
 	maxGems int64 = 1_000_000_000_000_000
 	// maxSeatXP bounds the experience of one seat in one match. The game
 	// server counts it; it can hold the experience
-	// a guest gained before signing in, carried at their first match on chain.
+	// gained off chain, carried with the player's next ranked match.
 	maxSeatXP int64 = 1_000_000_000
 	// recentKept is how many results this realm keeps, newest last; older
 	// ones are in their MatchRecorded event. Every result rewrites the list,
@@ -84,7 +84,8 @@ var (
 )
 
 // RecordMatch writes the result of a match the game server refereed. Only
-// the server key can call it, once per match. seats lists the players in
+// the server key can call it, once per match: the server sends only the
+// matches of "Find a player" between ranked players. seats lists the players in
 // seat order, each as six fields: the address, the team, the race, the score
 // and the gems produced, in milli-gems, and the experience the game server
 // counted for the seat. Each field is its length, as one character ('0' plus

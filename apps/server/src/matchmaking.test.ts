@@ -7,6 +7,7 @@ function setup() {
   let nextId = 0;
   const seats = new Map<number, Array<{ address: string; team: number }>>();
   const filled: number[] = [];
+  const ranked: number[] = [];
   const maker: MatchMaker = {
     create: (address) => {
       seats.set(++nextId, [{ address, team: 0 }]);
@@ -14,9 +15,10 @@ function setup() {
     },
     join: (id, address, _race, team) => void seats.get(id)!.push({ address, team }),
     fillWithBots: async (id) => void filled.push(id),
+    ranked: (id) => void ranked.push(id),
   };
   const queue = new Queue(maker, () => now);
-  return { queue, seats, filled, wait: (s: number) => (now += s) };
+  return { queue, seats, filled, ranked, wait: (s: number) => (now += s) };
 }
 
 describe("find a player", () => {
@@ -31,13 +33,27 @@ describe("find a player", () => {
   });
 
   test("ranked players meet ranked players first, then anyone", async () => {
-    const { queue, wait } = setup();
+    const { queue, wait, ranked } = setup();
     queue.join("ranked", Format.Duel, Length.Short, Race.Gnome, true);
     queue.join("guest", Format.Duel, Length.Short, Race.Gnome, false);
     expect(queue.status("ranked").status).toBe("waiting");
     wait(15);
     await queue.tick();
     expect(queue.status("ranked")).toEqual({ status: "found", matchId: 1 });
+    expect(ranked).toEqual([]); // a guest in the match: it stays on the server
+  });
+
+  test("only a match of ranked players, without a bot, goes on chain", async () => {
+    const { queue, wait, ranked, filled } = setup();
+    queue.join("alice", Format.Duel, Length.Short, Race.Gnome, true);
+    expect(queue.join("bob", Format.Duel, Length.Short, Race.Goblin, true)).toEqual({ status: "found", matchId: 1 });
+    expect(ranked).toEqual([1]);
+    // A ranked player alone until the bots come: unranked.
+    queue.join("carol", Format.Duel, Length.Short, Race.Gnome, true);
+    wait(30);
+    await queue.tick();
+    expect(filled).toEqual([2]);
+    expect(ranked).toEqual([1]);
   });
 
   test("bots fill the seats of those who waited long enough", async () => {

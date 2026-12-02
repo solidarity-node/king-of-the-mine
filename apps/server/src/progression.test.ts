@@ -64,11 +64,6 @@ describe("experience", () => {
     expect(alice.xpBefore).toBe(0);
     expect(profiles.get("alice-guest").xp).toBe(alice.xp);
     expect(profiles.get("alice-phone").xp).toBe(alice.xp);
-
-    // The experience gained off chain is carried once.
-    expect(profiles.toCarry("alice-phone", 120)).toBe(120);
-    profiles.carried("alice-phone");
-    expect(profiles.toCarry("alice-guest", 120)).toBe(0);
   });
 
   test("a player whose experience the chain kept before keeps it, already on chain", () => {
@@ -76,6 +71,5 @@ describe("experience", () => {
     kv.set("profile/old", JSON.stringify({ xp: 700, level: 5, levelXp: 200, nextLevelXp: 250, title: "", frame: "" }));
     const profiles = new Profiles(kv, (a) => a);
     expect(profiles.get("old").level).toBe(5);
-    expect(profiles.toCarry("old", 700)).toBe(0);
   });
 });

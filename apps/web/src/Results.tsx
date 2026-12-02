@@ -10,9 +10,10 @@ import type { Session } from "./session.ts";
 
 // The end of a match: a big Victory or Defeat (or Draw) first, with the two
 // scores side by side and the rating won or lost, then the detail in 2v2.
-// Everything comes from the settled match (summary, winner, forfeitTeam). The
-// server then writes the result on chain, with the ratings, and the screen
-// links to it.
+// Everything comes from the settled match (summary, winner, forfeitTeam). For
+// a ranked match of "Find a player", the server then writes the result on
+// chain, with the ratings, and the screen links to it; the game server keeps
+// the others.
 
 type Outcome = "victory" | "defeat" | "draw" | "over";
 
@@ -91,7 +92,9 @@ export function Results({
         )}
         {view.recorded && mine?.xp !== undefined && <XpGained gained={mine.xp} profile={profile} before={before} />}
         <p className="result-chain">
-          {view.recorded ? (
+          {!view.onChain ? (
+            "Unranked: the game server keeps this result."
+          ) : view.recorded ? (
             <a href={`${config.gnowebUrl}${config.gamePath.replace(/^gno\.land/, "")}:match/${view.id}`} target="_blank" rel="noreferrer">
               Result saved on chain ↗
             </a>

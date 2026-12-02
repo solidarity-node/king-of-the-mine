@@ -574,7 +574,10 @@ export interface MatchView {
   lobbyDeadline: number;
   startAt: number;
   endAt: number;
+  /** Whether the chain counted the match as ranked: false until its result is there. */
   ranked: boolean;
+  /** A match of "Find a player" between ranked players: its result goes on chain, with the ratings. The others stay on the server. */
+  onChain?: boolean;
   forfeitTeam: number;
   ratsDuration: number;
   /** The last seconds of the match when Final Rush doubles taps. */
@@ -619,7 +622,7 @@ export interface MatchView {
   // After settlement:
   winner?: number;
   summary?: SummaryPlayer[];
-  /** Whether the result is on chain yet: the server records it a few seconds after the settlement. */
+  /** Whether the result is final: on chain for a match that goes there, a few seconds after the settlement; at once for the others. */
   recorded?: boolean;
 }
 

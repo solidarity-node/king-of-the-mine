@@ -37,7 +37,7 @@ import { Homes } from "../homes.ts";
 import { Queue } from "../matchmaking.ts";
 import { Profiles } from "../progression.ts";
 import { Rankings } from "../ranking.ts";
-import { ResultRecorder } from "../results.ts";
+import { ResultRecorder, chainXP } from "../results.ts";
 import { Shop, catalogueCalls, type ChainCatalog } from "../shop.ts";
 import { ClickStats } from "../stats.ts";
 import { FileStorage } from "../storage.ts";
@@ -51,6 +51,8 @@ const devSeed =
 // on gnodev: fees are paid on the gas asked, not on the gas used.
 /** The first bind of an email account's key: MarkGuest and BindAddress, 6.3 to 8.5 M used. */
 const BIND_GAS = 15_000_000;
+/** The experience a player gained off chain, sent before they save their card (CarryXP alone). */
+const CARRY_GAS = 15_000_000;
 /** A grant of the shop after a demo payment: 5.8 to 7.6 M used. */
 const GRANT_GAS = 15_000_000;
 /** Ten items of the shop's catalogue: 7.7 to 11.8 M used. */
@@ -122,6 +124,7 @@ export async function createContext() {
       create: (address, format, length, race) => games.create(address, format, length, race),
       join: (id, address, race, team) => games.join(id, address, race, team),
       fillWithBots: (id) => pool.fill(id),
+      ranked: (id) => games.recordOnChain(id),
       busy: (address) => games.busy(address),
     },
     () => games.clock(),
@@ -368,21 +371,51 @@ export async function createContext() {
       bind: async (playerId, address) => {
         const signer = chainSigner;
         if (!signer) throw new HttpError(503, "the chain cannot be reached; try again in a minute");
-        // The experience the player gained before, as a guest, goes on chain with their first key there.
-        const carry = profiles.toCarry(address, profiles.get(address).xp);
+        // The experience the player gained off chain goes on chain with their key.
+        const carry = await xpToCarry(address, playerId);
         const calls: RealmCall[] = [
           { func: "MarkGuest", args: [address] },
           { func: "BindAddress", args: [String(playerId), address] },
         ];
         if (carry > 0) calls.push({ pkgPath: config.gamePath, func: "CarryXP", args: [address, String(carry)] });
         await queue.enqueue("Bind address", () => signer.callMany(config.playersPath, calls, { gasWanted: BIND_GAS, simulate: true }));
-        profiles.carried(address);
         const id = await reader.playerIdOf(address);
         if (id === null) throw new Error("the address was not bound");
         return id;
       },
     },
   });
+
+  /**
+   * The experience of a player that the chain does not have yet:
+   * what the server counted, less what waits in results not on chain yet
+   * (each carries its own), less what the chain has. Only ranked matches go
+   * on chain: the others' experience goes this way.
+   */
+  async function xpToCarry(address: string, playerId: number): Promise<number> {
+    const home = profiles.homeOf(address);
+    const waiting = games
+      .toRecord()
+      .flatMap((m) => m.seats)
+      .filter((s) => !s.bot && profiles.homeOf(s.address) === home)
+      .reduce((n, s) => n + (s.xp ?? 0), 0);
+    return profiles.get(address).xp - waiting - (playerId ? await chainXP(reader, playerId) : 0);
+  }
+
+  /** Sends the chain the experience a player gained off chain, before they save their card: SetAvatar checks their level there. */
+  async function carryXP(address: string): Promise<void> {
+    const signer = chainSigner;
+    if (!signer) return;
+    await queue.enqueue("Carry experience", async () => {
+      const id = await reader.playerIdOf(address);
+      if (id === null) return;
+      const xp = await xpToCarry(address, id);
+      if (xp <= 0) return;
+      const res = await signer.callMany(config.gamePath, [{ func: "CarryXP", args: [address, String(xp)] }], { gasWanted: CARRY_GAS, simulate: true });
+      console.log(`${xp} XP of player ${id} carried on chain at height ${res.height} (${res.gasUsed} gas)`);
+    });
+  }
+
   const signinsByIp = new Map<string, number[]>();
   const demoBuysByIp = new Map<string, number[]>();
 
@@ -459,6 +492,7 @@ export async function createContext() {
     shop,
     clickStats,
     accounts,
+    carryXP,
     chainIdOf,
     chainIdKept,
     /** A key's player on chain, when the server already found it; no chain read. */

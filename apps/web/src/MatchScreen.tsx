@@ -266,7 +266,7 @@ export function MatchScreen({
               <div className="sheet-head">
                 <b>
                   {view.campaign ? `Story · level ${view.campaign.level}` : `Match #${view.id} · ${formatName(view.format)} · ${lengthName(view.length)}`}
-                  {view.ranked ? " · ranked" : ""}
+                  {rankedMatch(view) ? " · ranked" : ""}
                 </b>
                 <button className="btn small" onClick={() => setMenu(false)} aria-label="Close">
                   ✕
@@ -308,7 +308,7 @@ export function MatchScreen({
           <b>
             {view.campaign ? `Story · level ${view.campaign.level}` : `Match #${view.id} · ${formatName(view.format)} · ${lengthName(view.length)}`}
           </b>
-          {view.ranked && <span className="chip">ranked</span>}
+          {rankedMatch(view) && <span className="chip">ranked</span>}
         </div>
         <Timer view={view} t={t} />
       </header>
@@ -376,6 +376,9 @@ export function MatchScreen({
 }
 
 /** One side of the scores under the arena: the race, the stock, the mining speed. */
+/** Whether a match counts for the ratings: the chain's answer once it has the result, before that a match of ranked players found by the queue. */
+const rankedMatch = (view: MatchView) => (view.recorded ? view.ranked : !!view.onChain);
+
 function Score({ seat, stock, name, mine, running }: { seat: SeatView; stock: number; name: string; mine: boolean; running: boolean }) {
   const known = seat.race >= 0 && seat.race < 4;
   return (

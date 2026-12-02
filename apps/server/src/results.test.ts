@@ -17,6 +17,7 @@ describe("results", () => {
     games.onSettle = (m) => profiles.settle(m);
     const id = games.create("alice", Format.Duel, Length.Short, Race.Gnome);
     games.join(id, "bob", Race.Goblin);
+    games.recordOnChain(id);
     now += 400; // countdown, 4 minutes of play, and the grace for the last gems
     expect(games.sweep()).toEqual([id]);
     const xp = games.match(id).seats.map((s) => s.xp);
@@ -61,6 +62,7 @@ describe("results", () => {
     games.join(id, "frank-laptop", Race.Gnome, 0);
     games.join(id, "alice-key", Race.Goblin, 1);
     games.join(id, "guest-key", Race.Goblin, 1);
+    games.recordOnChain(id); // a guest seat stays off chain even so
     now += 400;
     expect(games.sweep()).toEqual([id]);
 
@@ -111,7 +113,7 @@ describe("results", () => {
     expect(pending.size).toBe(0);
   });
 
-  test("a match of guests and bots writes nothing on chain", async () => {
+  test("a match that is not ranked stays on the server: its result is final at once", async () => {
     let now = 1_000_000;
     let saved: string | null = null;
     const store: GameStore = { load: () => saved, save: (json) => (saved = json) };
@@ -119,10 +121,11 @@ describe("results", () => {
     const profiles = new Profiles(new MemoryStorage(), (a) => a);
     games.onSettle = (m) => profiles.settle(m);
     games.player("flint", true, "Flint (bot)");
-    const id = games.create("guest-key", Format.Duel, Length.Short, Race.Gnome);
+    const id = games.create("ana", Format.Duel, Length.Short, Race.Gnome);
     games.join(id, "flint", Race.Goblin);
     now += 400;
     games.sweep();
+    expect(games.toRecord()).toEqual([]);
     const signer = {
       callMany: async () => {
         throw new Error("nothing should go on chain");
@@ -130,61 +133,133 @@ describe("results", () => {
     } as unknown as KeySigner;
     const reader = {
       config: { gamePath: "gno.land/r/test/clickerwars/v1", playersPath: "gno.land/r/test/players" },
-      playerIdOf: async () => null,
+      playerIdOf: async () => 3,
     } as unknown as ChainReader;
     await new ResultRecorder({ games, reader, signer, gasWanted: () => 10_000_000 }).run();
-    expect(games.toRecord()).toEqual([]);
-    expect(games.view(id).summary?.[0]!.xp).toBe(profiles.get("guest-key").xp);
-    expect(profiles.get("guest-key").xp).toBeGreaterThan(0);
+    const view = games.view(id);
+    expect(view).toMatchObject({ recorded: true, ranked: false });
+    expect(view.onChain).toBeUndefined();
+    expect(view.summary?.[0]!.xp).toBe(profiles.get("ana").xp);
+    expect(profiles.get("ana").xp).toBeGreaterThan(0);
   });
 
-  test("a player's first result on chain carries the experience they gained as a guest", async () => {
+  test("the experience gained off chain goes with the player's next result on chain", async () => {
     let now = 1_000_000;
     let saved: string | null = null;
     const store: GameStore = { load: () => saved, save: (json) => (saved = json) };
     const games = new Games(store, () => now);
     const profiles = new Profiles(new MemoryStorage(), (a) => a);
     games.onSettle = (m) => profiles.settle(m);
-    games.player("flint", true, "Flint (bot)");
-    const duel = () => {
+    const duel = (ranked: boolean) => {
       const id = games.create("ana", Format.Duel, Length.Short, Race.Gnome);
-      games.join(id, "flint", Race.Goblin);
+      games.join(id, "bob", Race.Goblin);
+      if (ranked) games.recordOnChain(id);
       now += 400;
       games.sweep();
       return id;
     };
-    let onChain = false; // ana signs in after her first match
+    const idOf: Record<string, number> = { ana: 3, bob: 4 };
+    const chain: Record<number, number> = { 3: 0, 4: 0 }; // the experience on chain
     const txs: Array<Array<{ func: string; args: string[] }>> = [];
     const signer = {
       callMany: async (_path: string, calls: Array<{ func: string; args: string[] }>, options: { simulate?: boolean }) => {
         expect(options.simulate).toBe(true);
         txs.push(calls);
+        for (const c of calls) {
+          if (c.func === "CarryXP") chain[idOf[c.args[0]!]!]! += Number(c.args[1]);
+          if (c.func === "RecordMatch") for (const s of games.match(Number(c.args[0])).seats) chain[idOf[s.address]!]! += s.xp ?? 0;
+        }
         return { height: 1, gasUsed: 1 };
       },
     } as unknown as KeySigner;
     const reader = {
       config: { gamePath: "gno.land/r/test/clickerwars/v1", playersPath: "gno.land/r/test/players" },
-      playerIdOf: async (a: string) => (a === "ana" && onChain ? 3 : null),
-      qeval: async () => `(${JSON.stringify(JSON.stringify({ ranked: false, players: [{ playerId: 3, eloDelta: 0 }, { playerId: 0, eloDelta: 0 }] }))} string)`,
+      playerIdOf: async (a: string) => idOf[a] ?? null,
+      qeval: async (_path: string, expr: string) => {
+        const profile = /^ProfileJSON\((\d+)\)$/.exec(expr);
+        const json = profile
+          ? { playerId: Number(profile[1]), xp: chain[Number(profile[1])] }
+          : { ranked: true, players: [{ playerId: 3, eloDelta: 16 }, { playerId: 4, eloDelta: -16 }] };
+        return `(${JSON.stringify(JSON.stringify(json))} string)`;
+      },
     } as unknown as ChainReader;
     const recorder = new ResultRecorder({ games, reader, signer, gasWanted: () => 10_000_000, carry: profiles });
     vi.spyOn(console, "log").mockImplementation(() => undefined);
 
-    duel();
+    // A match with a friend: on the server only.
+    duel(false);
     await recorder.run();
-    expect(txs).toEqual([]); // a guest: off chain
-    const asGuest = profiles.get("ana").xp;
+    expect(txs).toEqual([]);
+    const offChain = [profiles.get("ana").xp, profiles.get("bob").xp];
+    expect(offChain.every((x) => x > 0)).toBe(true);
 
-    onChain = true;
-    const second = duel();
+    // The next ranked match carries it first, so that the realm sees their levels.
+    duel(true);
     await recorder.run();
-    expect(txs[0]!.map((c) => c.func)).toEqual(["CarryXP", "RecordMatch"]);
-    expect(txs[0]![0]!.args).toEqual(["ana", String(asGuest)]);
-    expect(txs[0]![1]!.args).toEqual(recordArgs(games.match(second), ["ana", "bot"]));
+    expect(txs[0]!.map((c) => `${c.func}(${c.args[0]})`)).toEqual(["CarryXP(ana)", "CarryXP(bob)", expect.stringMatching(/^RecordMatch/)]);
+    expect(txs[0]!.slice(0, 2).map((c) => Number(c.args[1]))).toEqual(offChain);
+    expect(chain).toEqual({ 3: profiles.get("ana").xp, 4: profiles.get("bob").xp });
 
-    duel();
+    // Nothing left to carry.
+    duel(true);
     await recorder.run();
     expect(txs[1]!.map((c) => c.func)).toEqual(["RecordMatch"]);
+    expect(chain).toEqual({ 3: profiles.get("ana").xp, 4: profiles.get("bob").xp });
+  });
+
+  test("a result that failed is not carried by the next one: its experience goes once", async () => {
+    vi.useFakeTimers();
+    let now = 1_000_000;
+    let saved: string | null = null;
+    const store: GameStore = { load: () => saved, save: (json) => (saved = json) };
+    const games = new Games(store, () => now);
+    const profiles = new Profiles(new MemoryStorage(), (a) => a);
+    games.onSettle = (m) => profiles.settle(m);
+    const duel = () => {
+      const id = games.create("ana", Format.Duel, Length.Short, Race.Gnome);
+      games.join(id, "bob", Race.Goblin);
+      games.recordOnChain(id);
+      now += 400;
+      games.sweep();
+      return id;
+    };
+    const first = duel();
+    duel();
+    const idOf: Record<string, number> = { ana: 3, bob: 4 };
+    const chain: Record<number, number> = { 3: 0, 4: 0 };
+    let refuse = true; // the first result fails once
+    const txs: Array<Array<{ func: string; args: string[] }>> = [];
+    const signer = {
+      callMany: async (_path: string, calls: Array<{ func: string; args: string[] }>) => {
+        if (refuse && calls.some((c) => c.func === "RecordMatch" && c.args[0] === String(first))) throw new Error("the node said no");
+        txs.push(calls);
+        for (const c of calls) {
+          if (c.func === "CarryXP") chain[idOf[c.args[0]!]!]! += Number(c.args[1]);
+          if (c.func === "RecordMatch") for (const s of games.match(Number(c.args[0])).seats) chain[idOf[s.address]!]! += s.xp ?? 0;
+        }
+        return { height: 1, gasUsed: 1 };
+      },
+    } as unknown as KeySigner;
+    const reader = {
+      config: { gamePath: "gno.land/r/test/clickerwars/v1", playersPath: "gno.land/r/test/players" },
+      playerIdOf: async (a: string) => idOf[a] ?? null,
+      qeval: async (_path: string, expr: string) => {
+        const profile = /^ProfileJSON\((\d+)\)$/.exec(expr);
+        const json = profile ? { xp: chain[Number(profile[1])] } : { ranked: true, players: [{ playerId: 3, eloDelta: 16 }, { playerId: 4, eloDelta: -16 }] };
+        return `(${JSON.stringify(JSON.stringify(json))} string)`;
+      },
+    } as unknown as ChainReader;
+    const recorder = new ResultRecorder({ games, reader, signer, gasWanted: () => 10_000_000, carry: profiles });
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    await recorder.run(); // the first fails, the second goes without the first one's experience
+    expect(txs.map((t) => t.map((c) => c.func))).toEqual([["RecordMatch"]]);
+    refuse = false;
+    vi.advanceTimersByTime(10_000);
+    await recorder.run();
+    expect(txs.map((t) => t.map((c) => c.func))).toEqual([["RecordMatch"], ["RecordMatch"]]);
+    expect(chain).toEqual({ 3: profiles.get("ana").xp, 4: profiles.get("bob").xp });
   });
 
   test("a seat whose key left its player during the match goes to the player noted when the lobby filled", async () => {
@@ -194,6 +269,7 @@ describe("results", () => {
     const games = new Games(store, () => now);
     const id = games.create("alice", Format.Duel, Length.Short, Race.Gnome);
     games.join(id, "bob-key", Race.Goblin);
+    games.recordOnChain(id);
     games.freezeChainId(id, "alice", 3);
     games.freezeChainId(id, "bob-key", 4);
     now += 400;

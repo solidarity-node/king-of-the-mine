@@ -73,6 +73,9 @@ export class PlayerController {
       let card = await rankings.card(id);
       // An email account is ranked once its key is bound, at its first action on chain.
       if (mine && accounts.pendingOf(me)) card = { ...card, ranked: true };
+      // The chain gets the experience of the unranked matches later: a player sees on their card the level the server counted.
+      const counted = mine ? this.ctx.profiles.get(me) : null;
+      if (counted && counted.xp > card.xp) card = { ...card, ...counted };
       if (!mine && card.since === 0) return reply(404, { error: "no such player" });
       const owner = mine ? me : challenges.addressOf(id);
       return { card, look: owner ? this.look(owner) : null };
@@ -104,6 +107,9 @@ export class PlayerController {
     const id = await reader.playerIdOf(me);
     const card = id === null ? null : await rankings.card(id);
     if (!card?.ranked) return reply(403, { error: "sign in to choose a name and an avatar" });
+    // The chain gets the experience gained off chain first: SetAvatar checks the level there.
+    await this.ctx.carryXP(me);
+    rankings.forgetCard(id!);
     try {
       return await topUps.topUp(me, saveNeeds(card));
     } catch (err) {

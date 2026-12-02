@@ -205,6 +205,12 @@ export interface MatchState {
   level?: LevelState;
   /** A match only for invited friends. */
   invite?: InviteState;
+  /**
+   * A match of "Find a player" between ranked players only: its
+   * result goes on chain, where it changes the ratings. Every other
+   * match (bots, friends, a guest or a bot in the seats) stays on the server.
+   */
+  onChain?: boolean;
 }
 
 /**
@@ -1342,6 +1348,7 @@ export function view(m: MatchState, t: number): MatchView {
     startAt: start(v),
     endAt: end(v),
     ranked: v.ranked,
+    ...(v.onChain ? { onChain: true } : {}),
     forfeitTeam: v.forfeitTeam,
     ratsDuration: tm.ratsDuration,
     finalRushSeconds: R.FinalRushSeconds,

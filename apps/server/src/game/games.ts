@@ -46,7 +46,7 @@ interface Saved {
   nextPlayerId: number;
   players: PlayerRecord[];
   matches: M.MatchState[];
-  /** Settled matches whose result is not on chain yet, oldest first. */
+  /** Settled matches whose result goes on chain and is not there yet, oldest first. */
   unrecorded: number[];
 }
 
@@ -143,6 +143,16 @@ export class Games {
     this.matches.set(m.id, m);
     this.changed();
     return m.id;
+  }
+
+  /**
+   * Sends the result of a match to the chain once settled: the queue seated
+   * only ranked players in it. The chain keeps only these matches,
+   * the ones that change the ratings.
+   */
+  recordOnChain(id: number) {
+    this.match(id).onChain = true;
+    this.changed();
   }
 
   /**
@@ -376,8 +386,11 @@ export class Games {
       if (st === "ended" && t >= M.settleableAt(m)) {
         M.settle(m, t);
         this.onSettle?.(m);
-        // A story level stays in the game: its stars are the server's.
-        if (!m.level) this.unrecorded.push(m.id);
+        // Only a match of ranked players found by the queue goes on chain.
+        // The others stay here: their experience is final at once,
+        // and reaches the chain with the player's next result there.
+        if (m.onChain && !m.level && m.seats.every((s) => !s.bot)) this.unrecorded.push(m.id);
+        else if (!m.level) m.summary?.forEach((p, i) => (p.xp = m.seats[i]!.xp ?? 0));
         settled.push(m.id);
       }
       const over = st === "settled" || st === "cancelled";
@@ -388,7 +401,7 @@ export class Games {
     return settled;
   }
 
-  /** The settled matches whose result is not on chain yet, oldest first. */
+  /** The settled matches whose result goes on chain and is not there yet, oldest first. */
   toRecord(): M.MatchState[] {
     return this.unrecorded.map((id) => this.matches.get(id)).filter((m): m is M.MatchState => !!m);
   }
