@@ -2,9 +2,19 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="Clicker Wars, a competitive economy game fully on-chain on Gno.land" />
     <title>Clicker Wars</title>
+    <!-- Installable on a phone's home screen, full screen: the manifest
+         for Android and desktop Chrome, the apple- tags for iOS. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/art/gem.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/icon-180.png" />
+    <meta name="theme-color" content="#160f24" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Tap Wars" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   </head>
   <body>
     <div id="root"></div>
