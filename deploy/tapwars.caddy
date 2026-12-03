@@ -1,0 +1,37 @@
+# Tap Wars, for the Caddy that runs on the server (deploy/README.md): copied
+# into its sites/ folder as tapwars.caddy, with tapwars.example.com replaced
+# by the game's address and origin.pem / origin.key by the files of its
+# certificate. The site goes through Cloudflare (a proxied DNS record), so
+# the certificate is a Cloudflare origin certificate for that domain, in the
+# proxy's certs/ folder.
+
+(tapwars_tls) {
+	tls /etc/caddy/certs/origin.pem /etc/caddy/certs/origin.key
+}
+
+tapwars.example.com {
+	import tapwars_tls
+	encode zstd gzip
+
+	# The game server, as /api like in development (vite.config.ts). Cloudflare
+	# gives the client's address in CF-Connecting-IP: Caddy passes it as the
+	# only entry of X-Forwarded-For, which the server reads (TRUST_PROXY=1) for
+	# its limits per network. Whatever the client wrote there is dropped.
+	handle_path /api/* {
+		reverse_proxy tapwars-server:8787 {
+			header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
+		}
+	}
+
+	# The chain (Onyx), on the app's own origin: a wallet or the device's key
+	# signs there, without CORS.
+	handle_path /rpc* {
+		reverse_proxy https://rpc.onyx.testnets.gno.land {
+			header_up Host {upstream_hostport}
+		}
+	}
+
+	handle {
+		reverse_proxy tapwars-web:80
+	}
+}

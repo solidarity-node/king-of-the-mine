@@ -1,0 +1,84 @@
+# Tap Wars on a server (deploy/README.md): Postgres,
+# the game server and the web app, behind a Caddy that already runs on the
+# server and holds the certificates. That Caddy reaches the game server and
+# the web app on the external Docker network `proxy`, by their container
+# names (tapwars.caddy); Postgres stays on this project's own network.
+#
+#   cd deploy && docker compose up -d --build
+#
+# The settings come from deploy/.env (copied from .env.example).
+
+name: tapwars
+
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: tapwars-db
+    environment:
+      POSTGRES_USER: tapwars
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+      POSTGRES_DB: tapwars
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tapwars -d tapwars"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+    logging: &logs
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  server:
+    build:
+      context: ..
+      dockerfile: apps/server/Dockerfile
+    container_name: tapwars-server
+    environment:
+      DATABASE_URL: postgres://tapwars:${POSTGRES_PASSWORD}@db:5432/tapwars
+      SERVER_MNEMONIC: ${SERVER_MNEMONIC:?set SERVER_MNEMONIC in deploy/.env}
+      RPC_URL: ${RPC_URL:-https://rpc.onyx.testnets.gno.land:443}
+      APP_URL: https://${DOMAIN:?set DOMAIN in deploy/.env}
+      # Caddy is the one proxy in front of the server: it passes the client's address (tapwars.caddy).
+      TRUST_PROXY: "1"
+      TOPUP_UGNOT_PER_DAY: ${TOPUP_UGNOT_PER_DAY:-5000000}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      SHOP_DEMO: ${SHOP_DEMO:-1}
+      ADS: ${ADS:-demo}
+      BOTS: ${BOTS:-24}
+    volumes:
+      # The bots' keys: secrets, kept out of the database.
+      - serverdata:/app/apps/server/.data
+    networks:
+      - default
+      - proxy
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *logs
+
+  web:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      args:
+        VITE_CHAIN_ID: ${CHAIN_ID:-onyx-1}
+        VITE_GNOWEB_URL: ${GNOWEB_URL:-https://onyx.testnets.gno.land}
+    container_name: tapwars-web
+    networks:
+      - proxy
+    restart: unless-stopped
+    logging: *logs
+
+networks:
+  proxy:
+    external: true
+
+volumes:
+  pgdata:
+  serverdata:

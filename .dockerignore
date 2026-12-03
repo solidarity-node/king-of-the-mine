@@ -4,9 +4,7 @@
 .git
 .tools
 gno
-art
 founder
-apps/web
 *.log
 .env
 .env.*

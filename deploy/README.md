@@ -1,0 +1,90 @@
+# Deploying Tap Wars
+
+Tap Wars runs in two places:
+
+- **On Onyx**, the hackathon's testnet: the realms that keep the results, the ratings, the names, the shop and the story.
+- **On a server**: Postgres, the game server (the referee) and the web app, in Docker, behind a Caddy that already serves other sites and holds the certificates. The site goes through Cloudflare.
+
+Deploy from a commit, never from a work tree: the realms on Onyx and the server must come from the same code.
+
+## 1. Two keys and their GNOT (your computer)
+
+```bash
+gnokey add tapwars-admin    # the admin key: write its seed phrase down, offline
+gnokey add tapwars-server   # the game server key: its seed phrase goes in deploy/.env on the server
+gnokey list                 # the g1… address of each
+```
+
+Ask GNOT on Onyx for both at https://faucet.gno.land: ~60 for the admin (the packages' storage), ~40 for the server (results, cards, shop).
+
+## 2. The packages on Onyx (your computer)
+
+```bash
+git worktree add /tmp/tapwars-release HEAD
+cd /tmp/tapwars-release
+deploy/onyx-deploy.sh tapwars-admin
+```
+
+It registers `nym-clickerwars042`, then adds the seven packages in order, each signed by the admin key. A package whose import is not active yet fails in simulation, which costs nothing: wait a minute and run it again.
+
+## 3. The admin setup (your computer, in the repository)
+
+Makes the server key the server of `r/players`, and adds the shop's packs and items and the story's levels. The admin key never goes on the server.
+
+```bash
+read -rs ADMIN_MNEMONIC && export ADMIN_MNEMONIC    # paste the admin seed phrase, then Enter
+SERVER_ADDRESS=g1… pnpm --filter @clickerwars/server exec tsx src/admin-setup.ts
+unset ADMIN_MNEMONIC
+```
+
+## 4. The server
+
+Send the commit (not the work tree):
+
+```bash
+git archive --format=tar.gz HEAD | ssh <server> 'mkdir -p /root/projects/tapwars && tar -xz -C /root/projects/tapwars'
+```
+
+Then on the server:
+
+```bash
+cd /root/projects/tapwars/deploy
+cp .env.example .env && chmod 600 .env
+openssl rand -hex 24        # the Postgres password
+nano .env                   # DOMAIN, POSTGRES_PASSWORD, SERVER_MNEMONIC, and BREVO_API_KEY / MAIL_FROM for email sign-in
+docker compose up -d --build
+docker compose logs -f server
+```
+
+The log says `server g1… on :8787` and `chain https://rpc.onyx…: results go to …`. A warning about the server key means step 3 is not done.
+
+## 5. The address
+
+1. In Cloudflare, add a DNS record for the domain: `A`, the server's IP, **proxied**.
+2. In the Caddy of the server, add the site and reload it. The other sites keep running.
+
+```bash
+sed -e 's/tapwars.example.com/<domain>/' -e 's#certs/origin\.#certs/<certificate name>.#g' \
+  tapwars.caddy > /root/projects/proxy/sites/tapwars.caddy
+docker exec caddy caddy validate --config /etc/caddy/Caddyfile
+docker exec caddy caddy reload --config /etc/caddy/Caddyfile
+```
+
+Caddy routes `/api` to the game server, `/rpc` to Onyx, and the rest to the web app. It passes Cloudflare's `CF-Connecting-IP` to the server as the client's address (`TRUST_PROXY=1`).
+
+## 6. Backups
+
+Postgres holds what the chain does not: accounts, experience, nuggets, challenges, friends. Save it every night:
+
+```bash
+(crontab -l 2>/dev/null; echo "30 3 * * * /root/projects/tapwars/deploy/backup.sh") | crontab -
+```
+
+## Updating
+
+```bash
+git archive --format=tar.gz HEAD | ssh <server> 'tar -xz -C /root/projects/tapwars'
+ssh <server> 'cd /root/projects/tapwars/deploy && docker compose up -d --build'
+```
+
+A change to a realm needs a new version of its path (`clickerwars/v2`…), deployed in step 2.
