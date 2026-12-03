@@ -64,7 +64,38 @@ export const Post = (path: string) => applyDecorators(NestPost(path), HttpCode(2
 
 export const num = (x: unknown) => (typeof x === "number" ? x : Number.NaN);
 
-export const ipOf = (req: Request) => (req.headers["x-forwarded-for"] as string | undefined)?.split(",")[0]?.trim() || req.socket.remoteAddress || "";
+/**
+ * The address of the client, for the limits per network. The client writes
+ * X-Forwarded-For itself, so the server reads it only behind proxies it
+ * trusts (TRUST_PROXY, their number): each one adds the address it got the
+ * request from, so the client is that many entries from the end. Without a
+ * proxy, the address of the connection.
+ */
+export function ipOf(req: Request, trustedProxies: number): string {
+  const direct = req.socket.remoteAddress ?? "";
+  if (!(trustedProxies > 0)) return direct;
+  const header = req.headers["x-forwarded-for"];
+  const chain = (Array.isArray(header) ? header.join(",") : (header ?? ""))
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return chain[chain.length - trustedProxies] ?? direct;
+}
+
+/**
+ * Whether a node is on this machine (or the Docker host): DEV=1 is only for
+ * such a chain, since it signs with gnodev's public key and shows sign-in
+ * links in the app.
+ */
+export function isLocalUrl(url: string): boolean {
+  let host: string;
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    return false;
+  }
+  return ["localhost", "127.0.0.1", "[::1]", "::1", "host.docker.internal"].includes(host) || host.endsWith(".localhost");
+}
 
 /** The body of a request, as an object: {} when there is none. */
 export const bodyOf = (req: Request): Record<string, unknown> => (req.body && typeof req.body === "object" ? (req.body as Record<string, unknown>) : {});

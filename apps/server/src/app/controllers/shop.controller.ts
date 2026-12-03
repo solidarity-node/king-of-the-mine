@@ -28,7 +28,7 @@ export class ShopController {
   async demoBuy(@Caller() me: string, @Req() req: Request) {
     const { config, recentCount, limits, accounts, shop } = this.ctx;
     const pack = String(bodyOf(req).pack ?? "");
-    const recent = recentCount(limits.demoBuysByIp, ipOf(req), 3600_000);
+    const recent = recentCount(limits.demoBuysByIp, ipOf(req, config.trustProxy), 3600_000);
     if (recent.length >= config.demoBuysPerIpPerHour) return reply(429, { error: "too many demo purchases from this network; try again in an hour" });
     recent.push(Date.now());
     // Diamonds are kept under the player: the key of an email account is bound first.

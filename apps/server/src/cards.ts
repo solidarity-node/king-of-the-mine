@@ -53,15 +53,20 @@ export function saveNeeds(card: Pick<PlayerCard, "name" | "matches" | "avatar">)
 /**
  * Sends the keys of signed-in players the GNOT a save costs: up to what the
  * save needs, when they hold less, a few times a day at most. Requests for
- * the same key share one send.
+ * the same key share one send. A key may move what it got elsewhere, and
+ * every email alias makes a new account: so all the keys together get at
+ * most budgetPerDay ugnot a day, whatever happens (the review of 1 December).
  */
 export class TopUps {
   private sent = new Map<string, number[]>();
   private running = new Map<string, Promise<{ sent: number; balance: number }>>();
+  /** Every send of the last day, all keys together: when, and how much. */
+  private given: Array<{ at: number; ugnot: number }> = [];
 
   constructor(
     private readonly deps: TopUpDeps,
     private readonly perDay = 3,
+    private readonly budgetPerDay = Number.POSITIVE_INFINITY,
   ) {}
 
   /** Brings the key of address up to needs ugnot. */
@@ -81,7 +86,19 @@ export class TopUps {
     const recent = (this.sent.get(address) ?? []).filter((t) => now - t < 24 * 3600_000);
     if (recent.length >= this.perDay) throw new TopUpRefused("you saved your card many times today; try again tomorrow");
     const amount = needs - balance;
-    await this.deps.send(address, amount);
+    // The day's budget is taken before the send, so that requests at the same time cannot all pass.
+    this.given = this.given.filter((g) => now - g.at < 24 * 3600_000);
+    if (this.given.reduce((n, g) => n + g.ugnot, 0) + amount > this.budgetPerDay) {
+      throw new TopUpRefused("the game has sent all the GNOT it gives for cards today; try again tomorrow");
+    }
+    const gift = { at: now, ugnot: amount };
+    this.given.push(gift);
+    try {
+      await this.deps.send(address, amount);
+    } catch (err) {
+      this.given = this.given.filter((g) => g !== gift);
+      throw err;
+    }
     this.sent.set(address, [...recent, now]);
     return { sent: amount, balance: needs };
   }

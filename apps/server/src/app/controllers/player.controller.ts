@@ -3,13 +3,14 @@
 // guests GNOT is gone since 2 December: anyone could drain the server key
 // with it.
 
-import { Controller, Inject, Param, Query, UseGuards } from "@nestjs/common";
+import { Controller, Inject, Param, Query, Req, UseGuards } from "@nestjs/common";
+import type { Request } from "express";
 import { qevalValues, type RankingBoard } from "@clickerwars/core";
 import { TopUpRefused, checkName, saveNeeds } from "../../cards.ts";
 import { avatarLevels, heroLevels, raceLevels, rankedLevel } from "../../progression.ts";
 import { rankingBoards } from "../../ranking.ts";
 import type { Context } from "../context.ts";
-import { CTX, Caller, Get, HttpError, Post, SessionGuard, reply } from "../http.ts";
+import { CTX, Caller, Get, HttpError, Post, SessionGuard, ipOf, reply } from "../http.ts";
 
 @Controller()
 export class PlayerController {
@@ -96,25 +97,39 @@ export class PlayerController {
 
   @Post("card/gas")
   @UseGuards(SessionGuard)
-  async cardGas(@Caller() me: string) {
-    const { accounts, rankings, reader, topUps } = this.ctx;
+  async cardGas(@Caller() me: string, @Req() req: Request) {
+    const { accounts, rankings, reader, topUps, config, limits, recentCount } = this.ctx;
     if (!this.ctx.provider) return reply(503, { error: "the chain cannot be reached right now" });
-    // The key of an email account is bound to its player before it signs the card.
-    if (accounts.pendingOf(me)) {
-      await accounts.ensureBound(me);
-      rankings.forget();
-    }
-    const id = await reader.playerIdOf(me);
-    const card = id === null ? null : await rankings.card(id);
-    if (!card?.ranked) return reply(403, { error: "sign in to choose a name and an avatar" });
-    // The chain gets the experience gained off chain first: SetAvatar checks the level there.
-    await this.ctx.carryXP(me);
-    rankings.forgetCard(id!);
+    // What costs the server GNOT here (a key bound, GNOT sent) happens a few times a day per network:
+    // every email alias is a new account. The slot is taken first, so that requests at the same time cannot all pass.
+    const recent = recentCount(limits.topUpsByIp, ipOf(req, config.trustProxy), 24 * 3600_000);
+    if (recent.length >= config.topUpsPerIpPerDay) return reply(429, { error: "many cards were saved from this network today; try again tomorrow" });
+    const slot = Date.now();
+    recent.push(slot);
+    let spent = false;
     try {
-      return await topUps.topUp(me, saveNeeds(card));
+      // The key of an email account is bound to its player before it signs the card.
+      if (accounts.pendingOf(me)) {
+        await accounts.ensureBound(me);
+        spent = true;
+        rankings.forget();
+      }
+      const id = await reader.playerIdOf(me);
+      const card = id === null ? null : await rankings.card(id);
+      if (!card?.ranked) return reply(403, { error: "sign in to choose a name and an avatar" });
+      // The chain gets the experience gained off chain first: SetAvatar checks the level there.
+      await this.ctx.carryXP(me);
+      rankings.forgetCard(id!);
+      const out = await topUps.topUp(me, saveNeeds(card));
+      if (out.sent > 0) spent = true;
+      return out;
     } catch (err) {
       if (err instanceof TopUpRefused) return reply(429, { error: err.message });
       throw err;
+    } finally {
+      // A save that cost the server nothing does not count.
+      const i = recent.indexOf(slot);
+      if (!spent && i >= 0) recent.splice(i, 1);
     }
   }
 }

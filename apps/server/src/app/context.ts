@@ -8,7 +8,13 @@
 //   DATABASE_URL     Postgres                         (required unless DEV=1: then the database of `make db`)
 //   RPC_URL          JSON-RPC of the node             (default http://127.0.0.1:26657)
 //   SERVER_MNEMONIC  seed of the server key           (required unless DEV=1)
-//   DEV=1            use the public gnodev test key, for a local chain only
+//   DEV=1            use the public gnodev test key, for a local chain only: the
+//                    server refuses to start with it on any other chain, since it
+//                    also shows sign-in links in the app when there is no Brevo key
+//   TRUST_PROXY      how many proxies in front of the server rewrite X-Forwarded-For
+//                    (default 0: the limits per network read the connection's address)
+//   TOPUP_UGNOT_PER_DAY  the most GNOT sent to players' keys for their cards in a day,
+//                    all keys together, in ugnot (default 5000000: 5 GNOT)
 //   GAME_PATH, PLAYERS_PATH, SHOP_PATH, CAMPAIGN_PATH (defaults: the v1 realms)
 //   PORT             HTTP port                        (default 8787)
 //   FEE_PER_GAS      ugnot per gas                    (default 0.001)
@@ -41,7 +47,7 @@ import { ResultRecorder, chainXP } from "../results.ts";
 import { Shop, catalogueCalls, type ChainCatalog } from "../shop.ts";
 import { ClickStats } from "../stats.ts";
 import { FileStorage } from "../storage.ts";
-import { HttpError } from "./http.ts";
+import { HttpError, isLocalUrl } from "./http.ts";
 
 // The well-known gnodev test1 seed (gno.land/pkg/integration DefaultAccount_Seed).
 const devSeed =
@@ -72,6 +78,11 @@ export const config = {
   // The ad break after every second match: "demo" plays a 5-second placeholder in place of the ad network's video; "off" plays none.
   ads: (env.ADS === "off" ? "off" : "demo") as AdsView["mode"],
   demoBuysPerIpPerHour: env.DEV === "1" ? 1000 : 20,
+  // Proxies in front of the server that write X-Forwarded-For; 0 trusts none (http.ts, ipOf).
+  trustProxy: Number(env.TRUST_PROXY ?? 0),
+  // The GNOT sent to keys for their cards (cards.ts): a few times a day per key and per network, and this much a day in all.
+  topUpsPerIpPerDay: env.DEV === "1" ? 1000 : 10,
+  topUpBudgetPerDay: Number(env.TOPUP_UGNOT_PER_DAY ?? 5_000_000),
   port: Number(env.PORT ?? 8787),
   feePerGas: Number(env.FEE_PER_GAS ?? 0.001),
   recordGas: Number(env.RECORD_GAS ?? 30_000_000),
@@ -89,6 +100,8 @@ export const config = {
 
 /** Builds the server: opens Postgres, reads its data, makes the referee, the bots, the accounts and the rest. */
 export async function createContext() {
+  // DEV=1 signs with gnodev's public key and hands sign-in links to the app: only ever on a chain of this machine.
+  if (config.dev && !isLocalUrl(config.rpcUrl)) throw new Error(`DEV=1 is for a local chain only, and RPC_URL is ${config.rpcUrl}: remove DEV and set SERVER_MNEMONIC`);
   const mnemonic = env.SERVER_MNEMONIC ?? (env.DEV === "1" ? devSeed : undefined);
   if (!mnemonic) throw new Error("SERVER_MNEMONIC is required (or DEV=1 on a local chain)");
   if (!config.databaseUrl) throw new Error("DATABASE_URL is required (or DEV=1 with the database of `make db`)");
@@ -113,10 +126,14 @@ export async function createContext() {
   // The server counts every player's experience, under their home; the chain gets that of the players on chain.
   const profiles = new Profiles(store, (address) => homes.of(address));
   // A signed-in player saves their name and avatar themselves: the server sends their key the GNOT it costs.
-  const topUps = new TopUps({
-    balance: (address) => (provider ? provider.getBalance(address, "ugnot") : Promise.resolve(0)),
-    send: async (address, ugnot) => void (await transfer(address, ugnot)),
-  });
+  const topUps = new TopUps(
+    {
+      balance: (address) => (provider ? provider.getBalance(address, "ugnot") : Promise.resolve(0)),
+      send: async (address, ugnot) => void (await transfer(address, ugnot)),
+    },
+    3,
+    config.topUpBudgetPerDay,
+  );
 
   // "Find a player": players who want the same match meet; bots fill the seats after a while.
   const matchQueue = new Queue(
@@ -428,6 +445,7 @@ export async function createContext() {
   // ── Limits of the HTTP routes ──
 
   const fillsByIp = new Map<string, number[]>();
+  const topUpsByIp = new Map<string, number[]>();
   const requestsByAddress = new Map<string, number[]>();
 
   /** At most 40 requests in 5 seconds from one player: a tap sends at most one every second or so. */
@@ -503,7 +521,7 @@ export async function createContext() {
     friendDeps,
     recentCount,
     allowRequest,
-    limits: { signinsByIp, demoBuysByIp, fillsByIp },
+    limits: { signinsByIp, demoBuysByIp, fillsByIp, topUpsByIp },
     start,
     stop,
   };

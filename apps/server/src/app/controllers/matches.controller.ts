@@ -138,7 +138,7 @@ export class MatchesController {
     const b = bodyOf(req);
     const id = num(b.matchId);
     if (!(id > 0)) return reply(400, { error: "invalid match id" });
-    const recent = recentCount(limits.fillsByIp, ipOf(req), 3600_000);
+    const recent = recentCount(limits.fillsByIp, ipOf(req, config.trustProxy), 3600_000);
     if (recent.length >= config.fillsPerIpPerHour) return reply(429, { error: "too many bot requests from this network" });
     recent.push(Date.now());
     const level = b.level === undefined ? BotLevel.Normal : num(b.level);

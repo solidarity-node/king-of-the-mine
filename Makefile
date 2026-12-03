@@ -73,7 +73,7 @@ image: ## Builds the server's Docker image
 	docker build -f apps/server/Dockerfile -t clickerwars-server .
 
 up: ## Starts Postgres and the server in Docker; the chain stays on the host
-	$(COMPOSE) --profile app up -d --build --wait
+	DEV=1 $(COMPOSE) --profile app up -d --build --wait
 
 down: ## Stops what `make up` started; the data stays
 	$(COMPOSE) --profile app down

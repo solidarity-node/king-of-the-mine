@@ -52,4 +52,32 @@ describe("cards", () => {
     expect((await topUps.topUp("low", 60_000)).sent).toBe(60_000);
     expect(sends).toEqual(["low", "low", "low", "low"]);
   });
+
+  test("all the keys together get at most the day's budget, even when they ask at the same time", async () => {
+    let now = 0;
+    const sends: string[] = [];
+    const topUps = new TopUps(
+      {
+        balance: async () => 0,
+        send: async (a) => {
+          await Promise.resolve(); // the transaction takes a while
+          sends.push(a);
+        },
+        clock: () => now,
+      },
+      3,
+      100_000, // the day's budget: three saves of 30,000, not four
+    );
+    // Many email aliases, one key each, all at once.
+    const asked = await Promise.allSettled(["a", "b", "c", "d", "e"].map((k) => topUps.topUp(k, 30_000)));
+    expect(asked.filter((r) => r.status === "fulfilled")).toHaveLength(3);
+    const refused = asked.find((r) => r.status === "rejected") as PromiseRejectedResult;
+    expect(refused.reason).toBeInstanceOf(TopUpRefused);
+    expect(sends).toHaveLength(3);
+    // A send that fails gives its share back.
+    now = 24 * 3600_000;
+    const failing = new TopUps({ balance: async () => 0, send: async () => Promise.reject(new Error("node down")), clock: () => now }, 3, 30_000);
+    await expect(failing.topUp("a", 30_000)).rejects.toThrow("node down");
+    await expect(failing.topUp("b", 30_000)).rejects.toThrow("node down"); // not "all the GNOT": the budget is still there
+  });
 });
