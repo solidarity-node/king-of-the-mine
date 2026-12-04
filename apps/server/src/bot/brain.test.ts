@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AttackKind, BotLevel, Building, Fork, Goal, Hero, Race, Upgrade, type HeroView, type IntrusionView, type MatchView, type SeatView } from "@clickerwars/core";
+import { AttackKind, BotLevel, Building, Fork, Goal, Hero, OpenHeroes, Race, Upgrade, type HeroView, type IntrusionView, type MatchView, type SeatView } from "@clickerwars/core";
 import { decide } from "./brain.ts";
 
 function hero(over: Partial<HeroView> = {}): HeroView {
@@ -128,6 +128,8 @@ describe("bot brain", () => {
     // 8 taps of 1 gem, for a rat that would take 0.01 gem/s for 3 more seconds.
     const cheap = intrusion({ until: 1_003, health: [80_000], share: [10] });
     expect(decide(match([me, enemy()], { intrusions: [cheap] }), me)).not.toMatchObject({ kind: "chase" });
+    // The story simulator's player on a level about chasing taps it anyway.
+    expect(decide(match([me, enemy()], { intrusions: [cheap] }), me, BotLevel.Hard, { chaseAll: true })).toMatchObject({ kind: "chase" });
   });
 
   it("clears rocks only when it can free the building in time", () => {
@@ -156,6 +158,10 @@ describe("bot brain", () => {
     expect(decide(match([second, enemy()]), second)).toEqual({ kind: "hire", hero: Hero.Engineer });
     const poor = seat({ race: Race.Goblin, stock: 160_000, nextCost: [0, 0, 0, 0, 0] }); // under 1.2 × 150
     expect(decide(match([poor, enemy()]), poor)).toEqual({ kind: "wait" });
+    // In a story level about hiring a hero, the bot hires none: the player's hero wins it.
+    const story = seat({ race: Race.Goblin, stock: 200_000, nextCost: [0, 0, 0, 0, 0], allowed: { open: OpenHeroes, attacks: 1 << AttackKind.Rats } });
+    const campaign = { level: 6, name: "Hired Help", goal: Goal.WinWithHero, target: 0, botAttacks: 1, value: 0, stars: [1, 2, 3] as [number, number, number] };
+    expect(decide(match([story, enemy()], { campaign }), story, BotLevel.Easy)).not.toMatchObject({ kind: "hire" });
   });
 
   it("fires Overtime as soon as it adds production", () => {

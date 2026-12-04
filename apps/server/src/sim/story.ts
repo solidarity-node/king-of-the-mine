@@ -30,10 +30,11 @@ export const profiles: Profile[] = [
   },
 ];
 
-/** A player who knows the goal leans on it: every troll hit for a level about trolls, every intruder answered for a level about chasing. */
+/** A player who knows the goal leans on it: every troll hit for a level about trolls, every raid answered for a level about raids, every intruder chased for a level about chasing, even when the taps would mine more. */
 function forGoal(def: LevelDef): Partial<BotStyle> {
   if (def.goal === Goal.Trolls) return { troll: 1 };
-  if (def.goal === Goal.Chase || def.goal === Goal.RaidLoss) return { answers: 1 };
+  if (def.goal === Goal.Chase) return { answers: 1, chaseAll: true };
+  if (def.goal === Goal.RaidLoss) return { answers: 1 };
   if (def.goal === Goal.WinWithHero) return { heroes: 1 };
   return {};
 }

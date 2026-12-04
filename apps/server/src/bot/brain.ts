@@ -63,6 +63,8 @@ const styles: Record<
     paths?: number[];
     /** The heroes to hire, in order, instead of the race's plan (heroPlan). The simulator sets it to compare heroes. */
     hireOrder?: Hero[];
+    /** Taps every intruder, worth it or not: the story simulator's player on a level whose goal is to chase them. */
+    chaseAll?: boolean;
   }
 > = {
   [BotLevel.Easy]: { tapping: 0.45, margin: 3, answers: 0.4, react: 4, chase: 6, calmFor: 60, heroes: 1, levels: false, troll: 0.35, traps: false, guards: false },
@@ -80,11 +82,14 @@ const isOpen = (me: SeatView, bit: number) => !me.allowed || (me.allowed.open & 
  * raids), the bot sends what the level gives it as soon as it can pay,
  * after 15 s, so that a level about rats has rats in it. Elsewhere it plays
  * its own game: spending everything on attacks would only make it poorer.
+ * In a level about hiring a hero, it hires none, so that the player's hero
+ * wins it (5 December: hiring one too, it made the level a coin toss).
  */
 function levelStyle(view: MatchView, me: SeatView): Partial<BotStyle> {
-  if (!me.allowed?.attacks) return {};
+  const heroes = view.campaign?.goal === Goal.WinWithHero ? { heroes: 0 } : {};
+  if (!me.allowed?.attacks) return heroes;
   const defend = view.campaign?.goal === Goal.Chase || view.campaign?.goal === Goal.RaidLoss;
-  return defend ? { margin: 0, calmFor: 15, traps: mayAttack(me, AttackKind.Trap) } : { traps: mayAttack(me, AttackKind.Trap) };
+  return defend ? { margin: 0, calmFor: 15, traps: mayAttack(me, AttackKind.Trap) } : { ...heroes, traps: mayAttack(me, AttackKind.Trap) };
 }
 
 /** A number in [0, 1) that changes every second and from seat to seat: the bot's mood. */
@@ -279,7 +284,7 @@ function defend(view: MatchView, me: SeatView, t: number, style: BotStyle): BotA
       const n = need(h);
       const worth =
         x.kind === AttackKind.Raid ? 2 * x.share[i]! : x.kind === AttackKind.Rats ? 2 * x.share[i]! * left : x.kind === AttackKind.Trap || x.kind === AttackKind.Quake ? x.share[i]! * left : n * tapCost + 1;
-      if (worth < n * tapCost) return;
+      if (worth < n * tapCost && !style.chaseAll) return;
       const k = Math.min(n, budget);
       budget -= k;
       hits.push({ attack: x.id, intruder: i, hits: k });
