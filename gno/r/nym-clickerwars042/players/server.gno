@@ -17,7 +17,11 @@ func setMark(addr address, m Mark) {
 		panic("players: only a fresh address can be marked")
 	}
 	setKey(addr, 0, m)
-	chain.Emit("MarkSet", "address", addr.String(), "mark", strconv.Itoa(int(m)))
+	chain.Emit(
+		"MarkSet",
+		"address", addr.String(),
+		"mark", strconv.Itoa(int(m)),
+	)
 }
 
 // MarkGuest marks a fresh address as a guest key, when the faucet funds it.

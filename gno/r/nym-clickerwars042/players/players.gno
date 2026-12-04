@@ -291,7 +291,11 @@ func bindAddress(p *player, addr address) {
 	}
 	p.addresses = append(p.addresses, addr)
 	setKey(addr, p.id, m)
-	chain.Emit("AddressBound", "id", strconv.FormatUint(p.id, 10), "address", addr.String())
+	chain.Emit(
+		"AddressBound",
+		"id", strconv.FormatUint(p.id, 10),
+		"address", addr.String(),
+	)
 }
 
 // unbindAddress takes addr from player p, keeping its mark; the caller saves p.
@@ -300,7 +304,11 @@ func unbindAddress(p *player, addr address) {
 		if a == addr {
 			p.addresses = append(p.addresses[:i], p.addresses[i+1:]...)
 			setKey(addr, 0, markOf(addr))
-			chain.Emit("AddressUnbound", "id", strconv.FormatUint(p.id, 10), "address", addr.String())
+			chain.Emit(
+				"AddressUnbound",
+				"id", strconv.FormatUint(p.id, 10),
+				"address", addr.String(),
+			)
 			return
 		}
 	}

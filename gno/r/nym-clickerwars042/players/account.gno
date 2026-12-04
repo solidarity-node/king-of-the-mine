@@ -21,7 +21,11 @@ func SetName(cur realm, name string) {
 	p.name = name
 	names.Set(name, strconv.FormatUint(p.id, 10))
 	save(p)
-	chain.Emit("NameChanged", "id", strconv.FormatUint(p.id, 10), "name", name)
+	chain.Emit(
+		"NameChanged",
+		"id", strconv.FormatUint(p.id, 10),
+		"name", name,
+	)
 }
 
 // AuthorizeKey lets a wallet delegate play to a game key generated on a
@@ -42,8 +46,16 @@ func AuthorizeKey(cur realm, key address) {
 	}
 	p := getOrCreate(prev.Address())
 	pending.Set(pendingKey(key, p.id), "")
-	chain.Emit("KeyAuthorized", "id", strconv.FormatUint(p.id, 10), "key", key.String())
+	chain.Emit(
+		"KeyAuthorized",
+		"id", strconv.FormatUint(p.id, 10),
+		"key", key.String(),
+	)
 
+	// IsUserCall above, then OriginSend: the pair docs/resources/effective-gno.md
+	// asks for. In Gno v1.8.0 OriginSend lives only in chain/runtime/unsafe,
+	// which tlin's rule, aimed at unsafe.PreviousRealm, flags as a whole.
+	//nolint:unsafe-previous-realm
 	coins := unsafe.OriginSend()
 	if len(coins) > 0 {
 		banker.NewBanker(banker.BankerTypeRealmSend, cur).SendCoins(cur.Address(), key, coins)

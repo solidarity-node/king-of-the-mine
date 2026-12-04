@@ -92,5 +92,9 @@ func Withdraw(cur realm, to address, ugnot int64) {
 		panic("players: the realm holds less than that")
 	}
 	b.SendCoins(cur.Address(), to, chain.Coins{{Denom: "ugnot", Amount: ugnot}})
-	chain.Emit("Withdrawn", "to", to.String(), "ugnot", strconv.FormatInt(ugnot, 10))
+	chain.Emit(
+		"Withdrawn",
+		"to", to.String(),
+		"ugnot", strconv.FormatInt(ugnot, 10),
+	)
 }

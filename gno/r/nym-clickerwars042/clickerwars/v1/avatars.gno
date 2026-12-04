@@ -43,7 +43,11 @@ func SetAvatar(cur realm, avatar int) {
 	p := profileOf(id)
 	p.avatar = avatar + 1
 	saveProfile(id, p)
-	chain.Emit("AvatarChanged", "id", strconv.FormatUint(id, 10), "avatar", strconv.Itoa(avatar))
+	chain.Emit(
+		"AvatarChanged",
+		"id", strconv.FormatUint(id, 10),
+		"avatar", strconv.Itoa(avatar),
+	)
 }
 
 // avatarOf is the avatar a player chose, -1 before any.

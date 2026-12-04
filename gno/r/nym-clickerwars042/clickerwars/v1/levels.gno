@@ -176,7 +176,11 @@ func carry(cur realm, addr address, xp int64) {
 		move(&p, id, levelBoard, before, p.xp)
 	}
 	saveProfile(id, p)
-	chain.Emit("ExperienceCarried", "id", strconv.FormatUint(id, 10), "xp", strconv.FormatInt(xp, 10))
+	chain.Emit(
+		"ExperienceCarried",
+		"id", strconv.FormatUint(id, 10),
+		"xp", strconv.FormatInt(xp, 10),
+	)
 }
 
 // levelOf is the level reached with xp experience.

@@ -11,7 +11,7 @@ REALMS := ./p/nym-clickerwars042/packed/v1 ./r/nym-clickerwars042/players ./r/ny
 export DATABASE_URL ?= postgres://clickerwars:clickerwars@localhost:$(or $(DB_PORT),5432)/clickerwars
 
 .DEFAULT_GOAL := help
-.PHONY: help install dev chain server web db db-stop db-reset db-psql db-import test test-server test-core test-gno typecheck lint-gno sim up down logs image
+.PHONY: help install dev chain server web db db-stop db-reset db-psql db-import test test-server test-core test-gno typecheck lint-gno tlin sim up down logs image
 
 help: ## Lists the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
@@ -65,6 +65,14 @@ typecheck: ## Checks the TypeScript of the server, the web app and core
 
 lint-gno: ## Lints the Gno code and checks its format
 	cd gno && PATH="$(GNOBIN):$$PATH" gno lint ./... && PATH="$(GNOBIN):$$PATH" gno fmt -diff ./...
+
+# tlin from its main branch, September 2026: the v1.1.0 release (2024) predates
+# Gno's versioned paths and crossing functions. Install it with
+# go install github.com/gnolang/tlin/cmd/tlin@ac35e584a687
+# It passes with no remark; it stays out of
+# `make lint-gno` only because it is installed apart from Gno.
+tlin: ## Runs tlin, Gno's extra linter, on the Gno code
+	cd gno && $(GNOBIN)/tlin .
 
 sim: ## Runs the balance simulator (make sim ARGS="story 40")
 	pnpm --filter @clickerwars/server sim $(ARGS)

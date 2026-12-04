@@ -217,7 +217,13 @@ func record(cur realm, id uint64, format, length, winner, forfeitTeam int, start
 	enc := encodeResult(r)
 	keep(enc)
 	// The event keeps the whole result, proof included, in the chain's history.
-	chain.Emit("MatchRecorded", "id", strconv.FormatUint(id, 10), "winner", strconv.Itoa(winner), "ranked", strconv.FormatBool(r.ranked), "result", enc)
+	chain.Emit(
+		"MatchRecorded",
+		"id", strconv.FormatUint(id, 10),
+		"winner", strconv.Itoa(winner),
+		"ranked", strconv.FormatBool(r.ranked),
+		"result", enc,
+	)
 }
 
 func isRecorded(id uint64) bool {
