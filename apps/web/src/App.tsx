@@ -66,6 +66,8 @@ export function App() {
   const showWelcome = session !== null && welcome !== "none" && matchId === null;
   const showCard = session !== null && cardOf !== null && !showWelcome && matchId === null;
   const showScreen = session !== null && screen !== null && !showWelcome && !showCard && matchId === null ? screen : null;
+  /** The home page: none of the other screens is open. */
+  const home = session !== null && matchId === null && !showWelcome && !showCard && !showScreen;
   const challenges = useChallenges(session);
   const reloadChallenges = challenges.reload;
   // Read again after each match, and when a screen opens or closes.
@@ -97,7 +99,7 @@ export function App() {
     <div className="phone">
       <div className="app">
         {/* The header of the home page: you on the left, the shop on the right. A match keeps the whole screen for the arena. */}
-        {session && matchId === null && !showWelcome && !showCard && !showScreen && (
+        {home && (
           <Header
             session={session}
             card={myCard}

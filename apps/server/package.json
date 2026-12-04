@@ -2,7 +2,7 @@
   "name": "@clickerwars/server",
   "version": "0.1.0",
   "private": true,
-  "description": "Clicker Wars game server: referees the matches, plays the bots, records the results on chain",
+  "description": "Tap Wars game server: referees the matches, plays the bots, records the results on chain",
   "type": "module",
   "scripts": {
     "dev": "tsx src/main.ts",

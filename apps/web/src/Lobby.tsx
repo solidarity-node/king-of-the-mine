@@ -3,6 +3,7 @@ import { BotLevel, Format, Length, Race, type ArtName, type CampaignView, type C
 import { RaceArt } from "./RaceArt.tsx";
 import { Art } from "./Art.tsx";
 import { CaveScene } from "./CaveScene.tsx";
+import { TapWarsLogo } from "./Logo.tsx";
 import { FriendsSheet, FriendsStrip, InviteBanner, useFriends, type FriendsTab } from "./Friends.tsx";
 import { HowToPlay } from "./HowToPlay.tsx";
 import { usePending, usePolling, useNow } from "./hooks.ts";
@@ -179,11 +180,14 @@ export function Lobby({
   return (
     <div className="home cave">
       <CaveScene />
-      <h1 className="hidden-title">Clicker Wars</h1>
 
-      {/* The race to riches: an illustration made with an image generator, chosen by the developer on 1 December. */}
+      {/* The race to riches: an illustration made with an image generator, chosen by the developer on 1 December,
+          from edge to edge, with the name of the game on it, at the bottom where it hides the fewest creatures. */}
       <div className="home-hero">
         <img src="/art/home-race.webp" width={1376} height={768} alt="Cave creatures race up a slope of gems toward a giant crystal" decoding="async" />
+        <h1 className="home-logo">
+          <TapWarsLogo />
+        </h1>
       </div>
 
       {invite && (

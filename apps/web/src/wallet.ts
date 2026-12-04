@@ -41,7 +41,7 @@ export const hasAdena = () => typeof window !== "undefined" && "adena" in window
 async function adenaAccount(): Promise<{ adena: Adena; wallet: string }> {
   const adena = (window as unknown as { adena?: Adena }).adena;
   if (!adena) throw new Error("Install the Adena wallet first (adena.app), then reload this page.");
-  const established = await adena.AddEstablish("Clicker Wars");
+  const established = await adena.AddEstablish("Tap Wars");
   if (established.status !== "success" && established.type !== "ALREADY_CONNECTED") throw new Error(established.message || "Adena refused the connection.");
   let account = await adena.GetAccount();
   if (account.status !== "success") throw new Error(account.message || "Adena gave no account.");
@@ -66,7 +66,7 @@ export async function buyDiamondsWithWallet(shopPath: string, pack: string, ugno
     messages: [{ type: "/vm.m_call", value: { caller: wallet, send: `${ugnot}ugnot`, pkg_path: shopPath, func: "BuyDiamonds", args: [pack] } }],
     gasFee: Math.ceil(gasWanted * config.feePerGas),
     gasWanted,
-    memo: "Clicker Wars shop",
+    memo: "Tap Wars shop",
   });
   if (res.status !== "success") throw new Error(res.message || "Adena did not send the purchase.");
 }
@@ -83,7 +83,7 @@ export async function connectWallet(step: (text: string) => void): Promise<void>
     messages: [{ type: "/vm.m_call", value: { caller: wallet, send: keyAllowance, pkg_path: config.playersPath, func: "AuthorizeKey", args: [key] } }],
     gasFee: Math.ceil(gasWanted * config.feePerGas),
     gasWanted,
-    memo: "Clicker Wars game key",
+    memo: "Tap Wars game key",
   });
   if (authorized.status !== "success") throw new Error(authorized.message || "Adena did not authorize the game key.");
 

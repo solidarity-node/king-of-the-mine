@@ -2,7 +2,7 @@
   "name": "@clickerwars/web",
   "version": "0.1.0",
   "private": true,
-  "description": "Clicker Wars web app",
+  "description": "Tap Wars web app",
   "type": "module",
   "scripts": {
     "dev": "vite",

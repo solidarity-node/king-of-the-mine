@@ -1,4 +1,4 @@
-# Clicker Wars in Docker.
+# Tap Wars in Docker.
 #
 #   make db   Postgres only, for the server run on the host (make server, make dev)
 #   make up   Postgres and the game server, both in Docker

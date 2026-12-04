@@ -1,7 +1,7 @@
 {
-  "name": "clicker-wars",
+  "name": "tap-wars",
   "private": true,
-  "description": "Clicker Wars, a competitive economy game on Gno.land",
+  "description": "Tap Wars, a competitive economy game on Gno.land",
   "packageManager": "pnpm@10.29.3",
   "engines": {
     "node": ">=22"

@@ -2,7 +2,7 @@
   "name": "@clickerwars/core",
   "version": "0.1.0",
   "private": true,
-  "description": "Platform-independent core of the Clicker Wars app: chain client, signers, transaction queue, match types and extrapolation",
+  "description": "Platform-independent core of the Tap Wars app: chain client, signers, transaction queue, match types and extrapolation",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"

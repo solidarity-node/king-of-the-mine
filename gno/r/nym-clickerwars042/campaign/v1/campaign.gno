@@ -1,4 +1,4 @@
-// Package campaign keeps the levels of the Clicker Wars story mode: what each level asks, allows and gives. Only the settings
+// Package campaign keeps the levels of the Tap Wars story mode: what each level asks, allows and gives. Only the settings
 // live here. The game server reads them and plays the levels against its
 // bots; the matches, the stars and the rewards stay in the game, so playing a
 // level writes nothing on chain. Only the admin adds or tunes a level.

@@ -1913,8 +1913,31 @@ html.in-cave body {
   object-fit: cover;
 }
 
-/* The race to riches (Lobby.tsx): an image from edge to edge of the screen, past the app's padding (.app). */
+/* The name of the game, big, on the race to riches at the top of the home page (Lobby.tsx, Logo.tsx):
+   at the bottom of the image, where it hides the fewest creatures. */
+.home-logo {
+  position: absolute;
+  left: 50%;
+  bottom: 5%;
+  z-index: 1;
+  width: 66%;
+  margin: 0;
+  line-height: 0;
+  transform: translateX(-50%) rotate(-2deg);
+}
+
+.home-logo svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 0 16px rgba(143, 91, 214, 0.6));
+}
+
+/* The race to riches (Lobby.tsx): an image from edge to edge of the screen, past the app's padding (.app),
+   with the name of the game on it and a shade at its bottom so that the name reads. */
 .home-hero {
+  position: relative;
   justify-self: stretch;
   margin: 0 -16px;
   overflow: hidden;
@@ -1927,6 +1950,15 @@ html.in-cave body {
   .home-hero {
     margin-inline: min(-16px, calc(50% - 50vw));
   }
+}
+
+.home-hero::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 45%;
+  background: linear-gradient(transparent, rgba(22, 15, 36, 0.7));
+  pointer-events: none;
 }
 
 .home-hero img {
@@ -1955,15 +1987,6 @@ html.in-cave body {
 }
 
 /* Your crew: the four races as cards, with their style (Lobby.tsx). */
-.hidden-title {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 .home-title {
   justify-self: start;
   margin: 18px 0 8px;

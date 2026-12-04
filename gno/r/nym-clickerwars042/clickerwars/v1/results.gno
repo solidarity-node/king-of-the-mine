@@ -1,4 +1,4 @@
-// Package clickerwars keeps the results of Clicker Wars on chain. The game
+// Package clickerwars keeps the results of Tap Wars on chain. The game
 // server referees the matches off chain, so that a move costs the players
 // nothing; once a match is over, the server writes its result here, in one
 // transaction: who played, who won, the scores. This realm then changes the
