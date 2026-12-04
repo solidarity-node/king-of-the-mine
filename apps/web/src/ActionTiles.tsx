@@ -180,7 +180,7 @@ function threatsOf(props: ActionProps): Threat[] {
     }
     const urgent = mostUrgent(view, me.seat, t);
     const taps = urgent ? Math.ceil((urgent.x.health[urgent.i] ?? 0) / Math.max(1, me.tapPower)) : 0;
-    const huntable = rats + thieves;
+    const huntable = rats + thieves + traps + tremors; // what a Hunt chases: all but the rocks
     threats.push({
       key: "intruders",
       tone: "threat",
@@ -197,7 +197,7 @@ function threatsOf(props: ActionProps): Threat[] {
         "Tap each intruder in your mine to chase it; its dots are the taps it still takes. A rat eats part of your mining and gives it to the attacker; a thief carries gems to the bridge, and drops them when you catch it; " +
         "a trap cuts your mining while it stays; tremors cut what your buildings mine; rocks stop a building until the last one is gone. Taps on intruders come from the same 6 taps a second as the crystal: chasing costs mining, so chase what is worth it. " +
         (guards ? `Your Guard post${guards > 1 ? "s tap" : " taps"} the most urgent one once a second${guards > 1 ? " each" : ""}, without taking your taps. ` : "") +
-        (breeder && breeder.level > 0 ? "Your Ferret Breeder's Hunt chases every rat and thief at once." : "The Chase button taps the most urgent one."),
+        (breeder && breeder.level > 0 ? "Your Ferret Breeder's Hunt chases every rat, thief, trap and tremor at once." : "The Chase button taps the most urgent one."),
       button:
         breeder && breeder.level > 0 && huntable > 0 && breeder.readyAt <= t
           ? { label: `Hunt · ${huntable}`, why: null, run: () => client.useHero(view.id, Hero.FerretBreeder) }
@@ -448,7 +448,7 @@ function defendRows(props: ActionProps, cant: Cant): SheetItem[] {
         ? `Taps intruders for you: ${guards} a second · ${view.maxGuardPosts} at most`
         : `Taps intruders for you: ${guards} → ${guards + 1} a second · up to ${view.maxGuardPosts}`,
       help:
-        "A Guard post taps the most urgent intruder in your mine for you, once a second: thieves first, then traps, rats and rocks. Its taps are not yours, so you keep mining while it works. " +
+        "A Guard post taps the most urgent intruder in your mine for you, once a second: thieves first, then traps and tremors, rats and rocks. Its taps are not yours, so you keep mining while it works. " +
         `Alone it does not stop a big attack: it helps you clear it. ${view.maxGuardPosts} at most; each one costs more than the last, and the price grows with your mining.`,
       buttons: [{ label: full ? "Max" : `Buy · ${gems(guardCost)}`, why: closedBit(me, 1 << Building.GuardPost) ?? (full ? "Max" : cant(guardCost)), run: () => client.build(view.id, Building.GuardPost) }],
     },

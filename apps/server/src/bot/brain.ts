@@ -257,7 +257,7 @@ function defend(view: MatchView, me: SeatView, t: number, style: BotStyle): BotA
   }
   const mine = intrusionsIn(view, me.seat, t);
   if (mine.length === 0) return null;
-  // The Ferret Breeder's Hunt chases every rat and thief at once: worth it on a crowd.
+  // The Ferret Breeder's Hunt chases every rat, thief, trap and tremor at once: worth it on a crowd.
   if (ready(me, Hero.FerretBreeder, t) && (me.heroes[Hero.FerretBreeder]?.value ?? 0) >= 3) {
     return { kind: "useHero", hero: Hero.FerretBreeder, target: -1 };
   }

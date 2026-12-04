@@ -56,7 +56,7 @@ export interface Facts {
 // for a spend that does not pay off (hiring heroes, sending gems), and none
 // is only about turning up. Each target was checked with the simulator
 // against the bots: one to three 4-minute matches,
-// one 8-minute match (3 and 6 minutes since 2 December; "win-8" keeps its id). A day has one challenge to win and two to play, so a
+// one 8-minute match (3 and 5 minutes since 4 December, 3 and 6 from 2 December; "win-8" keeps its id). A day has one challenge to win and two to play, so a
 // player who loses still moves forward. Only what a new player can do: the
 // races of the challenges are the two open at level 1 (raceLevels in
 // progression.ts), and no challenge needs a hero.
@@ -84,7 +84,7 @@ export const dailyPool: readonly DailyDef[] = [
   { id: "win-gnomes", group: "win", family: "race", title: "Win as Gnomes", art: "gnome-tinkerer", of: 1, xp: 120, nuggets: 40, amount: (f) => wonAs(f, Race.Gnome) },
   { id: "win-goblins", group: "win", family: "race", title: "Win as Goblins", art: "goblin-raider", of: 1, xp: 120, nuggets: 40, amount: (f) => wonAs(f, Race.Goblin) },
   { id: "win-2v2", group: "win", family: "team", title: "Win a 2v2", art: "rats", of: 1, xp: 120, nuggets: 40, amount: (f) => +(f.won && f.format === Format.Teams) },
-  { id: "win-8", group: "win", family: "long", title: "Win a 6-minute match", art: "crystal-forge", of: 1, xp: 120, nuggets: 40, amount: (f) => +(f.won && f.length === Length.Medium) },
+  { id: "win-8", group: "win", family: "long", title: "Win a 5-minute match", art: "crystal-forge", of: 1, xp: 120, nuggets: 40, amount: (f) => +(f.won && f.length === Length.Medium) },
   { id: "mine", group: "play", family: "mine", title: "Mine 1,000 gems by hand", art: "gem", of: 1000, xp: 60, nuggets: 20, amount: (f) => gems(f, Stat.HandMined) },
   { id: "prospectors", group: "play", family: "build", title: "Build 10 Prospectors", art: "prospector", of: 10, xp: 60, nuggets: 20, amount: (f) => f.buildings[Building.Prospector] ?? 0 },
   { id: "mine-shafts", group: "play", family: "build", title: "Build 3 Mine Shafts", art: "mine-shaft", of: 3, xp: 80, nuggets: 25, amount: (f) => f.buildings[Building.MineShaft] ?? 0 },

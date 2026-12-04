@@ -675,7 +675,8 @@ function guardTick(m: MatchState, t: number) {
 
 /** The intruder to chase first in seat `seat`'s mine: the thief nearest the bridge, the strongest trap, a rat, then a rock. */
 function mostUrgent(m: MatchState, seat: number, t: number): { x: IntrusionState; i: number } | null {
-  const rank = (x: IntrusionState) => (x.kind === AttackKind.Raid ? 0 : x.kind === AttackKind.Trap ? 1 : x.kind === AttackKind.Rats ? 2 : 3);
+  // Thieves, then traps and tremors (the Quake's), rats and rocks: the order of the app's Chase button.
+  const rank = (x: IntrusionState) => (x.kind === AttackKind.Raid ? 0 : x.kind === AttackKind.Trap || x.kind === AttackKind.Quake ? 1 : x.kind === AttackKind.Rats ? 2 : 3);
   const list = (m.intrusions ?? [])
     .filter((x) => x.to === seat && x.overAt === 0 && t < x.until)
     .sort((a, b) => rank(a) - rank(b) || (a.kind === AttackKind.Trap ? b.share[0]! - a.share[0]! : a.until - b.until));
@@ -909,7 +910,7 @@ function disabled(s: SeatState, t: number): number[] {
 /** Whether an effect is what Rats bring their owner: a gain from an attack (Overtime and the Automaton have no source). */
 const isRatsGain = (e: R.Effect) => e.delta > 0 && e.source !== 0;
 
-/** The rats, thieves and traps in seat s's mine at t (not the rocks): what a Hunt would chase. */
+/** The rats, thieves, traps and tremors in seat s's mine at t (not the rocks): what a Hunt would chase. */
 function huntable(m: MatchState, s: SeatState, t: number): Array<{ x: IntrusionState; i: number }> {
   const me = indexOf(m, s);
   const out: Array<{ x: IntrusionState; i: number }> = [];
@@ -1313,9 +1314,9 @@ export function useHero(m: MatchState, address: string, hero: number, target: nu
       s.heroUntil[x] = t + d;
       break;
     case Hero.FerretBreeder: {
-      // The Hunt: the ferrets chase every rat, thief and trap in the mine at once, without a tap.
+      // The Hunt: the ferrets chase every rat, thief, trap and tremor in the mine at once, without a tap.
       const prey = huntable(m, s, t);
-      if (prey.length === 0) fail("there are no rats, thieves or traps to hunt");
+      if (prey.length === 0) fail("there are no rats, thieves, traps or tremors to hunt");
       for (const { x, i } of prey) chaseOut(m, x, i, t);
       record(m, t, "hunt", indexOf(m, s), indexOf(m, s), prey.length);
       break;

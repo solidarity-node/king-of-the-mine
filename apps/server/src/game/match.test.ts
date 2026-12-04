@@ -801,7 +801,7 @@ describe("heroes", () => {
     give(m, 1, 10_000);
     hire(m, "bob", Hero.FerretBreeder);
     expect(seat(m, 1).tapPower).toBe(20_800); // a Dwarf's 1.3, and the Ferret Breeder's +60 % (+50 % until 4 December)
-    expect(() => useHero(m, "bob", Hero.FerretBreeder)).toThrow("there are no rats, thieves or traps to hunt");
+    expect(() => useHero(m, "bob", Hero.FerretBreeder)).toThrow("there are no rats, thieves, traps or tremors to hunt");
 
     attack(m, "alice", 1, AttackKind.Rats);
     wait(12);

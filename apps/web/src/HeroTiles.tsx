@@ -41,7 +41,7 @@ function activeText(h: Hero, v: HeroView): string {
     case Hero.Sentinel:
       return "sends the next attack back";
     case Hero.FerretBreeder:
-      return "chases rats, thieves and traps out";
+      return "chases rats, thieves, traps and tremors out";
   }
 }
 
@@ -77,7 +77,7 @@ function activeHelp(h: Hero, v: HeroView): string {
     case Hero.Sentinel:
       return `the next attack that lands on you in the next ${seconds(v.duration)} hits its sender instead`;
     case Hero.FerretBreeder:
-      return "chases every rat, thief and trap in your mine at once";
+      return "chases every rat, thief, trap and tremor in your mine at once";
   }
 }
 
