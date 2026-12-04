@@ -4,7 +4,7 @@ export const races: Array<{ race: Race; name: string; style: string; perks: stri
   { race: Race.Gnome, name: "Crystal Growers", style: "Economy", perks: "Buildings mine 3 % more. Attacks cost 25 % more.", color: "var(--sun)" },
   { race: Race.Goblin, name: "Gem Slimes", style: "Attack", perks: "Raids steal 50 % more, attacks land 30 % sooner, and thieves run faster.", color: "var(--berry)" },
   { race: Race.Dwarf, name: "Rock Golems", style: "Defense", perks: "Strongboxes protect 20 % more. Taps on intruders count 50 % more.", color: "var(--sky)" },
-  { race: Race.Sprite, name: "Spark Wisps", style: "Clicks", perks: "Clicks give 6.5 % more. Buildings cost 8 % more.", color: "var(--mint)" },
+  { race: Race.Sprite, name: "Spark Wisps", style: "Clicks", perks: "Clicks give 6.5 % more. Buildings cost 7 % more.", color: "var(--mint)" },
 ];
 
 export function raceName(race: number): string {
@@ -29,6 +29,7 @@ export const attackNames: Record<AttackKind, string> = {
   [AttackKind.Intercept]: "Interception",
   [AttackKind.Convoy]: "Convoy",
   [AttackKind.Trap]: "Trap",
+  [AttackKind.Quake]: "Quake",
 };
 
 /** A share in basis points as a percent, with one decimal when it is not whole: "50 %", "12.5 %". */
@@ -44,7 +45,7 @@ export function formatName(f: Format): string {
 }
 
 export function lengthName(l: Length): string {
-  return ["3 min", "6 min", "15 min"][l] ?? "?";
+  return ["3 min", "5 min", "15 min"][l] ?? "?";
 }
 
 /** Milli-gems to a short gem count. */

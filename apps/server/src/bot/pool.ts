@@ -120,12 +120,16 @@ export function toMoves(a: BotAction): Move[] {
       return [{ kind: "build", building: a.building }];
     case "upgrade":
       return [{ kind: "upgrade", upgrade: a.upgrade }];
+    case "craft":
+      return [{ kind: "craft", craft: a.craft }];
+    case "boost":
+      return [{ kind: "boost", boost: a.boost }];
     case "attack":
       return [{ kind: "attack", target: a.target, attack: a.attack, ...(a.setting !== undefined ? { setting: a.setting } : {}) }];
     case "chase":
       return a.hits.map((h) => ({ kind: "chase" as const, attack: h.attack, intruder: h.intruder, hits: h.hits }));
     case "send":
-      return [{ kind: "send", to: a.to, gems: a.gems }];
+      return [{ kind: "send", to: a.to, gems: a.gems, ...(a.decoy ? { decoy: true } : {}) }];
     case "intercept":
       return [{ kind: "intercept", convoy: a.convoy }];
     case "troll":

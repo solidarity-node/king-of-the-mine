@@ -22,9 +22,11 @@ export type Move =
   | { kind: "mine"; gems: number }
   | { kind: "build"; building: number }
   | { kind: "upgrade"; upgrade: number }
+  | { kind: "craft"; craft: number }
+  | { kind: "boost"; boost: number }
   | { kind: "attack"; target: number; attack: number; setting?: number }
   | { kind: "chase"; attack: number; intruder: number; hits: number }
-  | { kind: "send"; to: number; gems: number; convoy?: boolean }
+  | { kind: "send"; to: number; gems: number; convoy?: boolean; decoy?: boolean }
   | { kind: "intercept"; convoy: number }
   | { kind: "troll"; hits: number }
   | { kind: "emote"; emote: number }
@@ -136,7 +138,7 @@ export class Games {
   }
 
   create(address: string, format: Format, length: Length, race: Race, chainId?: number): number {
-    if (!offeredLengths.includes(length)) throw new M.GameError("matches last 3 or 6 minutes for now");
+    if (!offeredLengths.includes(length)) throw new M.GameError("matches last 3 or 5 minutes for now");
     this.freeFor(address);
     const m = M.newMatch(this.nextMatchId + 1, format, length, this.clock(), this.joiner(address, race, chainId));
     this.nextMatchId = m.id;
@@ -455,12 +457,19 @@ function apply(m: M.MatchState, address: string, move: Move, t: number): number 
     case "upgrade":
       M.upgrade(m, address, int(move.upgrade), t);
       return 0;
+    case "craft":
+      M.craft(m, address, int(move.craft), t);
+      return 0;
+    case "boost":
+      M.boost(m, address, int(move.boost), t);
+      return 0;
     case "attack":
       M.attack(m, address, int(move.target), int(move.attack), t, move.setting === undefined ? 0 : int(move.setting));
       return 0;
     case "chase":
       return M.chase(m, address, int(move.attack), int(move.intruder), int(move.hits), t);
     case "send":
+      if (move.decoy === true) return M.decoy(m, address, int(move.to), int(move.gems), t);
       return M.send(m, address, int(move.to), int(move.gems), t, move.convoy === true);
     case "intercept":
       M.intercept(m, address, int(move.convoy), t);

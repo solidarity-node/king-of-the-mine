@@ -234,7 +234,7 @@ func formatName(f int) string {
 func lengthName(l int) string {
 	switch l {
 	case 1:
-		return "6 min"
+		return "5 min"
 	case 2:
 		return "15 min"
 	}

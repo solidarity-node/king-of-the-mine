@@ -174,7 +174,7 @@ export function MatchScreen({
       : null;
     const left = view.status === "running" ? seconds(view.endAt - t) : view.status === "starting" ? seconds(view.startAt - t) : "0 s";
     return (
-      <div className="match cave arena-mode with-dock">
+      <div className={`match cave arena-mode with-dock ${me.workshop ? "with-quick" : ""}`}>
         <CaveScene />
         <ArenaView
           props={actions}
@@ -493,6 +493,15 @@ function Journal({ view, myId }: { view: MatchView; myId: number | null }) {
       case "trap":
         if (bounced) return `The trap bounced back: it cuts ${perSecond(l.amount)} of ${owner(l.to)} mining, for a while.`;
         return `${owner(l.from, true)} trap landed in ${owner(l.to)} mine: −${perSecond(l.amount)} while it stays.`;
+      case "quake":
+        if (bounced) return `The quake bounced back: tremors cut ${perSecond(l.amount)} of ${owner(l.to)} mining, for a while.`;
+        return `${owner(l.from, true)} quake shook ${owner(l.to)} mine: −${perSecond(l.amount)} until the tremors are chased.`;
+      case "decoy":
+        return `${owner(l.from, true)} convoy to ${object(l.to)} was a fake: it carried nothing.`;
+      case "intercept_decoy":
+        return `${subject(l.from)} intercepted a fake convoy: there was nothing to steal.`;
+      case "shielded":
+        return `${owner(l.from, true)} attack bounced off ${owner(l.to)} Crystal Shield.`;
       case "cave_in_empty":
         return `${owner(l.from, true)} cave-in found no mine: ${gems(l.amount)} gems came back.`;
       case "send":

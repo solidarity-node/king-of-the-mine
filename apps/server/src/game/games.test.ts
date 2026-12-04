@@ -107,7 +107,7 @@ describe("games", () => {
     ).toThrow("not enough gems");
     expect(g.view(id).players![0]!.stock).toBe(110_000); // the mined gems did not stay either
     expect(g.play(id, "alice", [{ kind: "mine", gems: 3_000 }, { kind: "build", building: Building.Prospector }])).toEqual([3_000, 0]);
-    expect(g.view(id).players![0]!.stock).toBe(53_000); // 110 + 3 − 60
+    expect(g.view(id).players![0]!.stock).toBe(89_000); // 110 + 3 − 24 (a Prospector at 40 % of 60 in 3 minutes)
     expect(() => g.play(id, "alice", [])).toThrow("send 1 to 16 moves");
     expect(() => g.play(id, "alice", [{ kind: "dance" } as never])).toThrow("unknown move");
     expect(() => g.play(id, "alice", [{ kind: "build", building: "1" } as never])).toThrow("unknown building");
@@ -167,9 +167,9 @@ describe("games", () => {
 });
 
 describe("lengths", () => {
-  test("new matches last 3 or 6 minutes; 15 minutes is closed for now", () => {
+  test("new matches last 3 or 5 minutes; 15 minutes is closed for now", () => {
     const g = new Games(store, () => now);
-    expect(() => g.create("alice", Format.Duel, Length.Long, Race.Gnome)).toThrow("matches last 3 or 6 minutes for now");
+    expect(() => g.create("alice", Format.Duel, Length.Long, Race.Gnome)).toThrow("matches last 3 or 5 minutes for now");
     expect(g.view(g.create("alice", Format.Duel, Length.Medium, Race.Gnome)).length).toBe(Length.Medium);
   });
 });

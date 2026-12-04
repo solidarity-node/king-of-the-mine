@@ -4,15 +4,17 @@
 // divert or a cave-in disable, what a hero's active would give) and only
 // weighs them against costs, as a player reading the screen would.
 
-import { AttackKind, BotLevel, Building, Fork, Goal, Hero, OpenHeroes, OpenInstinct, OpenPickaxe, Race, Upgrade, type IntrusionView, type MatchView, type SeatView } from "@clickerwars/core";
+import { AttackKind, Boost, BotLevel, Building, Craft, Fork, Goal, Hero, OpenHeroes, OpenInstinct, OpenPickaxe, Race, Upgrade, type IntrusionView, type MatchView, type SeatView } from "@clickerwars/core";
 
 export type BotAction =
   | { kind: "mine"; gems: number }
   | { kind: "build"; building: Building }
   | { kind: "upgrade"; upgrade: Upgrade }
+  | { kind: "craft"; craft: Craft }
+  | { kind: "boost"; boost: Boost }
   | { kind: "attack"; target: number; attack: AttackKind; setting?: number }
   | { kind: "chase"; hits: Array<{ attack: number; intruder: number; hits: number }> }
-  | { kind: "send"; to: number; gems: number }
+  | { kind: "send"; to: number; gems: number; decoy?: boolean }
   | { kind: "intercept"; convoy: number }
   | { kind: "troll"; hits: number }
   | { kind: "emote"; emote: number }
@@ -138,6 +140,10 @@ export function decide(view: MatchView, me: SeatView, level: BotLevel = BotLevel
   if (path) return path;
   const active = heroActive(view, me, t);
   if (active) return active;
+  const boost = boostNow(view, me, t, style.tapping);
+  if (boost) return boost;
+  const bait = fakeConvoy(view, me, t);
+  if (bait) return bait;
 
   if (t >= view.startAt + style.calmFor) {
     const attack = bestAttack(view, me, t, style.margin, style.traps);
@@ -235,6 +241,14 @@ function defend(view: MatchView, me: SeatView, t: number, style: BotStyle): BotA
     if (sentinel && ready(me, Hero.Sentinel, t) && sentinel.until <= t && a.arriveAt < t + sentinel.duration) {
       return { kind: "useHero", hero: Hero.Sentinel, target: -1 };
     }
+    // The Crystal Shield: what lands while it works bounces off; worth it against a big raid or a Quake.
+    const shield = me.boosts[Boost.CrystalShield];
+    if (me.workshop && shield && shield.cost > 0 && shield.readyAt <= t && shield.until <= t && me.stock >= shield.cost && a.arriveAt < t + shield.lasts) {
+      const from = view.players?.[a.from];
+      const harm =
+        a.kind === AttackKind.Raid ? (from?.raidLoot[me.seat] ?? 0) : a.kind === AttackKind.Quake ? (from?.quakeLoss[me.seat] ?? 0) * (from?.quakeLasts ?? 0) : 0;
+      if (harm > 1.5 * shield.cost) return { kind: "boost", boost: Boost.CrystalShield };
+    }
     // In 2v2, part of the hoard moves to a teammate the raids leave alone.
     if (a.kind === AttackKind.Raid && a.arriveAt >= me.raidShieldUntil) {
       const evacuate = evacuation(view, me, t, view.players?.[a.from]?.raidLoot[me.seat] ?? 0);
@@ -251,7 +265,7 @@ function defend(view: MatchView, me: SeatView, t: number, style: BotStyle): BotA
   const tapCost = me.clickGain; // what a tap would have mined
   const need = (h: number) => Math.ceil(h / Math.max(1, me.tapPower));
   const hits: Array<{ attack: number; intruder: number; hits: number }> = [];
-  const order = (x: IntrusionView) => (x.kind === AttackKind.Raid ? 0 : x.kind === AttackKind.Trap ? 1 : x.kind === AttackKind.Rats ? 2 : 3);
+  const order = (x: IntrusionView) => (x.kind === AttackKind.Raid ? 0 : x.kind === AttackKind.Trap || x.kind === AttackKind.Quake ? 1 : x.kind === AttackKind.Rats ? 2 : 3);
   const noticed = mine.filter((x) => t - x.landedAt >= style.react).sort((a, b) => order(a) - order(b) || a.until - b.until);
   for (const x of noticed) {
     const left = x.until - t;
@@ -264,7 +278,7 @@ function defend(view: MatchView, me: SeatView, t: number, style: BotStyle): BotA
       if (h <= 0 || budget <= 0) return;
       const n = need(h);
       const worth =
-        x.kind === AttackKind.Raid ? 2 * x.share[i]! : x.kind === AttackKind.Rats ? 2 * x.share[i]! * left : x.kind === AttackKind.Trap ? x.share[i]! * left : n * tapCost + 1;
+        x.kind === AttackKind.Raid ? 2 * x.share[i]! : x.kind === AttackKind.Rats ? 2 * x.share[i]! * left : x.kind === AttackKind.Trap || x.kind === AttackKind.Quake ? x.share[i]! * left : n * tapCost + 1;
       if (worth < n * tapCost) return;
       const k = Math.min(n, budget);
       budget -= k;
@@ -285,6 +299,21 @@ function evacuation(view: MatchView, me: SeatView, t: number, loot: number): Bot
   const gems = Math.floor(Math.min(me.stock - 10_000, 4 * loot) / 1000) * 1000;
   if (!mate || gems < 1000) return null;
   return { kind: "send", to: mate.seat, gems };
+}
+
+/**
+ * A fake convoy, now and then in 2v2: when an opponent could pay to
+ * intercept it, the bot shows half its hoard on the way to its teammate. It
+ * costs less than the interception it baits.
+ */
+function fakeConvoy(view: MatchView, me: SeatView, t: number): BotAction | null {
+  if (me.decoyCost <= 0 || me.decoyReadyAt > t || me.stock < 3 * me.decoyCost || mood(t + 0.25, me.seat) > 0.04) return null;
+  if (t - view.startAt < 30 || view.endAt - t < view.convoyTravel + 10) return null;
+  const mate = (view.players ?? []).find((p) => p.team === me.team && p.seat !== me.seat && !p.surrendered);
+  const baited = (view.players ?? []).some((p) => p.team !== me.team && !p.surrendered && p.stock >= p.interceptCost);
+  const gems = Math.floor(me.stock / 2 / 1000) * 1000;
+  if (!mate || !baited || gems < 1000) return null;
+  return { kind: "send", to: mate.seat, gems, decoy: true };
 }
 
 /** Fires a hero's active as soon as it gives something. */
@@ -375,6 +404,12 @@ function bestAttack(view: MatchView, me: SeatView, t: number, margin = attackMar
       const lasts = Math.min(view.ratsDuration, view.endAt - ratsArrive);
       consider(2 * (me.ratsLoss[enemy.seat] ?? 0) * lasts, ratsCost, { kind: "attack", target: enemy.seat, attack: AttackKind.Rats });
     }
+    // The Quake: its tremors cut half of what their buildings mine while they stay.
+    const quakeArrive = t + me.quakeTravel;
+    if (me.workshop && me.quakeCost > 0 && me.quakeReadyAt <= t && me.stock >= me.quakeCost && quakeArrive < view.endAt) {
+      const lasts = Math.min(me.quakeLasts, view.endAt - quakeArrive);
+      consider((me.quakeLoss[enemy.seat] ?? 0) * lasts, me.quakeCost, { kind: "attack", target: enemy.seat, attack: AttackKind.Quake });
+    }
     // A trap: it cuts their mining while it stays. Strong ones are cleared sooner, long ones stay: the bot weighs its guess.
     const trapArrive = t + me.trapTravel;
     if (traps && mayAttack(me, AttackKind.Trap) && me.trapReadyAt <= t && me.stock >= me.trapCost && trapArrive < view.endAt) {
@@ -413,6 +448,22 @@ function guardPost(view: MatchView, me: SeatView, t: number): BotAction | null {
   return { kind: "build", building: Building.GuardPost };
 }
 
+/**
+ * The workshop's boosts that pay: Gem Fever when the taps it adds,
+ * at the bot's pace, beat its price, Overdrive when the buildings' extra
+ * mining does; both with time left to work. The Crystal Shield waits for an
+ * attack (defend).
+ */
+function boostNow(view: MatchView, me: SeatView, t: number, tapping: number): BotAction | null {
+  if (!me.workshop) return null;
+  for (const [b, pace] of [[Boost.GemFever, tapping], [Boost.Overdrive, 1]] as const) {
+    const x = me.boosts[b];
+    if (!x || x.cost <= 0 || x.readyAt > t || x.until > t || me.stock < x.cost || view.endAt - t < x.lasts) continue;
+    if ((me.boostGain[b] ?? 0) * pace >= 1.3 * x.cost) return { kind: "boost", boost: b };
+  }
+  return null;
+}
+
 function bestBuilding(view: MatchView, me: SeatView, t: number): BotAction | null {
   const remaining = view.endAt - t;
   let best: { score: number; action: BotAction } | null = null;
@@ -423,8 +474,12 @@ function bestBuilding(view: MatchView, me: SeatView, t: number): BotAction | nul
     const score = gain / cost;
     if (!best || score > best.score) best = { score, action };
   };
-  for (const b of [Building.Prospector, Building.MineShaft, Building.CrystalForge]) {
+  for (const b of [Building.Prospector, Building.MineShaft, Building.CrystalForge, Building.DeepDrill]) {
     if (isOpen(me, 1 << b)) consider(me.nextCost[b] ?? 0, me.buildingGain[b] ?? 0, { kind: "build", building: b });
+  }
+  // The workshop's crafts: a kind of mine mines 50 % more, once.
+  if (me.workshop) {
+    for (const c of [Craft.Lanterns, Craft.Rails, Craft.Bellows]) consider(me.craftCost[c] ?? 0, me.craftGain[c] ?? 0, { kind: "craft", craft: c });
   }
   // A click upgrade is worth its extra gems per click at the bot's clicking rate.
   for (const u of [Upgrade.Pickaxe, Upgrade.Instinct]) {
@@ -439,6 +494,11 @@ function bestBuilding(view: MatchView, me: SeatView, t: number): BotAction | nul
   const enemiesCanRaid = (view.players ?? []).some((p) => p.team !== me.team);
   if (enemiesCanRaid && isOpen(me, 1 << Building.Strongbox) && boxCost > 0 && me.stock >= 4 * boxCost && me.protection < 4_500 && remaining > 60) {
     return { kind: "build", building: Building.Strongbox };
+  }
+  // The Reinforced Strongboxes once the hoard is big: the last raids of a long match take the most.
+  const reinforce = me.craftCost[Craft.ReinforcedStrongboxes] ?? 0;
+  if (me.workshop && enemiesCanRaid && reinforce > 0 && (me.buildings[Building.Strongbox] ?? 0) >= 2 && me.stock >= 4 * reinforce && remaining > 60) {
+    return { kind: "craft", craft: Craft.ReinforcedStrongboxes };
   }
   return null;
 }

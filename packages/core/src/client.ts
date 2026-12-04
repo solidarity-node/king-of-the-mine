@@ -3,7 +3,7 @@ import { heroActive } from "./heroes.ts";
 import { TxQueue } from "./queue.ts";
 import type { GameServer, Move } from "./server.ts";
 import type { KeyValueStorage } from "./storage.ts";
-import { AttackKind, Building, Fork, Format, Hero, Length, Race, Upgrade } from "./types.ts";
+import { AttackKind, Boost, Building, Craft, Fork, Format, Hero, Length, Race, Upgrade } from "./types.ts";
 
 /**
  * The game as one player sees it. Moves go to the game server, which
@@ -94,6 +94,14 @@ export class GameClient {
   upgrade(id: number, upgrade: Upgrade) {
     return this.spend(id, Upgrade[upgrade], { kind: "upgrade", upgrade });
   }
+  /** Buys one of the workshop's crafts, once. */
+  craft(id: number, craft: Craft) {
+    return this.spend(id, Craft[craft], { kind: "craft", craft });
+  }
+  /** Uses one of the workshop's boosts: Gem Fever, Overdrive or the Crystal Shield. */
+  boost(id: number, boost: Boost) {
+    return this.spend(id, Boost[boost], { kind: "boost", boost });
+  }
   /** Sends an attack, a trap with its setting: everyone sees it on its way. */
   attack(id: number, targetSeat: number, kind: AttackKind, setting?: number) {
     return this.spend(id, AttackKind[kind], { kind: "attack", target: targetSeat, attack: kind, ...(setting === undefined ? {} : { setting }) });
@@ -105,6 +113,10 @@ export class GameClient {
   /** Sends gems, in MG, to a teammate's seat, at once or by convoy: the fee is destroyed, the teammate receives the rest. */
   send(id: number, toSeat: number, gems: number, convoy = false) {
     return this.spend(id, convoy ? "Convoy" : "Send", { kind: "send", to: toSeat, gems, convoy });
+  }
+  /** Sends a fake convoy to a teammate's seat: it shows what a convoy of `gems` MG would carry, and carries nothing. */
+  decoy(id: number, toSeat: number, gems: number) {
+    return this.spend(id, "Fake convoy", { kind: "send", to: toSeat, gems, decoy: true });
   }
   /** Says one of the fixed emotes to the other players. */
   emote(id: number, emote: number) {

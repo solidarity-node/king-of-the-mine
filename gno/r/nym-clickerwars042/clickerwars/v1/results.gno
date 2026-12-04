@@ -24,7 +24,7 @@ import (
 
 const (
 	numFormats = 2 // 0 for 1v1, 1 for 2v2
-	numLengths = 3 // 0 for 3 minutes, 1 for 6, 2 for 15 (4 and 8 before 2 December)
+	numLengths = 3 // 0 for 3 minutes, 1 for 5, 2 for 15 (6 from 2 December, 4 and 8 before)
 	numRaces   = 4
 	// rankedLevel is the level every player needs for a ranked match.
 	rankedLevel = 5
@@ -74,7 +74,7 @@ type result struct {
 }
 
 // lengthSeconds is how long a match of each length lasts.
-var lengthSeconds = [numLengths]int64{180, 360, 900}
+var lengthSeconds = [numLengths]int64{180, 300, 900}
 
 var (
 	recent      []string   // the last results, encoded (encodeResult); once full, recent[recentNext] goes next

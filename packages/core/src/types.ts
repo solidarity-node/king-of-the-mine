@@ -11,7 +11,7 @@ export enum Format {
 
 export enum Length {
   Short = 0, // 3 minutes (4 before 2 December)
-  Medium = 1, // 6 minutes (8 before)
+  Medium = 1, // 5 minutes (6 from 2 December, 8 before)
   Long = 2, // 15 minutes
 }
 
@@ -30,6 +30,33 @@ export enum Building {
   Strongbox = 4,
   /** Taps the most urgent intruder in its mine once a second; 3 at most. */
   GuardPost = 5,
+  /** The giant mine of the workshop: in matches of 5 minutes and more only. */
+  DeepDrill = 6,
+}
+
+/**
+ * The workshop's one-time crafts, in matches of 5 minutes and more:
+ * one kind of mine mines 50 % more, or the Strongboxes protect more.
+ */
+export enum Craft {
+  /** Prospectors mine 50 % more. */
+  Lanterns = 0,
+  /** Mine Shafts mine 50 % more. */
+  Rails = 1,
+  /** Crystal Forges mine 50 % more. */
+  Bellows = 2,
+  /** Strongboxes protect 30 % more, up to 80 % (90 % for the Rock Golems). */
+  ReinforcedStrongboxes = 3,
+}
+
+/** The workshop's boosts: used for a few seconds, then they recharge; priced on production, like the attacks. */
+export enum Boost {
+  /** Taps mine three times as much. */
+  GemFever = 0,
+  /** Buildings mine twice as much. */
+  Overdrive = 1,
+  /** Attacks that land bounce off. */
+  CrystalShield = 2,
 }
 
 export enum Upgrade {
@@ -61,6 +88,8 @@ export enum AttackKind {
   Convoy = 4,
   /** A trap set in the target's mine: it cuts their mining while it stays, by its setting. */
   Trap = 5,
+  /** The workshop's attack: tremors cut half of what the target's buildings mine while they stay. */
+  Quake = 6,
 }
 
 /** The heroes of the tavern. */
@@ -215,6 +244,30 @@ export interface SeatView {
   interceptCost: number;
   interceptReadyAt: number;
   interceptTravel: number;
+  /** A fake convoy: its price, and when the next can leave. */
+  decoyCost: number;
+  decoyReadyAt: number;
+  /** The workshop: whether this match opens it (5 minutes and more), then its crafts, boosts and Quake. */
+  workshop: boolean;
+  /** By Craft: 1 once bought, else 0. */
+  crafts: number[];
+  /** By Craft: its price, 0 once bought or when the workshop is closed. */
+  craftCost: number[];
+  /** By Craft: the production it would add now, in MG per second (0 for the Reinforced Strongboxes). */
+  craftGain: number[];
+  /** What the Strongboxes owned would protect with the Reinforced Strongboxes, in basis points. */
+  protectionReinforced: number;
+  /** By Boost: its price now, when it can be used again, until when it works (0 when it is not working), how long it works and recharges, in seconds. */
+  boosts: Array<{ cost: number; readyAt: number; until: number; lasts: number; cooldown: number }>;
+  /** By Boost, what it would give if used now, in MG: Gem Fever's extra taps at 6 a second, Overdrive's extra mining; 0 for the shield. */
+  boostGain: number[];
+  /** The Quake: its price, when the next can leave, how long it travels and its tremors stay, in seconds. */
+  quakeCost: number;
+  quakeReadyAt: number;
+  quakeTravel: number;
+  quakeLasts: number;
+  /** For each seat: what a Quake from this player landing now would cut there each second, in MG (0 for a teammate). */
+  quakeLoss: number[];
   inFlight: number;
   /** What one tap of this player takes from an intruder's health, in BP of a tap: 10000 for most, double for a Dwarf, more with the Ferret Breeder. */
   tapPower: number;
@@ -356,6 +409,10 @@ export interface LogEntry {
     | "intercept"
     | "raid_escaped"
     | "trap"
+    | "quake"
+    | "shielded"
+    | "decoy"
+    | "intercept_decoy"
     | "intercept_missed"
     | "troll_up"
     | "troll_down"
@@ -889,8 +946,12 @@ export interface HelpFacts {
   maxHeroes: number;
   /** The counts of a building at which it mines twice as much. */
   milestones: number[];
-  /** The Burrow, the Prospector, the Mine Shaft and the Crystal Forge: the first one's price and what one mines a second, in milli-gems. */
-  buildings: Array<{ building: Building; cost: number; rate: number }>;
+  /**
+   * The Burrow, the Prospector, the Mine Shaft and the Crystal Forge: the first one's price at the
+   * reference (5 minutes), its price in each length of `lengths`, and what one mines a second,
+   * in milli-gems.
+   */
+  buildings: Array<{ building: Building; cost: number; costs: number[]; rate: number }>;
   trollsPerMatch: number;
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AttackKind, Building, Hero, Race, emoteOf, heroActive, heroes, type MatchView, type SeatView } from "@clickerwars/core";
+import { AttackKind, Boost, Building, Hero, Race, emoteOf, heroActive, heroes, type MatchView, type SeatView } from "@clickerwars/core";
 import type { ActionProps } from "./ActionTiles.tsx";
 import type { Arena, ArenaState, HeroSpot, IntruderSpot, SideState } from "./arena/Arena.ts";
 import type { CharacterKind } from "./arena/models.ts";
@@ -60,16 +60,18 @@ function side(seat: SeatView, hoard: number, leads: boolean, t: number, why: ((h
     hoard,
     buildings: {
       prospector: seat.buildings[Building.Prospector] ?? 0,
-      shaft: seat.buildings[Building.MineShaft] ?? 0,
+      // The Deep Drill stands as a shaft until it has its own model.
+      shaft: (seat.buildings[Building.MineShaft] ?? 0) + (seat.buildings[Building.DeepDrill] ?? 0),
       forge: seat.buildings[Building.CrystalForge] ?? 0,
       box: seat.buildings[Building.Strongbox] ?? 0,
       guard: seat.buildings[Building.GuardPost] ?? 0,
     },
     heroes: spots,
     guarding: (seat.buildings[Building.GuardPost] ?? 0) > 0 && intruders.length > 0,
-    overtime: running(seat, Hero.Foreman, t),
+    // Overdrive glows as the Foreman's Overtime, the Crystal Shield as the Sentinel's window.
+    overtime: running(seat, Hero.Foreman, t) || (seat.boosts?.[Boost.Overdrive]?.until ?? 0) > t,
     automaton: running(seat, Hero.Engineer, t),
-    shielded: running(seat, Hero.Sentinel, t),
+    shielded: running(seat, Hero.Sentinel, t) || (seat.boosts?.[Boost.CrystalShield]?.until ?? 0) > t,
     intruders,
     leads,
     ...(seat.skins ? { skins: seat.skins } : {}),
@@ -90,6 +92,7 @@ const attackWord: Record<AttackKind, string> = {
   [AttackKind.Intercept]: "interception",
   [AttackKind.Convoy]: "convoy",
   [AttackKind.Trap]: "trap",
+  [AttackKind.Quake]: "quake",
 };
 
 const buildingName: Record<number, "prospector" | "shaft" | "forge"> = {

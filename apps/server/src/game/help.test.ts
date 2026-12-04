@@ -13,5 +13,7 @@ describe("the numbers of How to play", () => {
     expect(f.buildings.map((b) => b.building)).toEqual([Building.Burrow, Building.Prospector, Building.MineShaft, Building.CrystalForge]);
     // The price of a first Prospector for a race without a price change, and no hero.
     expect(f.buildings[1]!.cost).toBe(buildingCost(Building.Prospector, 0, Race.Gnome, [0, 0, 0, 0, 0, 0]));
+    // And in each length offered: 40 % in 3 minutes, 80 % in 5.
+    expect(f.buildings.map((b) => b.costs)).toEqual([[0, 0], [24_000, 48_000], [160_000, 320_000], [1_200_000, 2_400_000]]);
   });
 });

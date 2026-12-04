@@ -36,7 +36,7 @@ export class MatchesController {
     const b = bodyOf(req);
     const format = num(b.format), length = num(b.length), race = num(b.race);
     if (![0, 1].includes(format) || ![0, 1, 2].includes(length) || ![0, 1, 2, 3].includes(race)) return reply(400, { error: "unknown format, length or race" });
-    if (!offeredLengths.includes(length as Length)) return reply(400, { error: "matches last 3 or 6 minutes for now" });
+    if (!offeredLengths.includes(length as Length)) return reply(400, { error: "matches last 3 or 5 minutes for now" });
     const locked = raceLocked(profiles.get(me).level, race);
     if (locked) return reply(409, { error: locked });
     if (this.ctx.games.busy(me)) return reply(409, { error: "you are playing a match already: finish it first" });

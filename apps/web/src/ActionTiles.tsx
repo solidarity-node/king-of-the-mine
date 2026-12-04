@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AttackKind, Building, Hero, OpenInstinct, OpenPickaxe, Upgrade, type ArtName, type IntrusionView, type MatchView, type SeatView } from "@clickerwars/core";
+import { AttackKind, Boost, Building, Craft, Hero, OpenInstinct, OpenPickaxe, Upgrade, type ArtName, type IntrusionView, type MatchView, type SeatView } from "@clickerwars/core";
 import { Art } from "./Art.tsx";
 import { heroActionsReady, heroRows } from "./HeroTiles.tsx";
 import { attackNames, gems, perSecond, percent, seconds, trapNames } from "./names.ts";
@@ -109,7 +109,7 @@ export const intrusionsIn = (view: MatchView, seat: number, t: number) =>
 
 /** The intruder to tap first: the thief nearest the bridge, then the strongest trap, a rat, a rock. */
 export function mostUrgent(view: MatchView, seat: number, t: number): { x: IntrusionView; i: number } | null {
-  const order = (x: IntrusionView) => (x.kind === AttackKind.Raid ? 0 : x.kind === AttackKind.Trap ? 1 : x.kind === AttackKind.Rats ? 2 : 3);
+  const order = (x: IntrusionView) => (x.kind === AttackKind.Raid ? 0 : x.kind === AttackKind.Trap || x.kind === AttackKind.Quake ? 1 : x.kind === AttackKind.Rats ? 2 : 3);
   const list = intrusionsIn(view, seat, t).sort(
     (a, b) => order(a) - order(b) || (a.kind === AttackKind.Trap ? (b.share[0] ?? 0) - (a.share[0] ?? 0) : a.until - b.until),
   );
@@ -136,8 +136,9 @@ function resultOf(view: MatchView, x: IntrusionView, mine: boolean): Threat {
     return { key: `r${x.id}`, tone: wentWell ? "safe" : "threat", art: "traps", text, detail: `It cost ${mine ? "you" : "them"} ${gems(x.taken)} gems; left alone, ${gems(x.potential)}` };
   }
   const art: ArtName = x.kind === AttackKind.Rats ? "rats" : x.kind === AttackKind.Raid ? "raid" : "cave-in";
-  const words = x.kind === AttackKind.Rats ? ["rat", "rats"] : x.kind === AttackKind.Raid ? ["thief", "thieves"] : ["rock", "rocks"];
-  const took = x.kind === AttackKind.CaveIn ? `It cost ${mine ? "you" : "them"} ${gems(x.taken)} gems` : `${mine ? "They took" : "You took"} ${gems(x.taken)} gems`;
+  const words = x.kind === AttackKind.Rats ? ["rat", "rats"] : x.kind === AttackKind.Raid ? ["thief", "thieves"] : x.kind === AttackKind.Quake ? ["tremor", "tremors"] : ["rock", "rocks"];
+  const took =
+    x.kind === AttackKind.CaveIn || x.kind === AttackKind.Quake ? `It cost ${mine ? "you" : "them"} ${gems(x.taken)} gems` : `${mine ? "They took" : "You took"} ${gems(x.taken)} gems`;
   const text = mine
     ? chased === n ? `You chased all ${n} ${words[1]}` : chased === 0 ? `${who}'s ${words[1]} got through` : `You chased ${chased} of ${n} ${words[1]}`
     : `${who} chased ${chased} of your ${plural(n, words[0]!, words[1]!)}`;
@@ -159,9 +160,11 @@ function threatsOf(props: ActionProps): Threat[] {
   if (running && inMine.length > 0) {
     const alive = (k: AttackKind) => inMine.filter((x) => x.kind === k).reduce((n, x) => n + x.health.filter((h) => h > 0).length, 0);
     const rats = alive(AttackKind.Rats), thieves = alive(AttackKind.Raid), rocks = alive(AttackKind.CaveIn), traps = alive(AttackKind.Trap);
+    const tremors = alive(AttackKind.Quake);
     const names = [
       thieves && plural(thieves, "thief", "thieves"),
       traps && plural(traps, "trap", "traps"),
+      tremors && plural(tremors, "tremor", "tremors"),
       rats && plural(rats, "rat", "rats"),
       rocks && plural(rocks, "rock", "rocks"),
     ].filter(Boolean);
@@ -170,7 +173,7 @@ function threatsOf(props: ActionProps): Threat[] {
     for (const x of inMine) {
       x.health.forEach((h, i) => {
         if (h <= 0) return;
-        if (x.kind === AttackKind.Rats || x.kind === AttackKind.Trap) eat += x.share[i] ?? 0;
+        if (x.kind === AttackKind.Rats || x.kind === AttackKind.Trap || x.kind === AttackKind.Quake) eat += x.share[i] ?? 0;
         if (x.kind === AttackKind.Raid) onTheRun += x.share[i] ?? 0;
       });
       if (x.kind === AttackKind.CaveIn) eat += x.loss ?? 0;
@@ -181,7 +184,7 @@ function threatsOf(props: ActionProps): Threat[] {
     threats.push({
       key: "intruders",
       tone: "threat",
-      art: thieves ? "raid" : traps ? "traps" : rocks && !rats ? "cave-in" : "rats",
+      art: thieves ? "raid" : traps ? "traps" : (rocks || tremors) && !rats ? "cave-in" : "rats",
       text: `In your mine: ${names.join(", ")}`,
       detail: [
         eat && `−${perSecond(eat)}`,
@@ -192,7 +195,7 @@ function threatsOf(props: ActionProps): Threat[] {
         .join(" · "),
       help:
         "Tap each intruder in your mine to chase it; its dots are the taps it still takes. A rat eats part of your mining and gives it to the attacker; a thief carries gems to the bridge, and drops them when you catch it; " +
-        "a trap cuts your mining while it stays; rocks stop a building until the last one is gone. Taps on intruders come from the same 6 taps a second as the crystal: chasing costs mining, so chase what is worth it. " +
+        "a trap cuts your mining while it stays; tremors cut what your buildings mine; rocks stop a building until the last one is gone. Taps on intruders come from the same 6 taps a second as the crystal: chasing costs mining, so chase what is worth it. " +
         (guards ? `Your Guard post${guards > 1 ? "s tap" : " taps"} the most urgent one once a second${guards > 1 ? " each" : ""}, without taking your taps. ` : "") +
         (breeder && breeder.level > 0 ? "Your Ferret Breeder's Hunt chases every rat and thief at once." : "The Chase button taps the most urgent one."),
       button:
@@ -254,6 +257,42 @@ function threatsOf(props: ActionProps): Threat[] {
       continue;
     }
     const kind = attackNames[a.kind];
+    // The Crystal Shield: what lands while it works bounces off.
+    const shield = me.workshop ? me.boosts[Boost.CrystalShield] : undefined;
+    if (shield && a.arriveAt < shield.until) {
+      threats.push({ key: `a${a.id}`, tone: "safe", art: "hide", text: `${kind} in ${left}: it bounces off your Crystal Shield` });
+      continue;
+    }
+    const shieldButton =
+      shield && running && shield.readyAt <= t && shield.until <= t && a.arriveAt - t < shield.lasts
+        ? { label: `Shield · ${gems(shield.cost)}`, why: props.stock < shield.cost ? `Need ${gems(shield.cost - props.stock)}` : null, run: () => client.boost(view.id, Boost.CrystalShield) }
+        : undefined;
+    if (a.kind === AttackKind.Quake) {
+      const loss = view.players?.[a.from]?.quakeLoss[me.seat] ?? 0;
+      const lasts = view.players?.[a.from]?.quakeLasts ?? 0;
+      threats.push({
+        key: `a${a.id}`,
+        tone: "threat",
+        art: "cave-in",
+        text: `Quake from ${from} in ${left}`,
+        detail: `−${perSecond(loss)} until you chase the tremors · get ready to tap`,
+        help: `When it lands, four tremors shake your mine: together they cut ${perSecond(loss)}, half of what your buildings mine, for up to ${seconds(lasts)}. Tap each tremor to chase it: it stops cutting at once. The Crystal Shield makes it bounce off.`,
+        ...(shieldButton ? { button: shieldButton } : {}),
+      });
+      continue;
+    }
+    if (shieldButton && (a.kind === AttackKind.Raid ? a.arriveAt >= me.raidShieldUntil : true)) {
+      threats.push({
+        key: `a${a.id}`,
+        tone: "threat",
+        art: "hide",
+        text: `${kind} from ${from} in ${left}`,
+        detail: "Your Crystal Shield can make it bounce off",
+        help: `The Crystal Shield, from the quick bar: everything that lands on you in the next ${seconds(shield!.lasts)} bounces off. Then it recharges.`,
+        button: shieldButton,
+      });
+      continue;
+    }
     if (sentinel && sentinel.level > 0) {
       if (a.arriveAt < sentinel.until) {
         threats.push({ key: `a${a.id}`, tone: "safe", art: "hero-sentinel", text: `${kind} in ${left}: it bounces back to ${from}` });
@@ -337,11 +376,22 @@ function buildRows(props: ActionProps, cant: Cant): ActionRow[] {
     { building: Building.Prospector, name: "Prospector", plural: "Prospectors", art: "prospector", about: "A small, cheap mine that pays back fast: the best start, and the best in short matches." },
     { building: Building.MineShaft, name: "Mine Shaft", plural: "Mine Shafts", art: "mine-shaft", about: "A bigger mine, for the middle of the match." },
     { building: Building.CrystalForge, name: "Crystal Forge", plural: "Crystal Forges", art: "crystal-forge", about: "A huge mine, but expensive: made for long matches." },
+    ...(me.workshop
+      ? [{ building: Building.DeepDrill, name: "Deep Drill", plural: "Deep Drills", art: "mine-shaft" as ArtName, about: "The workshop's giant drill, in matches of 5 minutes and more: the mine that still pays late in the match." }]
+      : []),
   ];
+  /** The workshop's craft that makes each kind of mine mine 50 % more. */
+  const crafts: Partial<Record<Building, { craft: Craft; name: string }>> = {
+    [Building.Prospector]: { craft: Craft.Lanterns, name: "Lanterns" },
+    [Building.MineShaft]: { craft: Craft.Rails, name: "Rails" },
+    [Building.CrystalForge]: { craft: Craft.Bellows, name: "Bellows" },
+  };
   const payback = (b: Building) => (me.nextCost[b] ?? 0) / Math.max(1, me.buildingGain[b] ?? 0);
   const best = [...mines].sort((x, y) => payback(x.building) - payback(y.building))[0]?.building;
   const rows: ActionRow[] = mines.map((m) => {
     const cost = me.nextCost[m.building] ?? 0;
+    const c = crafts[m.building];
+    const upgrade = me.workshop && c && (me.buildings[m.building] ?? 0) > 0 ? (me.craftCost[c.craft] ?? 0) : 0;
     const owned = me.buildings[m.building] ?? 0;
     const milestone = me.nextMilestone[m.building] ?? 0;
     const boost = milestone === owned + 1 ? " · doubles them all!" : milestone > 0 ? ` · ${milestone - owned} more → ×2` : "";
@@ -351,12 +401,16 @@ function buildRows(props: ActionProps, cant: Cant): ActionRow[] {
       name: owned ? `${m.name} (${owned})` : m.name,
       badge: m.building === best ? "Best" : undefined,
       best: m.building === best,
-      what: `+${gems(me.buildingGain[m.building] ?? 0, 2)} / s · back in ${seconds(payback(m.building))}${boost}`,
+      what: `+${gems(me.buildingGain[m.building] ?? 0, 2)} / s · back in ${seconds(payback(m.building))}${boost}${c && me.crafts[c.craft] ? ` · ${c.name} +50 %` : ""}`,
       help:
         `${m.about} The next one mines ${perSecond(me.buildingGain[m.building] ?? 0)} for you until the end, and pays itself back in ${seconds(payback(m.building))}. ` +
         `Each one costs more than the last.${milestone > 0 ? ` At ${milestone} ${m.plural}, they all mine twice as much.` : ""} ` +
+        (upgrade ? `Upgrade, once: ${c!.name}, all your ${m.plural} mine 50 % more, +${perSecond(me.craftGain[c!.craft] ?? 0)} now. ` : "") +
         "Spent gems leave your score: buy what pays itself back well before the end.",
-      buttons: [{ label: `Buy · ${gems(cost)}`, why: closedBit(me, 1 << m.building) ?? cant(cost), run: () => client.build(view.id, m.building) }],
+      buttons: [
+        { label: `Buy · ${gems(cost)}`, why: closedBit(me, 1 << m.building) ?? cant(cost), run: () => client.build(view.id, m.building) },
+        ...(upgrade ? [{ label: `Upgrade · ${gems(upgrade)}`, why: cant(upgrade), run: () => client.craft(view.id, c!.craft) }] : []),
+      ],
     };
   });
   return rows;
@@ -370,15 +424,21 @@ function defendRows(props: ActionProps, cant: Cant): SheetItem[] {
   const guards = me.buildings[Building.GuardPost] ?? 0;
   const guardCost = me.nextCost[Building.GuardPost] ?? 0;
   const full = guards >= view.maxGuardPosts;
+  const reinforce = me.workshop && (me.buildings[Building.Strongbox] ?? 0) > 0 ? (me.craftCost[Craft.ReinforcedStrongboxes] ?? 0) : 0;
   return [
     { title: "Defend" },
     {
       key: "strongbox",
       art: "strongbox",
       name: "Strongbox",
-      what: `Safe from raids: ${pct(me.protection)} → ${pct(me.protectionNext)}`,
-      help: `Keeps part of your gems out of the thieves' reach, for the whole match: ${pct(me.protection)} now, ${pct(me.protectionNext)} with one more. Each one adds less, up to a limit. It does nothing against rats or rocks: those you chase by tapping.`,
-      buttons: [{ label: `Buy · ${gems(box)}`, why: closedBit(me, 1 << Building.Strongbox) ?? (me.protectionNext <= me.protection ? "Max" : cant(box)), run: () => client.build(view.id, Building.Strongbox) }],
+      what: `Safe from raids: ${pct(me.protection)} → ${pct(me.protectionNext)}${me.crafts[Craft.ReinforcedStrongboxes] ? " · reinforced" : ""}`,
+      help:
+        `Keeps part of your gems out of the thieves' reach, for the whole match: ${pct(me.protection)} now, ${pct(me.protectionNext)} with one more. Each one adds less, up to a limit. It does nothing against rats or rocks: those you chase by tapping.` +
+        (reinforce ? ` Reinforce, once: your Strongboxes protect 30 % more, up to 80 %: ${pct(me.protectionReinforced)} with the ones you have.` : ""),
+      buttons: [
+        { label: `Buy · ${gems(box)}`, why: closedBit(me, 1 << Building.Strongbox) ?? (me.protectionNext <= me.protection ? "Max" : cant(box)), run: () => client.build(view.id, Building.Strongbox) },
+        ...(reinforce ? [{ label: `Reinforce · ${gems(reinforce)}`, why: cant(reinforce), run: () => client.craft(view.id, Craft.ReinforcedStrongboxes) }] : []),
+      ],
     },
     {
       key: "guard",
@@ -524,7 +584,33 @@ function attackRows(props: ActionProps, cant: Cant, trap: TrapChoice): ActionRow
     },
     ...(trapRow ? [trapRow] : []),
     caveIn,
+    ...(me.workshop ? [quakeRow(props, cant, busy)] : []),
   ];
+}
+
+/** The workshop's attack: four tremors cut half of what the target's buildings mine while they stay. */
+function quakeRow(props: ActionProps, cant: Cant, busy: string | null): ActionRow {
+  const { view, me, target, t } = props;
+  const { client } = props.session;
+  const arrive = t + me.quakeTravel;
+  const lasts = Math.max(0, Math.min(me.quakeLasts, view.endAt - arrive));
+  const cut = target ? (me.quakeLoss[target.seat] ?? 0) : 0;
+  return {
+    key: "quake",
+    art: "cave-in",
+    name: "Quake",
+    what: cut ? `−${perSecond(cut)} for them for ${seconds(lasts)} · lands in ${seconds(me.quakeTravel)}` : "Their buildings mine nothing yet",
+    help:
+      `The ground shakes under ${target ? nameOf(view, target.seat) : "them"}'s mine: four tremors land in ${seconds(me.quakeTravel)} and cut half of what their buildings mine, ${perSecond(cut)}, for up to ${seconds(me.quakeLasts)}. ` +
+      "It brings you nothing, but what they lose counts in the race for the biggest hoard. They chase the tremors by tapping. In matches of 5 minutes and more.",
+    buttons: [
+      {
+        label: `Quake · ${gems(me.quakeCost)}`,
+        why: cant(me.quakeCost, me.quakeReadyAt) ?? busy ?? (arrive >= view.endAt ? "Too late" : cut === 0 ? "No mine" : null),
+        run: () => (target ? client.attack(view.id, target.seat, AttackKind.Quake) : Promise.resolve([])),
+      },
+    ],
+  };
 }
 
 /** In 2v2: sending gems to the teammate at once, for a fee. */
@@ -569,6 +655,23 @@ function teamRows(props: ActionProps, cant: Cant): SheetItem[] {
         `A convoy loses only ${pct(view.convoyFeeBP)} on the way, but it takes ${seconds(view.convoyTravel)}, everyone sees it, and the other team can send an interception that steals half of it. ` +
         "It shares its recharge with the express send.",
       buttons: [convoyButton(half, "½")],
+    },
+    {
+      key: "decoy",
+      art: "gem",
+      name: "Fake convoy",
+      what: `Shows ${gems(carry(half))} on the way to ${name} · carries nothing · ${gems(me.decoyCost)}`,
+      help:
+        `A fake convoy looks like a real one to everyone: the other team sees ${gems(carry(half))} gems on their way to ${name}, but it carries nothing and your gems stay with you. ` +
+        `It costs ${gems(me.decoyCost)}, less than the interception it baits: if they go for it, they pay for nothing. It recharges apart from the sends, so a real convoy can leave with it. ` +
+        `${name} sees it as a real convoy too, until it arrives empty.`,
+      buttons: [
+        {
+          label: `Fake ½ · ${gems(me.decoyCost)}`,
+          why: cant(me.decoyCost, me.decoyReadyAt) ?? (half < 1000 ? "Too few" : props.t + view.convoyTravel >= view.endAt ? "Too late" : null),
+          run: () => client.decoy(view.id, mate.seat, half),
+        },
+      ],
     },
   ];
 }
@@ -739,6 +842,54 @@ function SettingPicker({ setting }: { setting: RowSetting }) {
   );
 }
 
+const boostButtons: Array<{ boost: Boost; name: string; art: ArtName; what: (lasts: number) => string }> = [
+  { boost: Boost.GemFever, name: "Gem Fever", art: "gem", what: (s) => `Your taps mine twice as much for ${s} s` },
+  { boost: Boost.Overdrive, name: "Overdrive", art: "crystal-forge", what: (s) => `Your buildings mine twice as much for ${s} s` },
+  { boost: Boost.CrystalShield, name: "Crystal Shield", art: "hide", what: (s) => `Attacks that land in the next ${s} s bounce off` },
+];
+
+/**
+ * The workshop's boosts, one tap away above the dock in matches of 5
+ * minutes and more: each shows its price, a ring while it recharges, and
+ * glows while it works.
+ */
+function QuickBar({ view, me, t, stock, session, act }: ActionProps) {
+  const running = view.status === "running";
+  return (
+    <div className="quick-bar" role="group" aria-label="Boosts">
+      {boostButtons.map((b) => {
+        const x = me.boosts[b.boost];
+        if (!x) return null;
+        const on = x.until > t;
+        const left = x.readyAt > t ? x.readyAt - t : 0;
+        const idle = b.boost === Boost.Overdrive && (me.boostGain[Boost.Overdrive] ?? 0) === 0;
+        const why = !running ? "Not now" : on ? "Working" : left > 0 ? `Ready in ${seconds(left)}` : idle ? "Build first" : stock < x.cost ? `Need ${gems(x.cost - stock)}` : null;
+        return (
+          <button
+            key={b.boost}
+            className={`quick ${on ? "on" : why ? "off" : "ready"}`}
+            aria-disabled={why !== null}
+            title={`${b.name}: ${b.what(x.lasts)}${why ? ` (${why})` : ""}`}
+            aria-label={`${b.name}, ${gems(x.cost)} gems: ${b.what(x.lasts)}${why ? `. ${why}` : ""}`}
+            onClick={() => {
+              if (why) return;
+              act(() => session.client.boost(view.id, b.boost));
+            }}
+          >
+            <Art name={b.art} size={30} />
+            {left > 0 && !on && <span className="quick-ring" style={{ ["--left" as string]: `${Math.round((100 * left) / Math.max(1, x.cooldown))}%` }} />}
+            <small>
+              {b.name}
+              <br />
+              {on ? `${seconds(x.until - t)}` : gems(x.cost)}
+            </small>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** The dock at the bottom of the screen, and the sheet it opens. */
 /** The dock of the match; `glow` makes one button pulse, pointed at by the story guide. */
 export function ActionDock({ glow, ...props }: ActionProps & { glow?: DockKey }) {
@@ -757,6 +908,7 @@ export function ActionDock({ glow, ...props }: ActionProps & { glow?: DockKey })
 
   return (
     <>
+      {!open && props.me.workshop && <QuickBar {...props} />}
       {open && <div className="sheet-backdrop" onClick={() => setOpen(null)} />}
       <section className={`sheet ${open ? "open" : ""}`} aria-hidden={!open} aria-label={open ? title(open) : undefined}>
         {open && (

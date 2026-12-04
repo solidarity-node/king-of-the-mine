@@ -71,13 +71,13 @@ describe("lobby and lifecycle", () => {
     expect(seat(m, 0).stock).toBe(160_000); // 100 + 60 s × 1 g/s
     expect(seat(m, 1).stock).toBe(160_000);
 
-    build(m, "alice", Building.Prospector); // 60 gems
-    expect(seat(m, 0).stock).toBe(100_000);
+    build(m, "alice", Building.Prospector); // 24 gems: 60 at 40 % in 3 minutes
+    expect(seat(m, 0).stock).toBe(136_000);
     wait(10);
-    expect(seat(m, 0).stock).toBe(120_300); // 10 s × (1 + 1 × 1.03) g/s
+    expect(seat(m, 0).stock).toBe(156_300); // 10 s × (1 + 1 × 1.03) g/s
 
     expect(mine(m, "alice", 30_000)).toBe(30_000); // 30 gems mined by hand, in one save
-    expect(seat(m, 0).stock).toBe(150_300);
+    expect(seat(m, 0).stock).toBe(186_300);
     expect(() => settle(m)).toThrow("the match has not ended");
 
     wait(110); // 180 s in all
@@ -91,7 +91,7 @@ describe("lobby and lifecycle", () => {
     const v = view(m);
     expect(v.status).toBe("settled");
     expect(v.winner).toBe(0);
-    expect(v.summary!.map((p) => p.score)).toEqual([373_600, 280_000]); // 150.3 + 110 s × 2.03; 100 + 180 s × 1
+    expect(v.summary!.map((p) => p.score)).toEqual([409_600, 280_000]); // 186.3 + 110 s × 2.03; 100 + 180 s × 1
     expect(v.players).toBeUndefined();
 
     settle(m); // a second call does nothing
@@ -153,8 +153,8 @@ describe("lobby and lifecycle", () => {
     expect([v.ratsDuration, v.raidShieldDuration, v.caveInDuration, v.sendFeeBP, v.chaseShareBP]).toEqual([27, 18, 24, 2_000, 10_000]);
     expect([v.maxClicksPerSecond, v.mineWindow, v.mineGrace]).toEqual([6, 60, 10]);
     expect(v.endAt - v.startAt).toBe(180);
-    expect(seat(m, 0).buildingGain).toEqual([0, 1030, 5150, 30900, 0, 0]); // Gnome: buildings +3 %
-    expect(seat(m, 1).buildingGain).toEqual([0, 1000, 5000, 30000, 0, 0]);
+    expect(seat(m, 0).buildingGain).toEqual([0, 1030, 5150, 30900, 0, 0, 0]); // no Deep Drill in 3 minutes // Gnome: buildings +3 %
+    expect(seat(m, 1).buildingGain).toEqual([0, 1000, 5000, 30000, 0, 0, 0]);
     expect(seat(m, 0).attackTravel).toEqual([12, 15, 18]);
     expect(seat(m, 1).attackTravel).toEqual([8, 10, 12]); // Goblins travel 30 % faster
     expect(seat(m, 0).protection).toBe(0);
@@ -188,17 +188,17 @@ describe("mining and upgrades", () => {
     expect(mine(m, "alice", 1_000_000)).toBe(28_728); // the 9 s left: 54 clicks of 0.532 gems
     expect(mine(m, "alice", 1_000)).toBe(0);
 
-    M.upgrade(m, "alice", Upgrade.Pickaxe, now); // 50 gems
+    M.upgrade(m, "alice", Upgrade.Pickaxe, now); // 20 gems: 50 at 40 % in 3 minutes
     let me = seat(m, 0);
-    expect(me.stock).toBe(91_920);
+    expect(me.stock).toBe(121_920);
     expect(me.upgrades).toEqual([1, 0]);
-    expect(me.upgradeCost).toEqual([80_000, 300_000]);
+    expect(me.upgradeCost).toEqual([32_000, 120_000]); // 80 and 300 at 40 %
     expect(me.clickGain).toBe(1_065);
     expect(me.clickGainAfter).toEqual([1_597, 1_065]); // the Instinct shares the buildings' mining: none yet, the Burrow does not count
 
     wait(5);
     expect(mine(m, "alice", 100_000)).toBe(31_950); // no more than clicking could mine: 5 s × 6 × 1.065 gems
-    expect(seat(m, 0).stock).toBe(128_870);
+    expect(seat(m, 0).stock).toBe(158_870);
 
     wait(5);
     expect(mine(m, "alice", 1_000)).toBe(1_000);
@@ -348,10 +348,10 @@ describe("attacks and intruders", () => {
   test("a strongbox protects the stock", () => {
     const m = duel(Race.Sprite, Race.Dwarf);
     expect([seat(m, 1).protection, seat(m, 1).protectionNext]).toEqual([0, 3_600]);
-    build(m, "bob", Building.Strongbox); // 100 gems: none left
+    build(m, "bob", Building.Strongbox); // 40 gems (100 at 40 % in 3 minutes): 60 left
     attack(m, "alice", 1, AttackKind.Raid);
     wait(15);
-    expect(seat(m, 1).stock).toBe(12_600); // 15 gems, 36 % protected: 25 % of 9.6 is 2.4
+    expect(seat(m, 1).stock).toBe(63_000); // 75 gems, 36 % protected: 25 % of 48 is 12
   });
 
   test("rats count the gems they divert while they run; a Hunt cuts them short", () => {
@@ -577,6 +577,34 @@ describe("team play", () => {
     expect(() => M.intercept(m, "b2", next, now)).toThrow("too late to catch this convoy");
   });
 
+  test("a fake convoy looks like a real one, carries nothing, and costs its interceptor", () => {
+    const m = create("a1", Race.Gnome, Format.Teams);
+    join(m, "a2", Race.Gnome, 0);
+    join(m, "b1", Race.Sprite, 1);
+    join(m, "b2", Race.Dwarf, 1);
+    wait(10);
+    give(m, 0, 1_000);
+    give(m, 2, 1_000);
+    expect(seat(m, 0).decoyCost).toBe(38_000); // 30 + 8 s × 1 g/s
+    expect(M.decoy(m, "a1", 1, 500_000, now)).toBe(460_000); // what a convoy of 500 gems would show
+    expect(seat(m, 0).stock).toBe(962_000); // only its price leaves
+    const fake = M.view(m, now).incoming![0]!;
+    expect(fake).toMatchObject({ kind: AttackKind.Convoy, from: 0, to: 1, gems: 460_000, arriveAt: now + 15 });
+    expect(Object.keys(fake)).not.toContain("decoy"); // nothing in the view tells it apart
+    expect(() => M.decoy(m, "a1", 1, 100_000, now)).toThrow("fake convoys are cooling down");
+    M.send(m, "a1", 1, 100_000, now, true); // a real convoy can leave with it
+    expect(() => M.decoy(m, "a2", 0, 5_000_000, now)).toThrow("a fake convoy cannot show more than you hold");
+    M.intercept(m, "b1", fake.id, now); // as much as a raid: 52 gems
+    expect(seat(m, 2).stock).toBe(948_000);
+    wait(7);
+    expect(log(m).at(-1)).toMatchObject({ what: "intercept_decoy", from: 2, to: 1, amount: 0 });
+    const before = seat(m, 1).stock;
+    wait(8);
+    expect(log(m)).toContainEqual(expect.objectContaining({ what: "decoy", from: 0, to: 1, amount: 460_000 }));
+    expect(seat(m, 1).stock).toBe(before + 8_000 + 92_000); // 8 s of the Burrow, and the real convoy alone
+    expect(() => M.decoy(m, "a1", 2, 10_000, now)).toThrow("send only to a teammate");
+  });
+
   test("in a duel there is nobody to send to", () => {
     const m = duel(Race.Gnome, Race.Gnome);
     expect(() => M.send(m, "alice", 1, 10_000, now)).toThrow("send only to a teammate");
@@ -631,38 +659,56 @@ describe("surrender", () => {
   });
 });
 
+describe("prices by length", () => {
+  test("a match shows and takes the prices of its length", () => {
+    const short = create("alice", Race.Goblin);
+    join(short, "bob", Race.Goblin);
+    const medium = M.newMatch(2, Format.Duel, Length.Medium, now, player("carol", Race.Goblin));
+    medium.trolls = [];
+    M.join(medium, player("dave", Race.Goblin), -1, now);
+    wait(10);
+    const at = (m: M.MatchState) => M.view(m, now).players![0]!;
+    expect([at(short).nextCost[Building.Prospector], at(short).hireCost, at(short).upgradeCost]).toEqual([24_000, 60_000, [20_000, 120_000]]);
+    expect([at(medium).nextCost[Building.Prospector], at(medium).hireCost, at(medium).upgradeCost]).toEqual([48_000, 120_000, [40_000, 240_000]]); // 80 % in 5 minutes
+    M.build(short, "alice", Building.Prospector, now);
+    M.build(medium, "carol", Building.Prospector, now);
+    expect([at(short).stock, at(medium).stock]).toEqual([76_000, 52_000]);
+  });
+});
+
 describe("heroes", () => {
   test("hire and level up", () => {
     const m = duel(Race.Sprite, Race.Dwarf);
     let me = seat(m, 0);
     expect([view(m).maxHeroes, view(m).maxHeroLevel]).toEqual([3, 5]);
-    expect(me.hireCost).toBe(150_000);
-    expect(me.milestone).toEqual([1, 1, 1, 1, 1, 1]);
-    expect(me.nextMilestone).toEqual([0, 10, 10, 10, 0, 0]);
+    expect(me.hireCost).toBe(60_000); // 150 at 40 % in 3 minutes
+    expect(me.milestone).toEqual([1, 1, 1, 1, 1, 1, 1]);
+    expect(me.nextMilestone).toEqual([0, 10, 10, 10, 0, 0, 0]);
     // Before hiring, a hero shows its level-1 values: the Foreman's Overtime.
     expect(me.heroes[0]).toEqual({
-      level: 0, readyAt: 0, until: 0, levelCost: 0, passive: 1000, passiveNext: 1250,
-      duration: 9, durationNext: 11, cooldown: 54, cooldownNext: 54, value: 0,
+      level: 0, readyAt: 0, until: 0, levelCost: 0, passive: 1000, passiveNext: 1125,
+      duration: 9, durationNext: 9, cooldown: 54, cooldownNext: 54, value: 0, // Overtime no longer lasts longer with the levels (4 December)
     });
 
+    give(m, 0, 50);
     expect(() => hire(m, "alice", Hero.Foreman)).toThrow("not enough gems");
     give(m, 0, 10_000);
     hire(m, "alice", Hero.Foreman);
     expect(() => hire(m, "alice", Hero.Foreman)).toThrow("this hero is already hired");
     me = seat(m, 0);
-    expect(me.hireCost).toBe(600_000);
+    expect(me.hireCost).toBe(240_000);
     expect(me.heroes[0]!.level).toBe(1);
-    expect(me.heroes[0]!.levelCost).toBe(150_000);
+    expect(me.heroes[0]!.levelCost).toBe(120_000); // an economy hero's levels cost twice as much (4 December): 300 at 40 %
 
-    levelUp(m, "alice", Hero.Foreman); // 150, whichever hero
-    hire(m, "alice", Hero.Engineer); // 600
-    hire(m, "alice", Hero.Sentinel); // 2400
+    levelUp(m, "alice", Hero.Foreman); // 120
+    hire(m, "alice", Hero.Engineer); // 240 (600)
+    hire(m, "alice", Hero.Sentinel); // 960 (2400)
     expect(() => hire(m, "alice", Hero.Pilferer)).toThrow("no room left in the tavern");
     me = seat(m, 0);
-    expect(me.stock).toBe(6_700_000);
+    expect(me.stock).toBe(8_620_000);
     expect(me.hireCost).toBe(0);
     expect(me.heroes[0]!.level).toBe(2);
-    expect(me.heroes[1]!.levelCost).toBe(150_000); // the Engineer, hired second, levels at the same price
+    expect(me.heroes[1]!.levelCost).toBe(120_000); // the Engineer, hired second, levels at the Foreman's price
 
     expect(() => levelUp(m, "alice", Hero.Pilferer)).toThrow("hire this hero first");
     expect(() => useHero(m, "alice", Hero.Pilferer)).toThrow("hire this hero first");
@@ -703,7 +749,7 @@ describe("heroes", () => {
 
     attack(m, "alice", 1, AttackKind.Rats); // 38 gems, and the Rats cool down
     useHero(m, "alice", Hero.RatTamer, 1); // free, whatever the cooldown
-    expect(seat(m, 0).stock).toBe(9_812_000);
+    expect(seat(m, 0).stock).toBe(9_902_000); // 10000 − 60 for the Rat Tamer − 38
     expect(() => attack(m, "alice", 1, AttackKind.Raid)).toThrow("too many attacks in flight");
 
     wait(12); // both waves land: 40 % of 1 g/s, then 40 % of the 0.6 g/s left
@@ -727,7 +773,7 @@ describe("heroes", () => {
 
     attack(m, "alice", 1, AttackKind.Raid);
     expect(seat(m, 0).wallwalk).toBe(false);
-    expect(seat(m, 0).stock).toBe(9_850_000); // 10000 − 150 for the Pilferer, nothing for the raid
+    expect(seat(m, 0).stock).toBe(9_940_000); // 10000 − 60 for the Pilferer, nothing for the raid
     wait(15);
     expect(log(m)).toContainEqual(expect.objectContaining({ what: "raid", from: 0, to: 1, amount: 156_000 }));
   });
@@ -747,14 +793,14 @@ describe("heroes", () => {
     expect(view(m).intrusions![0]).toMatchObject({ from: 1, to: 0 });
     expect(seat(m, 0).stock).toBe(812_000);
     wait(8);
-    expect(seat(m, 1).stock).toBe(10_034_000); // 10000 − 150 + 28 s + 156
+    expect(seat(m, 1).stock).toBe(10_124_000); // 10000 − 60 + 28 s + 156
   });
 
   test("Hunt and the Ferret Breeder", () => {
     const m = duel(Race.Sprite, Race.Dwarf);
     give(m, 1, 10_000);
     hire(m, "bob", Hero.FerretBreeder);
-    expect(seat(m, 1).tapPower).toBe(19_500); // a Dwarf's 1.3, and the Ferret Breeder's +50 %
+    expect(seat(m, 1).tapPower).toBe(20_800); // a Dwarf's 1.3, and the Ferret Breeder's +60 % (+50 % until 4 December)
     expect(() => useHero(m, "bob", Hero.FerretBreeder)).toThrow("there are no rats, thieves or traps to hunt");
 
     attack(m, "alice", 1, AttackKind.Rats);

@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en" class="in-cave">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tap Wars · More to buy in 6 minutes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<!-- The real styles of the game, served by Vite. -->
+<link rel="stylesheet" href="/src/styles.css">
+<style>
+  body { overflow: hidden; }
+  .cave-fill { position: fixed; inset: 0; z-index: -1; background: radial-gradient(ellipse at 50% 20%, #2b1d42, #160f24 70%); }
+
+  /* The way switcher and its note, for the developer (French): not part of the game. */
+  .ways { position: fixed; left: 8px; right: 8px; top: 64px; z-index: 50; display: grid; gap: 6px; }
+  .ways-row { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+  .ways a { padding: 4px 10px; border: 2px solid #160f24; border-radius: 999px; background: rgba(244, 236, 255, 0.92); color: #160f24; font-weight: 800; font-size: 0.78rem; text-decoration: none; }
+  .ways a.on { background: #ffd86b; }
+  .ways p { margin: 0; padding: 6px 10px; border-radius: 12px; background: rgba(22, 15, 36, 0.88); color: #e4d8f5; font-size: 0.74rem; font-weight: 600; line-height: 1.35; text-align: center; }
+  .ways p b { color: #ffd86b; }
+
+  /* What the mockup adds to the game. */
+  .badge.new { background: #5be0a0; color: #160f24; }
+  .arow.new { box-shadow: inset 0 0 0 2px rgba(91, 224, 160, 0.55); }
+  .arow .arow-buttons .buy.use { background: #c9a8ff; }
+  .cool { display: inline-block; margin-left: 4px; font-size: 0.7rem; font-weight: 800; color: #c9b7e6; }
+
+  /* Way C: the quick bar of boosts above the dock. */
+  .quick { position: fixed; left: 0; right: 0; bottom: calc(118px + env(safe-area-inset-bottom)); z-index: 29; display: flex; justify-content: center; gap: 40px; pointer-events: none; }
+  .quick button { pointer-events: auto; position: relative; display: grid; place-items: center; width: 58px; height: 58px; padding: 0; border: 3px solid #160f24; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #4b3170, #241736); box-shadow: 0 3px 0 #000; color: #f4ecff; font: inherit; cursor: pointer; }
+  .quick button img { width: 30px; height: 30px; }
+  .quick button small { position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); white-space: nowrap; font-size: 0.62rem; font-weight: 800; line-height: 1.15; text-align: center; color: #ffd86b; text-shadow: 0 1px 0 #000; }
+  .quick button .ring { position: absolute; inset: -3px; border-radius: 50%; background: conic-gradient(rgba(10, 6, 18, 0.7) var(--left, 0%), transparent 0); pointer-events: none; }
+  .quick button.ready { border-color: #ffd86b; }
+  .quick button.new::after { content: "New"; position: absolute; top: -8px; right: -10px; padding: 0 5px; border: 2px solid #160f24; border-radius: 999px; background: #5be0a0; color: #160f24; font-size: 0.58rem; font-weight: 800; }
+  .toast { position: fixed; left: 50%; top: 150px; z-index: 45; transform: translateX(-50%); padding: 8px 14px; border: 3px solid #160f24; border-radius: 999px; background: #ffd86b; color: #160f24; font-family: "Lilita One", sans-serif; font-size: 1rem; white-space: nowrap; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); }
+</style>
+</head>
+<body>
+<div class="cave-fill"></div>
+<div class="ways" id="ways"></div>
+<div class="app">
+  <main>
+    <div class="match cave arena-mode with-dock">
+      <div class="arena" id="arena">
+        <div class="arena-tags" id="tags"></div>
+        <div class="arena-overlay">
+          <div class="arena-hud">
+            <button class="arena-round" aria-label="Back to the home page">‹</button>
+            <span class="arena-timer">⏱ 1:48</span>
+            <button class="arena-round" aria-label="Say something">…</button>
+            <button class="arena-round" aria-label="Match menu">?</button>
+          </div>
+          <div class="arena-lead up">You lead +2,140</div>
+        </div>
+      </div>
+      <div class="arena-lower">
+        <div class="arena-scores">
+          <div class="arena-score me"><img class="art" src="/art/gnome-tinkerer.svg" width="30" height="30" alt=""><span><b>18,420</b><small>You · 201/s</small></span></div>
+          <div class="arena-score them"><img class="art" src="/art/goblin-raider.svg" width="30" height="30" alt=""><span><b>16,280</b><small>Flint (bot) · 188/s</small></span></div>
+        </div>
+      </div>
+      <div class="quick" id="quick" hidden></div>
+      <section class="sheet" id="sheet" aria-label="Actions"></section>
+      <nav class="dock" aria-label="Actions">
+        <div class="dock-inner" id="dock"></div>
+      </nav>
+    </div>
+  </main>
+</div>
+<script type="module">
+// More to buy in a 6-minute match (4 December, the developer: "je veux que le 6 minutes offre plus d'achats de gemmes
+// et d'options pour diversifier", all four kinds picked): a late building, upgrades of the buildings, boosts, and
+// defense or attack. Three ways to place them: ?way=a (in the panels there are), b (a fifth tab, Workshop), c (a quick
+// bar of boosts, upgrades on each building). The scene is the game's real arena; the numbers are proposals, to tune
+// with the simulator; nothing here is the game's rules. The moment: 4:12 into a 6-minute match, ~200 gems a second.
+import { Arena } from "/src/arena/Arena.ts";
+const ways = { a: "Dans les panneaux", b: "Onglet Workshop", c: "Barre rapide" };
+const notes = {
+  a: "<b>A · Dans les panneaux</b> : la Deep Drill et les améliorations dans Build, les boosts dans Click, le Quake et les défenses dans Attack. Rien de nouveau à apprendre, mais des panneaux plus longs.",
+  b: "<b>B · Onglet Workshop</b> : un 5e bouton en bas réunit améliorations, boosts et défenses ; Build garde les mines (Deep Drill comprise), Attack gagne le Quake. Facile à trouver, mais 5 boutons sur téléphone.",
+  c: "<b>C · Barre rapide</b> : les boosts et le bouclier en ronds au-dessus des boutons, prêts en un tap ; chaque mine a son bouton « Upgrade ». Le plus rapide en fin de partie, mais plus de choses à l'écran.",
+};
+const way = Object.keys(ways).includes(new URLSearchParams(location.search).get("way")) ? new URLSearchParams(location.search).get("way") : "a";
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => n.toLocaleString("en-US");
+const img = (art, size = 40) => `<img class="art" src="/art/${art}.svg" width="${size}" height="${size}" alt="">`;
+
+// ── What can be bought (proposals) ──
+const mines = [
+  { key: "p", art: "prospector", name: "Prospector (14)", what: "+2.00 / s · back in 3:04 · 11 more → ×2", cost: 369, best: false },
+  { key: "s", art: "mine-shaft", name: "Mine Shaft (5)", what: "+5.15 / s · back in 2:16 · 5 more → ×2", cost: 700, best: false },
+  { key: "f", art: "crystal-forge", name: "Crystal Forge (2)", what: "+30.90 / s · back in 1:52 · 8 more → ×2", cost: 3450, best: true },
+];
+const drill = { key: "d", art: "mine-shaft", name: "Deep Drill", isNew: true, what: "+150 / s · back in 1:40 · for 6-minute matches", cost: 15000, help: "A giant drill: the only mine worth buying after 3:30." };
+const upgrades = [
+  { key: "u1", art: "prospector", name: "Lanterns", isNew: true, what: "Prospectors mine +50 % · +14 / s now · back in 1:11", cost: 1000, once: true },
+  { key: "u2", art: "mine-shaft", name: "Rails", isNew: true, what: "Mine Shafts mine +50 % · +13 / s now · back in 2:34", cost: 2000, once: true },
+  { key: "u3", art: "crystal-forge", name: "Bellows", isNew: true, what: "Crystal Forges mine +50 % · +31 / s now · back in 3:14", cost: 6000, once: true },
+];
+const boosts = [
+  { key: "b1", art: "gem", name: "Gem Fever", isNew: true, what: "Taps ×3 for 15 s · every 1:00", cost: 2000, verb: "Use", cool: 0 },
+  { key: "b2", art: "crystal-forge", name: "Overdrive", isNew: true, what: "Buildings ×2 for 15 s · every 1:30", cost: 2400, verb: "Use", cool: 40 },
+];
+const defend = [
+  { key: "d1", art: "strongbox", name: "Strongbox (2)", what: "Safe from raids: 48 % → 54 %", cost: 225 },
+  { key: "d2", art: "strongbox", name: "Reinforced Strongboxes", isNew: true, what: "Strongboxes protect up to 80 %, not 60 % · once", cost: 2500, once: true },
+  { key: "d3", art: "hide", name: "Crystal Shield", isNew: true, what: "Attacks that land in the next 20 s bounce off · every 2:00", cost: 3000, verb: "Use", cool: 0 },
+  { key: "d4", art: "hero-sentinel", name: "Guard post (1)", what: "Taps intruders for you: 1 → 2 a second · up to 3", cost: 1800 },
+];
+const attacks = [
+  { key: "a1", art: "rats", name: "Rats", what: "Take 25 % of their mining for 54 s · land in 18 s", cost: 1640, verb: "Send" },
+  { key: "a2", art: "raid", name: "Raid", what: "Steal up to 4,300 · land in 24 s", cost: 2300, verb: "Send" },
+  { key: "a3", art: "cave-in", name: "Quake", isNew: true, what: "Their buildings mine 50 % less for 20 s · land in 20 s", cost: 5000, verb: "Send" },
+];
+
+// ── Rows, as the game draws them (ActionTiles.tsx) ──
+function row(r, extra = []) {
+  const buttons = [{ label: `${r.verb ?? "Buy"} · ${fmt(r.cost)}`, cls: r.verb === "Use" ? "use" : "" }, ...extra];
+  return `<div class="arow ${r.best ? "best" : ""} ${r.isNew ? "new" : ""}">
+    ${img(r.art)}
+    <span class="arow-text"><b>${r.name}${r.isNew ? '<small class="badge new">New</small>' : ""}${r.best ? '<small class="badge">Best</small>' : ""}</b><small>${r.what}</small></span>
+    <span class="arow-buttons">${buttons.map((b) => `<button class="buy ${b.cls ?? ""}" data-toast="${r.name}">${b.label}</button>`).join("")}</span>
+  </div>`;
+}
+const title = (t) => `<h4 class="arows-title">${t}</h4>`;
+const pickaxe = { key: "k1", art: "gem", name: "Pickaxe (5)", what: "Per tap: 3.50 → 4.00 gems", cost: 524 };
+const instinct = { key: "k2", art: "sprite-swarm", name: "Instinct (2)", what: "Per tap: +3.4 gems · grows with your buildings", cost: 1875 };
+
+// Each way's panels: title, then rows.
+const sheets = {
+  a: {
+    build: { title: "Build", html: title("Mines") + [...mines, drill].map((r) => row(r)).join("") + title("Upgrades · once each") + upgrades.map((r) => row(r)).join("") },
+    attack: { title: "Attack", html: title("Attack") + attacks.map((r) => row(r)).join("") + title("Defend") + defend.map((r) => row(r)).join("") },
+    click: { title: "Click", html: title("Tap upgrades") + [pickaxe, instinct].map((r) => row(r)).join("") + title("Boosts") + boosts.map((r) => row(r)).join("") },
+  },
+  b: {
+    build: { title: "Build", html: [...mines, drill].map((r) => row(r)).join("") },
+    workshop: { title: "Workshop", html: title("Upgrades · once each") + [...upgrades, defend[1]].map((r) => row(r)).join("") + title("Boosts") + [...boosts, defend[2]].map((r) => row(r)).join("") },
+    attack: { title: "Attack", html: title("Attack") + attacks.map((r) => row(r)).join("") + title("Defend") + [defend[0], defend[3]].map((r) => row(r)).join("") },
+    click: { title: "Click", html: [pickaxe, instinct].map((r) => row(r)).join("") },
+  },
+  c: {
+    build: {
+      title: "Build",
+      html: mines.map((m, i) => row(m, [{ label: `Upgrade · ${fmt(upgrades[i].cost)}`, cls: "use" }])).join("") + row(drill) +
+        '<p class="hint">Upgrade: this kind of mine mines +50 %, once.</p>',
+    },
+    attack: { title: "Attack", html: title("Attack") + attacks.map((r) => row(r)).join("") + title("Defend") + row(defend[0], [{ label: `Reinforce · ${fmt(defend[1].cost)}`, cls: "use" }]) + row(defend[3]) },
+    click: { title: "Click", html: [pickaxe, instinct].map((r) => row(r)).join("") },
+  },
+};
+const dockOf = {
+  a: [["build", "prospector", "Build"], ["heroes", "hero-foreman", "Heroes 2/3"], ["attack", "raid", "Attack"], ["click", "gem", "Click"]],
+  b: [["build", "prospector", "Build"], ["heroes", "hero-foreman", "Heroes 2/3"], ["workshop", "crystal-forge", "Workshop"], ["attack", "raid", "Attack"], ["click", "gem", "Click"]],
+  c: [["build", "prospector", "Build"], ["heroes", "hero-foreman", "Heroes 2/3"], ["attack", "raid", "Attack"], ["click", "gem", "Click"]],
+};
+let open = way === "b" ? "workshop" : way === "c" ? null : "build";
+
+function toast(text) {
+  const t = document.createElement("div");
+  t.className = "toast";
+  t.textContent = text;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 1600);
+}
+function render() {
+  $("ways").innerHTML = `<div class="ways-row">${Object.entries(ways).map(([k, v]) => `<a href="?way=${k}" class="${k === way ? "on" : ""}">${k.toUpperCase()} · ${v}</a>`).join("")}</div><p>${notes[way]} Prix proposés, à régler au simulateur.</p>`;
+  $("dock").innerHTML = dockOf[way].map(([k, art, label]) => `<button data-tab="${k}" class="${open === k ? "on" : ""}">${img(art, 30)}<span>${label}</span>${k === "workshop" ? '<b class="ready">6</b>' : ""}</button>`).join("");
+  const s = sheets[way][open];
+  $("sheet").className = `sheet ${s ? "open" : ""}`;
+  $("sheet").innerHTML = s ? `<div class="sheet-head"><b>${s.title}</b><button class="btn small" data-close aria-label="Close">✕</button></div><div class="arows">${s.html}</div>` : "";
+  $("quick").hidden = way !== "c" || open !== null;
+  if (way === "c") {
+    $("quick").innerHTML = [...boosts, defend[2]].map((b) => `<button class="${b.cool ? "" : "ready"} new" data-toast="${b.name}">${img(b.art, 30)}<span class="ring" style="--left:${b.cool}%"></span><small>${b.name}<br>${fmt(b.cost)}</small></button>`).join("");
+  }
+}
+document.addEventListener("click", (e) => {
+  const tab = e.target.closest("[data-tab]");
+  if (tab) {
+    open = open === tab.dataset.tab ? null : tab.dataset.tab;
+    return render();
+  }
+  if (e.target.closest("[data-close]")) {
+    open = null;
+    return render();
+  }
+  const b = e.target.closest("[data-toast]");
+  if (b) toast(`${b.dataset.toast}: bought (mockup)`);
+});
+render();
+
+// ── The arena, as a backdrop ──
+const arena = new Arena($("arena"), $("tags"), { onMine: () => "+4", onHero: () => "", onTroll: () => "", onChase: () => ({ text: "", counted: false }) });
+const side = (miner, buildings, leads) => ({ miner, hoard: leads ? 1 : 0.85, buildings, heroes: [], overtime: false, shielded: false, automaton: false, intruders: [], leads });
+arena.update({ me: side("grower", { prospector: 14, shaft: 5, forge: 2, box: 2 }, true), them: side("slime", { prospector: 12, shaft: 4, forge: 2, box: 1 }, false), attacks: [], troll: null, open: true });
+</script>
+</body>
+</html>

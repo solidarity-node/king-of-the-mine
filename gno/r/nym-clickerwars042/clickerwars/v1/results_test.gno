@@ -133,7 +133,7 @@ func TestDraw(cur realm, t *testing.T) {
 	has(t, ResultJSON(2), `"length":1,`)
 	has(t, ResultJSON(2), `"eloDelta":0,"xp":6}`)
 	has(t, Render("match/2"), "**Draw**")
-	has(t, Render("match/2"), "1v1 · 6 min\n") // level 1 players: not ranked
+	has(t, Render("match/2"), "1v1 · 5 min\n") // level 1 players: not ranked
 }
 
 func TestSurrenderAndTeams(cur realm, t *testing.T) {

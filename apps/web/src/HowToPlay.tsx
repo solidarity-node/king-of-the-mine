@@ -25,7 +25,15 @@ const fmt = (n: number) => n.toLocaleString("en-US");
 const gems = (mg: number) => fmt(Math.floor(mg / 1000));
 const minutes = (f: HelpFacts | null) => (f ? `${f.lengths.map((s) => s / 60).join(" or ")} minutes` : "a few minutes");
 const times = (n: number) => (n === 1 ? "Once" : n === 2 ? "Twice" : `${n} times`);
-const list = (xs: number[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : String(xs[0] ?? ""));
+const list = (xs: Array<number | string>) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : String(xs[0] ?? ""));
+/** The buildings' prices in each length: "In a 3-minute match they cost 24, 160 and 1,200 gems; in 5 minutes, 60, 400 and 3,000". */
+const prices = (f: HelpFacts) =>
+  f.lengths
+    .map((s, li) => {
+      const costs = list([1, 2, 3].map((i) => gems(f.buildings[i]?.costs[li] ?? 0)));
+      return li === 0 ? `In a ${s / 60}-minute match they cost ${costs} gems` : `in ${s / 60} minutes, ${costs}`;
+    })
+    .join("; ");
 
 function cardsOf(f: HelpFacts | null): Card[] {
   const b = (i: number) => f?.buildings[i];
@@ -64,8 +72,8 @@ function cardsOf(f: HelpFacts | null): Card[] {
       text:
         f && b(1) && b(2) && b(3) ? (
           <>
-            Buildings <b>mine every second</b>, even when you don't tap: a Prospector costs {gems(b(1)!.cost)} gems and mines {gems(b(1)!.rate)} a second, a Mine Shaft {gems(b(2)!.cost)} for {gems(b(2)!.rate)}, a
-            Crystal Forge {gems(b(3)!.cost)} for {gems(b(3)!.rate)}. At <b>{list(f.milestones)}</b> of a kind, they mine twice as much.
+            Buildings <b>mine every second</b>, even when you don't tap: a Prospector mines {gems(b(1)!.rate)} a second, a Mine Shaft {gems(b(2)!.rate)}, a Crystal Forge{" "}
+            {gems(b(3)!.rate)}. {prices(f)}. At <b>{list(f.milestones)}</b> of a kind, they mine twice as much.
           </>
         ) : (
           <>
