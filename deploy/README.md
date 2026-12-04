@@ -1,6 +1,6 @@
-# Deploying Tap Wars
+# Deploying King of the Mine
 
-Tap Wars runs in two places:
+King of the Mine runs in two places:
 
 - **On Onyx**, the hackathon's testnet: the realms that keep the results, the ratings, the names, the shop and the story.
 - **On a server**: Postgres, the game server (the referee) and the web app, in Docker, behind a Caddy that already serves other sites and holds the certificates. The site goes through Cloudflare.

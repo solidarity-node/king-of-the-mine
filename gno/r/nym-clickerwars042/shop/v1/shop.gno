@@ -1,4 +1,4 @@
-// Package shop sells the premium items of Tap Wars:
+// Package shop sells the premium items of King of the Mine:
 // skins of the Lava Forge and Frost Cave collections, the Founder pack,
 // emotes, and no-ads, which removes the video ad between matches. Nothing
 // sold here changes a match.

@@ -1,4 +1,4 @@
-// The rules of Tap Wars, ported with their tests from the Gno package
+// The rules of King of the Mine, ported with their tests from the Gno package
 // p/rules when the matches left the chain.
 
 import { describe, expect, test } from "vitest";

@@ -1,4 +1,4 @@
-# Tap Wars, for the Caddy that runs on the server (deploy/README.md): copied
+# King of the Mine, for the Caddy that runs on the server (deploy/README.md): copied
 # into its sites/ folder as tapwars.caddy, with tapwars.example.com replaced
 # by the game's address and origin.pem / origin.key by the files of its
 # certificate. The site goes through Cloudflare (a proxied DNS record), so

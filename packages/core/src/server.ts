@@ -32,7 +32,7 @@ import type {
  * signature, so a move costs one HTTP request.
  */
 export function sessionMessage(address: string, at: number): string {
-  return `Tap Wars session: player ${address}, at ${at}`;
+  return `King of the Mine session: player ${address}, at ${at}`;
 }
 
 /** A key that can prove which address it holds. */

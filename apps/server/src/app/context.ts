@@ -1,4 +1,4 @@
-// The Tap Wars server, put together: the
+// The King of the Mine server, put together: the
 // referee of the matches (game/), which cost the players nothing, the bots
 // that fill empty seats (bot/), the results sent to the chain by the server
 // key (results.ts), the accounts, challenges, story and shop, and the data

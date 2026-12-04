@@ -16,8 +16,8 @@ var (
 // them, who they face, and what the stars and the first clear give.
 func Render(_ string) string {
 	var b strings.Builder
-	b.WriteString("# Tap Wars — Story\n\n")
-	b.WriteString("The story mode of Tap Wars: solo matches against the game's bots, one level after the other. ")
+	b.WriteString("# King of the Mine — Story\n\n")
+	b.WriteString("The story mode of King of the Mine: solo matches against the game's bots, one level after the other. ")
 	b.WriteString("Only the levels' settings live here; the game server plays them and keeps each player's stars, so a level costs nothing on chain.\n\n")
 	if len(levels) == 0 {
 		b.WriteString("No level yet.\n")

@@ -1,4 +1,4 @@
-// The Tap Wars server: a NestJS API in
+// The King of the Mine server: a NestJS API in
 // front of the referee, the bots, the accounts, the challenges, the story
 // and the shop (app/context.ts), with their data in Postgres (db/). The
 // settings come from the environment: see app/context.ts and .env.example.

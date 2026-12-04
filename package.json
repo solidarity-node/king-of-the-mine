@@ -1,7 +1,7 @@
 {
-  "name": "tap-wars",
+  "name": "king-of-the-mine",
   "private": true,
-  "description": "Tap Wars, a competitive economy game on Gno.land",
+  "description": "King of the Mine, a competitive economy game on Gno.land",
   "packageManager": "pnpm@10.29.3",
   "engines": {
     "node": ">=22"

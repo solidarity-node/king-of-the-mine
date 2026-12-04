@@ -219,11 +219,11 @@ export function mailer(cfg: { apiKey?: string; from?: string }): (email: string,
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json", "api-key": cfg.apiKey },
       body: JSON.stringify({
-        sender: { name: "Tap Wars", email: cfg.from },
+        sender: { name: "King of the Mine", email: cfg.from },
         to: [{ email }],
-        subject: "Your Tap Wars sign-in link",
-        textContent: `Open this link to sign in to Tap Wars. It works for 15 minutes, once.\n\n${link}\n\nIf you did not ask for it, ignore this email.`,
-        htmlContent: `<p>Open this link to sign in to Tap Wars. It works for 15 minutes, once.</p><p><a href="${link}">Sign in to Tap Wars</a></p><p>If you did not ask for it, ignore this email.</p>`,
+        subject: "Your King of the Mine sign-in link",
+        textContent: `Open this link to sign in to King of the Mine. It works for 15 minutes, once.\n\n${link}\n\nIf you did not ask for it, ignore this email.`,
+        htmlContent: `<p>Open this link to sign in to King of the Mine. It works for 15 minutes, once.</p><p><a href="${link}">Sign in to King of the Mine</a></p><p>If you did not ask for it, ignore this email.</p>`,
       }),
     });
     if (!res.ok) throw new Error(`the email could not be sent (Brevo answered ${res.status})`);

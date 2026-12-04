@@ -1,5 +1,5 @@
 #!/bin/sh
-# Deploys the Tap Wars packages on Onyx with gnokey, signed by the admin key
+# Deploys the King of the Mine packages on Onyx with gnokey, signed by the admin key
 # (deploy/README.md). Run it from the admin's
 # computer, in a clean copy of the commit to release.
 #

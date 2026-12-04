@@ -1,4 +1,4 @@
-# Tap Wars: the project's commands. `make` lists them.
+# King of the Mine: the project's commands. `make` lists them.
 # Locally: `make install`, then `make dev` starts Postgres, the chain, the server and the web app.
 
 SHELL := /bin/bash

@@ -42,7 +42,7 @@ func Render(path string) string {
 
 func renderHome() string {
 	var b strings.Builder
-	b.WriteString("# Tap Wars\n\n")
+	b.WriteString("# King of the Mine\n\n")
 	b.WriteString(columns([]string{
 		picture("goblin-raider") + "\n\n" + picture("gnome-tinkerer"),
 		"**Two gem mines. 3 minutes. The biggest hoard wins.**\n\n" +

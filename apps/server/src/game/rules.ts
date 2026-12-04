@@ -1,4 +1,4 @@
-// The pure rules of Tap Wars: units, tables, costs and production. Ported
+// The pure rules of King of the Mine: units, tables, costs and production. Ported
 // from the Gno package p/nym-clickerwars042/rules/v1 when the matches moved
 // from the chain to the server. It keeps no state.
 //

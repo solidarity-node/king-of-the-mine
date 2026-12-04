@@ -3,7 +3,7 @@ import { BotLevel, Format, Length, Race, type ArtName, type CampaignView, type C
 import { RaceArt } from "./RaceArt.tsx";
 import { Art } from "./Art.tsx";
 import { CaveScene } from "./CaveScene.tsx";
-import { TapWarsLogo } from "./Logo.tsx";
+import { TitleLogo } from "./Logo.tsx";
 import { FriendsSheet, FriendsStrip, InviteBanner, useFriends, type FriendsTab } from "./Friends.tsx";
 import { HowToPlay } from "./HowToPlay.tsx";
 import { usePending, usePolling, useNow } from "./hooks.ts";
@@ -186,7 +186,7 @@ export function Lobby({
       <div className="home-hero">
         <img src="/art/home-race.webp" width={1376} height={768} alt="Cave creatures race up a slope of gems toward a giant crystal" decoding="async" />
         <h1 className="home-logo">
-          <TapWarsLogo />
+          <TitleLogo />
         </h1>
       </div>
 

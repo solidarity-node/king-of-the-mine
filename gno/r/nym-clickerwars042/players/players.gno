@@ -1,4 +1,4 @@
-// Package players is the permanent identity registry of Tap Wars. It maps
+// Package players is the permanent identity registry of King of the Mine. It maps
 // addresses to players and keeps each player's name, ratings and marks.
 //
 // This realm is deployed once and never redeployed: the game realm is

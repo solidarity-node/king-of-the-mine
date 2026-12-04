@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>King of the Mine · The name on the home image, four ways</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #160f24; --gold-hi: #ffd86b; --text: #f4ecff; --muted: #c9b7e6; }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+  .page { max-width: 1760px; margin: 0 auto; padding: 28px 20px 80px; }
+  h1 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2rem; color: var(--gold-hi); }
+  .page > p { margin: 0 0 8px; max-width: 100ch; color: var(--muted); line-height: 1.45; }
+  .variants { display: flex; flex-wrap: wrap; gap: 36px; margin-top: 24px; }
+  figure { display: grid; gap: 12px; margin: 0; }
+  figcaption { max-width: 390px; color: var(--muted); font-weight: 600; font-size: 0.9rem; line-height: 1.35; }
+  figcaption b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.25rem; color: var(--gold-hi); }
+  .sizes { display: flex; gap: 14px; align-items: flex-start; }
+  .sizes small { display: block; margin-bottom: 4px; color: var(--muted); font-size: 0.75rem; font-weight: 700; }
+
+  /* The race to riches as in the app (styles.css, .home-hero): edge to edge, a shade at the bottom. */
+  .hero { position: relative; overflow: hidden; border-block: 3px solid var(--ink); background: #2a1d42; }
+  .hero img { display: block; width: 100%; height: auto; }
+  .hero::after { content: ""; position: absolute; inset: auto 0 0; height: 45%; background: linear-gradient(transparent, rgba(22, 15, 36, 0.7)); pointer-events: none; }
+  .logo { position: absolute; left: 50%; bottom: 5%; z-index: 1; margin: 0; line-height: 0; transform: translateX(-50%) rotate(-2deg); }
+  .logo svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 0 16px rgba(143, 91, 214, 0.6)); }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>The name on the home image, four ways</h1>
+  <p>« KING OF THE MINE » is twice as long as « TAP WARS ». Same letters as today (Lilita One, gold, ink outline, dark step, purple glow), on the real image, at a common phone width (390 px) and a small one (320 px).</p>
+
+  <div class="variants" id="variants"></div>
+</div>
+
+<template id="hero">
+  <div class="hero"><img src="/art/home-race.webp" width="1376" height="768" alt=""><h2 class="logo"></h2></div>
+</template>
+
+<script>
+const NS = "http://www.w3.org/2000/svg";
+const INK = "#160f24";
+
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+// One word in the game's lettering: a dark step under it, then gold letters with the outline behind them.
+// Its font size is `size`, or scaled so that it measures `width`, without stretching the letters.
+function word(svg, text, x, y, { width, size: fixed, anchor = "middle", step = 7 }) {
+  const base = { x, "text-anchor": anchor, "font-family": "Lilita One, Fredoka, sans-serif", "font-size": 80, "letter-spacing": 1, "stroke-linejoin": "round" };
+  const shadow = el("text", { ...base, y: y + step, fill: INK, stroke: INK, "stroke-width": 14 }, svg);
+  const gold = el("text", { ...base, y, fill: "url(#gold)", stroke: INK, "stroke-width": 12, "paint-order": "stroke fill" }, svg);
+  shadow.textContent = gold.textContent = text;
+  const size = fixed ?? (80 * width) / gold.getComputedTextLength();
+  const stroke = Math.max(5, Math.min(12, size * 0.15));
+  for (const t of [shadow, gold]) t.setAttribute("font-size", size.toFixed(1));
+  shadow.setAttribute("stroke-width", stroke + 2);
+  gold.setAttribute("stroke-width", stroke);
+  shadow.setAttribute("y", y + Math.max(4, Math.min(step, size * 0.09)));
+}
+
+function crown(parent, cx, bottom, w, tilt = 0) {
+  const svg = el("g", { transform: `rotate(${tilt} ${cx} ${bottom})` }, parent);
+  const h = w * 0.62, l = cx - w / 2, r = cx + w / 2, t = bottom - h;
+  const pts = [[l, bottom], [l, t + h * 0.18], [l + w * 0.25, t + h * 0.55], [cx, t], [r - w * 0.25, t + h * 0.55], [r, t + h * 0.18], [r, bottom]];
+  const d = "M" + pts.map((p) => p.join(",")).join(" L") + " Z";
+  el("path", { d, transform: "translate(0,6)", fill: INK, stroke: INK, "stroke-width": 12, "stroke-linejoin": "round" }, svg);
+  el("path", { d, fill: "url(#gold)", stroke: INK, "stroke-width": 8, "stroke-linejoin": "round", "paint-order": "stroke fill" }, svg);
+  el("rect", { x: l + 2, y: bottom - h * 0.28, width: w - 4, height: h * 0.16, fill: "#f0a12e" }, svg);
+  for (const [x, y, c] of [[l, t + h * 0.18, "#e05a4f"], [cx, t, "#8f5bd6"], [r, t + h * 0.18, "#4f8fe0"]]) {
+    el("circle", { cx: x, cy: y, r: w * 0.075, fill: c, stroke: INK, "stroke-width": 4 }, svg);
+  }
+  el("circle", { cx, cy: bottom - h * 0.2, r: w * 0.09, fill: "#5be0a0", stroke: INK, "stroke-width": 4 }, svg);
+}
+
+function svgFor(viewBox, label, draw) {
+  const svg = el("svg", { viewBox, role: "img", "aria-label": label });
+  const g = el("linearGradient", { id: "gold", x1: 0, y1: 0, x2: 0, y2: 1 }, el("defs", {}, svg));
+  el("stop", { offset: 0, "stop-color": "#fff6c2" }, g);
+  el("stop", { offset: 0.5, "stop-color": "#ffd86b" }, g);
+  el("stop", { offset: 1, "stop-color": "#f0a12e" }, g);
+  svg.draw = draw;
+  return svg;
+}
+
+const VARIANTS = [
+  {
+    title: "A · One line",
+    note: "The whole name on one line, across most of the image. The simplest, but the letters are the smallest.",
+    width: "92%",
+    make: () => svgFor("0 0 420 66", "King of the Mine", (s) => word(s, "KING OF THE MINE", 210, 52, { width: 412 })),
+  },
+  {
+    title: "B · « of the » small in the middle",
+    note: "KING and MINE big, « of the » stacked small between them, like a film title. The two words that matter read first.",
+    width: "84%",
+    make: () => svgFor("0 0 420 100", "King of the Mine", (s) => {
+      word(s, "KING", 10, 84, { size: 64, anchor: "start" });
+      word(s, "OF", 205, 50, { size: 30, step: 4 });
+      word(s, "THE", 205, 80, { size: 30, step: 4 });
+      word(s, "MINE", 410, 84, { size: 64, anchor: "end" });
+    }),
+  },
+  {
+    title: "C · On two floors",
+    note: "KING very big on top, « OF THE MINE » under it at the same width. Taller: it covers more of the image.",
+    width: "56%",
+    make: () => svgFor("0 0 300 160", "King of the Mine", (s) => {
+      word(s, "KING", 150, 92, { width: 290 });
+      word(s, "OF THE MINE", 150, 146, { width: 290, step: 5 });
+    }),
+  },
+  {
+    title: "D · B with a crown",
+    note: "Like B, with a gold crown set with the game's gems on the K of KING: the king of the mine, at a glance.",
+    width: "84%",
+    make: () => svgFor("0 0 420 130", "King of the Mine", (s) => {
+      crown(s, 44, 74, 72, -14);
+      word(s, "KING", 10, 114, { size: 64, anchor: "start" });
+      word(s, "OF", 205, 80, { size: 30, step: 4 });
+      word(s, "THE", 205, 110, { size: 30, step: 4 });
+      word(s, "MINE", 410, 114, { size: 64, anchor: "end" });
+    }),
+  },
+];
+
+document.fonts.load("80px 'Lilita One'").then(() => {
+  const root = document.getElementById("variants");
+  for (const v of VARIANTS) {
+    const fig = document.createElement("figure");
+    const sizes = document.createElement("div");
+    sizes.className = "sizes";
+    fig.appendChild(sizes);
+    root.appendChild(fig); // in the page before drawing: a detached text measures 0
+    for (const w of [390, 320]) {
+      const box = document.createElement("div");
+      box.style.width = w + "px";
+      box.innerHTML = `<small>${w} px</small>`;
+      box.appendChild(document.getElementById("hero").content.cloneNode(true));
+      const logo = box.querySelector(".logo");
+      logo.style.width = v.width;
+      const svg = v.make();
+      logo.appendChild(svg);
+      sizes.appendChild(box);
+      svg.draw(svg);
+    }
+    const cap = document.createElement("figcaption");
+    cap.innerHTML = `<b>${v.title}</b>${v.note}`;
+    fig.appendChild(cap);
+  }
+});
+</script>
+</body>
+</html>

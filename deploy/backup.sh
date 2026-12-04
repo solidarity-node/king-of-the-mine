@@ -1,5 +1,5 @@
 #!/bin/sh
-# Saves the Tap Wars database every night (deploy/README.md): accounts,
+# Saves the King of the Mine database every night (deploy/README.md): accounts,
 # experience, nuggets, challenges, friends and the matches live only there,
 # not on the chain. Keeps the last 14 days in /root/backups/tapwars.
 #   crontab: 30 3 * * * /root/projects/tapwars/deploy/backup.sh

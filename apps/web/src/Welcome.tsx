@@ -117,12 +117,12 @@ export function Welcome({
 
   return (
     <div className="versus">
-      <section className="vs-hero" aria-label="Tap Wars: you against a rival">
+      <section className="vs-hero" aria-label="King of the Mine: you against a rival">
         <div className="vs-top" />
         <div className="vs-bot" />
         <h1 className="vs-logo">
           <Art name="gem" size={28} />
-          Tap Wars
+          King of the Mine
         </h1>
         <svg className="vs-bolt" viewBox="0 0 390 140" preserveAspectRatio="none" aria-hidden="true">
           <path d="M0 112 L120 64 L105 88 L250 34 L232 62 L390 6" fill="none" stroke="#ffd86b" strokeWidth="7" strokeLinejoin="round" />

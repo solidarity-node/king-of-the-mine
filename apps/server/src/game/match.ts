@@ -1,4 +1,4 @@
-// One match of Tap Wars, played on the server:
+// One match of King of the Mine, played on the server:
 // lobby, start, actions, resolution of the attacks in arrival order,
 // settlement, and the view the app and the bots read. Ported from the Gno
 // realm clickerwars/v1 when the matches left the chain; only the result of a

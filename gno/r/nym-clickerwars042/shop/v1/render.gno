@@ -9,8 +9,8 @@ import (
 // catalogue in diamonds. It reads no path: the page is the same for everyone.
 func Render(_ string) string {
 	var b strings.Builder
-	b.WriteString("# Tap Wars — Shop\n\n")
-	b.WriteString("Premium items of Tap Wars: looks, emotes, and no-ads, which removes the video ad between matches. None of them changes how the game plays. ")
+	b.WriteString("# King of the Mine — Shop\n\n")
+	b.WriteString("Premium items of King of the Mine: looks, emotes, and no-ads, which removes the video ad between matches. None of them changes how the game plays. ")
 	b.WriteString("They cost **diamonds**, bought in packs: the bigger the pack, the more diamonds per dollar. Diamonds can only be spent here. ")
 	b.WriteString("**Test mode**: on this testnet, no real money. Wallets pay in test GNOT; other players get diamonds from a demo page.\n\n")
 	b.WriteString("## Diamonds\n\n- One dollar: " + gnot(rate) + "\n\n")

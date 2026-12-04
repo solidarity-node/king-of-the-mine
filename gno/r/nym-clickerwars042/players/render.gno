@@ -23,8 +23,8 @@ func Render(path string) string {
 
 func renderHome() string {
 	var b strings.Builder
-	b.WriteString("# Tap Wars — Players\n\n")
-	b.WriteString("The permanent registry of Tap Wars players: addresses, names and ratings.\n\n")
+	b.WriteString("# King of the Mine — Players\n\n")
+	b.WriteString("The permanent registry of King of the Mine players: addresses, names and ratings.\n\n")
 	b.WriteString("- Players: " + strconv.Itoa(records.Size()) + "\n")
 	if gameRealm != "" {
 		b.WriteString("- Game realm: `" + sanitize.InlineText(gameRealm) + "`\n")

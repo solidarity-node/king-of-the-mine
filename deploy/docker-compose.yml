@@ -1,4 +1,4 @@
-# Tap Wars on a server (deploy/README.md): Postgres,
+# King of the Mine on a server (deploy/README.md): Postgres,
 # the game server and the web app, behind a Caddy that already runs on the
 # server and holds the certificates. That Caddy reaches the game server and
 # the web app on the external Docker network `proxy`, by their container
