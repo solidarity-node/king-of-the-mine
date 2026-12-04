@@ -45,7 +45,7 @@ func renderHome() string {
 	b.WriteString("# Tap Wars\n\n")
 	b.WriteString(columns([]string{
 		picture("goblin-raider") + "\n\n" + picture("gnome-tinkerer"),
-		"**Two gem mines. 4 minutes. The biggest hoard wins.**\n\n" +
+		"**Two gem mines. 3 minutes. The biggest hoard wins.**\n\n" +
 			"A competitive economy game of cave creatures and gem mines: dig your mine, raid your rivals, send rats and cave-ins, guard your gems. " +
 			"The game server referees each match, so playing costs nothing; the result, the ratings and the levels are kept here, on chain.\n\n" +
 			count(int(resultCount), "match", "matches") + " on record · " + count(boards[levelBoard].Size(), "ranked player", "ranked players") + "\n\n" +
@@ -234,11 +234,11 @@ func formatName(f int) string {
 func lengthName(l int) string {
 	switch l {
 	case 1:
-		return "8 min"
+		return "6 min"
 	case 2:
 		return "15 min"
 	}
-	return "4 min"
+	return "3 min"
 }
 
 func raceName(r int) string {

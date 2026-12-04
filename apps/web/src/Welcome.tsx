@@ -154,7 +154,7 @@ export function Welcome({
         <div className="vs-clock">⏱ 4:00</div>
       </section>
       <p className="vs-line">
-        Two gem mines. 4 minutes.
+        Two gem mines. 3 minutes.
         <br />
         The biggest hoard wins.
         <small>1 vs 1 or 2 vs 2, against friends or bots. Free, no wallet needed.</small>

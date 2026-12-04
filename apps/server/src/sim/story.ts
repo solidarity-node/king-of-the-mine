@@ -21,12 +21,12 @@ export const profiles: Profile[] = [
   {
     name: "casual",
     acts: 0.5,
-    style: (random) => ({ tapping: 0.6, react: 2 + 2 * random(), chase: 3 + Math.floor(3 * random()), answers: 0.7, calmFor: 30, margin: 2, heroes: 1, levels: false, troll: 0.5, traps: true, guards: true }),
+    style: (random) => ({ tapping: 0.6, react: 2 + 2 * random(), chase: 6 + 2 * Math.floor(3 * random()), answers: 0.7, calmFor: 30, margin: 2, heroes: 1, levels: false, troll: 0.5, traps: true, guards: true }),
   },
   {
     name: "skilled",
     acts: 0.75,
-    style: (random) => ({ tapping: 0.9, react: 0.8 + 1.2 * random(), chase: 6 + Math.floor(3 * random()), answers: 0.95, calmFor: 15, margin: 1.6, heroes: 3, levels: true, troll: 0.8, traps: true, guards: true }),
+    style: (random) => ({ tapping: 0.9, react: 0.8 + 1.2 * random(), chase: 12 + 2 * Math.floor(3 * random()), answers: 0.95, calmFor: 15, margin: 1.6, heroes: 3, levels: true, troll: 0.8, traps: true, guards: true }),
   },
 ];
 

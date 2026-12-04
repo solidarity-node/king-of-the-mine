@@ -1,4 +1,4 @@
-// One match of Clicker Wars, played on the server:
+// One match of Tap Wars, played on the server:
 // lobby, start, actions, resolution of the attacks in arrival order,
 // settlement, and the view the app and the bots read. Ported from the Gno
 // realm clickerwars/v1 when the matches left the chain; only the result of a
@@ -100,7 +100,7 @@ export interface SeatState {
    */
   mineValue?: number;
   heroes: number[]; // level of each hero, 0 if not hired
-  heroRank: number[]; // hiring order, 1 to 3: it prices the levels
+  heroRank: number[]; // hiring order, 1 to 3 (it priced the levels until 2 December)
   heroReadyAt: number[];
   heroUntil: number[];
   wallwalk: boolean;
@@ -375,7 +375,8 @@ export function newMatch(id: number, format: Format, length: Length, t: number, 
 /**
  * A story level against a bot: a 1v1 that the bot joins, with the
  * level's length, starting stock, trolls and rules. Its timings (travel,
- * effects) are those of a 4-minute match.
+ * effects) are those of the story pace (R.StoryPace): a 4-minute match of
+ * before 2 December, the timings its levels were tuned with.
  */
 export function newLevelMatch(id: number, t: number, creator: Joiner, def: LevelDef): MatchState {
   if (!Number.isInteger(def.seconds) || def.seconds < 60 || def.seconds > 900) fail("a level lasts 60 to 900 seconds");
@@ -383,7 +384,7 @@ export function newLevelMatch(id: number, t: number, creator: Joiner, def: Level
   m.seconds = def.seconds;
   m.startStock = def.stock;
   m.seats[0]!.stock = def.stock;
-  const duration = R.trollDuration(Length.Short);
+  const duration = R.trollDuration(R.StoryPace);
   m.trolls = [Math.floor(def.seconds / 4), Math.floor((3 * def.seconds) / 4)]
     .slice(0, Math.max(0, Math.min(2, def.trolls)))
     .map((offset) => ({ offset, duration, hp: -1, maxHp: 0, chest: 0, damage: [], over: false }));
@@ -393,7 +394,9 @@ export function newLevelMatch(id: number, t: number, creator: Joiner, def: Level
 
 // ── Time and status ──
 
-const timings = (m: MatchState) => R.timingsFor(m.length);
+/** The pace of the match's timings: its length, or the story pace in a story level (R.StoryPace). */
+const pace = (m: MatchState) => (m.level ? R.StoryPace : m.length);
+const timings = (m: MatchState) => R.timingsFor(pace(m));
 /** How long the match lasts, in seconds: a story level's own length, or the format's. */
 const lengthOf = (m: MatchState) => m.seconds ?? R.secondsOf(m.length);
 export const full = (m: MatchState) => m.seats.length === R.seatsOf(m.format);
@@ -766,7 +769,7 @@ function land(m: MatchState, e: EventState, victim: number, winner: number) {
   const n = R.intruderSpec(e.kind).count;
   if (e.kind === AttackKind.Trap) {
     // A trap cuts the target's mining while it stays; it brings its sender nothing.
-    const k = R.trapSetting(e.setting ?? 0, m.length);
+    const k = R.trapSetting(e.setting ?? 0, pace(m));
     const cut = R.applyBP(rate(m, v, t), k.cutBP);
     record(m, t, "trap", winner, victim, cut);
     if (cut <= 0) return;
@@ -814,7 +817,7 @@ function land(m: MatchState, e: EventState, victim: number, winner: number) {
   // The thieves take the loot at once; it reaches the attacker only over the bridge.
   v.stock -= loot;
   v.raidShieldUntil = t + timings(m).raidShield;
-  intrude(m, e, victim, winner, t + R.thievesRun(m.length, sender.race, v.heroes), R.split(loot, n));
+  intrude(m, e, victim, winner, t + R.thievesRun(pace(m), sender.race, v.heroes), R.split(loot, n));
 }
 
 function intrude(m: MatchState, e: EventState, victim: number, winner: number, until: number, share: number[], cave?: { building: number; loss: number }, tapsBP?: number) {
@@ -867,7 +870,7 @@ function disabled(s: SeatState, t: number): number[] {
 /** Whether an effect is what Rats bring their owner: a gain from an attack (Overtime and the Automaton have no source). */
 const isRatsGain = (e: R.Effect) => e.delta > 0 && e.source !== 0;
 
-/** The rats and thieves in seat s's mine at t: what a Hunt would chase. */
+/** The rats, thieves and traps in seat s's mine at t (not the rocks): what a Hunt would chase. */
 function huntable(m: MatchState, s: SeatState, t: number): Array<{ x: IntrusionState; i: number }> {
   const me = indexOf(m, s);
   const out: Array<{ x: IntrusionState; i: number }> = [];
@@ -890,10 +893,24 @@ function rate(m: MatchState, s: SeatState, t: number): number {
   return R.rateAt(R.baseRate(s.race, s.buildings, s.heroes, pathsOf(s)), s.effects, t);
 }
 
+/**
+ * The mining a tap's Instinct shares: what the buildings mine, less
+ * what attacks take from them now (rats, traps, cave-ins). The boosts of the
+ * player's own heroes (Overtime, Automaton) and the Burrow do not count:
+ * until 2 December the whole production counted, and Overtime or the
+ * Automaton raised every tap through the Instinct, which made the economy
+ * heroes win 78 to 85 % of the 6-minute duels.
+ */
+function instinctBase(s: SeatState, t: number): number {
+  let r = R.buildingsRate(s.race, s.buildings, s.heroes, pathsOf(s));
+  for (const e of s.effects) if (e.start <= t && t < e.end && e.delta < 0) r += e.delta;
+  return r < 0 ? 0 : r;
+}
+
 /** What a tap of seat s mines at t; with `rush`, Final Rush counts in the last seconds. Intruders' health leaves it out. */
 function clickGain(m: MatchState, s: SeatState, t: number, rush = true): number {
   const inRush = rush && t >= end(m) - R.FinalRushSeconds;
-  return R.clickGain(s.race, s.upgrades[Upgrade.Pickaxe]!, s.upgrades[Upgrade.Instinct]!, rate(m, s, t), pathsOf(s), inRush);
+  return R.clickGain(s.race, s.upgrades[Upgrade.Pickaxe]!, s.upgrades[Upgrade.Instinct]!, instinctBase(s, t), pathsOf(s), inRush);
 }
 
 // ── Actions ──
@@ -1039,14 +1056,19 @@ export function attack(m: MatchState, address: string, target: number, kind: num
   s.cooldowns[a!] = t + timings(m).attackCooldown;
 }
 
-/** Sends an attack from seat s to the seat `target`. A raid carries the Pilferer's Wallwalk when it is armed. */
-function launch(m: MatchState, s: SeatState, target: number, kind: AttackKind, cost: number, t: number, setting = 0) {
+/**
+ * Sends an attack from seat s to the seat `target`, as strong as one that
+ * cost `cost` (its loot cap, its intruders). `free` sends it without paying:
+ * the Rat Tamer's Pack. A raid carries the Pilferer's Wallwalk when it is
+ * armed, and is then free too.
+ */
+function launch(m: MatchState, s: SeatState, target: number, kind: AttackKind, cost: number, t: number, setting = 0, free = false) {
   if (!Number.isInteger(target) || target < 0 || target >= m.seats.length) fail("unknown target");
   if (m.seats[target]!.team === s.team) fail("attack an opponent");
   if (s.inFlight >= R.MaxInFlight) fail("too many attacks in flight");
-  const arrive = t + R.travel(kind, s.race, m.length);
+  const arrive = t + R.travel(kind, s.race, pace(m));
   if (arrive >= end(m)) fail("the attack would arrive after the end");
-  pay(s, cost);
+  pay(s, free || (kind === AttackKind.Raid && s.wallwalk) ? 0 : cost);
   s.inFlight++;
   m.nextEventId++;
   const e: EventState = { id: m.nextEventId, kind, from: indexOf(m, s), to: target, cost, launched: t, arrive, wallwalk: false };
@@ -1072,7 +1094,7 @@ export function send(m: MatchState, address: string, to: number, gems: number, t
   if (t < (s.cooldowns[ACTION_SEND] ?? 0)) fail("sending is cooling down");
   if (convoy) {
     // A convoy: cheaper, but it travels, everyone sees it, and the other team can intercept it.
-    const arrive = t + R.travel(AttackKind.Convoy, s.race, m.length);
+    const arrive = t + R.travel(AttackKind.Convoy, s.race, pace(m));
     if (arrive >= end(m)) fail("the convoy would arrive after the end");
     pay(s, gems);
     const carried = R.convoyCarries(gems);
@@ -1102,7 +1124,7 @@ export function intercept(m: MatchState, address: string, convoyId: number, t: n
   assertAttack(m, s, AttackKind.Intercept);
   if (t < (s.cooldowns[ACTION_INTERCEPT] ?? 0)) fail("interceptions are cooling down");
   if (s.inFlight >= R.MaxInFlight) fail("too many attacks in flight");
-  const arrive = t + R.travel(AttackKind.Intercept, s.race, m.length);
+  const arrive = t + R.travel(AttackKind.Intercept, s.race, pace(m));
   if (arrive >= convoy!.arrive) fail("too late to catch this convoy");
   const cost = R.attackCost(AttackKind.Intercept, s.race, rate(m, s, t));
   pay(s, cost);
@@ -1137,7 +1159,7 @@ export function levelUpHero(m: MatchState, address: string, hero: number, t: num
   const x = checkHero(hero);
   if (s.heroes[x] === 0) fail("hire this hero first");
   if (s.heroes[x]! >= R.MaxHeroLevel) fail("this hero is at the last level");
-  pay(s, R.heroLevelCost(s.heroRank[x]!, s.heroes[x]!));
+  pay(s, R.heroLevelCost(s.heroes[x]!));
   s.heroes[x]!++;
 }
 
@@ -1148,7 +1170,7 @@ export function useHero(m: MatchState, address: string, hero: number, target: nu
   const level = s.heroes[x]!;
   if (level === 0) fail("hire this hero first");
   if (t < s.heroReadyAt[x]!) fail("this hero is recharging");
-  const d = R.heroDuration(x, level, m.length);
+  const d = R.heroDuration(x, level, pace(m));
   switch (x) {
     case Hero.Foreman: {
       const boost = R.buildingsRate(s.race, s.buildings, s.heroes, pathsOf(s));
@@ -1158,12 +1180,13 @@ export function useHero(m: MatchState, address: string, hero: number, target: nu
       break;
     }
     case Hero.Engineer:
-      s.effects.push({ start: t, end: t + d, delta: R.MaxClicksPerSecond * clickGain(m, s, t), source: 0 });
+      s.effects.push({ start: t, end: t + d, delta: R.AutomatonClicksPerSecond * clickGain(m, s, t), source: 0 });
       s.heroUntil[x] = t + d;
       break;
     case Hero.RatTamer:
       assertAttack(m, s, AttackKind.Rats);
-      launch(m, s, target, AttackKind.Rats, 0, t);
+      // As strong as a paid wave since 2 December: free rats at the fewest taps were chased in a moment.
+      launch(m, s, target, AttackKind.Rats, R.attackCost(AttackKind.Rats, s.race, rate(m, s, t)), t, 0, true);
       break;
     case Hero.Pilferer:
       if (s.wallwalk) fail("Wallwalk is already armed");
@@ -1173,15 +1196,15 @@ export function useHero(m: MatchState, address: string, hero: number, target: nu
       s.heroUntil[x] = t + d;
       break;
     case Hero.FerretBreeder: {
-      // The Hunt: the ferrets chase every rat and thief in the mine at once, without a tap.
+      // The Hunt: the ferrets chase every rat, thief and trap in the mine at once, without a tap.
       const prey = huntable(m, s, t);
-      if (prey.length === 0) fail("there are no rats or thieves to hunt");
+      if (prey.length === 0) fail("there are no rats, thieves or traps to hunt");
       for (const { x, i } of prey) chaseOut(m, x, i, t);
       record(m, t, "hunt", indexOf(m, s), indexOf(m, s), prey.length);
       break;
     }
   }
-  s.heroReadyAt[x] = t + R.heroCooldown(x, level, m.length);
+  s.heroReadyAt[x] = t + R.heroCooldown(x, level, pace(m));
 }
 
 /** Says one of the fixed emotes, or one bought in the shop, at most one every 3 seconds. */
@@ -1467,15 +1490,16 @@ function seatView(m: MatchState, i: number, s: SeatState, t: number, running: bo
   if (pub) {
     protection = R.strongboxProtection(race, s.buildings[Building.Strongbox]!);
     protectionNext = R.strongboxProtection(race, s.buildings[Building.Strongbox]! + 1);
-    ratsTravel = R.travel(AttackKind.Rats, race, m.length);
-    raidTravel = R.travel(AttackKind.Raid, race, m.length);
-    caveInTravel = R.travel(AttackKind.CaveIn, race, m.length);
+    ratsTravel = R.travel(AttackKind.Rats, race, pace(m));
+    raidTravel = R.travel(AttackKind.Raid, race, pace(m));
+    caveInTravel = R.travel(AttackKind.CaveIn, race, pace(m));
     gain = clickGain(m, s, t);
     const rush = t >= end(m) - R.FinalRushSeconds;
-    pickaxeNext = R.clickGain(race, s.upgrades[Upgrade.Pickaxe]! + 1, s.upgrades[Upgrade.Instinct]!, current, pathsOf(s), rush);
-    instinctNext = R.clickGain(race, s.upgrades[Upgrade.Pickaxe]!, s.upgrades[Upgrade.Instinct]! + 1, current, pathsOf(s), rush);
+    pickaxeNext = R.clickGain(race, s.upgrades[Upgrade.Pickaxe]! + 1, s.upgrades[Upgrade.Instinct]!, instinctBase(s, t), pathsOf(s), rush);
+    instinctNext = R.clickGain(race, s.upgrades[Upgrade.Pickaxe]!, s.upgrades[Upgrade.Instinct]! + 1, instinctBase(s, t), pathsOf(s), rush);
     ratsCost = R.attackCost(AttackKind.Rats, race, current);
-    raidCost = R.attackCost(AttackKind.Raid, race, current);
+    // With Wallwalk armed, the next raid is free.
+    raidCost = s.wallwalk ? 0 : R.attackCost(AttackKind.Raid, race, current);
     caveInCost = R.attackCost(AttackKind.CaveIn, race, current);
   }
   const hired = R.heroCount(s.heroes);
@@ -1509,9 +1533,10 @@ function seatView(m: MatchState, i: number, s: SeatState, t: number, running: bo
     clickGainAfter: [pickaxeNext, instinctNext],
     paths: [...pathsOf(s)],
     forkOpen: Array.from({ length: R.NumForks }, (_, f) => running && pathsOf(s)[f] === 0 && R.forkReached(f, s.buildings, s.upgrades)),
-    pathGain: pub ? pathGains(s, current) : Array.from({ length: R.NumForks }, () => [0, 0]),
+    pathGain: pub ? pathGains(s, instinctBase(s, t)) : Array.from({ length: R.NumForks }, () => [0, 0]),
     minedAt: s.minedAt,
     mineBank: s.mineBank,
+    mined: s.tally?.[Stat.HandMined] ?? 0,
     upgrades: [s.upgrades[0]!, s.upgrades[1]!],
     upgradeCost: [R.upgradeCost(Upgrade.Pickaxe, s.upgrades[0]!), R.upgradeCost(Upgrade.Instinct, s.upgrades[1]!)],
     attackCost: [ratsCost, raidCost, caveInCost],
@@ -1519,14 +1544,14 @@ function seatView(m: MatchState, i: number, s: SeatState, t: number, running: bo
     sendReadyAt: s.cooldowns[ACTION_SEND] ?? 0,
     trapCost: pub ? R.attackCost(AttackKind.Trap, race, current) : 0,
     trapReadyAt: s.cooldowns[ACTION_TRAP] ?? 0,
-    trapTravel: pub ? R.travel(AttackKind.Trap, race, m.length) : 0,
+    trapTravel: pub ? R.travel(AttackKind.Trap, race, pace(m)) : 0,
     trapTaps: m.seats.map((target) => trapEstimate(m, s, target, t)),
     interceptCost: pub ? R.attackCost(AttackKind.Intercept, race, current) : 0,
     interceptReadyAt: s.cooldowns[ACTION_INTERCEPT] ?? 0,
-    interceptTravel: pub ? R.travel(AttackKind.Intercept, race, m.length) : 0,
+    interceptTravel: pub ? R.travel(AttackKind.Intercept, race, pace(m)) : 0,
     inFlight: s.inFlight,
     tapPower: R.tapPower(race, s.heroes),
-    thievesRun: R.thievesRun(m.length, -1 as Race, s.heroes),
+    thievesRun: R.thievesRun(pace(m), -1 as Race, s.heroes),
     raidShieldUntil: s.raidShieldUntil,
     effects: s.effects.map((e) => ({ ...e })),
     hireCost: pub && hired < R.MaxHeroes ? R.hireCost(hired) : 0,
@@ -1537,13 +1562,13 @@ function seatView(m: MatchState, i: number, s: SeatState, t: number, running: bo
   };
 }
 
-/** What each path would give seat s now, at production `current`: see SeatView.pathGain. */
-function pathGains(s: SeatState, current: number): number[][] {
+/** What each path would give seat s now, its Instinct sharing `tapBase`: see SeatView.pathGain. */
+function pathGains(s: SeatState, tapBase: number): number[][] {
   const paths = pathsOf(s), race = s.race;
   const pickaxe = s.upgrades[Upgrade.Pickaxe]!, instinct = s.upgrades[Upgrade.Instinct]!;
   const prospectors = s.buildings[Building.Prospector] ?? 0;
   const at = (f: Fork, path: number) => paths.map((p, i) => (i === f ? path : p));
-  const tap = (x: R.Paths, rush = false) => R.clickGain(race, pickaxe, instinct, current, x, rush);
+  const tap = (x: R.Paths, rush = false) => R.clickGain(race, pickaxe, instinct, tapBase, x, rush);
   const mines = (x: R.Paths) => R.baseRate(race, s.buildings, s.heroes, x);
   const prospector = (x: R.Paths) => R.buildingCost(Building.Prospector, prospectors, race, s.heroes, x);
   return [
@@ -1564,20 +1589,20 @@ function heroView(m: MatchState, s: SeatState, x: Hero, pub: boolean, t: number)
       const h = [...s.heroes];
       h[x] = shown;
       value = R.buildingsRate(s.race, s.buildings, h, pathsOf(s));
-    } else if (x === Hero.Engineer) value = R.MaxClicksPerSecond * clickGain(m, s, t);
+    } else if (x === Hero.Engineer) value = R.AutomatonClicksPerSecond * clickGain(m, s, t);
     else if (x === Hero.FerretBreeder) value = huntable(m, s, t).length;
   }
   return {
     level,
     readyAt: s.heroReadyAt[x]!,
     until: s.heroUntil[x]!,
-    levelCost: level > 0 && level < R.MaxHeroLevel ? R.heroLevelCost(s.heroRank[x]!, level) : 0,
+    levelCost: level > 0 && level < R.MaxHeroLevel ? R.heroLevelCost(level) : 0,
     passive: R.heroPassive(x, shown),
     passiveNext: R.heroPassive(x, next),
-    duration: R.heroDuration(x, shown, m.length),
-    durationNext: R.heroDuration(x, next, m.length),
-    cooldown: R.heroCooldown(x, shown, m.length),
-    cooldownNext: R.heroCooldown(x, next, m.length),
+    duration: R.heroDuration(x, shown, pace(m)),
+    durationNext: R.heroDuration(x, next, pace(m)),
+    cooldown: R.heroCooldown(x, shown, pace(m)),
+    cooldownNext: R.heroCooldown(x, next, pace(m)),
     value,
   };
 }
@@ -1585,7 +1610,7 @@ function heroView(m: MatchState, s: SeatState, x: Hero, pub: boolean, t: number)
 /** What a raid launched at t by `from` would steal from `to`: its stock projected to the arrival, defenses at their current state. */
 function raidEstimate(m: MatchState, from: SeatState, to: SeatState, t: number): number {
   if (from.team === to.team || !racePublic(m)) return 0;
-  const more = producedBy(m, to, t + R.travel(AttackKind.Raid, from.race, m.length)).amount;
+  const more = producedBy(m, to, t + R.travel(AttackKind.Raid, from.race, pace(m))).amount;
   const cost = R.attackCost(AttackKind.Raid, from.race, rate(m, from, t));
   const protection = from.wallwalk ? 0 : R.strongboxProtection(to.race, to.buildings[Building.Strongbox]!);
   return R.raidLoot(to.stock + more, protection, from.race, from.heroes, cost);
@@ -1597,7 +1622,7 @@ function trapEstimate(m: MatchState, from: SeatState, to: SeatState, t: number):
   const cost = R.attackCost(AttackKind.Trap, from.race, rate(m, from, t));
   const power = R.tapPower(to.race, to.heroes);
   return Array.from({ length: R.NumTrapSettings }, (_, i) => {
-    const health = R.intruderTaps(AttackKind.Trap, cost, clickGain(m, to, t, false), R.trapSetting(i, m.length).tapsBP) * R.BP;
+    const health = R.intruderTaps(AttackKind.Trap, cost, clickGain(m, to, t, false), R.trapSetting(i, pace(m)).tapsBP) * R.BP;
     return Math.ceil(health / power);
   });
 }

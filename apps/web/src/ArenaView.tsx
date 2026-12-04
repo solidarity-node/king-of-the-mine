@@ -151,7 +151,7 @@ function intrudersOf(view: MatchView, seat: SeatView, t: number, chases: Map<str
   return out;
 }
 
-/** Taps the player has in hand at t: the mining bank holds 3 a second, up to a minute; chases not read yet are spent. */
+/** Taps the player has in hand at t: the mining bank holds 6 a second, up to a minute; chases not read yet are spent. */
 function tapsInHand(view: MatchView, me: SeatView, t: number, chases: Map<string, ChaseTaps>): number {
   const bank = me.minedAt < view.startAt ? (t - view.startAt) * 1000 : me.mineBank + (t - me.minedAt) * 1000;
   let spent = 0;

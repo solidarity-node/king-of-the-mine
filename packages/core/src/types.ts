@@ -10,8 +10,8 @@ export enum Format {
 }
 
 export enum Length {
-  Short = 0, // 4 minutes
-  Medium = 1, // 8 minutes
+  Short = 0, // 3 minutes (4 before 2 December)
+  Medium = 1, // 6 minutes (8 before)
   Long = 2, // 15 minutes
 }
 
@@ -33,8 +33,8 @@ export enum Building {
 }
 
 export enum Upgrade {
-  Pickaxe = 0, // +1 gem per click, per level
-  Instinct = 1, // each click also yields 10 % of the production per second, per level
+  Pickaxe = 0, // +0.5 gem per click, per level
+  Instinct = 1, // each click also yields 3 % of the buildings' mining per second, per level
 }
 
 /**
@@ -194,6 +194,8 @@ export interface SeatView {
   minedAt: number;
   /** Milliseconds of clicking in hand at minedAt: the bank fills in real time, up to mineWindow seconds. */
   mineBank: number;
+  /** What the server credited for this player's taps in all, in milli-gems: the app compares it with what it sent (ClickBatcher). */
+  mined: number;
   /** Levels of [Pickaxe, Instinct]. */
   upgrades: [number, number];
   /** Price of the next level of [Pickaxe, Instinct], in MG. */

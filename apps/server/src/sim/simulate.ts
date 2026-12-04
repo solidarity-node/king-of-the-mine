@@ -8,9 +8,9 @@
 // limit) and reacts at its own speed: so that a small edge shows as a win
 // rate, not as a certain win.
 
-import { AttackKind, BotLevel, Building, Format, Length, Race, type MatchView } from "@clickerwars/core";
+import { AttackKind, BotLevel, Building, Format, Hero, Length, Race, heroName, type MatchView } from "@clickerwars/core";
 import { Games, type GameStore } from "../game/games.ts";
-import { decide } from "../bot/brain.ts";
+import { decide, heroPlan, type BotStyle } from "../bot/brain.ts";
 import { toMoves } from "../bot/pool.ts";
 import { storyReport } from "./story.ts";
 
@@ -56,7 +56,7 @@ export const options = {
   forcedPaths: /^-?\d,-?\d,-?\d$/.test(process.env.SIM_PATHS ?? "") ? process.env.SIM_PATHS!.split(",").map(Number) : null,
 };
 
-export function playMatch(races: Race[], length: Length, random: () => number, levels?: BotLevel[]): MatchOutcome {
+export function playMatch(races: Race[], length: Length, random: () => number, levels?: BotLevel[], seatStyles?: Array<Partial<BotStyle>>): MatchOutcome {
   let now = 1_000_000;
   const store: GameStore = { load: () => null, save: () => undefined };
   const games = new Games(store, () => now);
@@ -70,15 +70,16 @@ export function playMatch(races: Race[], length: Length, random: () => number, l
   // With levels, the level sets the pace of tapping.
   const tapping = races.map(() => (levels ? 1 : 0.92 + 0.08 * random()));
   const reacting = races.map(() => 0.45 + 0.35 * random());
-  // Without levels, each bot gets a player's reflexes: it notices intruders 1 to 3.5 s after they land, and taps 4 to 7 of them a turn.
+  // Without levels, each bot gets a player's reflexes: it notices intruders 1 to 3.5 s after they land, and taps 8 to 14 of them a turn (6 taps a second).
   const reflexes = races.map(() => ({
-    ...(levels ? {} : { react: 1 + 2.5 * random(), chase: 4 + Math.floor(4 * random()) }),
+    ...(levels ? {} : { react: 1 + 2.5 * random(), chase: 8 + 2 * Math.floor(4 * random()) }),
     ...(options.traps ? {} : { traps: false }),
     ...(options.guards ? {} : { guards: false }),
     ...(options.randomPaths ? { paths: [0, 1, 2].map(() => 1 + Math.floor(random() * 2)) } : {}),
     ...(options.noPaths ? { paths: [-1, -1, -1] } : {}),
     ...(options.forcedPaths ? { paths: options.forcedPaths } : {}),
   }));
+  seatStyles?.forEach((s, i) => Object.assign(reflexes[i]!, s));
   let view: MatchView = games.view(id);
   const end = () => view.endAt + view.mineGrace + 1;
   const seen = new Set<number>();
@@ -143,6 +144,7 @@ function levels(perPair: number, length: Length) {
 export function main() {
   if (process.argv[2] === "levels") return levels(Number(process.argv[3] ?? 40), Number(process.argv[4] ?? 0) as Length);
   if (process.argv[2] === "story") return storyReport(Number(process.argv[3] ?? 40), rng(11));
+  if (process.argv[2] === "heroes") return heroDuels(Number(process.argv[3] ?? 20), Number(process.argv[4] ?? 0) as Length);
   const perPair = Number(process.argv[2] ?? 30);
   const length = Number(process.argv[3] ?? Length.Short) as Length;
   const random = rng(42);
@@ -183,7 +185,7 @@ export function main() {
       }
     }
   }
-  const lengthName = ["4 min", "8 min", "15 min"][length];
+  const lengthName = lengthNames[length];
   console.log(`\n${perPair * 16} duels of ${lengthName} between bots, in ${((Date.now() - t0) / 1000).toFixed(1)} s (${draws[0]} draws)\n`);
   console.log("Win rate of the row against the column (mirror matches left out):");
   console.log(`          ${raceNames.map((n) => n.padStart(8)).join("")}`);
@@ -204,6 +206,46 @@ export function main() {
       console.log(`${name.padEnd(16)}taken ${pct(x.taken, perPair * 32)}   wins ${pct(x.wins, x.duels)} of ${x.duels}`);
     }),
   );
+}
+
+const lengthNames = ["3 min", "6 min", "15 min"];
+
+/**
+ * Each hero against each other one: in every duel, each bot hires only its
+ * hero (or, with SIM_HEROES=plan, that hero first and then its race's plan);
+ * races at random. A hero's win rate says what it is worth (2 December).
+ */
+function heroDuels(perPair: number, length: Length) {
+  const random = rng(5);
+  const all = [Hero.Foreman, Hero.Engineer, Hero.RatTamer, Hero.Pilferer, Hero.Sentinel, Hero.FerretBreeder];
+  // SIM_HEROES=plan: the hero first, then the race's plan; otherwise that hero alone, to weigh it on its own.
+  const plan = (race: Race, first: Hero) => (process.env.SIM_HEROES === "plan" ? [first, ...heroPlan[race].filter((h) => h !== first)].slice(0, 3) : [first]);
+  const wins = all.map(() => 0), games = all.map(() => 0), used = all.map(() => 0);
+  const matrix = all.map(() => all.map(() => ({ wins: 0, games: 0 })));
+  const t0 = Date.now();
+  for (const a of all) {
+    for (const b of all) {
+      if (a === b) continue;
+      for (let k = 0; k < perPair; k++) {
+        const races = [Math.floor(random() * 4), Math.floor(random() * 4)] as Race[];
+        const o = playMatch(races, length, random, undefined, [{ hireOrder: plan(races[0]!, a) }, { hireOrder: plan(races[1]!, b) }]);
+        for (const [seat, h] of [[0, a], [1, b]] as const) {
+          games[h]!++;
+          used[h]! += o.moves[seat]?.useHero ?? 0;
+          if (o.winner === seat) wins[h]!++;
+        }
+        matrix[a]![b]!.games++;
+        if (o.winner === 0) matrix[a]![b]!.wins++;
+      }
+    }
+  }
+  const short = (h: Hero) => heroName[h].split(" ").map((w) => w.slice(0, 4)).join("").padStart(9);
+  console.log(`\n${perPair * 30} duels of ${lengthNames[length]}, each bot hiring the hero shown${process.env.SIM_HEROES === "plan" ? " first" : " alone"}, in ${((Date.now() - t0) / 1000).toFixed(1)} s\n`);
+  console.log("Win rate of the row's hero against the column's:");
+  console.log(`${"".padEnd(16)}${all.map(short).join("")}`);
+  all.forEach((a) => console.log(`${heroName[a].padEnd(16)}${all.map((b) => (a === b ? "        ·" : pct(matrix[a]![b]!.wins, matrix[a]![b]!.games).padStart(9))).join("")}`));
+  console.log(`\nBy hero, hired ${process.env.SIM_HEROES === "plan" ? "first" : "alone"}:`);
+  all.forEach((h) => console.log(`${heroName[h].padEnd(16)}wins ${pct(wins[h]!, games[h]!)}   actives used ${(used[h]! / Math.max(1, games[h]!)).toFixed(1)} a match (all heroes)`));
 }
 
 const pathNames = [

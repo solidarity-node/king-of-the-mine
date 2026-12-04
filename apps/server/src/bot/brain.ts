@@ -48,6 +48,7 @@ const styles: Record<
     margin: number;
     answers: number;
     react: number;
+    /** Taps on intruders a turn (about 1.5 s): doubled on 2 December with the taps a second. */
     chase: number;
     calmFor: number;
     heroes: number;
@@ -58,11 +59,13 @@ const styles: Record<
     guards: boolean;
     /** The path to take at each fork, by Fork; 0 or absent lets the bot weigh them, -1 takes none. The simulator sets it to compare paths. */
     paths?: number[];
+    /** The heroes to hire, in order, instead of the race's plan (heroPlan). The simulator sets it to compare heroes. */
+    hireOrder?: Hero[];
   }
 > = {
-  [BotLevel.Easy]: { tapping: 0.45, margin: 3, answers: 0.4, react: 4, chase: 3, calmFor: 60, heroes: 1, levels: false, troll: 0.35, traps: false, guards: false },
-  [BotLevel.Normal]: { tapping: 0.65, margin: 2, answers: 0.7, react: 2.5, chase: 5, calmFor: 20, heroes: 2, levels: true, troll: 0.6, traps: true, guards: true },
-  [BotLevel.Hard]: { tapping: 1, margin: attackMargin, answers: 1, react: 0.5, chase: 9, calmFor: 0, heroes: 3, levels: true, troll: 0.7, traps: true, guards: true },
+  [BotLevel.Easy]: { tapping: 0.45, margin: 3, answers: 0.4, react: 4, chase: 6, calmFor: 60, heroes: 1, levels: false, troll: 0.35, traps: false, guards: false },
+  [BotLevel.Normal]: { tapping: 0.65, margin: 2, answers: 0.7, react: 2.5, chase: 10, calmFor: 20, heroes: 2, levels: true, troll: 0.6, traps: true, guards: true },
+  [BotLevel.Hard]: { tapping: 1, margin: attackMargin, answers: 1, react: 0.5, chase: 18, calmFor: 0, heroes: 3, levels: true, troll: 0.7, traps: true, guards: true },
 };
 export type BotStyle = (typeof styles)[BotLevel];
 
@@ -146,13 +149,13 @@ export function decide(view: MatchView, me: SeatView, level: BotLevel = BotLevel
   }
   const hired = me.heroes.filter((h) => h.level > 0).length;
   if (hired < style.heroes) {
-    const hire = nextHire(view, me, t);
+    const hire = nextHire(view, me, t, style.hireOrder);
     if (hire) return hire;
   }
   const build = bestBuilding(view, me, t);
   if (build) return build;
   if (style.levels) {
-    const up = nextLevel(view, me, t);
+    const up = nextLevel(view, me, t, style.hireOrder);
     if (up) return up;
   }
   return { kind: "wait" };
@@ -294,25 +297,25 @@ function heroActive(view: MatchView, me: SeatView, t: number): BotAction | null 
     const target = enemies.sort((a, b) => (me.ratsLoss[b.seat] ?? 0) - (me.ratsLoss[a.seat] ?? 0))[0];
     if (target && (me.ratsLoss[target.seat] ?? 0) > 0) return { kind: "useHero", hero: Hero.RatTamer, target: target.seat };
   }
-  // Wallwalk is worth arming against Strongboxes, just before the next raid.
-  if (ready(me, Hero.Pilferer, t) && !me.wallwalk && me.attackReadyAt[AttackKind.Raid] <= t + 5 && enemies.some((e) => e.protection > 0)) {
+  // Wallwalk makes the next raid free, past the Strongboxes: armed just before it.
+  if (ready(me, Hero.Pilferer, t) && !me.wallwalk && me.attackReadyAt[AttackKind.Raid] <= t + 5) {
     return { kind: "useHero", hero: Hero.Pilferer, target: -1 };
   }
   return null;
 }
 
 /** Hires the next hero of the race's plan, once the bot can afford it comfortably. */
-function nextHire(view: MatchView, me: SeatView, t: number): BotAction | null {
+function nextHire(view: MatchView, me: SeatView, t: number, chosen?: Hero[]): BotAction | null {
   if (!isOpen(me, OpenHeroes) || me.hireCost <= 0 || me.stock < 1.2 * me.hireCost || view.endAt - t < 75) return null;
-  const plan = heroPlan[(me.race in heroPlan ? me.race : Race.Gnome) as Race];
+  const plan = chosen ?? heroPlan[(me.race in heroPlan ? me.race : Race.Gnome) as Race];
   const hero = plan.find((h) => (me.heroes[h]?.level ?? 0) === 0);
   return hero === undefined ? null : { kind: "hire", hero };
 }
 
 /** Levels up a hired hero once the bot is rich and the match long enough. */
-function nextLevel(view: MatchView, me: SeatView, t: number): BotAction | null {
+function nextLevel(view: MatchView, me: SeatView, t: number, chosen?: Hero[]): BotAction | null {
   if (view.endAt - t < 90) return null;
-  const plan = heroPlan[(me.race in heroPlan ? me.race : Race.Gnome) as Race];
+  const plan = chosen ?? heroPlan[(me.race in heroPlan ? me.race : Race.Gnome) as Race];
   for (const hero of plan) {
     const h = me.heroes[hero];
     if (h && h.level > 0 && h.levelCost > 0 && me.stock >= 3 * h.levelCost) return { kind: "levelUp", hero };

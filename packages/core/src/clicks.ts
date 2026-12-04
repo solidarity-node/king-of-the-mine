@@ -12,8 +12,8 @@ type Listener = (gems: MinedGems) => void;
 /** Gems handed to a move that sends them along with it. */
 export interface TakenGems {
   gems: number;
-  /** Call once the move's answer is known: landed, or failed (the gems go back to pending). */
-  done(landed: boolean): void;
+  /** Call once the move's answer is known: landed, with what the server credited (all the gems when unsaid), or failed (the gems go back to pending). */
+  done(landed: boolean, credited?: number): void;
 }
 
 /**
@@ -22,18 +22,28 @@ export interface TakenGems {
  * next move, or on their own every second or two. The number of clicks goes
  * to the server's statistics.
  *
- * The server credits a save with at most what clicking 3 times per second
- * could mine, so the device holds the same limit: at most `maxPerSecond`
- * clicks in any second.
+ * The server credits a save with at most what clicking `maxClicksPerSecond`
+ * times a second could mine (6), so the device holds the same limit:
+ * at most `maxPerSecond` clicks in any second, set from the match's view
+ * (`limit`).
  *
  * Until a read of the match includes them, mined gems show as `unseen`: the
- * app adds them to the stock it displays. Amounts are in milli-gems.
+ * app adds them to the stock it displays. A read tells how much the server
+ * credited for the player's taps in all (`mined` of the seat): what was sent
+ * beyond it is unseen. Comparing totals, rather than the times of the reads
+ * and of the answers, never counts a save twice when a read and a save cross
+ * on the way. Amounts are in milli-gems.
  */
 export class ClickBatcher {
   private pending = 0;
   private inFlight = 0;
   private recent: number[] = [];
-  private confirmed: Array<{ at: number; gems: number }> = [];
+  /** What the server credited for the saves of this batcher. */
+  private credited = 0;
+  /** What the reads showed mined in all before this batcher's first save, or null before the first read. */
+  private base: number | null = null;
+  /** What the latest read showed mined in all. */
+  private seen = 0;
   private listeners = new Set<Listener>();
   private clickCount = 0;
   /** When the oldest gems still pending were mined, or null when none are. */
@@ -41,12 +51,17 @@ export class ClickBatcher {
 
   constructor(
     private readonly send: (gems: number) => Promise<number>,
-    private readonly maxPerSecond = 3,
+    private maxPerSecond = 6,
     private readonly clock: () => number = () => Date.now(),
     /** Clicks already counted in this match on this device, before a reload. */
     initialClicks = 0,
   ) {
     this.clickCount = initialClicks;
+  }
+
+  /** Sets the rate limit to the match's (`maxClicksPerSecond` of its view). */
+  limit(perSecond: number): void {
+    if (Number.isInteger(perSecond) && perSecond > 0) this.maxPerSecond = perSecond;
   }
 
   /** Registers a click worth `gain` milli-gems; false when it would exceed the rate limit. */
@@ -79,7 +94,7 @@ export class ClickBatcher {
     try {
       const credited = await this.send(taken.gems);
       this.inFlight -= taken.gems;
-      this.confirmed.push({ at: this.clock(), gems: credited });
+      this.credited += credited;
       this.emit();
       return credited;
     } catch (err) {
@@ -99,12 +114,12 @@ export class ClickBatcher {
     let settled = false;
     return {
       gems,
-      done: (landed: boolean) => {
+      done: (landed: boolean, credited = gems) => {
         if (settled) return;
         settled = true;
         this.inFlight -= gems;
         if (landed) {
-          this.confirmed.push({ at: this.clock(), gems });
+          this.credited += credited;
         } else if (gems > 0) {
           // Back to pending, still dated from when they were mined.
           this.pending += gems;
@@ -115,19 +130,21 @@ export class ClickBatcher {
     };
   }
 
-  /** Forgets credited gems that a read started at `readStartedAt` includes. */
-  viewRead(readStartedAt: number): void {
-    const before = this.confirmed.length;
-    this.confirmed = this.confirmed.filter((c) => c.at >= readStartedAt);
-    if (this.confirmed.length !== before) this.emit();
+  /** Notes a read of the match: `mined`, what the server credited for the player's taps in all. */
+  viewRead(mined: number): void {
+    // The first read sets the start: what was mined before this batcher (another device, a page reloaded).
+    if (this.base === null) this.base = mined - this.credited - this.inFlight;
+    if (mined === this.seen) return;
+    this.seen = mined;
+    this.emit();
   }
 
   get counts(): MinedGems {
-    return {
-      pending: this.pending,
-      inFlight: this.inFlight,
-      credited: this.confirmed.reduce((n, c) => n + c.gems, 0),
-    };
+    const sent = (this.base ?? this.seen) + this.credited;
+    // Gems in flight may be in the read already, when the server credited them before it read the match.
+    const notRead = Math.max(0, sent + this.inFlight - this.seen);
+    const inFlight = Math.min(this.inFlight, notRead);
+    return { pending: this.pending, inFlight, credited: notRead - inFlight };
   }
 
   /** Mined gems, in milli-gems, that the latest read of the match does not include yet. */

@@ -192,14 +192,14 @@ function threatsOf(props: ActionProps): Threat[] {
         .join(" · "),
       help:
         "Tap each intruder in your mine to chase it; its dots are the taps it still takes. A rat eats part of your mining and gives it to the attacker; a thief carries gems to the bridge, and drops them when you catch it; " +
-        "a trap cuts your mining while it stays; rocks stop a building until the last one is gone. Taps on intruders come from the same 3 taps a second as the crystal: chasing costs mining, so chase what is worth it. " +
+        "a trap cuts your mining while it stays; rocks stop a building until the last one is gone. Taps on intruders come from the same 6 taps a second as the crystal: chasing costs mining, so chase what is worth it. " +
         (guards ? `Your Guard post${guards > 1 ? "s tap" : " taps"} the most urgent one once a second${guards > 1 ? " each" : ""}, without taking your taps. ` : "") +
         (breeder && breeder.level > 0 ? "Your Ferret Breeder's Hunt chases every rat and thief at once." : "The Chase button taps the most urgent one."),
       button:
         breeder && breeder.level > 0 && huntable > 0 && breeder.readyAt <= t
           ? { label: `Hunt · ${huntable}`, why: null, run: () => client.useHero(view.id, Hero.FerretBreeder) }
           : urgent
-            ? { label: `Chase ×${Math.min(3, taps)}`, why: null, run: () => client.chase(view.id, [{ attack: urgent.x.id, intruder: urgent.i, hits: Math.min(3, taps) }]) }
+            ? { label: `Chase ×${Math.min(6, taps)}`, why: null, run: () => client.chase(view.id, [{ attack: urgent.x.id, intruder: urgent.i, hits: Math.min(6, taps) }]) }
             : undefined,
     });
   }
@@ -229,7 +229,7 @@ function threatsOf(props: ActionProps): Threat[] {
         text: `A troll blocks the tunnel: ${tr.hp}/${tr.maxHp}`,
         detail: `${seconds(tr.until - t)} left · chest ${gems(tr.chest)} · your hits ${tr.damage[me.seat] ?? 0}`,
         help: `Tap the troll (or this button) to hit it: taps on it do not mine. When it falls, its chest of ${gems(tr.chest)} gems is shared by the hits. If it is still standing when it leaves, it takes 15 % of the unprotected gems of whoever hit it least.`,
-        button: { label: "Hit ×3", why: running ? null : "Match over", run: () => client.hitTroll(view.id, 3) },
+        button: { label: "Hit ×6", why: running ? null : "Match over", run: () => client.hitTroll(view.id, 6) },
       });
     }
   }
@@ -408,7 +408,7 @@ function attackRows(props: ActionProps, cant: Cant, trap: TrapChoice): ActionRow
   const busy = me.inFlight >= 2 ? "2 on the way" : null;
   /** The button of an attack, with why it cannot leave now. */
   const launch = (kind: AttackKind.Rats | AttackKind.Raid | AttackKind.CaveIn, label: string, cost: number, arrive: number, blocked: string | null) => ({
-    label: `${label} · ${gems(cost)}`,
+    label: cost > 0 ? `${label} · ${gems(cost)}` : `${label} · free`,
     why: closedAttack(me, kind) ?? cant(cost, me.attackReadyAt[kind]) ?? busy ?? (arrive >= view.endAt ? "Too late" : blocked),
     run: () => client.attack(view.id, target.seat, kind),
   });
@@ -591,7 +591,11 @@ function clickRows(props: ActionProps, cant: Cant): ActionRow[] {
       key: "instinct",
       art: "sprite-swarm",
       name: `Miner's instinct (${me.upgrades[Upgrade.Instinct]})`,
-      what: `Per tap: ${gems(me.clickGain, 1)} → ${gems(me.clickGainAfter[Upgrade.Instinct], 1)} gems · grows with your mining`,
+      // It shares what the buildings mine: without buildings, it gives nothing yet, and says so.
+      what:
+        me.clickGainAfter[Upgrade.Instinct] > me.clickGain
+          ? `Per tap: ${gems(me.clickGain, 1)} → ${gems(me.clickGainAfter[Upgrade.Instinct], 1)} gems · grows with your buildings`
+          : "Nothing yet: it shares what your buildings mine. Build first",
       help: `Every tap also mines a share of what your buildings mine each second, so tapping stays worth it as your mine grows: ${gems(me.clickGain, 1)} → ${gems(me.clickGainAfter[Upgrade.Instinct], 1)} gems per tap now. Each level costs more than the last.`,
       buttons: [{ label: `Buy · ${gems(instinct)}`, why: closedBit(me, OpenInstinct) ?? cant(instinct), run: () => client.upgrade(view.id, Upgrade.Instinct) }],
     },

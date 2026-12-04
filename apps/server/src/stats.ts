@@ -1,4 +1,5 @@
 import type { KeyValueStorage } from "@clickerwars/core";
+import { MaxClicksPerSecond } from "./game/rules.ts";
 
 // Click statistics: how many times each player clicked in each match. The
 // match only counts the gems the clicks mined; the app reports the count
@@ -7,8 +8,8 @@ import type { KeyValueStorage } from "@clickerwars/core";
 // personal: the address is public, and the IP is only used for the rate
 // limit, in memory.
 
-/** 3 clicks per second over the longest match, with a margin. */
-const maxClicks = 3 * 900 + 60;
+/** The most clicks a second over the longest match, with a margin. */
+const maxClicks = MaxClicksPerSecond * 900 + 60;
 
 type Result = { status: number; body: unknown };
 

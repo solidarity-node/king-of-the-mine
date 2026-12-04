@@ -21,7 +21,7 @@ function seat(over: Partial<SeatView>): SeatView {
     milestone: [1, 1, 1, 1, 1], nextMilestone: [0, 10, 10, 10, 0],
     buildingGain: [0, 1_250, 6_250, 37_500, 0], protection: 0, protectionNext: 3_000,
     ratsLoss: [0, 0], raidLoot: [0, 0], caveInLoss: [0, 0], attackTravel: [20, 25, 30],
-    clickGain: 1_000, clickGainAfter: [2_000, 1_100], minedAt: 997, mineBank: 0,
+    clickGain: 1_000, clickGainAfter: [2_000, 1_100], minedAt: 997, mineBank: 0, mined: 0,
     upgrades: [0, 0], upgradeCost: [9e15, 9e15],
     attackCost: [55_000, 85_000, 140_000], attackReadyAt: [0, 0, 0], inFlight: 0, sendReadyAt: 0,
     trapCost: 60_000, trapReadyAt: 0, trapTravel: 16, trapTaps: [],
@@ -101,7 +101,7 @@ describe("bot brain", () => {
   it("chases the thieves first, then the rats, with the taps it has", () => {
     const me = seat({ minedAt: 990 }); // 10 s of clicking in hand: 30 taps
     const thieves = intrusion({ id: 4, kind: AttackKind.Raid, landedAt: 998, until: 1_006, health: [20_000, 20_000, 0, 20_000, 20_000], share: [5_000, 5_000, 5_000, 5_000, 5_000] });
-    // A Hard bot taps 9 a turn: 2 for each thief left, then 1 on the first rat.
+    // A Hard bot taps 18 a turn: 2 for each thief left, then the rats, 3 each, until the taps run out.
     expect(decide(match([me, enemy()], { intrusions: [intrusion(), thieves] }), me)).toEqual({
       kind: "chase",
       hits: [
@@ -109,7 +109,10 @@ describe("bot brain", () => {
         { attack: 4, intruder: 1, hits: 2 },
         { attack: 4, intruder: 3, hits: 2 },
         { attack: 4, intruder: 4, hits: 2 },
-        { attack: 3, intruder: 0, hits: 1 },
+        { attack: 3, intruder: 0, hits: 3 },
+        { attack: 3, intruder: 1, hits: 3 },
+        { attack: 3, intruder: 2, hits: 3 },
+        { attack: 3, intruder: 3, hits: 1 },
       ],
     });
     const empty = seat({ minedAt: 1_000 }); // nothing in hand: no taps to give
@@ -133,6 +136,7 @@ describe("bot brain", () => {
         { attack: 3, intruder: 0, hits: 3 },
         { attack: 3, intruder: 1, hits: 3 },
         { attack: 3, intruder: 2, hits: 3 },
+        { attack: 3, intruder: 3, hits: 3 },
       ],
     });
     const soon = { ...rocks, until: 1_002, loss: 1_000 }; // 12 taps to win back 2 gems at most

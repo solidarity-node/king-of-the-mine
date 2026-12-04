@@ -1,4 +1,4 @@
-// The rules of Clicker Wars, ported with their tests from the Gno package
+// The rules of Tap Wars, ported with their tests from the Gno package
 // p/rules when the matches left the chain.
 
 import { describe, expect, test } from "vitest";
@@ -22,8 +22,8 @@ describe("rules", () => {
   test("format and length", () => {
     expect(R.seatsOf(Format.Duel)).toBe(2);
     expect(R.seatsOf(Format.Teams)).toBe(4);
-    expect(R.secondsOf(Short)).toBe(240);
-    expect(R.secondsOf(Medium)).toBe(480);
+    expect(R.secondsOf(Short)).toBe(180); // 3 and 6 minutes since 2 December
+    expect(R.secondsOf(Medium)).toBe(360);
     expect(R.secondsOf(Long)).toBe(900);
   });
 
@@ -80,12 +80,14 @@ describe("rules", () => {
   });
 
   test("clicks", () => {
-    expect(R.clickGain(Gnome, 0, 0, 1_000)).toBe(1_000);
-    expect(R.clickGain(Sprite, 0, 0, 1_000)).toBe(1_065); // Sprites: +6.5 %
-    expect(R.clickGain(Dwarf, 0, 0, 1_000)).toBe(1_000);
-    expect(R.clickGain(Gnome, 2, 0, 1_000)).toBe(3_000);
-    expect(R.clickGain(Goblin, 0, 1, 5_000)).toBe(1_500);
-    expect(R.clickGain(Sprite, 1, 1, 1_000)).toBe(2_236); // (1 + 1 + 0.1) × 1.065
+    // Half a gem a tap, 6 taps a second (2 December).
+    expect(R.MaxClicksPerSecond).toBe(6);
+    expect(R.clickGain(Gnome, 0, 0, 1_000)).toBe(500);
+    expect(R.clickGain(Sprite, 0, 0, 1_000)).toBe(532); // Sprites: +6.5 %
+    expect(R.clickGain(Dwarf, 0, 0, 1_000)).toBe(500);
+    expect(R.clickGain(Gnome, 2, 0, 1_000)).toBe(1_500);
+    expect(R.clickGain(Goblin, 0, 1, 5_000)).toBe(650); // + 3 % of the buildings' mining (5 % until 2 December)
+    expect(R.clickGain(Sprite, 1, 1, 1_000)).toBe(1_096); // (0.5 + 0.5 + 0.03) × 1.065
     expect(() => R.clickGain(Gnome, 0, 0, -1)).toThrow();
     expect(() => R.clickGain(Gnome, -1, 0, 0)).toThrow();
   });
@@ -95,22 +97,22 @@ describe("rules", () => {
     expect(R.upgradeCost(Upgrade.Pickaxe, 1)).toBe(80_000);
     expect(R.upgradeCost(Upgrade.Pickaxe, 2)).toBe(128_000);
     expect(R.upgradeCost(Upgrade.Instinct, 0)).toBe(300_000);
-    expect(R.upgradeCost(Upgrade.Instinct, 1)).toBe(600_000);
+    expect(R.upgradeCost(Upgrade.Instinct, 1)).toBe(750_000); // ×2.5 a level since 2 December (×2 before)
     expect(R.upgradeCost(Upgrade.Instinct, 1_000)).toBe(R.MaxCost);
     expect(() => R.upgradeCost(2 as Upgrade, 0)).toThrow();
   });
 
   test("mine bank", () => {
-    expect(R.tapsWorth(5_000, 1_000)).toBe(15_000); // 5 s × 3 clicks × 1 gem
-    expect(R.tapsWorth(1_000, 1_065)).toBe(3_195);
+    expect(R.tapsWorth(5_000, 500)).toBe(15_000); // 5 s × 6 taps × half a gem
+    expect(R.tapsWorth(1_000, 532)).toBe(3_192);
     expect(R.tapsWorth(0, 1_000)).toBe(0);
     expect(R.mineFromWorth(4_500, 10_000, 45_000)).toEqual({ credited: 4_500, used: 1_000, spent: 4_500 }); // a tenth of the worth, a tenth of the time
     expect(R.mineFromWorth(1_000_000, 9_000, 40_500)).toEqual({ credited: 40_500, used: 9_000, spent: 40_500 });
     expect(R.mineFromWorth(7_000, 10_000, 21_000)).toEqual({ credited: 7_000, used: 3_334, spent: 7_002 }); // time rounded up, and its worth
     expect(R.mineFromWorth(1_000, 0, 0).credited).toBe(0);
-    expect(R.mineCredit(4_500, 1_500, 10_000)).toEqual({ credited: 4_500, used: 1_000 });
-    expect(R.mineCredit(1_000_000, 1_500, 9_000)).toEqual({ credited: 40_500, used: 9_000 });
-    expect(R.mineCredit(7_000, 700, 10_000)).toEqual({ credited: 7_000, used: 3_334 }); // time rounded up
+    expect(R.mineCredit(4_500, 750, 10_000)).toEqual({ credited: 4_500, used: 1_000 });
+    expect(R.mineCredit(1_000_000, 750, 9_000)).toEqual({ credited: 40_500, used: 9_000 });
+    expect(R.mineCredit(7_000, 350, 10_000)).toEqual({ credited: 7_000, used: 3_334 }); // time rounded up
     expect(R.mineCredit(1_000, 1_000, 0).credited).toBe(0);
   });
 
@@ -124,36 +126,37 @@ describe("rules", () => {
   });
 
   test("intruders: their taps, a player's tap, the thieves' run", () => {
-    // A full chase costs about what the attack did, in clicks of the target: 60 gems at 1 gem a click is 60 taps, 10 a rat, capped at 8.
-    expect(R.intruderTaps(AttackKind.Rats, 60_000, 1_000)).toBe(8);
-    expect(R.intruderTaps(AttackKind.Rats, 36_000, 1_000)).toBe(6);
-    expect(R.intruderTaps(AttackKind.Rats, 0, 1_000)).toBe(2); // the Rat Tamer's free Pack
+    // A full chase costs about what the attack did, in clicks of the target: 60 gems at half a gem a click is 120 taps, 20 a rat, capped at 16.
+    expect(R.intruderTaps(AttackKind.Rats, 60_000, 500)).toBe(16);
+    expect(R.intruderTaps(AttackKind.Rats, 36_000, 500)).toBe(12);
+    expect(R.intruderTaps(AttackKind.Rats, 0, 500)).toBe(4); // the Rat Tamer's free Pack
     expect(R.intruderTaps(AttackKind.Raid, 100_000, 5_000)).toBe(4); // a better click, fewer taps
-    expect(R.intruderTaps(R.CaveIn, 1_000_000, 1_000)).toBe(12);
+    expect(R.intruderTaps(R.CaveIn, 1_000_000, 500)).toBe(24);
     expect(R.intruderSpec(AttackKind.Raid).count).toBe(5);
     expect(() => R.intruderSpec(AttackKind.Convoy)).toThrow();
     expect(R.tapPower(Gnome, none())).toBe(10_000);
-    expect(R.tapPower(Dwarf, none())).toBe(15_000);
+    expect(R.tapPower(Dwarf, none())).toBe(13_000);
     expect(R.tapPower(Gnome, level(FerretBreeder, 1))).toBe(15_000);
-    expect(R.tapPower(Dwarf, level(FerretBreeder, 5))).toBe(25_500); // 1.5 × 1.7
+    expect(R.tapPower(Dwarf, level(FerretBreeder, 5))).toBe(22_100); // 1.3 × 1.7
     expect(R.thievesRun(Short, Gnome, none())).toBe(8);
     expect(R.thievesRun(Short, Goblin, none())).toBe(7); // 8 × 0.92
-    expect(R.thievesRun(Short, Gnome, level(Sentinel, 1))).toBe(12);
+    expect(R.thievesRun(Short, Gnome, level(Sentinel, 1))).toBe(10); // +30 % since 2 December (+50 % before)
     expect(R.thievesRun(Long, Gnome, none())).toBe(12);
     expect(R.split(10, 3)).toEqual([4, 3, 3]);
     expect(R.split(3, 5)).toEqual([1, 1, 1, 0, 0]);
   });
 
   test("traps and Guard posts", () => {
-    expect(R.attackCost(AttackKind.Trap, Goblin, 2_000)).toBe(39_000); // 25 + 7 s × 2 g/s
-    expect(R.travel(AttackKind.Trap, Gnome, Short)).toBe(16);
-    expect(R.trapSetting(0, Short)).toEqual({ cutBP: 5_000, lasts: 20, tapsBP: 5_000 });
-    expect(R.trapSetting(2, Medium)).toEqual({ cutBP: 1_250, lasts: 160, tapsBP: 15_000 });
+    expect(R.attackCost(AttackKind.Trap, Goblin, 2_000)).toBe(30_000); // 20 + 5 s × 2 g/s
+    expect(R.travel(AttackKind.Trap, Gnome, Short)).toBe(12);
+    expect(R.trapSetting(0, Short)).toEqual({ cutBP: 6_000, lasts: 15, tapsBP: 5_000 }); // 20 s × 0.75
+    expect(R.trapSetting(2, Medium)).toEqual({ cutBP: 1_000, lasts: 120, tapsBP: 15_000 }); // 80 s × 1.5
+    expect(R.trapSetting(0, R.StoryPace)).toEqual({ cutBP: 6_000, lasts: 20, tapsBP: 5_000 });
     expect(() => R.trapSetting(3, Short)).toThrow();
-    // A trap is one intruder: 60 gems at 1 gem a click is 60 taps, capped at 12, then by its setting.
-    expect(R.intruderTaps(AttackKind.Trap, 60_000, 1_000)).toBe(12);
-    expect(R.intruderTaps(AttackKind.Trap, 60_000, 1_000, 5_000)).toBe(6);
-    expect(R.intruderTaps(AttackKind.Trap, 60_000, 1_000, 15_000)).toBe(18);
+    // A trap is one intruder: 60 gems at half a gem a click is 120 taps, capped at 24, then by its setting.
+    expect(R.intruderTaps(AttackKind.Trap, 60_000, 500)).toBe(24);
+    expect(R.intruderTaps(AttackKind.Trap, 60_000, 500, 5_000)).toBe(12);
+    expect(R.intruderTaps(AttackKind.Trap, 60_000, 500, 15_000)).toBe(36);
     expect(R.guardPostCost(0, 2_000)).toBe(80_000); // 50 + 15 s × 2 g/s
     expect(R.guardPostCost(1, 2_000)).toBe(144_000);
     expect(R.guardPostCost(3, 2_000)).toBe(0); // 3 at most
@@ -171,16 +174,17 @@ describe("rules", () => {
   });
 
   test("timings and travel", () => {
-    expect(R.timingsFor(Short).travelRats).toBe(16);
+    expect(R.timingsFor(Short).travelRats).toBe(12);
     expect(R.timingsFor(Medium).thievesRun).toBe(8);
-    expect(() => R.timingsFor(3 as Length)).toThrow();
-    expect(R.travel(AttackKind.Rats, Gnome, Short)).toBe(16);
-    expect(R.travel(AttackKind.Raid, Dwarf, Medium)).toBe(32);
+    expect(R.timingsFor(R.StoryPace).travelRats).toBe(16); // story levels keep the 4-minute timings
+    expect(() => R.timingsFor(4 as Length)).toThrow();
+    expect(R.travel(AttackKind.Rats, Gnome, Short)).toBe(12);
+    expect(R.travel(AttackKind.Raid, Dwarf, Medium)).toBe(24);
     expect(R.travel(R.CaveIn, Sprite, Long)).toBe(60);
-    expect(R.travel(AttackKind.Rats, Goblin, Short)).toBe(11); // Goblins are 30 % faster
+    expect(R.travel(AttackKind.Rats, Goblin, Short)).toBe(8); // Goblins are 30 % faster
     expect(R.travel(AttackKind.Raid, Goblin, Long)).toBe(31);
-    expect(R.travel(AttackKind.Intercept, Gnome, Short)).toBe(10); // half a convoy's 20 s
-    expect(R.travel(AttackKind.Convoy, Goblin, Short)).toBe(20); // a convoy is not an attack: no Goblin bonus
+    expect(R.travel(AttackKind.Intercept, Gnome, Short)).toBe(7); // half a convoy's 15 s
+    expect(R.travel(AttackKind.Convoy, Goblin, Short)).toBe(15); // a convoy is not an attack: no Goblin bonus
     expect(() => R.travel(9, Gnome, Short)).toThrow();
   });
 
@@ -210,12 +214,12 @@ describe("heroes", () => {
     expect(R.hireCost(2)).toBe(2_400_000);
     expect(() => R.hireCost(3)).toThrow();
     expect(() => R.hireCost(-1)).toThrow();
-    expect(R.heroLevelCost(1, 1)).toBe(150_000);
-    expect(R.heroLevelCost(1, 2)).toBe(300_000);
-    expect(R.heroLevelCost(1, 4)).toBe(1_200_000);
-    expect(R.heroLevelCost(3, 2)).toBe(4_800_000);
-    expect(() => R.heroLevelCost(1, R.MaxHeroLevel)).toThrow();
-    expect(() => R.heroLevelCost(0, 1)).toThrow();
+    // The same for every hero, whatever the order it was hired in.
+    expect(R.heroLevelCost(1)).toBe(150_000);
+    expect(R.heroLevelCost(2)).toBe(300_000);
+    expect(R.heroLevelCost(4)).toBe(1_200_000);
+    expect(() => R.heroLevelCost(R.MaxHeroLevel)).toThrow();
+    expect(() => R.heroLevelCost(0)).toThrow();
     const h = none();
     h[Foreman] = 1;
     h[Sentinel] = 3;
@@ -225,35 +229,37 @@ describe("heroes", () => {
   test("passives", () => {
     expect(R.heroPassive(Foreman, 0)).toBe(0);
     expect(R.heroPassive(Foreman, 1)).toBe(1_000);
-    expect(R.heroPassive(Foreman, 5)).toBe(3_000);
+    expect(R.heroPassive(Foreman, 5)).toBe(2_000); // +10 to +20 % since 2 December (+30 % before)
     expect(R.heroPassive(Engineer, 5)).toBe(2_000);
-    expect(R.heroPassive(RatTamer, 1)).toBe(3_000);
-    expect(R.heroPassive(RatTamer, 5)).toBe(3_800);
-    expect(R.heroPassive(Pilferer, 5)).toBe(9_000);
-    expect(R.heroPassive(Sentinel, 5)).toBe(7_000);
+    expect(R.heroPassive(RatTamer, 1)).toBe(4_000);
+    expect(R.heroPassive(RatTamer, 5)).toBe(5_000);
+    expect(R.heroPassive(Pilferer, 5)).toBe(14_000);
+    expect(R.heroPassive(Sentinel, 5)).toBe(5_000);
     expect(R.heroPassive(FerretBreeder, 5)).toBe(7_000);
     expect(() => R.heroPassive(Foreman, 6)).toThrow();
     expect(() => R.heroPassive(6 as Hero, 1)).toThrow();
   });
 
   test("durations and cooldowns", () => {
-    expect(R.heroDuration(Foreman, 1, Short)).toBe(12); // 15 × 0.8
-    expect(R.heroDuration(Foreman, 1, Medium)).toBe(18); // 15 × 1.2
+    expect(R.heroDuration(Foreman, 1, Short)).toBe(9); // 15 × 0.6
+    expect(R.heroDuration(Foreman, 1, Medium)).toBe(14); // 15 × 0.9 = 13.5, rounded up
     expect(R.heroDuration(Foreman, 1, Long)).toBe(23); // 15 × 1.5 = 22.5, rounded up
-    expect(R.heroDuration(Foreman, 5, Short)).toBe(22); // 12 × 1.8 = 21.6
-    expect(R.heroDuration(Engineer, 5, Short)).toBe(29); // 16 × 1.8 = 28.8
-    expect(R.heroDuration(Engineer, 1, Medium)).toBe(24);
-    expect(R.heroDuration(Sentinel, 1, Medium)).toBe(18);
+    expect(R.heroDuration(Foreman, 1, R.StoryPace)).toBe(12); // 15 × 0.8, as in 4 minutes
+    expect(R.heroDuration(Foreman, 5, Short)).toBe(16); // 9 × 1.8 = 16.2
+    expect(R.heroDuration(Engineer, 5, Short)).toBe(22); // 12 × 1.8 = 21.6
+    expect(R.heroDuration(Engineer, 1, Medium)).toBe(18);
+    expect(R.heroDuration(Sentinel, 1, Medium)).toBe(14);
     expect(R.heroDuration(RatTamer, 1, Short)).toBe(0);
-    expect(R.heroCooldown(RatTamer, 1, Short)).toBe(72);
-    expect(R.heroCooldown(RatTamer, 5, Short)).toBe(43); // 72 × 0.6 = 43.2
-    expect(R.heroCooldown(Pilferer, 5, Short)).toBe(58); // 96 × 0.6 = 57.6
+    expect(R.heroCooldown(RatTamer, 1, Short)).toBe(54);
+    expect(R.heroCooldown(RatTamer, 5, Short)).toBe(32); // 54 × 0.6 = 32.4
+    expect(R.heroCooldown(Pilferer, 5, Short)).toBe(43); // 72 × 0.6 = 43.2
     expect(R.heroCooldown(Pilferer, 1, Long)).toBe(180);
-    expect(R.heroCooldown(FerretBreeder, 5, Medium)).toBe(65); // 108 × 0.6 = 64.8
-    expect(R.heroCooldown(Foreman, 5, Short)).toBe(72);
-    expect(R.heroCooldown(Foreman, 1, Medium)).toBe(108);
+    expect(R.heroCooldown(Sentinel, 1, Short)).toBe(96); // 160 × 0.6, longer since 2 December
+    expect(R.heroCooldown(FerretBreeder, 5, Medium)).toBe(49); // 81 × 0.6 = 48.6
+    expect(R.heroCooldown(Foreman, 5, Short)).toBe(54);
+    expect(R.heroCooldown(Foreman, 1, Medium)).toBe(81);
     expect(() => R.heroCooldown(Foreman, 0, Short)).toThrow();
-    expect(() => R.heroDuration(Foreman, 1, 3 as Length)).toThrow();
+    expect(() => R.heroDuration(Foreman, 1, 4 as Length)).toThrow();
   });
 
   test("milestones", () => {
@@ -275,10 +281,10 @@ describe("heroes", () => {
     expect(R.buildingsRate(Gnome, b, level(Foreman, 1))).toBe(7_931);
     expect(R.buildingCost(Prospector, 0, Gnome, level(Engineer, 1))).toBe(54_000);
     expect(R.buildingCost(Prospector, 0, Sprite, level(Engineer, 5))).toBe(51_840);
-    expect(R.ratsDiversion(1_000, level(RatTamer, 1))).toBe(300);
-    expect(R.ratsDiversion(1_000, level(RatTamer, 5))).toBe(380);
-    expect(R.raidLoot(125_000, 0, Sprite, level(Pilferer, 1), 85_000)).toBe(46_875);
-    expect(R.raidLoot(125_000, 0, Goblin, level(Pilferer, 1), 85_000)).toBe(70_312);
+    expect(R.ratsDiversion(1_000, level(RatTamer, 1))).toBe(400);
+    expect(R.ratsDiversion(1_000, level(RatTamer, 5))).toBe(500);
+    expect(R.raidLoot(125_000, 0, Sprite, level(Pilferer, 1), 85_000)).toBe(62_500); // twice the loot
+    expect(R.raidLoot(125_000, 0, Goblin, level(Pilferer, 1), 85_000)).toBe(93_750);
     expect(R.raidLoot(10_000_000, 0, Goblin, level(Pilferer, 5), 10_000)).toBe(30_000);
   });
 });
@@ -295,27 +301,27 @@ describe("paths at milestones", () => {
     expect(() => R.forkReached(3, buildings({}), [9, 9])).toThrow("unknown fork");
   });
 
-  test("Deep Veins: Prospectors mine 50 % more, cave-ins included; Cheap Picks: Prospectors and Mine Shafts cost 15 % less", () => {
+  test("Deep Veins: Prospectors mine 50 % more, cave-ins included; Cheap Picks: Prospectors and Mine Shafts cost 35 % less", () => {
     const ten = buildings({ [Prospector]: 10 });
     expect(R.baseRate(Sprite, ten, none())).toBe(21_000); // 10 × 1 × 2 + the Burrow
     expect(R.baseRate(Sprite, ten, none(), took(Fork.Prospectors, 1))).toBe(31_000);
     expect(R.baseRate(Sprite, ten, none(), took(Fork.Prospectors, 2))).toBe(21_000);
     // A cave-in drops them below the milestone: 30 → 13.5 g/s.
     expect(R.caveIn(Sprite, ten, [0, 0, 0, 0, 0], none(), took(Fork.Prospectors, 1)).loss).toBe(16_500);
-    expect(R.buildingCost(Prospector, 0, Goblin, none(), took(Fork.Prospectors, 2))).toBe(51_000);
-    expect(R.buildingCost(MineShaft, 0, Goblin, none(), took(Fork.Prospectors, 2))).toBe(340_000);
+    expect(R.buildingCost(Prospector, 0, Goblin, none(), took(Fork.Prospectors, 2))).toBe(39_000);
+    expect(R.buildingCost(MineShaft, 0, Goblin, none(), took(Fork.Prospectors, 2))).toBe(260_000);
     expect(R.buildingCost(CrystalForge, 0, Goblin, none(), took(Fork.Prospectors, 2))).toBe(3_000_000);
     expect(R.buildingCost(Prospector, 0, Goblin, none(), took(Fork.Prospectors, 1))).toBe(60_000);
   });
 
-  test("Golden Pick adds a gem a tap, Steady Hand 15 %; Sharp Instinct takes 12.5 % of the mining a level, Final Rush adds 50 % to the last taps", () => {
-    expect(R.clickGain(Goblin, 3, 0, 0)).toBe(4_000);
-    expect(R.clickGain(Goblin, 3, 0, 0, took(Fork.Pickaxe, 1))).toBe(5_000);
-    expect(R.clickGain(Goblin, 3, 0, 0, took(Fork.Pickaxe, 2))).toBe(4_600);
-    expect(R.clickGain(Goblin, 0, 2, 10_000)).toBe(3_000);
-    expect(R.clickGain(Goblin, 0, 2, 10_000, took(Fork.Instinct, 1))).toBe(3_500);
-    expect(R.clickGain(Goblin, 0, 2, 10_000, took(Fork.Instinct, 2))).toBe(3_000);
-    expect(R.clickGain(Goblin, 0, 2, 10_000, took(Fork.Instinct, 2), true)).toBe(4_500);
-    expect(R.clickGain(Goblin, 0, 2, 10_000, R.noPaths, true)).toBe(3_000); // the last seconds alone change nothing
+  test("Golden Pick adds half a gem a tap, Steady Hand 20 %; Sharp Instinct takes 3.75 % of the mining a level, Final Rush doubles the last taps", () => {
+    expect(R.clickGain(Goblin, 3, 0, 0)).toBe(2_000);
+    expect(R.clickGain(Goblin, 3, 0, 0, took(Fork.Pickaxe, 1))).toBe(2_500);
+    expect(R.clickGain(Goblin, 3, 0, 0, took(Fork.Pickaxe, 2))).toBe(2_400);
+    expect(R.clickGain(Goblin, 0, 2, 10_000)).toBe(1_100); // 0.5 + 2 × 3 % of 10
+    expect(R.clickGain(Goblin, 0, 2, 10_000, took(Fork.Instinct, 1))).toBe(1_250);
+    expect(R.clickGain(Goblin, 0, 2, 10_000, took(Fork.Instinct, 2))).toBe(1_100);
+    expect(R.clickGain(Goblin, 0, 2, 10_000, took(Fork.Instinct, 2), true)).toBe(2_200);
+    expect(R.clickGain(Goblin, 0, 2, 10_000, R.noPaths, true)).toBe(1_100); // the last seconds alone change nothing
   });
 });

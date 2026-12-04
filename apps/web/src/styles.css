@@ -2725,6 +2725,18 @@ html.in-cave body {
   padding: 0 12px;
 }
 
+/* What is on its way sits over the bottom of the arena: it comes and goes without moving the scores. */
+.arena-lower > .sending {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  pointer-events: none;
+  text-shadow: 0 1px 0 #000;
+}
+
 .arena-lower .target-picker {
   justify-self: center;
   margin: 0;

@@ -120,7 +120,7 @@ describe("games", () => {
     g.recordOnChain(id); // a ranked match found by the queue
     const friendly = g.create("carol", Format.Duel, Length.Short, Race.Gnome);
     g.join(friendly, "dave", Race.Gnome);
-    now += 10 + 240;
+    now += 10 + 180;
     expect(g.sweep()).toEqual([]);
     now += 10;
     expect(g.sweep()).toEqual([id, friendly]);
@@ -167,9 +167,9 @@ describe("games", () => {
 });
 
 describe("lengths", () => {
-  test("new matches last 4 or 8 minutes; 15 minutes is closed for now", () => {
+  test("new matches last 3 or 6 minutes; 15 minutes is closed for now", () => {
     const g = new Games(store, () => now);
-    expect(() => g.create("alice", Format.Duel, Length.Long, Race.Gnome)).toThrow("matches last 4 or 8 minutes for now");
+    expect(() => g.create("alice", Format.Duel, Length.Long, Race.Gnome)).toThrow("matches last 3 or 6 minutes for now");
     expect(g.view(g.create("alice", Format.Duel, Length.Medium, Race.Gnome)).length).toBe(Length.Medium);
   });
 });

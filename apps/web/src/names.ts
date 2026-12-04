@@ -18,8 +18,8 @@ export const buildings: Array<{ building: Building; name: string; about: string 
 ];
 
 export const upgrades: Array<{ upgrade: Upgrade; name: string; about: string }> = [
-  { upgrade: Upgrade.Pickaxe, name: "Pickaxe", about: "+1 gem per click." },
-  { upgrade: Upgrade.Instinct, name: "Instinct", about: "Each click also gives 10 % of your gems per second." },
+  { upgrade: Upgrade.Pickaxe, name: "Pickaxe", about: "+0.5 gem per click." },
+  { upgrade: Upgrade.Instinct, name: "Instinct", about: "Each click also mines 3 % of what your buildings mine each second." },
 ];
 
 export const attackNames: Record<AttackKind, string> = {
@@ -44,7 +44,7 @@ export function formatName(f: Format): string {
 }
 
 export function lengthName(l: Length): string {
-  return ["4 min", "8 min", "15 min"][l] ?? "?";
+  return ["3 min", "6 min", "15 min"][l] ?? "?";
 }
 
 /** Milli-gems to a short gem count. */

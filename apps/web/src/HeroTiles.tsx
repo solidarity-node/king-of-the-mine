@@ -21,9 +21,9 @@ function passiveText(h: Hero, bp: number): string {
     case Hero.Pilferer:
       return `Raids steal +${pct(bp)}`;
     case Hero.Sentinel:
-      return `Hiding recharges ${pct(bp)} faster`;
+      return `Thieves run ${pct(bp)} longer`;
     case Hero.FerretBreeder:
-      return `Ferrets −${pct(bp)} price`;
+      return `Taps on intruders +${pct(bp)}`;
   }
 }
 
@@ -37,11 +37,11 @@ function activeText(h: Hero, v: HeroView): string {
     case Hero.RatTamer:
       return "free rats";
     case Hero.Pilferer:
-      return "next raid ignores strongboxes";
+      return "next raid free, past strongboxes";
     case Hero.Sentinel:
       return "sends the next attack back";
     case Hero.FerretBreeder:
-      return "chases rats and thieves out";
+      return "chases rats, thieves and traps out";
   }
 }
 
@@ -73,11 +73,11 @@ function activeHelp(h: Hero, v: HeroView): string {
     case Hero.RatTamer:
       return "sends a free wave of rats at your opponent, even while your rats recharge";
     case Hero.Pilferer:
-      return "your next raid ignores strongboxes";
+      return "your next raid costs nothing and walks through strongboxes";
     case Hero.Sentinel:
       return `the next attack that lands on you in the next ${seconds(v.duration)} hits its sender instead`;
     case Hero.FerretBreeder:
-      return "chases every rat and thief in your mine at once";
+      return "chases every rat, thief and trap in your mine at once";
   }
 }
 

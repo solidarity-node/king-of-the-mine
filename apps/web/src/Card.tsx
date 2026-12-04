@@ -343,7 +343,7 @@ export function CardScreen({
         )}
         {!mine && link === "friend" && (
           <div className="mcard-friend">
-            {/* A 1 vs 1 of 4 minutes as Crystal Growers, open at every level: the race changes in the lobby. */}
+            {/* A 1 vs 1 of 3 minutes as Crystal Growers, open at every level: the race changes in the lobby. */}
             <button
               className="mcard-save"
               disabled={friendBusy}

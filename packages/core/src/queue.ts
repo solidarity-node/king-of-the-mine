@@ -16,11 +16,17 @@ export class TxQueue {
   private nextId = 1;
   private listeners = new Set<Listener>();
 
-  /** Runs `send` after every transaction queued before it. */
-  enqueue<T>(label: string, send: () => Promise<T>): Promise<T> {
+  /**
+   * Runs `send` after every transaction queued before it. A quiet one (the
+   * taps the app saves on its own) waits its turn like the others, but is not
+   * listed among the pending ones: the player did not ask for it.
+   */
+  enqueue<T>(label: string, send: () => Promise<T>, quiet = false): Promise<T> {
     const item = { id: this.nextId++, label };
-    this.pending = [...this.pending, item];
-    this.emit();
+    if (!quiet) {
+      this.pending = [...this.pending, item];
+      this.emit();
+    }
     const run = this.tail.then(send, send);
     this.tail = run.then(
       () => this.done(item.id),
@@ -37,6 +43,7 @@ export class TxQueue {
   }
 
   private done(id: number) {
+    if (!this.pending.some((p) => p.id === id)) return;
     this.pending = this.pending.filter((p) => p.id !== id);
     this.emit();
   }

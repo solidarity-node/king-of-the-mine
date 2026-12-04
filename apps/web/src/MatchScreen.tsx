@@ -55,8 +55,16 @@ export function MatchScreen({
   /** The forks the player left for later: they wait in the Build or Click sheet. */
   const [later, setLater] = useState<number[]>([]);
   const [starting, setStarting] = useState(false);
-  // A read includes the clicks the server credited before it started.
-  useEffect(() => batcher.viewRead(live.readAt), [batcher, live.readAt]);
+  // A read tells what the server credited for the taps in all: what was sent beyond it still shows.
+  const minedInRead = live.view?.players?.find((p) => p.playerId === session.playerId)?.mined;
+  useEffect(() => {
+    if (minedInRead !== undefined) batcher.viewRead(minedInRead);
+  }, [batcher, minedInRead, live.readAt]);
+  // The device holds the server's limit of taps a second.
+  const tapLimit = live.view?.maxClicksPerSecond;
+  useEffect(() => {
+    if (tapLimit) batcher.limit(tapLimit);
+  }, [batcher, tapLimit]);
 
   const view = live.view;
   const t = clock + live.offset; // estimated server time
@@ -504,7 +512,7 @@ function Journal({ view, myId }: { view: MatchView; myId: number | null }) {
       case "returned":
         return `${owner(l.to, true)} Sentinel sent ${owner(l.from)} attack back.`;
       case "hunt":
-        return `${owner(l.from, true)} ferrets chased ${l.amount} rats and thieves.`;
+        return `${owner(l.from, true)} ferrets chased ${l.amount} intruders.`;
       case "surrender":
         return `${subject(l.from)} surrendered.`;
     }

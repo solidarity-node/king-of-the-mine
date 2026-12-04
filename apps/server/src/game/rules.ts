@@ -1,4 +1,4 @@
-// The pure rules of Clicker Wars: units, tables, costs and production. Ported
+// The pure rules of Tap Wars: units, tables, costs and production. Ported
 // from the Gno package p/nym-clickerwars042/rules/v1 when the matches moved
 // from the chain to the server. It keeps no state.
 //
@@ -18,6 +18,13 @@ export const NumUpgrades = 2;
 export const NumHeroes = 6;
 export const NumRaces = 4;
 export const NumLengths = 3;
+/**
+ * The pace of a story level: an index into the tables of timings,
+ * after the three lengths. Story levels were tuned one by one with the
+ * timings of the 4-minute matches; they keep them since matches became 3 and
+ * 6 minutes long (2 December), so that each level stays as hard.
+ */
+export const StoryPace = 3 as Length;
 export const NumFormats = 2;
 
 export const CaveIn = 2;
@@ -57,8 +64,9 @@ export function seatsOf(f: Format): number {
 export const offeredLengths: readonly Length[] = [Length.Short, Length.Medium];
 
 export function secondsOf(l: Length): number {
-  if (l === Length.Short) return 240;
-  if (l === Length.Medium) return 480;
+  // 3 and 6 minutes since 2 December (4 and 8 before), at the developer's request.
+  if (l === Length.Short) return 180;
+  if (l === Length.Medium) return 360;
   if (l === Length.Long) return 900;
   return fail("unknown length");
 }
@@ -97,8 +105,8 @@ export function guardPostCost(owned: number, rate: number): number {
   for (let i = 0; i < owned; i++) cost = mulDiv(cost, guardPostGrowthBP, BP);
   return capCost(cost);
 }
-/** What a Guard post's tap takes from an intruder, once a second: one plain tap. */
-export const guardTapBP = 10000;
+/** What a Guard post's tap takes from an intruder, once a second: two plain taps since the 6 taps a second (2 December), so it clears as fast as before. */
+export const guardTapBP = 20000;
 
 interface CostSpec {
   base: number; // MG
@@ -113,22 +121,24 @@ const attackCosts: Partial<Record<number, CostSpec>> = {
   [AttackKind.Raid]: { base: 40 * MG, seconds: 12 },
   [AttackKind.CaveIn]: { base: 40 * MG, seconds: 8 },
   [AttackKind.Intercept]: { base: 40 * MG, seconds: 12 }, // as a Raid
-  [AttackKind.Trap]: { base: 25 * MG, seconds: 7 },
+  [AttackKind.Trap]: { base: 20 * MG, seconds: 5 }, // 25 + 7 s until 2 December: no bot set one in 3 minutes
 };
 
 /**
  * The settings of a trap: how much of the target's mining it cuts,
- * for how long in a 4-minute match, and its taps against the base. Left
+ * for how long at the reference scale (trapLengthBP), and its taps against the base. Left
  * alone, each takes the same; a strong one is quick to clear, a long one
  * thorny.
  */
 const trapSettings = [
-  { cutBP: 5000, lasts: 20, tapsBP: 5000 }, // Jaw trap
+  // Since 2 December, the quick one cuts the most in all (12 s of mining, 10 and 8 for the others):
+  // before, all three cut 10 s, and the Jaw trap, the quickest to clear, was never the right one.
+  { cutBP: 6000, lasts: 20, tapsBP: 5000 }, // Jaw trap
   { cutBP: 2500, lasts: 40, tapsBP: 10000 }, // Glue trap
-  { cutBP: 1250, lasts: 80, tapsBP: 15000 }, // Brambles
+  { cutBP: 1000, lasts: 80, tapsBP: 15000 }, // Brambles
 ];
-/** Traps last longer in longer matches, as the Rats do. */
-const trapLengthBP = [10000, 20000, 25000];
+/** Traps last longer in longer matches, as the Rats do: ×0.75 in 3 minutes, ×1.5 in 6, ×2.5 in 15; ×1 in a story level (StoryPace). */
+const trapLengthBP = [7500, 15000, 25000, 10000];
 
 export const NumTrapSettings = trapSettings.length;
 
@@ -142,7 +152,7 @@ const gnomeBuildingRateBP = 10300; // +3 % production from buildings, Burrow exc
 const gnomeAttackCostBP = 12500; // attacks cost 25 % more
 const goblinRateBP = 10000; // total production unchanged
 const dwarfStrongboxBP = 12000; // Strongboxes protect 20 % more
-const dwarfTapBP = 15000; // taps on intruders count half as much again
+const dwarfTapBP = 13000; // taps on intruders count 30 % more (×1.5 until 2 December, when Golems won 58 to 60 % of their duels)
 const spriteBuildingCostBP = 10800; // buildings cost 8 % more
 
 const strongboxFirstBP = 3000;
@@ -170,27 +180,34 @@ export interface Timings {
   travelConvoy: number;
 }
 
-// 4, 8 and 15 minutes since 28 November: each value is the one of the old
-// 5, 10 and 30-minute matches scaled to the new length (×0.8, ×0.8, ×0.5),
-// so that a match keeps its rhythm.
+// 3, 6 and 15 minutes since 2 December: the values of the 4 and 8-minute
+// matches scaled to the new lengths (×0.75), so that a match keeps its
+// rhythm; the thieves' run stays 8 s, the time to catch them.
 const timings: Timings[] = [
   {
     lobby: 300, countdown: 10,
-    travelRats: 16, travelRaid: 20, travelCaveIn: 24,
-    ratsDuration: 36, caveInDuration: 32, attackCooldown: 24,
-    raidShield: 24, thievesRun: 8, sendCooldown: 24, travelConvoy: 20,
+    travelRats: 12, travelRaid: 15, travelCaveIn: 18,
+    ratsDuration: 27, caveInDuration: 24, attackCooldown: 18,
+    raidShield: 18, thievesRun: 8, sendCooldown: 18, travelConvoy: 15,
   },
   {
     lobby: 300, countdown: 10,
-    travelRats: 24, travelRaid: 32, travelCaveIn: 40,
-    ratsDuration: 72, caveInDuration: 60, attackCooldown: 36,
-    raidShield: 48, thievesRun: 8, sendCooldown: 48, travelConvoy: 32,
+    travelRats: 18, travelRaid: 24, travelCaveIn: 30,
+    ratsDuration: 54, caveInDuration: 45, attackCooldown: 27,
+    raidShield: 36, thievesRun: 8, sendCooldown: 36, travelConvoy: 24,
   },
   {
     lobby: 600, countdown: 10,
     travelRats: 30, travelRaid: 45, travelCaveIn: 60,
     ratsDuration: 90, caveInDuration: 75, attackCooldown: 45,
     raidShield: 75, thievesRun: 12, sendCooldown: 60, travelConvoy: 45,
+  },
+  {
+    // StoryPace: the 4-minute match of before 2 December.
+    lobby: 300, countdown: 10,
+    travelRats: 16, travelRaid: 20, travelCaveIn: 24,
+    ratsDuration: 36, caveInDuration: 32, attackCooldown: 24,
+    raidShield: 24, thievesRun: 8, sendCooldown: 24, travelConvoy: 20,
   },
 ];
 
@@ -225,17 +242,17 @@ export const NumForks = 3;
 export const noPaths: Paths = [0, 0, 0];
 /** Deep Veins (Prospectors, path 1): Prospectors mine 50 % more. */
 const deepVeinsBP = 15000;
-/** Cheap Picks (Prospectors, path 2): Prospectors and Mine Shafts cost 15 % less. */
-const cheapPicksBP = 8500;
-/** Golden Pick (Pickaxe, path 1): 1 gem more per tap, a Pickaxe level for free. */
-const goldenPick = 1 * MG;
-/** Steady Hand (Pickaxe, path 2): taps mine 15 % more. */
-const steadyHandBP = 11500;
-/** Sharp Instinct (Instinct, path 1): each Instinct level gives 12.5 % of the production per tap, not 10 %. */
-const sharpInstinctShareBP = 1250;
-/** Final Rush (Instinct, path 2): in the last FinalRushSeconds of the match, taps mine 50 % more. */
-const finalRushBP = 15000;
-export const FinalRushSeconds = 20;
+/** Cheap Picks (Prospectors, path 2): Prospectors and Mine Shafts cost 35 % less (15 % until 2 December, when Deep Veins beat it in 80 % of the duels). */
+const cheapPicksBP = 6500;
+/** Golden Pick (Pickaxe, path 1): half a gem more per tap, a Pickaxe level for free. */
+const goldenPick = MG / 2;
+/** Steady Hand (Pickaxe, path 2): taps mine 20 % more (15 % until 2 December). */
+const steadyHandBP = 12000;
+/** Sharp Instinct (Instinct, path 1): each Instinct level gives 3.75 % of the buildings' mining per tap, not 3 %. */
+const sharpInstinctShareBP = 375;
+/** Final Rush (Instinct, path 2): in the last FinalRushSeconds of the match, taps mine twice as much (+50 % for 20 s until 2 December, when Sharp Instinct beat it in 68 % of the duels). */
+const finalRushBP = 20000;
+export const FinalRushSeconds = 30;
 
 /** Whether a player with these buildings and upgrades has reached fork f: 10 Prospectors (the first milestone), Pickaxe level 3, Instinct level 2. */
 export function forkReached(f: Fork | number, buildings: readonly number[], upgrades: readonly number[]): boolean {
@@ -269,19 +286,19 @@ interface HeroSpec {
 }
 
 const heroSpecs: HeroSpec[] = [
-  { passiveBase: 1000, passiveStep: 500, duration: 15, cooldown: 90 }, // Foreman
+  { passiveBase: 1000, passiveStep: 250, duration: 15, cooldown: 90 }, // Foreman
   { passiveBase: 1000, passiveStep: 250, duration: 20, cooldown: 90 }, // Engineer
-  { passiveBase: 3000, passiveStep: 200, duration: 0, cooldown: 90 }, // Rat Tamer
-  { passiveBase: 5000, passiveStep: 1000, duration: 0, cooldown: 120 }, // Pilferer
-  { passiveBase: 5000, passiveStep: 500, duration: 15, cooldown: 120 }, // Sentinel: thieves run longer
+  { passiveBase: 4000, passiveStep: 250, duration: 0, cooldown: 90 }, // Rat Tamer
+  { passiveBase: 10000, passiveStep: 1000, duration: 0, cooldown: 120 }, // Pilferer
+  { passiveBase: 3000, passiveStep: 500, duration: 15, cooldown: 160 }, // Sentinel: thieves run longer
   { passiveBase: 5000, passiveStep: 500, duration: 0, cooldown: 90 }, // Ferret Breeder: taps on intruders count more
 ];
 
 const hireCosts = [150 * MG, 600 * MG, 2400 * MG];
 const heroDurationStepBP = 2000;
 const heroCooldownStepBP = 1000;
-/** Hero timings per length: ×0.8 in 4 minutes, ×1.2 in 8, ×1.5 in 15. */
-const lengthScaleBP = [8000, 12000, 15000];
+/** Hero timings per length: ×0.6 in 3 minutes, ×0.9 in 6, ×1.5 in 15 (×0.8 and ×1.2 in 4 and 8 minutes before 2 December). */
+const lengthScaleBP = [6000, 9000, 15000, 8000]; // the last one: StoryPace
 
 export const heroCount = (h: Heroes) => h.filter((level) => level > 0).length;
 
@@ -290,10 +307,10 @@ export function hireCost(hired: number): number {
   return hireCosts[hired]!;
 }
 
-export function heroLevelCost(rank: number, level: number): number {
-  if (rank < 1 || rank > MaxHeroes) fail("unknown hero rank");
+/** What the next level of a hero at `level` costs: 150, 300, 600 then 1,200 gems, whichever hero, whenever hired (2 December; before, the hiring order set it, up to 2,400 for the first level of a third hero). */
+export function heroLevelCost(level: number): number {
   if (level < 1 || level >= MaxHeroLevel) fail("no level to buy");
-  return hireCosts[rank - 1]! * 2 ** (level - 1);
+  return hireCosts[0]! * 2 ** (level - 1);
 }
 
 export function heroPassive(x: Hero, level: number): number {
@@ -306,7 +323,7 @@ export function heroPassive(x: Hero, level: number): number {
 function checkedHeroSpec(x: Hero, level: number, l: Length): HeroSpec {
   const s = heroSpecs[x] ?? fail("unknown hero");
   if (level < 1 || level > MaxHeroLevel) fail("unknown hero level");
-  if (l < 0 || l >= NumLengths) fail("unknown length");
+  if (l < 0 || l >= lengthScaleBP.length) fail("unknown length");
   return s;
 }
 
@@ -337,10 +354,11 @@ export interface IntruderSpec {
 
 /** By AttackKind: the Rats, the thieves of a raid, the rocks of a cave-in, the trap. */
 const intruderSpecs: Partial<Record<number, IntruderSpec>> = {
-  [AttackKind.Rats]: { count: 6, minTaps: 2, maxTaps: 8 },
-  [AttackKind.Raid]: { count: 5, minTaps: 2, maxTaps: 6 },
-  [AttackKind.CaveIn]: { count: 4, minTaps: 3, maxTaps: 12 },
-  [AttackKind.Trap]: { count: 1, minTaps: 3, maxTaps: 12 }, // then times its setting's taps
+  // Doubled on 2 December with the taps a second: the same seconds of tapping.
+  [AttackKind.Rats]: { count: 6, minTaps: 4, maxTaps: 16 },
+  [AttackKind.Raid]: { count: 5, minTaps: 4, maxTaps: 12 },
+  [AttackKind.CaveIn]: { count: 4, minTaps: 6, maxTaps: 24 },
+  [AttackKind.Trap]: { count: 1, minTaps: 6, maxTaps: 24 }, // then times its setting's taps
 };
 
 export function intruderSpec(k: AttackKind | number): IntruderSpec {
@@ -597,13 +615,13 @@ export function raidLoot(stock: number, protectionBP: number, attacker: Race, he
 /** When the trolls come out, in seconds after the start: at a quarter and three quarters of the match. */
 export const trollOffsets = (l: Length) => [div(secondsOf(l), 4), div(secondsOf(l) * 3, 4)];
 
-const trollDurations = [40, 48, 60];
+const trollDurations = [30, 36, 60, 40]; // the last one: StoryPace
 
 /** How long a troll stays in the tunnel, in seconds. */
 export const trollDuration = (l: Length) => trollDurations[l] ?? fail("unknown length");
 
-/** Its health: 45 hits per player, 15 s of tapping each. */
-export const trollHp = (players: number) => 45 * players;
+/** Its health: 90 hits per player, 15 s of tapping each at the full rate (45 before the 6 taps a second). */
+export const trollHp = (players: number) => 90 * players;
 
 /** Its chest, shared by the hits when it falls: 100 gems and 30 s of everyone's production. */
 export const trollChest = (totalRate: number) => 100 * MG + 30 * totalRate;
@@ -613,21 +631,34 @@ export const trollLoot = (stock: number, protectionBP: number) => (stock <= 0 ? 
 
 // ── Clicks ──
 
-export const MaxClicksPerSecond = 3;
+/**
+ * Taps a second the server credits at most: 6 since 2 December, each
+ * worth half a gem at the base; 3 before, worth a gem. Players tap faster
+ * than 3 a second: they no longer lose taps, and tapping fast pays, while
+ * what a second of tapping at the limit mines stays the same.
+ */
+export const MaxClicksPerSecond = 6;
+/** The taps a second of the Engineer's Automaton: a third of a player's limit (2 December; the whole limit before, which made her win 87 % of the duels as a first hire). */
+export const AutomatonClicksPerSecond = 2;
 /** Seconds of clicking the bank holds at most. */
 export const MineWindow = 60;
 /** How long after the end the last mined gems can still be saved, for clicks made before the end. */
 export const MineGrace = 10;
 
-const clickBase = 1 * MG;
-const pickaxeStep = 1 * MG;
-const instinctShareBP = 1000;
+// Halved on 2 December with the taps a second: a second of tapping at the limit mines as much.
+const clickBase = MG / 2;
+const pickaxeStep = MG / 2;
+// The Instinct's share of the buildings' mining, per level and per tap: 3 % since the 6-minute
+// matches (2 December). At 5 %, 6 taps a second made each level +30 % of the production: by
+// 6 minutes, taps mined more than all the buildings, the hoards were ×55 those of 3 minutes, and
+// attacks no longer weighed.
+const instinctShareBP = 300;
 const spriteClickBP = 10650; // taps mine 6.5 % more (8 % until the paths)
 const dwarfClickBP = 10000;
 
 const upgradeSpecs = [
   { baseCost: 50 * MG, growth: 16000 }, // Pickaxe
-  { baseCost: 300 * MG, growth: 20000 }, // Instinct
+  { baseCost: 300 * MG, growth: 25000 }, // Instinct: ×2.5 a level (×2 until 2 December)
 ];
 
 /**

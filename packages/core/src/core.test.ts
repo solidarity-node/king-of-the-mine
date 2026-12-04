@@ -113,6 +113,16 @@ describe("TxQueue", () => {
     expect(order).toEqual(["start a", "end a", "start b", "end b"]);
     expect(seen.at(-1)).toBe(0);
   });
+  it("waits for quiet sends without listing them", async () => {
+    const q = new TxQueue();
+    const seen: string[][] = [];
+    q.subscribe((p) => seen.push(p.map((x) => x.label)));
+    const order: string[] = [];
+    const job = (name: string) => () => new Promise<string>((resolve) => setTimeout(() => (order.push(name), resolve(name)), 5));
+    await Promise.all([q.enqueue("Save mined gems", job("save"), true), q.enqueue("Build", job("build"))]);
+    expect(order).toEqual(["save", "build"]);
+    expect(seen).toEqual([[], ["Build"], []]);
+  });
   it("keeps going after a failure", async () => {
     const q = new TxQueue();
     const failed = q.enqueue("bad", () => Promise.reject(new Error("boom")));
@@ -156,6 +166,15 @@ describe("ClickBatcher", async () => {
     expect(b.counts.pending).toBe(6_500);
     expect(b.clicks).toBe(4);
   });
+  it("takes the match's limit of clicks per second", () => {
+    let t = 0;
+    const b = new ClickBatcher(async (g) => g, 3, () => t);
+    b.limit(6);
+    expect([1, 2, 3, 4, 5, 6, 7].map(() => b.click(500))).toEqual([true, true, true, true, true, true, false]);
+    b.limit(0); // not a limit: kept as it was
+    t = 1_000;
+    expect([1, 2, 3, 4, 5, 6, 7].map(() => b.click(500))).toEqual([true, true, true, true, true, true, false]);
+  });
   it("saves the gems on their own and keeps them unseen until a later read", async () => {
     let t = 0;
     const sent: number[] = [];
@@ -166,18 +185,47 @@ describe("ClickBatcher", async () => {
     b.click(1_000);
     b.click(1_000);
     t = 10;
+    b.viewRead(0); // the match opens: nothing mined yet
     const p = b.flush();
     expect(b.counts).toEqual({ pending: 0, inFlight: 2_000, credited: 0 });
     expect(b.pendingAge).toBe(0);
     expect(await p).toBe(1_500);
     expect(sent).toEqual([2_000]);
     expect(b.unseen).toBe(1_500);
-    b.viewRead(5); // a read that started before the confirmation
+    b.viewRead(0); // a read from before the save
     expect(b.unseen).toBe(1_500);
-    b.viewRead(11); // a read that started after it
+    b.viewRead(1_500); // a read that includes it
     expect(b.unseen).toBe(0);
     expect(await b.flush()).toBe(0); // nothing pending
     expect(b.clicks).toBe(2); // the clicks stay counted for the statistics
+  });
+  it("never counts a save twice when a read and the save cross", async () => {
+    let t = 0;
+    let answer: (credited: number) => void = () => undefined;
+    const b = new ClickBatcher(() => new Promise<number>((resolve) => (answer = resolve)), 3, () => t);
+    b.viewRead(10_000); // 10 gems mined before: another device, or a page reloaded
+    b.click(1_000);
+    b.click(1_000);
+    const p = b.flush();
+    expect(b.unseen).toBe(2_000); // in flight
+    b.viewRead(12_000); // the server credited the save before it read the match: the read has it
+    expect(b.unseen).toBe(0); // not twice
+    answer(2_000);
+    await p;
+    expect(b.unseen).toBe(0);
+    b.click(1_000);
+    expect(b.unseen).toBe(1_000);
+  });
+  it("counts what a move credited, not what it carried", () => {
+    let t = 0;
+    const b = new ClickBatcher(async (g) => g, 3, () => t);
+    b.viewRead(0);
+    b.click(1_000);
+    b.click(1_000);
+    b.take().done(true, 1_500); // the server credited a little less
+    expect(b.unseen).toBe(1_500);
+    b.viewRead(1_500);
+    expect(b.unseen).toBe(0);
   });
   it("hands the gems to a move, and takes them back if the move fails", () => {
     let t = 0;

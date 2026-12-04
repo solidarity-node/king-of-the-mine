@@ -52,7 +52,7 @@ export class GameClient {
     if (!b) {
       // The click count survives a reload of the page: it is kept on the device.
       const key = `clickerwars.clicks.${id}`;
-      const batcher = new ClickBatcher((gems) => this.mine(id, gems), 3, () => Date.now(), Number(this.storage.get(key) ?? 0));
+      const batcher = new ClickBatcher((gems) => this.mine(id, gems), 6, () => Date.now(), Number(this.storage.get(key) ?? 0));
       let saved = batcher.clicks;
       batcher.subscribe(() => {
         if (batcher.clicks === saved) return;
@@ -65,9 +65,9 @@ export class GameClient {
     return b;
   }
 
-  /** Saves gems mined by hand, in milli-gems, on their own; returns what the server credited. */
+  /** Saves gems mined by hand, in milli-gems, on their own, quietly; returns what the server credited. */
   async mine(id: number, gems: number): Promise<number> {
-    const [credited] = await this.queue.enqueue("Save mined gems", () => this.server.play(id, [{ kind: "mine", gems: Math.floor(gems) }]));
+    const [credited] = await this.queue.enqueue("Save mined gems", () => this.server.play(id, [{ kind: "mine", gems: Math.floor(gems) }]), true);
     return credited ?? 0;
   }
 
@@ -79,7 +79,8 @@ export class GameClient {
     if (taken && taken.gems > 0) moves.unshift({ kind: "mine", gems: Math.floor(taken.gems) });
     try {
       const res = await this.queue.enqueue(label, () => this.server.play(id, moves));
-      taken?.done(true);
+      // The gems went first: the first result is what the server credited for them.
+      taken?.done(true, taken.gems > 0 ? (res[0] ?? 0) : 0);
       return res;
     } catch (err) {
       taken?.done(false);
@@ -99,7 +100,7 @@ export class GameClient {
   }
   /** Taps intruders in the player's mine: taps taken from the same reserve as mining. Several intruders go in one request. */
   chase(id: number, hits: Array<{ attack: number; intruder: number; hits: number }>) {
-    return this.queue.enqueue("Chase", () => this.server.play(id, hits.map((h) => ({ kind: "chase" as const, ...h }))));
+    return this.queue.enqueue("Chase", () => this.server.play(id, hits.map((h) => ({ kind: "chase" as const, ...h }))), true);
   }
   /** Sends gems, in MG, to a teammate's seat, at once or by convoy: the fee is destroyed, the teammate receives the rest. */
   send(id: number, toSeat: number, gems: number, convoy = false) {
@@ -111,7 +112,7 @@ export class GameClient {
   }
   /** Hits the tunnel troll: taps taken from the same reserve as mining. */
   hitTroll(id: number, hits: number) {
-    return this.queue.enqueue("Troll", () => this.server.play(id, [{ kind: "troll", hits }]));
+    return this.queue.enqueue("Troll", () => this.server.play(id, [{ kind: "troll", hits }]), true);
   }
   /** Sends an interception at a convoy of the other team. */
   intercept(id: number, convoy: number) {

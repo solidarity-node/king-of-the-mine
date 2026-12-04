@@ -53,7 +53,7 @@ describe("experience", () => {
     // Played matches: the second key of alice shares her home.
     const id = games.create("alice-phone", Format.Duel, Length.Short, Race.Gnome);
     games.join(id, "bob", Race.Goblin);
-    now += 200; // the countdown, then some play
+    now += 150; // the countdown, then some play
     games.play(id, "bob", [{ kind: "surrender" }]);
     now += 400;
     games.sweep();

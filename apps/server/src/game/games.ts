@@ -136,7 +136,7 @@ export class Games {
   }
 
   create(address: string, format: Format, length: Length, race: Race, chainId?: number): number {
-    if (!offeredLengths.includes(length)) throw new M.GameError("matches last 4 or 8 minutes for now");
+    if (!offeredLengths.includes(length)) throw new M.GameError("matches last 3 or 6 minutes for now");
     this.freeFor(address);
     const m = M.newMatch(this.nextMatchId + 1, format, length, this.clock(), this.joiner(address, race, chainId));
     this.nextMatchId = m.id;
