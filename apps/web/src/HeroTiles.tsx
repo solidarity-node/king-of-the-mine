@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { AttackKind, Hero, OpenHeroes, artDataUrl, heroActive, heroArt, heroName, heroStyle, heroes, type HeroView, type SeatView } from "@clickerwars/core";
+import { AttackKind, Boost, Hero, OpenHeroes, artDataUrl, heroActive, heroArt, heroName, heroStyle, heroes, type HeroView, type SeatView } from "@clickerwars/core";
 import { closedBit, type ActionProps, type ActionRow, type Cant, type SheetItem } from "./ActionTiles.tsx";
 import { gems, perSecond, seconds } from "./names.ts";
 
@@ -90,6 +90,8 @@ export function activeWhy({ view, me, target, t }: ActionProps, h: Hero, v: Hero
   if (v.readyAt > t) return seconds(v.readyAt - t);
   switch (h) {
     case Hero.Foreman:
+      // Overtime and the workshop's Overdrive do not add up.
+      if ((me.boosts?.[Boost.Overdrive]?.until ?? 0) > t) return "Overdrive on";
       return v.value > 0 ? null : "Build first";
     case Hero.RatTamer:
       if (!target || target.surrendered) return "No target";

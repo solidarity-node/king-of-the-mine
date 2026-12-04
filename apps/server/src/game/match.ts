@@ -1129,6 +1129,7 @@ export function boost(m: MatchState, address: string, b: number, t: number) {
   if (b === Boost.Overdrive) {
     extra = R.buildingsRate(s.race, s.buildings, s.heroes, pathsOf(s), craftsOf(s));
     if (extra === 0) fail("build something for Overdrive to boost");
+    if (t < s.heroUntil[Hero.Foreman]!) fail("Overtime already doubles your buildings");
   }
   pay(s, R.boostCost(b, rate(m, s, t)));
   if (extra > 0) s.effects.push({ start: t, end: t + lasts, delta: extra, source: 0 });
@@ -1293,6 +1294,8 @@ export function useHero(m: MatchState, address: string, hero: number, target: nu
     case Hero.Foreman: {
       const boost = R.buildingsRate(s.race, s.buildings, s.heroes, pathsOf(s), craftsOf(s));
       if (boost === 0) fail("build something for the Foreman to boost");
+      // Overtime and the workshop's Overdrive do not add up (5 December): one doubles the buildings at a time.
+      if (boostOn(s, Boost.Overdrive, t)) fail("Overdrive already doubles your buildings");
       s.effects.push({ start: t, end: t + d, delta: boost, source: 0 });
       s.heroUntil[x] = t + d;
       break;
@@ -1715,7 +1718,8 @@ function heroView(m: MatchState, s: SeatState, x: Hero, pub: boolean, t: number)
     if (x === Hero.Foreman) {
       const h = [...s.heroes];
       h[x] = shown;
-      value = R.buildingsRate(s.race, s.buildings, h, pathsOf(s), craftsOf(s));
+      // Nothing while Overdrive doubles the buildings: the two do not add up.
+      value = boostOn(s, Boost.Overdrive, t) ? 0 : R.buildingsRate(s.race, s.buildings, h, pathsOf(s), craftsOf(s));
     } else if (x === Hero.Engineer) value = R.AutomatonClicksPerSecond * clickGain(m, s, t);
     else if (x === Hero.FerretBreeder) value = huntable(m, s, t).length;
   }
@@ -1772,7 +1776,7 @@ function workshopView(m: MatchState, s: SeatState, t: number, pub: boolean, curr
   const crafts = [...craftsOf(s)];
   const gainOf = (b: Boost) => {
     if (b === Boost.GemFever) return R.boostLasts(b) * R.MaxClicksPerSecond * Math.max(0, R.clickGain(s.race, s.upgrades[Upgrade.Pickaxe]!, s.upgrades[Upgrade.Instinct]!, instinctBase(s, t), pathsOf(s), false, true) - clickGain(m, s, t, false));
-    if (b === Boost.Overdrive) return R.boostLasts(b) * R.buildingsRate(s.race, s.buildings, s.heroes, pathsOf(s), craftsOf(s));
+    if (b === Boost.Overdrive) return t < s.heroUntil[Hero.Foreman]! ? 0 : R.boostLasts(b) * R.buildingsRate(s.race, s.buildings, s.heroes, pathsOf(s), craftsOf(s));
     return 0;
   };
   const boosts = [Boost.GemFever, Boost.Overdrive, Boost.CrystalShield];

@@ -862,8 +862,10 @@ function QuickBar({ view, me, t, stock, session, act }: ActionProps) {
         if (!x) return null;
         const on = x.until > t;
         const left = x.readyAt > t ? x.readyAt - t : 0;
+        // Overdrive does not add up with the Foreman's Overtime: one doubles the buildings at a time.
+        const overtime = b.boost === Boost.Overdrive && (me.heroes[Hero.Foreman]?.until ?? 0) > t;
         const idle = b.boost === Boost.Overdrive && (me.boostGain[Boost.Overdrive] ?? 0) === 0;
-        const why = !running ? "Not now" : on ? "Working" : left > 0 ? `Ready in ${seconds(left)}` : idle ? "Build first" : stock < x.cost ? `Need ${gems(x.cost - stock)}` : null;
+        const why = !running ? "Not now" : on ? "Working" : left > 0 ? `Ready in ${seconds(left)}` : overtime ? "Overtime on" : idle ? "Build first" : stock < x.cost ? `Need ${gems(x.cost - stock)}` : null;
         return (
           <button
             key={b.boost}

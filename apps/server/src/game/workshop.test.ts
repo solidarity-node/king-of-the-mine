@@ -2,7 +2,7 @@
 // the Deep Drill, the crafts, the boosts and the Quake.
 
 import { beforeEach, describe, expect, test } from "vitest";
-import { AttackKind, Boost, Building, Craft, Format, Length, Race } from "@clickerwars/core";
+import { AttackKind, Boost, Building, Craft, Format, Hero, Length, Race } from "@clickerwars/core";
 import * as M from "./match.ts";
 import * as R from "./rules.ts";
 import { MG } from "./rules.ts";
@@ -115,6 +115,22 @@ describe("the workshop", () => {
     expect([seat(m, 0).stock, seat(m, 0).rate]).toEqual([928_000, 3_000]);
     wait(15);
     expect(seat(m, 0).rate).toBe(2_000);
+  });
+
+  test("Overdrive and the Foreman's Overtime do not add up", () => {
+    const m = duel(Length.Medium);
+    give(m, 0, 10_000);
+    M.build(m, "alice", Building.Prospector, now);
+    M.hireHero(m, "alice", Hero.Foreman, now);
+    M.useHero(m, "alice", Hero.Foreman, -1, now); // Overtime: the buildings doubled
+    expect(seat(m, 0).boostGain[Boost.Overdrive]).toBe(0);
+    expect(() => M.boost(m, "alice", Boost.Overdrive, now)).toThrow("Overtime already doubles your buildings");
+    wait(70); // Overtime over (9 s) and recharged (68 s)
+    M.boost(m, "alice", Boost.Overdrive, now);
+    expect(seat(m, 0).heroes[Hero.Foreman]!.value).toBe(0);
+    expect(() => M.useHero(m, "alice", Hero.Foreman, -1, now)).toThrow("Overdrive already doubles your buildings");
+    wait(15);
+    M.useHero(m, "alice", Hero.Foreman, -1, now);
   });
 
   test("the Crystal Shield makes what lands bounce off", () => {
