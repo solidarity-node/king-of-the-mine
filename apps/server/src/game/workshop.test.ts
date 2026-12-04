@@ -147,6 +147,12 @@ describe("the workshop", () => {
     expect(seat(m, 1).stock).toBe(1_000_000 - 65_000 + 24_000); // the shield's price, and 24 s of the Burrow: nothing stolen
   });
 
+  test("the Gem Slimes' Quake costs half (5 December)", () => {
+    expect(R.attackCost(AttackKind.Quake, Race.Dwarf, 1_000)).toBe(66_000); // 60 + 6 s × 1 g/s
+    expect(R.attackCost(AttackKind.Quake, Race.Goblin, 1_000)).toBe(33_000);
+    expect(R.attackCost(AttackKind.Raid, Race.Goblin, 1_000)).toBe(52_000); // their other attacks at full price
+  });
+
   test("a Quake's tremors cut half of what the buildings mine, until each is chased", () => {
     const m = duel(Length.Medium);
     give(m, 1, 10_000);

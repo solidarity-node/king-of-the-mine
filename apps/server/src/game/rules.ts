@@ -664,6 +664,8 @@ export function attackCost(k: AttackKind | number, race: Race, rate: number): nu
   const spec = attackCosts[k] ?? fail("unknown attack kind");
   let cost = priced(spec, rate);
   if (race === Race.Gnome) cost = mulDiv(cost, gnomeAttackCostBP, BP);
+  // The Gem Slimes' Quake costs half (5 December): the workshop's attack, for the attack race of the long matches.
+  if (race === Race.Goblin && k === AttackKind.Quake) cost = mulDiv(cost, goblinQuakeCostBP, BP);
   return capCost(cost);
 }
 
@@ -695,6 +697,7 @@ const raidCapMultiple = 3;
 const goblinRaidLootBP = 15000;
 const goblinTravelBP = 7000;
 const goblinThievesBP = 9200; // Goblin thieves reach the bridge 8 % sooner
+const goblinQuakeCostBP = 5000;
 
 export function travel(k: AttackKind | number, race: Race, l: Length): number {
   const t = timingsFor(l);
