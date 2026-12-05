@@ -3111,9 +3111,10 @@ html.in-cave body {
   }
 }
 
-/* ── The welcome page (Welcome.tsx, public/mockups/versus.html) ──
-   A face-off, then how a match goes, the ranking and the levels; "Dig in!"
-   stays at the bottom. The page goes edge to edge, over the padding of .app. */
+/* ── The welcome page (Welcome.tsx, public/mockups/versus.html, then option C of welcome-signin.html) ──
+   The crowned name and a face-off, a card that says what signing in gives, then how a match goes,
+   the ranking and the levels; "Dig in!" stays at the bottom. The page goes edge to edge, over the
+   padding of .app. */
 .versus {
   --vs-ink: #160f24;
   --vs-gold: #ffd86b;
@@ -3142,10 +3143,13 @@ html.in-cave body {
   color: var(--vs-muted);
 }
 
-/* The face-off */
+/* The face-off. Its height, --vs-h, leaves room under it for the line, the sign-in card and the dock: 370 px
+   at most (a 375 × 812 phone), less on a shorter screen or frame (100cqh, see .phone), and everything in it
+   is placed in proportion. */
 .vs-hero {
+  --vs-h: clamp(256px, calc(100cqh - 444px), 370px);
   position: relative;
-  height: 430px;
+  height: var(--vs-h);
   overflow: hidden;
 }
 
@@ -3158,53 +3162,62 @@ html.in-cave body {
 
 .vs-top {
   top: 0;
-  height: 300px;
+  height: calc(var(--vs-h) * 0.757);
   background: linear-gradient(160deg, #3a0d12, #a3241c 60%, #e05a4f);
   clip-path: polygon(0 0, 100% 0, 100% 72%, 0 100%);
 }
 
 .vs-bot {
   bottom: 0;
-  height: 290px;
+  height: calc(var(--vs-h) * 0.568);
   background: linear-gradient(200deg, #c3a3f2, #6a3fb0 40%, #1a0f26 92%);
   clip-path: polygon(0 26%, 100% 0, 100% 100%, 0 100%);
 }
 
+/* The name, as on the home page (Logo.tsx, .home-logo) */
 .versus .vs-logo {
   position: absolute;
-  top: 44px;
-  left: 0;
-  right: 0;
-  z-index: 6;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 8px;
+  top: calc(var(--vs-h) * 0.049);
+  left: 50%;
+  z-index: 7;
+  width: min(80%, 320px, calc(var(--vs-h) * 0.865));
   margin: 0;
-  font-family: "Lilita One", "Fredoka", sans-serif;
-  font-weight: 400;
-  font-size: 1.5rem;
-  color: var(--vs-gold);
-  text-shadow: 0 3px 0 #000;
+  line-height: 0;
+  transform: translateX(-50%) rotate(-2deg);
+}
+
+.vs-logo svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 0 16px rgba(143, 91, 214, 0.6));
 }
 
 .vs-goblin,
 .vs-gnome {
   position: absolute;
-  width: 170px;
-  height: 170px;
+  width: calc(var(--vs-h) * 0.335);
+  height: calc(var(--vs-h) * 0.335);
   filter: drop-shadow(0 8px 0 rgba(0, 0, 0, 0.5));
 }
 
+.vs-goblin img,
+.vs-gnome img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 .vs-goblin {
-  top: 86px;
-  right: 10px;
+  top: calc(var(--vs-h) * 0.314);
+  right: 16px;
   animation: vs-in-right 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
 
 .vs-gnome {
-  top: 250px;
-  left: 10px;
+  top: calc(var(--vs-h) * 0.638);
+  left: 16px;
   animation: vs-in-left 0.7s 0.15s cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
 
@@ -3230,12 +3243,12 @@ html.in-cave body {
 }
 
 .vs-name.rival {
-  top: 96px;
+  top: calc(var(--vs-h) * 0.33);
   left: 20px;
 }
 
 .vs-name.you {
-  top: 324px;
+  top: calc(var(--vs-h) - 86px);
   right: 20px;
   text-align: right;
 }
@@ -3267,14 +3280,14 @@ html.in-cave body {
 
 .vs-vs {
   position: absolute;
-  top: 186px;
+  top: calc(var(--vs-h) * 0.492);
   left: 50%;
   z-index: 6;
   width: 150px;
   margin-left: -75px;
   text-align: center;
   font-family: "Lilita One", "Fredoka", sans-serif;
-  font-size: 5.6rem;
+  font-size: calc(var(--vs-h) * 0.19);
   line-height: 1;
   color: var(--vs-gold);
   -webkit-text-stroke: 5px var(--vs-ink);
@@ -3292,11 +3305,11 @@ html.in-cave body {
 
 .vs-bolt {
   position: absolute;
-  top: 168px;
+  top: calc(var(--vs-h) * 0.454);
   left: 0;
   z-index: 4;
   width: 100%;
-  height: 140px;
+  height: calc(var(--vs-h) * 0.297);
   animation: vs-flash 2.2s 1.2s infinite;
 }
 
@@ -3315,7 +3328,7 @@ html.in-cave body {
 
 .vs-clock {
   position: absolute;
-  top: 288px;
+  top: calc(var(--vs-h) * 0.697);
   left: 50%;
   z-index: 6;
   transform: translateX(-50%);
@@ -3334,19 +3347,75 @@ html.in-cave body {
   margin: 4px 20px 0;
   text-align: center;
   font-family: "Lilita One", "Fredoka", sans-serif;
-  font-size: 1.45rem;
+  font-size: 1.3rem;
   line-height: 1.12;
   text-shadow: 0 3px 0 #000;
 }
 
-.vs-line small {
-  display: block;
-  margin-top: 4px;
-  font-family: "Fredoka", sans-serif;
+/* What signing in gives, for a guest: three tiles and a big Sign in button */
+.vs-join {
+  position: relative;
+  z-index: 6;
+  margin: 12px 14px 0;
+  padding: 10px 12px 12px;
+  border: 3px solid var(--vs-gold);
+  border-radius: 22px;
+  background: linear-gradient(rgba(255, 216, 107, 0.16), var(--vs-panel));
+}
+
+.versus .vs-join h2 {
+  margin: 0 0 8px;
+  text-align: center;
+  font-size: 1.2rem;
+}
+
+.vs-join ul {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.vs-join li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 1px;
+  padding: 6px 4px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.28);
+  text-align: center;
   font-weight: 700;
-  font-size: 0.88rem;
+  font-size: 0.95rem;
+}
+
+.vs-join li small {
   color: var(--vs-muted);
-  text-shadow: none;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.vs-perk {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 34px;
+}
+
+.vs-faces img {
+  border: 2px solid var(--vs-ink);
+  border-radius: 30%;
+}
+
+.vs-faces img + img {
+  margin-left: -10px;
+}
+
+.vs-join .vs-go {
+  padding: 10px;
 }
 
 .vs-more {
@@ -3518,6 +3587,21 @@ html.in-cave body {
   font-family: "Fredoka", sans-serif;
   font-weight: 700;
   font-size: 0.78rem;
+}
+
+/* Dig in! for a guest: under the gold Sign in of the card, in purple. */
+.vs-go.purple {
+  font-size: 1.45rem;
+  background: linear-gradient(#a77ee8, #6a3fb0);
+  color: #fff;
+  text-shadow: 0 2px 0 var(--vs-ink);
+  box-shadow: 0 5px 0 var(--vs-ink);
+  animation: none;
+}
+
+.vs-go.purple small {
+  color: #efe6ff;
+  text-shadow: none;
 }
 
 .vs-go:disabled {
