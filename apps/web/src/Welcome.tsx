@@ -154,7 +154,7 @@ export function Welcome({
         <div className="vs-vs" aria-hidden="true">
           VS
         </div>
-        <div className="vs-clock">⏱ 4:00</div>
+        <div className="vs-clock">⏱ 3:00</div>
       </section>
       <p className="vs-line">
         Two gem mines. 3 minutes.
