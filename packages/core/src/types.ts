@@ -211,8 +211,8 @@ export interface SeatView {
   paths: number[];
   /** By Fork: whether the player can take a path now (the milestone reached, no path yet). */
   forkOpen: boolean[];
-  /** In a story level: what this seat may build, upgrade and hire (LevelDef.open), and the attacks it may send (bits by AttackKind). */
-  allowed?: { open: number; attacks: number };
+  /** In a story level: what this seat may build, upgrade and hire (LevelDef.open), the attacks it may send (bits by AttackKind), and whether it may tap the crystal and chase by hand (LevelDef.flags). */
+  allowed?: { open: number; attacks: number; tap: boolean; chase: boolean };
   /**
    * By Fork, then path (index 0 for path 1): what the path would give now,
    * in MG. Deep Veins: per second; Cheap Picks: off the next Prospector;
@@ -475,6 +475,18 @@ export const OpenPickaxe = 1 << 8;
 export const OpenInstinct = 1 << 9;
 export const OpenHeroes = 1 << 10;
 
+/** Bits of LevelDef.flags: what a level closes for the player, beyond `open` and `attacks`. */
+export const NoTap = 1 << 0; // tapping the crystal: the buildings mine alone
+export const NoChase = 1 << 1; // chasing by hand: only Guard posts chase
+export const LevelFlags = NoTap | NoChase;
+/** LevelDef.you when the player chooses their race, and LevelDef.goal2 for no second goal. */
+export const AnyRace = -1;
+export const NoGoal = -1;
+/** A level's multipliers (tapBP, buildBP, prodBP, botProdBP), in basis points: 10 000 leaves a thing as it is. */
+export const NeutralBP = 10_000;
+export const ModMinBP = 2_500;
+export const ModMaxBP = 40_000;
+
 /**
  * A level of the story mode, as the campaign realm keeps it: the
  * bot's race and level, the length, the starting stock (MG), what both
@@ -500,6 +512,31 @@ export interface LevelDef {
   stars: [number, number, number];
   nuggets: number;
   title: string;
+  /** The level's rules beyond the above, neutral by default: see LevelRules. */
+  you: number;
+  tapBP: number;
+  buildBP: number;
+  prodBP: number;
+  botProdBP: number;
+  botStock: number;
+  flags: number;
+  /** A second goal to reach as well, NoGoal for none, and its target. */
+  goal2: Goal | typeof NoGoal;
+  target2: number;
+}
+
+/**
+ * The rules a level adds: the race the player must play (AnyRace:
+ * their choice); what the player's taps on the crystal mine, the price of
+ * their buildings and what their buildings produce, then what the bot's
+ * buildings produce, in BP; the bot's starting stock (MG); and what the
+ * level closes (flags: NoTap, NoChase).
+ */
+export type LevelRules = Pick<LevelDef, "you" | "tapBP" | "buildBP" | "prodBP" | "botProdBP" | "botStock" | "flags">;
+
+/** A level's rules and second goal when it adds none; the bot's stock is the player's. */
+export function neutralRules(stock: number): LevelRules & Pick<LevelDef, "goal2" | "target2"> {
+  return { you: AnyRace, tapBP: NeutralBP, buildBP: NeutralBP, prodBP: NeutralBP, botProdBP: NeutralBP, botStock: stock, flags: 0, goal2: NoGoal, target2: 0 };
 }
 
 /** The story mode for a player: the chapters and levels, and the stars won at each level (0 before it is cleared). */
@@ -522,6 +559,12 @@ export interface MatchCampaign {
   botAttacks: number;
   value: number;
   stars: [number, number, number];
+  /** The second goal, if the level has one, and how far the player is. */
+  goal2?: Goal;
+  target2?: number;
+  value2?: number;
+  /** The level's rules, for the app's chips. */
+  rules: LevelRules;
   result?: LevelResult;
 }
 
@@ -531,6 +574,8 @@ export interface LevelResult {
   stars: number;
   hoard: number;
   value: number;
+  /** The second goal's value at the end, if the level has one. */
+  value2?: number;
   /** Set by the server's campaign: whether this was the first clear, what it gave, and the level that opens next (0 for none). */
   first?: boolean;
   nuggets?: number;

@@ -17,7 +17,14 @@ import {
   Format,
   Goal,
   Hero,
+  AnyRace,
+  LevelFlags,
   Length,
+  ModMaxBP,
+  ModMinBP,
+  NoChase,
+  NoGoal,
+  NoTap,
   OpenHeroes,
   OpenInstinct,
   OpenPickaxe,
@@ -30,6 +37,7 @@ import {
   type IncomingAttack,
   type IntrusionView,
   type LevelDef,
+  type LevelRules,
   type MatchCampaign,
   type LogEntry,
   type MatchView,
@@ -113,6 +121,8 @@ export interface SeatState {
   heroLocks?: number[];
   /** The skins the player wears in this match, set when they join; absent for the base look. */
   skins?: Skins;
+  /** A story level's multipliers for this seat: absent where they are neutral. */
+  mods?: R.SeatMods;
   /** The decorations the player wears: a hat, props, tap sounds, numbers; absent when none. */
   decorations?: Decorations;
   /** The shop's emotes the player owns, by number (see emoteOf in packages/core). */
@@ -253,7 +263,11 @@ export interface LevelState {
   goal: Goal;
   target: number;
   stars: [number, number, number];
-  result?: { cleared: boolean; stars: number; hoard: number; value: number; first?: boolean; nuggets?: number; title?: string; next?: number; best?: number };
+  /** The level's rules and second goal; absent in matches saved before 5 December. */
+  rules?: LevelRules;
+  goal2?: Goal;
+  target2?: number;
+  result?: { cleared: boolean; stars: number; hoard: number; value: number; value2?: number; first?: boolean; nuggets?: number; title?: string; next?: number; best?: number };
 }
 
 /**
@@ -395,16 +409,41 @@ export function newMatch(id: number, format: Format, length: Length, t: number, 
  */
 export function newLevelMatch(id: number, t: number, creator: Joiner, def: LevelDef): MatchState {
   if (!Number.isInteger(def.seconds) || def.seconds < 60 || def.seconds > 900) fail("a level lasts 60 to 900 seconds");
+  const rules = levelRules(def);
+  if (rules.you !== AnyRace && creator.race !== rules.you) fail("this level is played with another race");
   const m = newMatch(id, Format.Duel, Length.Short, t, creator);
   m.seconds = def.seconds;
   m.startStock = def.stock;
   m.seats[0]!.stock = def.stock;
+  const mods = { tapBP: rules.tapBP, buildBP: rules.buildBP, prodBP: rules.prodBP };
+  if (mods.tapBP !== R.BP || mods.buildBP !== R.BP || mods.prodBP !== R.BP) m.seats[0]!.mods = mods;
   const duration = R.trollDuration(R.StoryPace);
   m.trolls = [Math.floor(def.seconds / 4), Math.floor((3 * def.seconds) / 4)]
     .slice(0, Math.max(0, Math.min(2, def.trolls)))
     .map((offset) => ({ offset, duration, hp: -1, maxHp: 0, chest: 0, damage: [], over: false }));
-  m.level = { n: def.n, name: def.name, open: def.open, attacks: def.attacks, botAttacks: def.botAttacks, goal: def.goal, target: def.target, stars: [...def.stars] };
+  const second = def.goal2 !== undefined && def.goal2 !== NoGoal ? { goal2: def.goal2, target2: def.target2 } : {};
+  m.level = { n: def.n, name: def.name, open: def.open, attacks: def.attacks, botAttacks: def.botAttacks, goal: def.goal, target: def.target, stars: [...def.stars], rules, ...second };
   return m;
+}
+
+/**
+ * A level's rules, neutral where the definition leaves them out (a
+ * chain that predates them); refuses multipliers out of bounds, unknown
+ * flags or races, as the campaign realm does.
+ */
+function levelRules(def: LevelDef): LevelRules {
+  const bp = (v: number | undefined) => {
+    const x = v ?? R.BP;
+    if (!Number.isInteger(x) || x < ModMinBP || x > ModMaxBP) fail(`a level's multiplier is ${ModMinBP} to ${ModMaxBP}`);
+    return x;
+  };
+  const you = def.you ?? AnyRace;
+  if (!Number.isInteger(you) || you < AnyRace || you > Race.Sprite) fail("unknown race");
+  const flags = def.flags ?? 0;
+  if (!Number.isInteger(flags) || flags < 0 || (flags & ~LevelFlags) !== 0) fail("unknown level flags");
+  const botStock = def.botStock ?? def.stock;
+  if (!Number.isInteger(botStock) || botStock < 0) fail("a starting stock is 0 or more");
+  return { you, tapBP: bp(def.tapBP), buildBP: bp(def.buildBP), prodBP: bp(def.prodBP), botProdBP: bp(def.botProdBP), botStock, flags };
 }
 
 // ── Time and status ──
@@ -501,7 +540,10 @@ export function join(m: MatchState, j: Joiner, team: number, t: number) {
   if (team !== 0 && team !== 1) fail("team is 0, 1 or -1");
   if (teamSize(m, team) >= perTeam) fail("this team is full");
   if (m.level && !j.bot) fail("a story level is played alone, against a bot");
-  m.seats.push(newSeat(j, team, m.startStock ?? StartingStock));
+  const rules = m.level?.rules;
+  const seat = newSeat(j, team, rules ? rules.botStock : (m.startStock ?? StartingStock));
+  if (rules && rules.botProdBP !== R.BP) seat.mods = { ...R.noMods, prodBP: rules.botProdBP };
+  m.seats.push(seat);
   if (full(m)) m.startAt = t + timings(m).countdown;
 }
 
@@ -543,7 +585,7 @@ function producedBy(m: MatchState, s: SeatState, t: number): { amount: number; f
   if (t > e) t = e;
   const last = Math.max(s.lastUpdate, st);
   if (t <= last) return { amount: 0, from: last, until: last };
-  return { amount: R.produced(R.baseRate(s.race, s.buildings, s.heroes, pathsOf(s), craftsOf(s)), s.effects, last, t), from: last, until: t };
+  return { amount: R.produced(baseRateOf(s), s.effects, last, t), from: last, until: t };
 }
 
 /**
@@ -807,7 +849,7 @@ function land(m: MatchState, e: EventState, victim: number, winner: number) {
   }
   if (e.kind === AttackKind.Quake) {
     // Tremors cut half of what the buildings mine, frozen as they land; they bring their sender nothing.
-    const cut = R.applyBP(R.buildingsRate(v.race, v.buildings, v.heroes, pathsOf(v), craftsOf(v)), R.quakeCutBP);
+    const cut = R.applyBP(buildingsRateOf(v), R.quakeCutBP);
     record(m, t, "quake", winner, victim, cut);
     if (cut <= 0) return;
     const until = t + R.quakeLasts(pace(m));
@@ -833,7 +875,7 @@ function land(m: MatchState, e: EventState, victim: number, winner: number) {
     return;
   }
   if (e.kind === AttackKind.CaveIn) {
-    const { building, loss } = R.caveIn(v.race, v.buildings, disabled(v, t), v.heroes, pathsOf(v), craftsOf(v));
+    const { building, loss } = R.caveIn(v.race, v.buildings, disabled(v, t), v.heroes, pathsOf(v), craftsOf(v), modsOf(v).prodBP);
     if (building < 0) {
       const refund = R.caveInRefund(e.cost);
       w.stock += refund;
@@ -861,7 +903,7 @@ function land(m: MatchState, e: EventState, victim: number, winner: number) {
 }
 
 function intrude(m: MatchState, e: EventState, victim: number, winner: number, until: number, share: number[], cave?: { building: number; loss: number }, tapsBP?: number) {
-  const health = R.intruderTaps(e.kind, e.cost, clickGain(m, m.seats[victim]!, e.arrive, false), tapsBP) * R.BP;
+  const health = R.intruderTaps(e.kind, e.cost, clickGain(m, m.seats[victim]!, e.arrive, false, false), tapsBP) * R.BP;
   m.intrusions ??= [];
   m.intrusions.push({
     id: e.id,
@@ -941,7 +983,26 @@ const boostOn = (s: SeatState, b: Boost, t: number) => t < boostUntil(s, b) && t
 const inFever = (s: SeatState, t: number) => boostOn(s, Boost.GemFever, t);
 
 function rate(m: MatchState, s: SeatState, t: number): number {
-  return R.rateAt(R.baseRate(s.race, s.buildings, s.heroes, pathsOf(s), craftsOf(s)), s.effects, t);
+  return R.rateAt(baseRateOf(s), s.effects, t);
+}
+
+/** Seat s's level multipliers, neutral outside a story level. */
+const modsOf = (s: SeatState): R.SeatMods => s.mods ?? R.noMods;
+
+/** Seat s's production before effects, its level's multiplier included; with other buildings or paths, to compare. */
+function baseRateOf(s: SeatState, buildings = s.buildings, paths = pathsOf(s)): number {
+  return R.baseRate(s.race, buildings, s.heroes, paths, craftsOf(s), modsOf(s).prodBP);
+}
+
+/** What seat s's buildings produce, the Burrow excluded, its level's multiplier included (with other heroes, to compare). */
+function buildingsRateOf(s: SeatState, heroes = s.heroes): number {
+  return R.buildingsRate(s.race, s.buildings, heroes, pathsOf(s), craftsOf(s), modsOf(s).prodBP);
+}
+
+/** What seat s pays for building b with `owned` of it already, its level's multiplier included: the price shown is the price paid. */
+function buildingPriceOf(m: MatchState, s: SeatState, b: number, owned: number, t: number, paths = pathsOf(s)): number {
+  const cost = b === Building.GuardPost ? R.guardPostCost(owned, rate(m, s, t)) : R.lengthPrice(pace(m), R.buildingCost(b, owned, s.race, s.heroes, paths));
+  return R.modded(cost, modsOf(s).buildBP);
 }
 
 /**
@@ -953,7 +1014,7 @@ function rate(m: MatchState, s: SeatState, t: number): number {
  * heroes win 78 to 85 % of the 6-minute duels.
  */
 function instinctBase(s: SeatState, t: number): number {
-  let r = R.buildingsRate(s.race, s.buildings, s.heroes, pathsOf(s), craftsOf(s));
+  let r = buildingsRateOf(s);
   for (const e of s.effects) if (e.start <= t && t < e.end && e.delta < 0) r += e.delta;
   return r < 0 ? 0 : r;
 }
@@ -961,11 +1022,12 @@ function instinctBase(s: SeatState, t: number): number {
 /**
  * What a tap of seat s mines at t; with `rush`, what lasts a few seconds
  * counts: the Final Rush in the last seconds, Gem Fever while it
- * works. Intruders' health leaves them out.
+ * works. Intruders' health leaves them out, and a story level's
+ * multiplier on the crystal: a chase takes the same taps.
  */
-function clickGain(m: MatchState, s: SeatState, t: number, rush = true): number {
+function clickGain(m: MatchState, s: SeatState, t: number, rush = true, onCrystal = true): number {
   const inRush = rush && t >= end(m) - R.FinalRushSeconds;
-  return R.clickGain(s.race, s.upgrades[Upgrade.Pickaxe]!, s.upgrades[Upgrade.Instinct]!, instinctBase(s, t), pathsOf(s), inRush, rush && inFever(s, t));
+  return R.clickGain(s.race, s.upgrades[Upgrade.Pickaxe]!, s.upgrades[Upgrade.Instinct]!, instinctBase(s, t), pathsOf(s), inRush, rush && inFever(s, t), onCrystal ? modsOf(s).tapBP : R.BP);
 }
 
 // ── Actions ──
@@ -990,7 +1052,7 @@ export function build(m: MatchState, address: string, building: number, t: numbe
   if (building === Building.DeepDrill) assertWorkshop(m);
   const owned = s.buildings[building] ?? 0;
   if (building === Building.GuardPost && owned >= R.MaxGuardPosts) fail(`${R.MaxGuardPosts} Guard posts at most`);
-  pay(s, building === Building.GuardPost ? R.guardPostCost(owned, rate(m, s, t)) : R.lengthPrice(pace(m), R.buildingCost(building, owned, s.race, s.heroes, pathsOf(s))));
+  pay(s, buildingPriceOf(m, s, building, owned, t));
   s.buildings[building] = owned + 1;
 }
 
@@ -1019,6 +1081,7 @@ export function mine(m: MatchState, address: string, gems: number, t: number): n
   const st = status(m, t);
   if (!(st === "running" || (st === "ended" && t < settleableAt(m) && !m.settled))) fail("the match is not running");
   const s = callerSeat(m, address);
+  if (closedByLevel(m, s, NoTap)) fail("tapping the crystal is not open in this level");
   resolveUntil(m, t);
   if (!(gems > 0)) fail("mine at least one milli-gem");
   accrue(m, s, Math.min(t, end(m)));
@@ -1055,6 +1118,7 @@ function spendTaps(m: MatchState, s: SeatState, at: number, taps: number): numbe
  */
 export function chase(m: MatchState, address: string, attackId: number, intruder: number, hits: number, t: number): number {
   const s = begin(m, address, t);
+  if (closedByLevel(m, s, NoChase)) fail("chasing by hand is not open in this level");
   if (!Number.isInteger(intruder) || intruder < 0) fail("unknown intruder");
   if (!(hits > 0)) fail("tap at least once");
   // Taps that come too late (the intruder was just chased, hunted, or left) are not an error: they count for nothing.
@@ -1127,7 +1191,7 @@ export function boost(m: MatchState, address: string, b: number, t: number) {
   const lasts = R.boostLasts(b);
   let extra = 0;
   if (b === Boost.Overdrive) {
-    extra = R.buildingsRate(s.race, s.buildings, s.heroes, pathsOf(s), craftsOf(s));
+    extra = buildingsRateOf(s);
     if (extra === 0) fail("build something for Overdrive to boost");
     if (t < s.heroUntil[Hero.Foreman]!) fail("Overtime already doubles your buildings");
   }
@@ -1292,7 +1356,7 @@ export function useHero(m: MatchState, address: string, hero: number, target: nu
   const d = R.heroDuration(x, level, pace(m));
   switch (x) {
     case Hero.Foreman: {
-      const boost = R.buildingsRate(s.race, s.buildings, s.heroes, pathsOf(s), craftsOf(s));
+      const boost = buildingsRateOf(s);
       if (boost === 0) fail("build something for the Foreman to boost");
       // Overtime and the workshop's Overdrive do not add up (5 December): one doubles the buildings at a time.
       if (boostOn(s, Boost.Overdrive, t)) fail("Overdrive already doubles your buildings");
@@ -1375,14 +1439,20 @@ function assertAttack(m: MatchState, s: SeatState, kind: number) {
   if ((allowed & (1 << kind)) === 0) fail("this attack is not open in this level");
 }
 
+/** Whether a story level closes `flag` (NoTap, NoChase) to seat s: the player only, never the bot. */
+const closedByLevel = (m: MatchState, s: SeatState, flag: number) => !s.bot && ((m.level?.rules?.flags ?? 0) & flag) !== 0;
+
 /** The player of a story level: the seat that is not the bot. */
 const levelPlayer = (m: MatchState) => m.seats.find((s) => !s.bot) ?? m.seats[0]!;
 
 /** How far the player of a story level is towards its goal, in the goal's unit: MG, a count, or 1 for a win. */
-function levelValue(m: MatchState): number {
-  const lv = m.level!, s = levelPlayer(m), i = indexOf(m, s);
+const levelValue = (m: MatchState) => goalValue(m, m.level!.goal);
+
+/** How far the player of a story level is towards `goal` (its first or its second). */
+function goalValue(m: MatchState, goal: Goal): number {
+  const s = levelPlayer(m), i = indexOf(m, s);
   const tally = (k: Stat) => s.tally?.[k] ?? 0;
-  switch (lv.goal) {
+  switch (goal) {
     case Goal.HandMined:
       return tally(Stat.HandMined);
     case Goal.Prospectors:
@@ -1405,28 +1475,35 @@ function levelValue(m: MatchState): number {
  * reached and the hoard is worth at least one star; then a star for each
  * threshold the hoard reaches.
  */
-function levelResult(m: MatchState): { cleared: boolean; stars: number; hoard: number; value: number } {
+function levelResult(m: MatchState): { cleared: boolean; stars: number; hoard: number; value: number; value2?: number } {
   const lv = m.level!, s = levelPlayer(m);
   const won = m.winner === s.team;
   const value = levelValue(m);
-  let goal: boolean;
-  switch (lv.goal) {
-    case Goal.Win:
-      goal = won;
-      break;
-    case Goal.RaidLoss:
-      goal = value < lv.target;
-      break;
-    case Goal.WinWithHero:
-      goal = won && value >= 1;
-      break;
-    default:
-      goal = value >= lv.target;
+  let goal = goalReached(lv.goal, lv.target, value, won);
+  let second = {};
+  if (lv.goal2 !== undefined) {
+    const value2 = goalValue(m, lv.goal2);
+    goal &&= goalReached(lv.goal2, lv.target2 ?? 0, value2, won);
+    second = { value2: lv.goal2 === Goal.Win ? (won ? 1 : 0) : value2 };
   }
   const hoard = s.stock;
   const stars = lv.stars.filter((x) => hoard >= x).length;
   const cleared = goal && !s.surrendered && stars >= 1;
-  return { cleared, stars: cleared ? stars : 0, hoard, value: lv.goal === Goal.Win ? (won ? 1 : 0) : value };
+  return { cleared, stars: cleared ? stars : 0, hoard, value: lv.goal === Goal.Win ? (won ? 1 : 0) : value, ...second };
+}
+
+/** Whether a goal is reached, given its value at the end and the winner: the raids' goal is to lose less than the target, the others to reach it. */
+function goalReached(goal: Goal, target: number, value: number, won: boolean): boolean {
+  switch (goal) {
+    case Goal.Win:
+      return won;
+    case Goal.RaidLoss:
+      return value < target;
+    case Goal.WinWithHero:
+      return won && value >= 1;
+    default:
+      return value >= target;
+  }
 }
 
 /** A story level as the match shows it: its goal and how far the player is. */
@@ -1440,6 +1517,8 @@ function levelView(m: MatchState): MatchCampaign {
     botAttacks: lv.botAttacks,
     value: levelValue(m),
     stars: [...lv.stars],
+    ...(lv.goal2 !== undefined ? { goal2: lv.goal2, target2: lv.target2 ?? 0, value2: goalValue(m, lv.goal2) } : {}),
+    rules: { ...(lv.rules ?? levelRules({ stock: m.startStock ?? StartingStock } as LevelDef)) },
     ...(lv.result ? { result: { ...lv.result } } : {}),
   };
 }
@@ -1605,10 +1684,10 @@ function seatView(m: MatchState, i: number, s: SeatState, t: number, running: bo
       costs.push(0);
       gains.push(0);
     } else {
-      costs.push(b === Building.GuardPost ? R.guardPostCost(n, current) : R.lengthPrice(pace(m), R.buildingCost(b, n, race, s.heroes, pathsOf(s))));
+      costs.push(buildingPriceOf(m, s, b, n, t));
       const more = [...s.buildings];
       more[b] = n + 1;
-      gains.push(R.baseRate(race, more, s.heroes, pathsOf(s), craftsOf(s)) - R.baseRate(race, s.buildings, s.heroes, pathsOf(s), craftsOf(s)));
+      gains.push(baseRateOf(s, more) - baseRateOf(s));
     }
   }
   let ratsCost = 0, raidCost = 0, caveInCost = 0, protection = 0, protectionNext = 0;
@@ -1622,8 +1701,8 @@ function seatView(m: MatchState, i: number, s: SeatState, t: number, running: bo
     caveInTravel = R.travel(AttackKind.CaveIn, race, pace(m));
     gain = clickGain(m, s, t);
     const rush = t >= end(m) - R.FinalRushSeconds;
-    pickaxeNext = R.clickGain(race, s.upgrades[Upgrade.Pickaxe]! + 1, s.upgrades[Upgrade.Instinct]!, instinctBase(s, t), pathsOf(s), rush, inFever(s, t));
-    instinctNext = R.clickGain(race, s.upgrades[Upgrade.Pickaxe]!, s.upgrades[Upgrade.Instinct]! + 1, instinctBase(s, t), pathsOf(s), rush, inFever(s, t));
+    pickaxeNext = R.clickGain(race, s.upgrades[Upgrade.Pickaxe]! + 1, s.upgrades[Upgrade.Instinct]!, instinctBase(s, t), pathsOf(s), rush, inFever(s, t), modsOf(s).tapBP);
+    instinctNext = R.clickGain(race, s.upgrades[Upgrade.Pickaxe]!, s.upgrades[Upgrade.Instinct]! + 1, instinctBase(s, t), pathsOf(s), rush, inFever(s, t), modsOf(s).tapBP);
     ratsCost = R.attackCost(AttackKind.Rats, race, current);
     // With Wallwalk armed, the next raid is free.
     raidCost = s.wallwalk ? 0 : R.attackCost(AttackKind.Raid, race, current);
@@ -1688,7 +1767,7 @@ function seatView(m: MatchState, i: number, s: SeatState, t: number, running: bo
     wallwalk: s.wallwalk,
     heroes: Array.from({ length: R.NumHeroes }, (_, x) => heroView(m, s, x as Hero, pub, t)),
     heroLocks: [...(s.heroLocks ?? [0, 0, 0, 0, 0, 0])],
-    ...(m.level ? { allowed: { open: m.level.open, attacks: s.bot ? m.level.botAttacks : m.level.attacks } } : {}),
+    ...(m.level ? { allowed: { open: m.level.open, attacks: s.bot ? m.level.botAttacks : m.level.attacks, tap: !closedByLevel(m, s, NoTap), chase: !closedByLevel(m, s, NoChase) } } : {}),
   };
 }
 
@@ -1698,9 +1777,9 @@ function pathGains(m: MatchState, s: SeatState, tapBase: number): number[][] {
   const pickaxe = s.upgrades[Upgrade.Pickaxe]!, instinct = s.upgrades[Upgrade.Instinct]!;
   const prospectors = s.buildings[Building.Prospector] ?? 0;
   const at = (f: Fork, path: number) => paths.map((p, i) => (i === f ? path : p));
-  const tap = (x: R.Paths, rush = false) => R.clickGain(race, pickaxe, instinct, tapBase, x, rush);
-  const mines = (x: R.Paths) => R.baseRate(race, s.buildings, s.heroes, x, craftsOf(s));
-  const prospector = (x: R.Paths) => R.lengthPrice(pace(m), R.buildingCost(Building.Prospector, prospectors, race, s.heroes, x));
+  const tap = (x: R.Paths, rush = false) => R.clickGain(race, pickaxe, instinct, tapBase, x, rush, false, modsOf(s).tapBP);
+  const mines = (x: R.Paths) => baseRateOf(s, s.buildings, x);
+  const prospector = (x: R.Paths) => R.modded(R.lengthPrice(pace(m), R.buildingCost(Building.Prospector, prospectors, race, s.heroes, x)), modsOf(s).buildBP);
   return [
     [mines(at(Fork.Prospectors, 1)) - mines(at(Fork.Prospectors, 0)), prospector(at(Fork.Prospectors, 0)) - prospector(at(Fork.Prospectors, 2))],
     [tap(at(Fork.Pickaxe, 1)) - tap(at(Fork.Pickaxe, 0)), tap(at(Fork.Pickaxe, 2)) - tap(at(Fork.Pickaxe, 0))],
@@ -1719,7 +1798,7 @@ function heroView(m: MatchState, s: SeatState, x: Hero, pub: boolean, t: number)
       const h = [...s.heroes];
       h[x] = shown;
       // Nothing while Overdrive doubles the buildings: the two do not add up.
-      value = boostOn(s, Boost.Overdrive, t) ? 0 : R.buildingsRate(s.race, s.buildings, h, pathsOf(s), craftsOf(s));
+      value = boostOn(s, Boost.Overdrive, t) ? 0 : buildingsRateOf(s, h);
     } else if (x === Hero.Engineer) value = R.AutomatonClicksPerSecond * clickGain(m, s, t);
     else if (x === Hero.FerretBreeder) value = huntable(m, s, t).length;
   }
@@ -1753,7 +1832,7 @@ function trapEstimate(m: MatchState, from: SeatState, to: SeatState, t: number):
   const cost = R.attackCost(AttackKind.Trap, from.race, rate(m, from, t));
   const power = R.tapPower(to.race, to.heroes);
   return Array.from({ length: R.NumTrapSettings }, (_, i) => {
-    const health = R.intruderTaps(AttackKind.Trap, cost, clickGain(m, to, t, false), R.trapSetting(i, pace(m)).tapsBP) * R.BP;
+    const health = R.intruderTaps(AttackKind.Trap, cost, clickGain(m, to, t, false, false), R.trapSetting(i, pace(m)).tapsBP) * R.BP;
     return Math.ceil(health / power);
   });
 }
@@ -1761,13 +1840,13 @@ function trapEstimate(m: MatchState, from: SeatState, to: SeatState, t: number):
 /** The production a cave-in from `from` would disable in `to`'s mine if it landed now. */
 function caveInEstimate(m: MatchState, from: SeatState, to: SeatState, t: number): number {
   if (from.team === to.team || !racePublic(m)) return 0;
-  return R.caveIn(to.race, to.buildings, disabled(to, t), to.heroes, pathsOf(to), craftsOf(to)).loss;
+  return R.caveIn(to.race, to.buildings, disabled(to, t), to.heroes, pathsOf(to), craftsOf(to), modsOf(to).prodBP).loss;
 }
 
 /** What a Quake from `from` would cut each second from `to` if it landed now. */
 function quakeEstimate(m: MatchState, from: SeatState, to: SeatState): number {
   if (from.team === to.team || !racePublic(m)) return 0;
-  return R.applyBP(R.buildingsRate(to.race, to.buildings, to.heroes, pathsOf(to), craftsOf(to)), R.quakeCutBP);
+  return R.applyBP(buildingsRateOf(to), R.quakeCutBP);
 }
 
 /** The workshop's part of seat s's view: closed in 3 minutes and in a story level, where every price is 0. */
@@ -1775,8 +1854,8 @@ function workshopView(m: MatchState, s: SeatState, t: number, pub: boolean, curr
   const open = pub && !m.level && R.workshopOpen(m.length);
   const crafts = [...craftsOf(s)];
   const gainOf = (b: Boost) => {
-    if (b === Boost.GemFever) return R.boostLasts(b) * R.MaxClicksPerSecond * Math.max(0, R.clickGain(s.race, s.upgrades[Upgrade.Pickaxe]!, s.upgrades[Upgrade.Instinct]!, instinctBase(s, t), pathsOf(s), false, true) - clickGain(m, s, t, false));
-    if (b === Boost.Overdrive) return t < s.heroUntil[Hero.Foreman]! ? 0 : R.boostLasts(b) * R.buildingsRate(s.race, s.buildings, s.heroes, pathsOf(s), craftsOf(s));
+    if (b === Boost.GemFever) return R.boostLasts(b) * R.MaxClicksPerSecond * Math.max(0, R.clickGain(s.race, s.upgrades[Upgrade.Pickaxe]!, s.upgrades[Upgrade.Instinct]!, instinctBase(s, t), pathsOf(s), false, true, modsOf(s).tapBP) - clickGain(m, s, t, false));
+    if (b === Boost.Overdrive) return t < s.heroUntil[Hero.Foreman]! ? 0 : R.boostLasts(b) * buildingsRateOf(s);
     return 0;
   };
   const boosts = [Boost.GemFever, Boost.Overdrive, Boost.CrystalShield];

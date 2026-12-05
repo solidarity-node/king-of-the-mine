@@ -25,7 +25,7 @@ func Render(_ string) string {
 	}
 	for c, name := range chapters {
 		b.WriteString("## Chapter " + strconv.Itoa(c+1) + " · " + sanitize.InlineText(name) + "\n\n")
-		b.WriteString("| # | Level | To clear it | Against | Time | Stars: your hoard | First clear |\n|---|---|---|---|---|---|---|\n")
+		b.WriteString("| # | Level | To clear it | Against | Time | Stars: your hoard | First clear | Rules |\n|---|---|---|---|---|---|---|---|\n")
 		for i, l := range levels {
 			if l.chapter != c+1 {
 				continue
@@ -36,38 +36,95 @@ func Render(_ string) string {
 			}
 			b.WriteString("| " + strconv.Itoa(i+1) + " | " + sanitize.TableCell(l.name) + " | " + goalText(l) + " | " +
 				raceNames[l.race] + ", " + botNames[l.bot] + " bot | " + strconv.Itoa(l.seconds/60) + ":" + twoDigits(l.seconds%60) + " | " +
-				gems(l.stars[0]) + " · " + gems(l.stars[1]) + " · " + gems(l.stars[2]) + " | " + gives + " |\n")
+				gems(l.stars[0]) + " · " + gems(l.stars[1]) + " · " + gems(l.stars[2]) + " | " + gives + " | " + rulesText(l) + " |\n")
 		}
 		b.WriteString("\n")
 	}
 	return b.String()
 }
 
+// goalText says what clears a level: its goal, and its second goal if any.
 func goalText(l level) string {
-	switch l.goal {
+	text := oneGoal(l.goal, l.target, l.botAttacks)
+	if l.rules.goal2 != NoGoal {
+		second := oneGoal(l.rules.goal2, l.rules.target2, l.botAttacks)
+		text += ", and " + strings.ToLower(second[:1]) + second[1:]
+	}
+	return text
+}
+
+func oneGoal(goal int, target, botAttacks int64) string {
+	switch goal {
 	case GoalWin:
 		return "Win the duel"
 	case GoalHandMined:
-		return "Mine " + gems(l.target) + " gems by hand"
+		return "Mine " + gems(target) + " gems by hand"
 	case GoalProspectors:
-		return "Own " + strconv.FormatInt(l.target, 10) + " Prospectors"
+		return "Own " + strconv.FormatInt(target, 10) + " Prospectors"
 	case GoalChase:
-		switch l.botAttacks {
+		switch botAttacks {
 		case 1 << 0:
-			return "Chase " + strconv.FormatInt(l.target, 10) + " rats"
+			return "Chase " + strconv.FormatInt(target, 10) + " rats"
 		case 1 << 1:
-			return "Catch " + strconv.FormatInt(l.target, 10) + " thieves"
+			return "Catch " + strconv.FormatInt(target, 10) + " thieves"
 		case 1 << 5:
-			return "Clear " + strconv.FormatInt(l.target, 10) + " traps"
+			return "Clear " + strconv.FormatInt(target, 10) + " traps"
 		}
-		return "Chase " + strconv.FormatInt(l.target, 10) + " intruders"
+		return "Chase " + strconv.FormatInt(target, 10) + " intruders"
 	case GoalRaidLoss:
-		return "Lose less than " + gems(l.target) + " gems to raids"
+		return "Lose less than " + gems(target) + " gems to raids"
 	case GoalTrolls:
-		return "Knock out " + strconv.FormatInt(l.target, 10) + " trolls"
+		return "Knock out " + strconv.FormatInt(target, 10) + " trolls"
 	default:
 		return "Win with a hero hired"
 	}
+}
+
+// rulesText lists what a level changes from a plain duel, "—" for nothing.
+func rulesText(l level) string {
+	r := l.rules
+	var out []string
+	if r.you != AnyRace {
+		out = append(out, "you play as "+raceNames[r.you])
+	}
+	if r.tapBP != NeutralBP {
+		out = append(out, "taps "+times(r.tapBP))
+	}
+	if r.buildBP != NeutralBP {
+		out = append(out, "buildings cost "+times(r.buildBP))
+	}
+	if r.prodBP != NeutralBP {
+		out = append(out, "your production "+times(r.prodBP))
+	}
+	if r.botProdBP != NeutralBP {
+		out = append(out, "their production "+times(r.botProdBP))
+	}
+	if r.botStock != l.stock {
+		out = append(out, "they start with "+gems(r.botStock))
+	}
+	if r.flags&NoTap != 0 {
+		out = append(out, "no tapping")
+	}
+	if r.flags&NoChase != 0 {
+		out = append(out, "no chasing by hand")
+	}
+	if len(out) == 0 {
+		return "—"
+	}
+	return strings.Join(out, ", ")
+}
+
+// times writes a multiplier in basis points: x2, /2, or as a percentage change.
+func times(bp int64) string {
+	switch {
+	case bp%NeutralBP == 0:
+		return "x" + strconv.FormatInt(bp/NeutralBP, 10)
+	case NeutralBP%bp == 0:
+		return "/" + strconv.FormatInt(NeutralBP/bp, 10)
+	case bp > NeutralBP:
+		return "+" + strconv.FormatInt((bp-NeutralBP)/100, 10) + "%"
+	}
+	return "-" + strconv.FormatInt((NeutralBP-bp)/100, 10) + "%"
 }
 
 // gems writes milli-gems as whole gems, with thousands separated.

@@ -259,6 +259,7 @@ export function ArenaView(input: ArenaInput & { children: ReactNode; fallback: R
         arena.current = new Arena(host.current, tags.current, {
           onMine: () => {
             const { mine, props } = latest.current;
+            if (props.me.allowed?.tap === false) return "No tapping here";
             if (!mine || !mine()) return null;
             return `+${gems(props.me.clickGain, 1)}`;
           },
@@ -273,6 +274,7 @@ export function ArenaView(input: ArenaInput & { children: ReactNode; fallback: R
             const { props } = latest.current;
             const x = props.view.intrusions?.find((i) => i.id === attack);
             if (!x || props.view.status !== "running") return { text: "", counted: false };
+            if (props.me.allowed?.chase === false) return { text: "Guards only", counted: false };
             const key = `${attack}/${index}`;
             const power = Math.max(1, props.me.tapPower);
             const health = x.health[index] ?? 0;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AttackKind, BotLevel, Building, Fork, Goal, Hero, OpenHeroes, Race, Upgrade, type HeroView, type IntrusionView, type MatchView, type SeatView } from "@clickerwars/core";
+import { AttackKind, BotLevel, Building, Fork, Goal, Hero, OpenHeroes, Race, Upgrade, neutralRules, type HeroView, type IntrusionView, type MatchView, type SeatView } from "@clickerwars/core";
 import { decide } from "./brain.ts";
 
 function hero(over: Partial<HeroView> = {}): HeroView {
@@ -132,6 +132,18 @@ describe("bot brain", () => {
     expect(decide(match([me, enemy()], { intrusions: [cheap] }), me, BotLevel.Hard, { chaseAll: true })).toMatchObject({ kind: "chase" });
   });
 
+  it("leaves the crystal and the chase alone where a story level closes them", () => {
+    const open = { open: 0, attacks: 0, tap: true, chase: true };
+    const me = seat({ minedAt: 990, allowed: open });
+    expect(decide(match([me, enemy()]), me)).toMatchObject({ kind: "mine" });
+    const noTap = seat({ minedAt: 990, allowed: { ...open, tap: false } });
+    expect(decide(match([noTap, enemy()]), noTap)).not.toMatchObject({ kind: "mine" });
+    const rats = intrusion({ landedAt: 980 });
+    expect(decide(match([me, enemy()], { intrusions: [rats] }), me)).toMatchObject({ kind: "chase" });
+    const noChase = seat({ minedAt: 990, allowed: { ...open, chase: false } });
+    expect(decide(match([noChase, enemy()], { intrusions: [rats] }), noChase)).not.toMatchObject({ kind: "chase" });
+  });
+
   it("clears rocks only when it can free the building in time", () => {
     const me = seat({ minedAt: 990 });
     const rocks = intrusion({ kind: AttackKind.CaveIn, until: 1_027, health: [30_000, 30_000, 30_000, 30_000], share: [0, 0, 0, 0], building: Building.MineShaft, loss: 5_000 });
@@ -159,8 +171,8 @@ describe("bot brain", () => {
     const poor = seat({ race: Race.Goblin, stock: 160_000, nextCost: [0, 0, 0, 0, 0] }); // under 1.2 × 150
     expect(decide(match([poor, enemy()]), poor)).toEqual({ kind: "wait" });
     // In a story level about hiring a hero, the bot hires none: the player's hero wins it.
-    const story = seat({ race: Race.Goblin, stock: 200_000, nextCost: [0, 0, 0, 0, 0], allowed: { open: OpenHeroes, attacks: 1 << AttackKind.Rats } });
-    const campaign = { level: 6, name: "Hired Help", goal: Goal.WinWithHero, target: 0, botAttacks: 1, value: 0, stars: [1, 2, 3] as [number, number, number] };
+    const story = seat({ race: Race.Goblin, stock: 200_000, nextCost: [0, 0, 0, 0, 0], allowed: { open: OpenHeroes, attacks: 1 << AttackKind.Rats, tap: true, chase: true } });
+    const campaign = { level: 6, name: "Hired Help", goal: Goal.WinWithHero, target: 0, botAttacks: 1, value: 0, stars: [1, 2, 3] as [number, number, number], rules: neutralRules(0) };
     expect(decide(match([story, enemy()], { campaign }), story, BotLevel.Easy)).not.toMatchObject({ kind: "hire" });
   });
 
@@ -283,13 +295,13 @@ describe("bot brain", () => {
   });
 
   it("in a story level, plays only what the level opens, and attacks as soon as it can pay", () => {
-    const rats = seat({ stock: 200_000, minedAt: 1_010, allowed: { open: 1 << Building.Prospector, attacks: 1 << AttackKind.Rats } });
-    const campaign = { level: 5, name: "Squeak!", goal: Goal.Chase, target: 12, botAttacks: 1, value: 0, stars: [1, 2, 3] as [number, number, number] };
+    const rats = seat({ stock: 200_000, minedAt: 1_010, allowed: { open: 1 << Building.Prospector, attacks: 1 << AttackKind.Rats, tap: true, chase: true } });
+    const campaign = { level: 5, name: "Squeak!", goal: Goal.Chase, target: 12, botAttacks: 1, value: 0, stars: [1, 2, 3] as [number, number, number], rules: neutralRules(0) };
     const at = (now: number) => match([rats, enemy()], { now, campaign });
     expect(decide(at(1_000), rats, BotLevel.Easy)).not.toMatchObject({ kind: "attack" }); // 10 s in: calm for 15 s
     expect(decide(at(1_010), rats, BotLevel.Easy)).toEqual({ kind: "attack", target: 1, attack: AttackKind.Rats });
     // Nothing to send, and only Prospectors to build: no Mine Shaft, no Strongbox, no hero.
-    const quiet = seat({ stock: 9_000_000, minedAt: 1_010, buildingGain: [0, 1_250, 900_000, 0, 0], allowed: { open: 1 << Building.Prospector, attacks: 0 } });
+    const quiet = seat({ stock: 9_000_000, minedAt: 1_010, buildingGain: [0, 1_250, 900_000, 0, 0], allowed: { open: 1 << Building.Prospector, attacks: 0, tap: true, chase: true } });
     expect(decide(match([quiet, enemy()], { now: 1_010 }), quiet, BotLevel.Hard)).toEqual({ kind: "build", building: Building.Prospector });
   });
 

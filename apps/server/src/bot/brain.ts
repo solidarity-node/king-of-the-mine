@@ -76,6 +76,9 @@ export type BotStyle = (typeof styles)[BotLevel];
 /** In a story level, whether this seat may send an attack, and whether something is open; anything goes elsewhere. */
 const mayAttack = (me: SeatView, kind: AttackKind) => !me.allowed || (me.allowed.attacks & (1 << kind)) !== 0;
 const isOpen = (me: SeatView, bit: number) => !me.allowed || (me.allowed.open & bit) !== 0;
+/** Whether a story level leaves this seat the crystal and the chase by hand (NoTap, NoChase): a refused move would sink the whole batch. */
+const mayTap = (me: SeatView) => me.allowed?.tap !== false;
+const mayChase = (me: SeatView) => me.allowed?.chase !== false;
 
 /**
  * In a story level about defending (chasing intruders, keeping gems from
@@ -83,12 +86,14 @@ const isOpen = (me: SeatView, bit: number) => !me.allowed || (me.allowed.open & 
  * after 15 s, so that a level about rats has rats in it. Elsewhere it plays
  * its own game: spending everything on attacks would only make it poorer.
  * In a level about hiring a hero, it hires none, so that the player's hero
- * wins it (5 December: hiring one too, it made the level a coin toss).
+ * wins it (5 December: hiring one too, it made the level a coin toss). A
+ * second goal about defending counts as much as the first.
  */
 function levelStyle(view: MatchView, me: SeatView): Partial<BotStyle> {
   const heroes = view.campaign?.goal === Goal.WinWithHero ? { heroes: 0 } : {};
   if (!me.allowed?.attacks) return heroes;
-  const defend = view.campaign?.goal === Goal.Chase || view.campaign?.goal === Goal.RaidLoss;
+  const goals = [view.campaign?.goal, view.campaign?.goal2];
+  const defend = goals.includes(Goal.Chase) || goals.includes(Goal.RaidLoss);
   return defend ? { margin: 0, calmFor: 15, traps: mayAttack(me, AttackKind.Trap) } : { ...heroes, traps: mayAttack(me, AttackKind.Trap) };
 }
 
@@ -113,7 +118,7 @@ export function decide(view: MatchView, me: SeatView, level: BotLevel = BotLevel
     case "ended":
       // The last mined gems can still be saved for a few seconds; then the server settles.
       if (t < view.endAt + view.mineGrace) {
-        const save = paced(mineNow(view, me, t, true));
+        const save = mayTap(me) ? paced(mineNow(view, me, t, true)) : null;
         if (save) return save;
       }
       // A good sport: "Good game!" once the time is up.
@@ -138,7 +143,7 @@ export function decide(view: MatchView, me: SeatView, level: BotLevel = BotLevel
       if (hits > 0) return { kind: "troll", hits };
     }
   }
-  const mine = paced(mineNow(view, me, t));
+  const mine = mayTap(me) ? paced(mineNow(view, me, t)) : null;
   if (mine) return mine;
   // A path costs nothing: take it as soon as the milestone is reached.
   const path = pickPath(view, me, t, style);
@@ -266,6 +271,7 @@ function defend(view: MatchView, me: SeatView, t: number, style: BotStyle): BotA
   if (ready(me, Hero.FerretBreeder, t) && (me.heroes[Hero.FerretBreeder]?.value ?? 0) >= 3) {
     return { kind: "useHero", hero: Hero.FerretBreeder, target: -1 };
   }
+  if (!mayChase(me)) return null;
   let budget = Math.min(style.chase, tapsInHand(view, me, t));
   const tapCost = me.clickGain; // what a tap would have mined
   const need = (h: number) => Math.ceil(h / Math.max(1, me.tapPower));

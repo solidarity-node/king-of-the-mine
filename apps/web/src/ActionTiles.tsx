@@ -189,7 +189,7 @@ function threatsOf(props: ActionProps): Threat[] {
       detail: [
         eat && `−${perSecond(eat)}`,
         onTheRun && `${gems(onTheRun)} gems running to the bridge`,
-        guards ? `tap them, your Guard post${guards > 1 ? "s help" : " helps"}` : "tap them!",
+        me.allowed?.chase === false ? (guards ? `your Guard post${guards > 1 ? "s chase" : " chases"} them` : "only Guard posts chase here") : guards ? `tap them, your Guard post${guards > 1 ? "s help" : " helps"}` : "tap them!",
       ]
         .filter(Boolean)
         .join(" · "),
@@ -202,7 +202,7 @@ function threatsOf(props: ActionProps): Threat[] {
         breeder && breeder.level > 0 && huntable > 0 && breeder.readyAt <= t
           ? { label: `Hunt · ${huntable}`, why: null, run: () => client.useHero(view.id, Hero.FerretBreeder) }
           : urgent
-            ? { label: `Chase ×${Math.min(6, taps)}`, why: null, run: () => client.chase(view.id, [{ attack: urgent.x.id, intruder: urgent.i, hits: Math.min(6, taps) }]) }
+            ? { label: `Chase ×${Math.min(6, taps)}`, why: me.allowed?.chase === false ? notInLevel : null, run: () => client.chase(view.id, [{ attack: urgent.x.id, intruder: urgent.i, hits: Math.min(6, taps) }]) }
             : undefined,
     });
   }

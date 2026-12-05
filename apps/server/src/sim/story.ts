@@ -4,7 +4,7 @@
 // cleared and with how many stars, for two players: a casual one and a
 // skilled one. Run it with `pnpm --filter @clickerwars/server sim story [runs]`.
 
-import { BotLevel, Building, Goal, Race, type LevelDef, type MatchView, type SeatView } from "@clickerwars/core";
+import { AnyRace, BotLevel, Building, Goal, NoGoal, Race, type LevelDef, type MatchView, type SeatView } from "@clickerwars/core";
 import { decide, type BotAction, type BotStyle } from "../bot/brain.ts";
 import { toMoves } from "../bot/pool.ts";
 import { seedLevels } from "../campaign.ts";
@@ -30,32 +30,49 @@ export const profiles: Profile[] = [
   },
 ];
 
-/** A player who knows the goal leans on it: every troll hit for a level about trolls, every raid answered for a level about raids, every intruder chased for a level about chasing, even when the taps would mine more. */
+/** A player who knows the goal leans on it: every troll hit for a level about trolls, every raid answered for a level about raids, every intruder chased for a level about chasing, even when the taps would mine more. Both goals count. */
 function forGoal(def: LevelDef): Partial<BotStyle> {
-  if (def.goal === Goal.Trolls) return { troll: 1 };
-  if (def.goal === Goal.Chase) return { answers: 1, chaseAll: true };
-  if (def.goal === Goal.RaidLoss) return { answers: 1 };
-  if (def.goal === Goal.WinWithHero) return { heroes: 1 };
-  return {};
+  const lean = (goal: Goal): Partial<BotStyle> => {
+    if (goal === Goal.Trolls) return { troll: 1 };
+    if (goal === Goal.Chase) return { answers: 1, chaseAll: true };
+    if (goal === Goal.RaidLoss) return { answers: 1 };
+    if (goal === Goal.WinWithHero) return { heroes: 1 };
+    return {};
+  };
+  return { ...lean(def.goal), ...(def.goal2 !== undefined && def.goal2 !== NoGoal ? lean(def.goal2) : {}) };
 }
 
-/** What a player who knows the goal does first: a level about Prospectors, the next Prospector as soon as they can pay it. */
+/**
+ * What a player who knows the level does first: where only Guard posts
+ * chase (NoChase), a Guard post as soon as they can pay it; in a level about
+ * Prospectors (first or second goal), the next Prospector.
+ */
 function goalMove(def: LevelDef, v: MatchView, me: SeatView): BotAction | null {
-  if (def.goal !== Goal.Prospectors || (me.buildings[Building.Prospector] ?? 0) >= def.target) return null;
+  if (v.status !== "running") return null;
+  const guardCost = me.nextCost[Building.GuardPost] ?? 0;
+  if (me.allowed?.chase === false && (me.buildings[Building.GuardPost] ?? 0) === 0 && guardCost > 0 && me.stock >= guardCost) return { kind: "build", building: Building.GuardPost };
+  const target = def.goal === Goal.Prospectors ? def.target : def.goal2 === Goal.Prospectors ? def.target2 : 0;
+  if ((me.buildings[Building.Prospector] ?? 0) >= target) return null;
   const cost = me.nextCost[Building.Prospector] ?? 0;
   return cost > 0 && me.stock >= cost && v.status === "running" ? { kind: "build", building: Building.Prospector } : null;
 }
+
+/** The races a level lets the player play: the one it imposes, or all four. */
+export const racesOf = (def: LevelDef): Race[] => (def.you !== undefined && def.you !== AnyRace ? [def.you as Race] : [Race.Gnome, Race.Goblin, Race.Dwarf, Race.Sprite]);
 
 export interface LevelRun {
   cleared: boolean;
   stars: number;
   hoard: number;
   value: number;
+  /** The second goal's value, 0 without one. */
+  value2: number;
   won: boolean;
 }
 
-/** Plays level `def` once: the player in seat 0, the level's bot in seat 1. */
+/** Plays level `def` once: the player in seat 0, the level's bot in seat 1; the race the level imposes, if any, over `race`. */
 export function playLevel(def: LevelDef, profile: Profile, race: Race, random: () => number): LevelRun {
+  if (def.you !== undefined && def.you !== AnyRace) race = def.you as Race;
   let now = 1_000_000;
   const store: GameStore = { load: () => null, save: () => undefined };
   const games = new Games(store, () => now);
@@ -87,7 +104,79 @@ export function playLevel(def: LevelDef, profile: Profile, race: Race, random: (
   }
   const m = games.match(id);
   const r = m.level?.result ?? { cleared: false, stars: 0, hoard: 0, value: 0 };
-  return { cleared: r.cleared, stars: r.stars, hoard: r.hoard, value: r.value, won: m.winner === 0 };
+  return { cleared: r.cleared, stars: r.stars, hoard: r.hoard, value: r.value, value2: ("value2" in r ? r.value2 : 0) ?? 0, won: m.winner === 0 };
+}
+
+function rng(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/**
+ * The floors that keep the story playable: each level cleared by a
+ * casual player at least 30 % of the time, and by a skilled one 85 %, with
+ * every race it allows; the last level, the final boss, 10 % for a casual
+ * player.
+ */
+export const floors = { casual: 0.3, skilled: 0.85, finalCasual: 0.1 };
+
+export interface LevelCheck {
+  n: number;
+  name: string;
+  /** By profile (casual, skilled), then race allowed: the share of runs cleared. */
+  clears: Array<Array<{ race: Race; rate: number }>>;
+  /** By profile: the hoards at the end, sorted (MG), for the stars. */
+  hoards: number[][];
+  ok: boolean;
+}
+
+/**
+ * Plays one level `runs` times per race and profile, each with its own
+ * seed, so that a level gives the same result alone or with the others.
+ */
+export function checkLevel(def: LevelDef, runs: number, last: boolean): LevelCheck {
+  const clears = profiles.map((profile, p) =>
+    racesOf(def).map((race) => {
+      const random = rng(1_000 * def.n + 10 * race + p);
+      let n = 0;
+      for (let k = 0; k < runs; k++) if (playLevel(def, profile, race, random).cleared) n++;
+      return { race, rate: n / runs };
+    }),
+  );
+  const hoards = profiles.map((profile, p) => {
+    const random = rng(7 + 1_000 * def.n + p);
+    return Array.from({ length: runs }, (_, k) => playLevel(def, profile, (k % 4) as Race, random).hoard).sort((a, b) => a - b);
+  });
+  const floor = [last ? floors.finalCasual : floors.casual, floors.skilled];
+  const ok = clears.every((byRace, p) => byRace.every((c) => c.rate >= floor[p]!));
+  return { n: def.n, name: def.name, clears, hoards, ok };
+}
+
+/**
+ * The feasibility check: every level of `levels` (the numbers in
+ * `only`, or all), `runs` times per race and profile. Prints one line per
+ * level and returns whether every level holds its floors.
+ */
+export function storyCheck(runs: number, levels: LevelDef[] = seedLevels, only?: Set<number>): boolean {
+  const lastN = Math.max(...levels.map((l) => l.n));
+  const names = ["Gno", "Gob", "Dwa", "Spr"];
+  console.log(`Story check: ${runs} runs per race and player; floors casual ${floors.casual * 100} % (last level ${floors.finalCasual * 100} %), skilled ${floors.skilled * 100} %.`);
+  console.log(`${"level".padEnd(26)}${"casual".padEnd(33)}${"skilled".padEnd(33)}hoard p50 casual/skilled · stars`);
+  let all = true;
+  for (const def of levels) {
+    if (only && !only.has(def.n)) continue;
+    const c = checkLevel(def, runs, def.n === lastN);
+    all &&= c.ok;
+    const cell = (p: number) => c.clears[p]!.map((x) => `${names[x.race]} ${String(Math.round(100 * x.rate)).padStart(3)}`).join(" ");
+    const p50 = (p: number) => Math.round(c.hoards[p]![Math.floor(c.hoards[p]!.length / 2)]! / 1000);
+    console.log(`${`${def.n} ${def.name}`.slice(0, 25).padEnd(26)}${cell(0).padEnd(33)}${cell(1).padEnd(33)}${p50(0)}/${p50(1)} · ${def.stars.map((x) => x / 1000).join("/")}${c.ok ? "" : "  ← under the floor"}`);
+  }
+  console.log(all ? "Every level holds its floors." : "Some levels are under their floors.");
+  return all;
 }
 
 const pct = (n: number, d: number) => `${d === 0 ? "—" : Math.round((100 * n) / d)} %`.padStart(6);

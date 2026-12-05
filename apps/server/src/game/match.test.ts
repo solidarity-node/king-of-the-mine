@@ -4,7 +4,7 @@
 // and the countdown starts then.
 
 import { beforeEach, describe, expect, test } from "vitest";
-import { AttackKind, Building, Fork, Format, Goal, Hero, Length, OpenPickaxe, Race, Upgrade, type LevelDef } from "@clickerwars/core";
+import { AttackKind, Building, Fork, Format, Goal, Hero, Length, NoChase, NoTap, OpenPickaxe, Race, Upgrade, neutralRules, type LevelDef } from "@clickerwars/core";
 import * as M from "./match.ts";
 import * as R from "./rules.ts";
 import { MG } from "./rules.ts";
@@ -865,7 +865,7 @@ describe("story levels", () => {
   const def: LevelDef = {
     n: 1, chapter: 1, name: "First Swing", line: "", race: Race.Gnome, bot: 0, seconds: 120, stock: 50 * MG,
     open: OpenPickaxe | (1 << Building.Prospector), attacks: 0, botAttacks: 1 << AttackKind.Rats, trolls: 0,
-    goal: Goal.HandMined, target: 20 * MG, stars: [60 * MG, 80 * MG, 1_000 * MG], nuggets: 10, title: "",
+    goal: Goal.HandMined, target: 20 * MG, stars: [60 * MG, 80 * MG, 1_000 * MG], nuggets: 10, title: "", ...neutralRules(50 * MG),
   };
   const bot = (race: Race): M.Joiner => ({ ...player("bot", race), bot: true });
 
@@ -877,8 +877,8 @@ describe("story levels", () => {
     expect(view(m).status).toBe("running");
     expect(view(m).endAt).toBe(now + 120);
     expect([seat(m, 0).stock, seat(m, 1).stock]).toEqual([50 * MG, 50 * MG]);
-    expect(seat(m, 0).allowed).toEqual({ open: def.open, attacks: 0 });
-    expect(seat(m, 1).allowed).toEqual({ open: def.open, attacks: 1 << AttackKind.Rats });
+    expect(seat(m, 0).allowed).toEqual({ open: def.open, attacks: 0, tap: true, chase: true });
+    expect(seat(m, 1).allowed).toEqual({ open: def.open, attacks: 1 << AttackKind.Rats, tap: true, chase: true });
     expect(view(m).trolls).toEqual([]);
     expect(() => build(m, "alice", Building.MineShaft)).toThrow("not open in this level");
     expect(() => M.upgrade(m, "alice", Upgrade.Instinct, now)).toThrow("not open in this level");
@@ -909,5 +909,71 @@ describe("story levels", () => {
     // Two trolls at a quarter and three quarters of the level.
     const m = M.newLevelMatch(1, now, player("alice", Race.Gnome), { ...def, trolls: 2 });
     expect(m.trolls!.map((x) => x.offset)).toEqual([30, 90]);
+  });
+
+  test("its multipliers: taps on the crystal, prices and production for the player, production and stock for the bot; the price shown is paid", () => {
+    const start = (rules: Partial<LevelDef>) => {
+      const m = M.newLevelMatch(1, now, player("alice", Race.Gnome), { ...def, ...rules });
+      M.join(m, bot(Race.Gnome), -1, now);
+      return m;
+    };
+    const plain = start({});
+    const odd = start({ tapBP: 20_000, buildBP: 15_000, prodBP: 5_000, botProdBP: 20_000, botStock: 300 * MG });
+    wait(10);
+    expect(seat(odd, 0).clickGain).toBe(2 * seat(plain, 0).clickGain);
+    const price = seat(plain, 0).nextCost[Building.Prospector]!;
+    expect(seat(odd, 0).nextCost[Building.Prospector]).toBe(Math.floor((price * 15_000) / 10_000));
+    expect([seat(plain, 1).stock, seat(odd, 1).stock]).toEqual([50 * MG, 300 * MG]);
+    // A Prospector's production: halved for the player, doubled for the bot; the Burrow's stays.
+    const added = [plain, odd].map((m) => {
+      give(m, 0, 1_000);
+      give(m, 1, 1_000);
+      const before = [seat(m, 0).rate, seat(m, 1).rate];
+      const shown = seat(m, 0).nextCost[Building.Prospector]!;
+      build(m, "alice", Building.Prospector);
+      build(m, "bot", Building.Prospector);
+      expect(seat(m, 0).stock).toBe(1_000 * MG - shown);
+      return [seat(m, 0).rate - before[0]!, seat(m, 1).rate - before[1]!];
+    });
+    expect(seat(odd, 0).rate - added[1]![0]!).toBe(seat(plain, 0).rate - added[0]![0]!);
+    expect(Math.abs(added[1]![0]! - added[0]![0]! / 2)).toBeLessThanOrEqual(1);
+    expect(Math.abs(added[1]![1]! - added[0]![1]! * 2)).toBeLessThanOrEqual(1);
+    expect(view(odd).campaign!.rules).toMatchObject({ tapBP: 20_000, buildBP: 15_000, prodBP: 5_000, botProdBP: 20_000, botStock: 300 * MG });
+    expect(() => start({ tapBP: 50_000 })).toThrow("a level's multiplier is 2500 to 40000");
+    expect(() => start({ flags: 4 })).toThrow("unknown level flags");
+  });
+
+  test("NoTap and NoChase close the crystal and the chase to the player, never to the bot", () => {
+    const m = M.newLevelMatch(1, now, player("alice", Race.Gnome), { ...def, flags: NoTap | NoChase });
+    M.join(m, bot(Race.Gnome), -1, now);
+    wait(10 + 5);
+    expect(seat(m, 0).allowed).toMatchObject({ tap: false, chase: false });
+    expect(seat(m, 1).allowed).toMatchObject({ tap: true, chase: true });
+    expect(() => mine(m, "alice", MG)).toThrow("tapping the crystal is not open in this level");
+    expect(() => M.chase(m, "alice", 1, 0, 1, now)).toThrow("chasing by hand is not open in this level");
+    expect(mine(m, "bot", MG)).toBe(MG);
+  });
+
+  test("a second goal is needed as well, and a level may impose the player's race", () => {
+    const both = { ...def, goal2: Goal.Prospectors, target2: 1 };
+    const play = (prospector: boolean) => {
+      const m = M.newLevelMatch(1, now, player("alice", Race.Gnome), both);
+      M.join(m, bot(Race.Gnome), -1, now);
+      wait(10 + 20);
+      mine(m, "alice", 30 * MG);
+      if (prospector) {
+        give(m, 0, 1_000);
+        build(m, "alice", Building.Prospector);
+      }
+      expect(view(m).campaign).toMatchObject({ goal: Goal.HandMined, value: 30 * MG, goal2: Goal.Prospectors, target2: 1, value2: prospector ? 1 : 0 });
+      wait(100 + R.MineGrace);
+      settle(m);
+      return m.level!.result!;
+    };
+    expect(play(false)).toMatchObject({ cleared: false, stars: 0, value2: 0 });
+    expect(play(true)).toMatchObject({ cleared: true, value2: 1 });
+    const golems = { ...def, you: Race.Dwarf };
+    expect(() => M.newLevelMatch(1, now, player("alice", Race.Gnome), golems)).toThrow("this level is played with another race");
+    expect(M.newLevelMatch(1, now, player("alice", Race.Dwarf), golems).seats[0]!.race).toBe(Race.Dwarf);
   });
 });

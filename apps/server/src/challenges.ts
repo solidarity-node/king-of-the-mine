@@ -198,6 +198,19 @@ export const lookDefs: readonly LookDef[] = [
   { id: "crystal-keeper", kind: "title", name: "Crystal Keeper", price: 0 },
   { id: "rat-catcher", kind: "title", name: "Rat Catcher", price: 0 },
   { id: "deep-delver", kind: "title", name: "Deep Delver", price: 0 },
+  { id: "golden-hand", kind: "title", name: "Golden Hand", price: 0 },
+  { id: "deal-breaker", kind: "title", name: "Deal Breaker", price: 0 },
+  { id: "shapeshifter", kind: "title", name: "Shapeshifter", price: 0 },
+  { id: "iron-will", kind: "title", name: "Iron Will", price: 0 },
+  { id: "baron-breaker", kind: "title", name: "Baron Breaker", price: 0 },
+  { id: "two-fisted", kind: "title", name: "Two-Fisted", price: 0 },
+  { id: "tide-turner", kind: "title", name: "Tide Turner", price: 0 },
+  { id: "vault-keeper", kind: "title", name: "Vault Keeper", price: 0 },
+  { id: "glass-breaker", kind: "title", name: "Glass Breaker", price: 0 },
+  { id: "spark-catcher", kind: "title", name: "Spark Catcher", price: 0 },
+  { id: "slime-slayer", kind: "title", name: "Slime Slayer", price: 0 },
+  { id: "abyss-walker", kind: "title", name: "Abyss Walker", price: 0 },
+  { id: "king-of-the-mine", kind: "title", name: "King of the Mine", price: 0 },
 ];
 
 /** Looks that come with a pack of the shop, not with an achievement. */
@@ -207,6 +220,19 @@ const packLooks: Record<string, string> = {
   "crystal-keeper": "the story, level 4",
   "rat-catcher": "the story, level 8",
   "deep-delver": "the story, level 12",
+  "golden-hand": "the story, level 16",
+  "deal-breaker": "the story, level 20",
+  "shapeshifter": "the story, level 24",
+  "iron-will": "the story, level 28",
+  "baron-breaker": "the story, level 32",
+  "two-fisted": "the story, level 36",
+  "tide-turner": "the story, level 40",
+  "vault-keeper": "the story, level 44",
+  "glass-breaker": "the story, level 48",
+  "spark-catcher": "the story, level 52",
+  "slime-slayer": "the story, level 56",
+  "abyss-walker": "the story, level 60",
+  "king-of-the-mine": "the story, level 64",
 };
 
 const tierNames = ["bronze", "silver", "gold"];

@@ -12,7 +12,7 @@ import { AttackKind, BotLevel, Building, Format, Hero, Length, Race, heroName, t
 import { Games, type GameStore } from "../game/games.ts";
 import { decide, heroPlan, type BotStyle } from "../bot/brain.ts";
 import { toMoves } from "../bot/pool.ts";
-import { storyReport } from "./story.ts";
+import { storyCheck, storyReport } from "./story.ts";
 
 const raceNames = ["Gnome", "Goblin", "Dwarf", "Sprite"];
 
@@ -143,6 +143,12 @@ function levels(perPair: number, length: Length) {
 
 export function main() {
   if (process.argv[2] === "levels") return levels(Number(process.argv[3] ?? 40), Number(process.argv[4] ?? 0) as Length);
+  if (process.argv[2] === "story" && process.argv[3] === "check") {
+    // sim story check [runs] [levels, as 5 or 13-16 or 1,4,9]
+    const only = process.argv[5] ? new Set(process.argv[5].split(",").flatMap((r) => { const [a, b] = r.split("-").map(Number); return Array.from({ length: (b ?? a!) - a! + 1 }, (_, i) => a! + i); })) : undefined;
+    if (!storyCheck(Number(process.argv[4] ?? 40), undefined, only)) process.exitCode = 1;
+    return;
+  }
   if (process.argv[2] === "story") return storyReport(Number(process.argv[3] ?? 40), rng(11));
   if (process.argv[2] === "heroes") return heroDuels(Number(process.argv[3] ?? 20), Number(process.argv[4] ?? 0) as Length);
   const perPair = Number(process.argv[2] ?? 30);

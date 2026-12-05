@@ -8,7 +8,7 @@ import { Coach, StoryGuide, storyGuide } from "./Coach.tsx";
 import { Crystal } from "./Crystal.tsx";
 import { HeroQuick } from "./HeroTiles.tsx";
 import { PathChips, PathPick } from "./PathPick.tsx";
-import { LevelResultCard, goalProgress, goalText } from "./Story.tsx";
+import { LevelResultCard, TwistChips, goalProgress, goalText, inSentence, secondGoal, twistsOf } from "./Story.tsx";
 import { useMatch, useNow, usePending } from "./hooks.ts";
 import { formatName, gems, lengthName, perSecond, seconds } from "./names.ts";
 import { raceLock, useProfile } from "./Progress.tsx";
@@ -165,7 +165,7 @@ export function MatchScreen({
     const rival = target ? target.name || `Player #${target.playerId}` : "Them";
     const lead = Math.abs(ours - theirs) < 1 ? "Tied" : weLead ? `${duo ? "Your team leads" : "You lead"} +${gems(ours - theirs)}` : `${duo ? "They lead" : `${rival} leads`} +${gems(theirs - ours)}`;
     const open = running && t < view.endAt;
-    const mine = open
+    const mine = open && me.allowed?.tap !== false
       ? () => {
           const counted = batcher.click(me.clickGain);
           if (counted) play(tapSound(me.decorations?.tap));
@@ -227,12 +227,21 @@ export function MatchScreen({
           </div>
           <div className={`arena-lead ${weLead ? "up" : "down"}`}>{lead}</div>
           {view.campaign && (
-            <div className="story-goal-chip" aria-live="polite">
-              <small>Level {view.campaign.level} · goal</small>
-              <b>
-                {goalText(view.campaign)}
-                {goalProgress(view.campaign) && <em> · {goalProgress(view.campaign)}</em>}
-              </b>
+            <div className="story-goal-wrap">
+              <div className="story-goal-chip" aria-live="polite">
+                <small>Level {view.campaign.level} · {secondGoal(view.campaign) ? "both goals" : "goal"}</small>
+                <b>
+                  {goalText(view.campaign)}
+                  {goalProgress(view.campaign) && <em> · {goalProgress(view.campaign)}</em>}
+                </b>
+                {secondGoal(view.campaign) && (
+                  <b className="story-goal-and">
+                    and {inSentence(goalText(secondGoal(view.campaign)!))}
+                    {goalProgress({ ...view.campaign, ...secondGoal(view.campaign)! }) && <em> · {goalProgress({ ...view.campaign, ...secondGoal(view.campaign)! })}</em>}
+                  </b>
+                )}
+              </div>
+              {view.campaign.rules && <TwistChips twists={twistsOf(view.campaign.rules, view.campaign.rules.botStock).filter((x) => x.kind !== "must")} mini />}
             </div>
           )}
           <ArenaMoment view={view} t={t} />

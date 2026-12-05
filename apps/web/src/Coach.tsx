@@ -3,7 +3,7 @@ import { Building, Goal, OpenPickaxe, Upgrade, type MatchView, type SeatView } f
 import { intrusionsIn, type DockKey } from "./ActionTiles.tsx";
 import { gems } from "./names.ts";
 import { browserStorage } from "./session.ts";
-import { goalText } from "./Story.tsx";
+import { goalText, inSentence, secondGoal } from "./Story.tsx";
 
 // The guided first matches: a short tip at the
 // right moment, each shown once on this device. It reads the match as the
@@ -82,7 +82,10 @@ export interface GuideStep {
 export function storyGuide(view: MatchView, me: SeatView, t: number): GuideStep | null {
   const c = view.campaign;
   if (!c) return null;
-  if (view.status === "lobby" || view.status === "starting") return { text: `Your goal: ${goalText(c).toLowerCase()}. Get ready to tap!` };
+  const second = secondGoal(c);
+  const both = second ? ` and ${inSentence(goalText(second))}` : "";
+  const noTap = me.allowed?.tap === false, noChase = me.allowed?.chase === false;
+  if (view.status === "lobby" || view.status === "starting") return { text: `Your goal: ${inSentence(goalText(c))}${both}. ${noTap ? "No tapping here: build!" : "Get ready to tap!"}` };
   if (view.status !== "running") return null;
   const opens = (bit: number) => !me.allowed || (me.allowed.open & bit) !== 0;
   const affords = (cost: number | undefined) => cost !== undefined && cost > 0 && me.stock >= cost;
@@ -90,27 +93,36 @@ export function storyGuide(view: MatchView, me: SeatView, t: number): GuideStep 
   const nextProspector = me.nextCost[Building.Prospector];
 
   if ((view.trolls ?? []).some((x) => !x.over && x.hp > 0 && x.at <= t && t < x.until)) return { text: "A troll blocks the bridge: tap it! Its chest goes to those who hit it." };
-  if (intrusionsIn(view, me.seat, t).length > 0) return { text: "Intruders in your mine: tap them to chase them out!" };
+  if (intrusionsIn(view, me.seat, t).length > 0) {
+    if (!noChase) return { text: "Intruders in your mine: tap them to chase them out!" };
+    if (opens(1 << Building.GuardPost) && affords(me.nextCost[Building.GuardPost])) return { text: "Intruders in your mine: only Guard posts chase here. Build one!", dock: "attack" };
+    return { text: "Intruders in your mine: your Guard posts chase them, one a second each." };
+  }
   if ((view.incoming ?? []).some((a) => a.to === me.seat && a.arriveAt > t)) return { text: "An attack is on its way: when it lands, tap the intruders." };
 
-  switch (c.goal) {
+  // With two goals: the first until it is reached (a duel's win comes last), then the second.
+  const firstDone = c.goal !== Goal.Win && c.goal !== Goal.WinWithHero && (c.goal === Goal.RaidLoss ? false : c.value >= c.target);
+  const goal = second && (firstDone || c.goal === Goal.Win) ? { ...c, ...second } : c;
+  const tapOr = (text: string) => (noTap ? text.replace("Tap the crystal to pay", "Your buildings mine for you: wait to pay").replace("Tap and build", "Build") : text);
+  switch (goal.goal) {
     case Goal.HandMined:
       // Tapping first: the rest once a quarter of the goal is mined by hand.
-      if (c.value < c.target / 4) return { text: `Tap the big crystal: every tap mines gems. ${gems(c.value)} of ${gems(c.target)} by hand.` };
-      if (c.value >= c.target) return { text: "Goal reached! Keep mining: a bigger hoard brings more stars." };
+      if (goal.value < goal.target / 4) return { text: `Tap the big crystal: every tap mines gems. ${gems(goal.value)} of ${gems(goal.target)} by hand.` };
+      if (goal.value >= goal.target) return { text: "Goal reached! Keep mining: a bigger hoard brings more stars." };
       if (opens(1 << Building.Prospector) && prospectors === 0 && affords(nextProspector))
         return { text: "You can pay a Prospector: open Build. It mines for you while you tap, and brings more stars.", dock: "build" };
       if (opens(OpenPickaxe) && me.upgrades[Upgrade.Pickaxe] === 0 && affords(me.upgradeCost[Upgrade.Pickaxe]))
         return { text: "A better pickaxe mines more at every tap: open Click.", dock: "click" };
-      return { text: `Tap the big crystal: every tap counts. ${gems(c.value)} of ${gems(c.target)} gems by hand.` };
+      return { text: `Tap the big crystal: every tap counts. ${gems(goal.value)} of ${gems(goal.target)} gems by hand.` };
     case Goal.Prospectors:
-      if (prospectors >= c.target) return { text: "Goal reached! Keep mining: a bigger hoard brings more stars." };
-      if (affords(nextProspector)) return { text: `Open Build and buy a Prospector: ${prospectors} of ${c.target}.`, dock: "build" };
-      return { text: `Tap the crystal to pay for your next Prospector: ${gems(nextProspector ?? 0)} gems.` };
+      if (prospectors >= goal.target) return { text: "Goal reached! Keep mining: a bigger hoard brings more stars." };
+      if (affords(nextProspector)) return { text: `Open Build and buy a Prospector: ${prospectors} of ${goal.target}.`, dock: "build" };
+      return { text: tapOr(`Tap the crystal to pay for your next Prospector: ${gems(nextProspector ?? 0)} gems.`) };
     case Goal.WinWithHero:
-      if (c.value === 0) return affords(me.hireCost) ? { text: "Open Heroes and hire one: this level is won with a hero.", dock: "heroes" } : { text: `Tap and build: a hero costs ${gems(me.hireCost)} gems.` };
+      if (goal.value === 0) return affords(me.hireCost) ? { text: "Open Heroes and hire one: this level is won with a hero.", dock: "heroes" } : { text: tapOr(`Tap and build: a hero costs ${gems(me.hireCost)} gems.`) };
       return { text: "Your hero is hired: now hold more gems than them at the end." };
     case Goal.Chase:
+      if (noChase) return opens(1 << Building.GuardPost) && affords(me.nextCost[Building.GuardPost]) ? { text: "Only Guard posts chase here: build them before the intruders come.", dock: "attack" } : { text: "Intruders will come: your Guard posts chase them for you." };
       return { text: "Intruders will come into your mine: tap each one to chase it out." };
     case Goal.RaidLoss:
       if (opens(1 << Building.Strongbox) && (me.buildings[Building.Strongbox] ?? 0) === 0 && affords(me.nextCost[Building.Strongbox]))
@@ -121,7 +133,7 @@ export function storyGuide(view: MatchView, me: SeatView, t: number): GuideStep 
     default:
       return opens(1 << Building.Prospector) && affords(nextProspector) && prospectors < 5
         ? { text: "Out-mine them: open Build, every building mines for you until the end.", dock: "build" }
-        : { text: "Hold more gems than them at the end: tap, build, and spend only what pays back." };
+        : { text: noTap ? "Hold more gems than them at the end: build, and spend only what pays back." : "Hold more gems than them at the end: tap, build, and spend only what pays back." };
   }
 }
 

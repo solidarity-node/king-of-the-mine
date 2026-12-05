@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>King of the Mine · Level rules (mockups)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #160f24; --gold: #f2c14e; --gold-hi: #ffd86b; --text: #f4ecff; --muted: #c9b7e6; --mint: #5be0a0; --red: #ff8a7d; --stone: #3a2d57; --ban: #b9a9d6; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px 48px; background: #0f0a19; color: var(--text); font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+  h1 { margin: 0 0 4px; font-family: "Lilita One", sans-serif; font-weight: 400; color: var(--gold-hi); text-align: center; }
+  .intro { max-width: 760px; margin: 0 auto 22px; color: var(--muted); font-weight: 600; text-align: center; font-size: 0.92rem; }
+  .row { display: flex; flex-wrap: wrap; justify-content: center; gap: 28px; }
+  .way { width: 375px; }
+  .way > h2 { margin: 0 0 2px; font-family: "Lilita One", sans-serif; font-weight: 400; color: var(--gold-hi); font-size: 1.35rem; }
+  .way > p { margin: 0 0 10px; color: var(--muted); font-size: 0.85rem; font-weight: 600; min-height: 2.6em; }
+  .label { margin: 14px 0 6px; font-size: 0.75rem; font-weight: 800; color: var(--muted); letter-spacing: 0.04em; text-transform: uppercase; }
+
+  /* The level sheet, as in the app (Story.tsx, styles.css). */
+  .sheet { position: relative; padding: 16px 16px 18px; border-top: 3px solid var(--gold); border-radius: 26px 26px 0 0; background: linear-gradient(#2e1f45, #1d1430); box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.6); }
+  .close { position: absolute; top: 12px; right: 12px; width: 34px; height: 34px; border: 2.5px solid rgba(242, 193, 78, 0.85); border-radius: 50%; background: rgba(22, 15, 36, 0.8); color: var(--gold-hi); display: grid; place-items: center; font-weight: 800; }
+  .kicker { font-size: 0.76rem; font-weight: 700; color: var(--muted); }
+  .sheet h3 { margin: 2px 0; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.7rem; color: var(--gold-hi); text-shadow: 0 2px 0 #000; }
+  .line { margin: 0 0 12px; font-size: 0.9rem; font-weight: 600; font-style: italic; color: #e4d8f5; }
+  .foe { display: grid; grid-template-columns: 52px 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 16px; background: rgba(0, 0, 0, 0.25); }
+  .foe img { width: 52px; height: 52px; }
+  .foe b { display: block; }
+  .foe small { font-size: 0.78rem; font-weight: 600; color: var(--muted); }
+  .chip { padding: 2px 9px; border: 2px solid var(--ink); border-radius: 999px; font-size: 0.74rem; font-weight: 800; color: var(--ink); white-space: nowrap; background: #ffd86b; }
+  .goal { margin: 10px 0; padding: 10px 12px; border: 3px solid var(--gold); border-radius: 16px; background: rgba(255, 216, 107, 0.08); }
+  .goal small { font-size: 0.72rem; font-weight: 800; color: var(--gold-hi); }
+  .goal b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.35rem; line-height: 1.15; }
+  .goal .also { display: flex; align-items: center; gap: 6px; margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(255, 216, 107, 0.45); font-family: "Lilita One", sans-serif; font-size: 1.12rem; }
+  .goal .also em { font-family: "Fredoka", sans-serif; font-style: normal; font-size: 0.72rem; font-weight: 800; color: var(--ink); background: var(--gold-hi); border-radius: 999px; padding: 1px 7px; }
+  .thresholds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .thresholds span { display: grid; justify-items: center; gap: 2px; padding: 6px 2px; border-radius: 12px; background: rgba(0, 0, 0, 0.22); font-weight: 800; font-size: 0.9rem; }
+  .thresholds i { font-style: normal; color: var(--gold-hi); letter-spacing: -1px; }
+  .rules { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+  .rules span { padding: 3px 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); font-size: 0.78rem; font-weight: 700; }
+  .meta { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 12px; font-size: 0.85rem; font-weight: 700; color: var(--muted); }
+  .meta b { color: var(--text); }
+  .play { display: block; width: 100%; padding: 12px; border: 3px solid var(--ink); border-radius: 16px; background: linear-gradient(#9bf5c8, #3fbf86); box-shadow: 0 4px 0 var(--ink); color: var(--ink); font-family: "Lilita One", sans-serif; font-size: 1.3rem; text-align: center; }
+  .lock { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px; border-radius: 999px; background: rgba(255, 216, 107, 0.16); color: var(--gold-hi); font-weight: 800; font-size: 0.72rem; }
+
+  /* ── A: coloured chips, one colour per family. ── */
+  .tw { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px 3px 4px; border: 2px solid var(--ink); border-radius: 999px; font-size: 0.8rem; font-weight: 800; color: var(--ink); box-shadow: 0 2px 0 var(--ink); }
+  .tw .ic { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: rgba(22, 15, 36, 0.85); color: #fff; font-size: 0.7rem; }
+  .tw.bonus { background: #7deab4; }
+  .tw.malus { background: #ff9d92; }
+  .tw.ban { background: #cbbde6; }
+  .tw.must { background: var(--gold-hi); }
+  .a-twists { display: flex; flex-wrap: wrap; gap: 7px; margin: 10px 0 4px; }
+  .legend { display: flex; gap: 10px; font-size: 0.68rem; font-weight: 700; color: var(--muted); margin-bottom: 8px; }
+  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 3px; vertical-align: -1px; }
+
+  /* ── B: twist tiles, big values. ── */
+  .b-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+  .tile { display: grid; grid-template-columns: 34px 1fr; align-items: center; gap: 8px; padding: 8px 10px; border: 3px solid var(--ink); border-radius: 14px; box-shadow: 0 3px 0 var(--ink); }
+  .tile img { width: 34px; height: 34px; }
+  .tile .glyph { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: rgba(0, 0, 0, 0.28); font-size: 1.1rem; }
+  .tile b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.25rem; line-height: 1; }
+  .tile small { display: block; font-size: 0.72rem; font-weight: 700; line-height: 1.15; }
+  .tile.bonus { background: linear-gradient(#2a6b4d, #1c4936); border-color: #0d2a1e; }
+  .tile.bonus b { color: #9bf5c8; }
+  .tile.malus { background: linear-gradient(#7a2f3a, #4f1d26); border-color: #2a0d12; }
+  .tile.malus b { color: #ffb3aa; }
+  .tile.ban { background: linear-gradient(#45395f, #2d2442); border-color: #120c1d; }
+  .tile.ban b { color: #e2d6fa; }
+  .tile.must { background: linear-gradient(#6b5420, #47380f); border-color: #241b05; }
+  .tile.must b { color: var(--gold-hi); }
+  .b-title { margin: 12px 0 0; font-family: "Lilita One", sans-serif; font-weight: 400; color: var(--gold-hi); font-size: 1.05rem; }
+
+  /* ── C: what helps you, what's against you. ── */
+  .c-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 6px; }
+  .c-col { padding: 8px 10px; border-radius: 14px; background: rgba(0, 0, 0, 0.25); }
+  .c-col h4 { margin: 0 0 4px; font-size: 0.74rem; font-weight: 800; letter-spacing: 0.03em; }
+  .c-col.help h4 { color: #9bf5c8; }
+  .c-col.hurt h4 { color: #ffb3aa; }
+  .c-col ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; }
+  .c-col li { font-size: 0.84rem; font-weight: 700; }
+  .c-col li b { font-family: "Lilita One", sans-serif; font-weight: 400; }
+  .c-col.help li b { color: #9bf5c8; }
+  .c-col.hurt li b { color: #ffb3aa; }
+  .c-rules { display: grid; gap: 4px; margin: 4px 0 10px; padding: 8px 10px; border: 2px dashed rgba(203, 189, 230, 0.5); border-radius: 14px; font-size: 0.84rem; font-weight: 700; }
+  .c-rules div::before { content: "⊘ "; color: var(--ban); }
+
+  /* In the match: the goal chip, with the level's twists under it, and a closed crystal. */
+  .match { position: relative; height: 250px; overflow: hidden; border-radius: 22px; background: radial-gradient(ellipse at 50% 70%, #3b2a5c 0%, #1d1430 70%); border: 2px solid #2a1f3d; }
+  .score { position: absolute; top: 10px; left: 12px; right: 12px; display: flex; justify-content: space-between; font-weight: 800; font-size: 0.9rem; }
+  .score b { color: var(--gold-hi); font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.15rem; }
+  .gchip { position: absolute; top: 44px; left: 12px; max-width: calc(100% - 24px); padding: 4px 12px; border: 2.5px solid var(--mint); border-radius: 14px; background: rgba(14, 30, 24, 0.85); color: #e8fff4; }
+  .gchip small { display: block; font-size: 0.66rem; font-weight: 800; color: #9bf5c8; }
+  .gchip b { font-size: 0.86rem; }
+  .gchip em { font-style: normal; color: var(--gold-hi); }
+  .strip { position: absolute; top: 104px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 5px; }
+  .mini { padding: 1px 8px; border: 2px solid var(--ink); border-radius: 999px; font-size: 0.7rem; font-weight: 800; color: var(--ink); }
+  .mini.bonus { background: #7deab4; }
+  .mini.malus { background: #ff9d92; }
+  .mini.ban { background: #cbbde6; }
+  .mini.must { background: var(--gold-hi); }
+  .crystal { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); width: 96px; height: 96px; display: grid; place-items: center; }
+  .crystal svg { width: 96px; height: 96px; filter: grayscale(0.85) brightness(0.65); }
+  .crystal .no { position: absolute; bottom: -2px; padding: 2px 9px; border: 2px solid var(--ink); border-radius: 999px; background: #cbbde6; color: var(--ink); font-size: 0.7rem; font-weight: 800; white-space: nowrap; }
+  .side { position: absolute; bottom: 24px; right: 14px; width: 78px; padding: 6px; border-radius: 12px; background: rgba(0, 0, 0, 0.35); font-size: 0.68rem; font-weight: 700; color: var(--muted); text-align: center; }
+  .side b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; color: #ffb3aa; font-size: 1rem; }
+  .b-strip { position: absolute; top: 104px; left: 12px; display: grid; gap: 4px; }
+  .b-strip span { display: flex; align-items: center; gap: 5px; padding: 2px 8px 2px 3px; border-radius: 10px; font-size: 0.72rem; font-weight: 800; }
+  .b-strip i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: rgba(0,0,0,0.35); font-style: normal; font-size: 0.72rem; }
+  .b-strip .bonus { background: rgba(42, 107, 77, 0.9); color: #9bf5c8; }
+  .b-strip .malus { background: rgba(122, 47, 58, 0.9); color: #ffb3aa; }
+  .b-strip .ban { background: rgba(69, 57, 95, 0.9); color: #e2d6fa; }
+  .info { position: absolute; top: 44px; right: 12px; width: 30px; height: 30px; border: 2px solid rgba(242, 193, 78, 0.85); border-radius: 50%; background: rgba(22, 15, 36, 0.8); color: var(--gold-hi); display: grid; place-items: center; font-weight: 800; font-size: 0.85rem; }
+  .pop { position: absolute; top: 80px; right: 12px; width: 190px; padding: 8px 10px; border: 2px solid var(--gold); border-radius: 12px; background: #1d1430; font-size: 0.74rem; font-weight: 700; display: grid; gap: 3px; box-shadow: 0 6px 18px rgba(0,0,0,0.5); }
+  .pop .h { color: #9bf5c8; } .pop .m { color: #ffb3aa; } .pop .x { color: var(--ban); }
+</style>
+</head>
+<body>
+<h1>Level rules · three ways</h1>
+<p class="intro">One example level with one twist of each kind: a bonus (taps ×2), two penalties (their production +30 %, your buildings +25 %), a ban (no chasing by hand), a forced race and a second goal. Each way shows the level sheet, then the same level in a match (with a crystal closed, for a "No tapping" level).</p>
+
+<div class="row">
+
+  <!-- ───────────── A ───────────── -->
+  <section class="way">
+    <h2>A · Coloured chips</h2>
+    <p>The rules row you know, with one colour per kind: green helps, red hurts, lilac is closed, gold is required. Compact.</p>
+    <div class="label">Level sheet</div>
+    <div class="sheet">
+      <div class="close">✕</div>
+      <div class="kicker">Level 27 · Chapter 7, The Dry Seam</div>
+      <h3>Golden Fingers</h3>
+      <p class="line">The vein sings under your hands. Their guards never sleep.</p>
+      <div class="foe">
+        <img src="../art/sprite-swarm.svg" alt="">
+        <span><b>Spark Wisps</b><small>you play as Rock Golems <span class="lock">🔒 this level</span></small></span>
+        <span class="chip">Normal bot</span>
+      </div>
+      <div class="goal">
+        <small>To clear it</small>
+        <b>Win the duel</b>
+        <div class="also"><em>AND</em> Chase 12 rats</div>
+      </div>
+      <div class="thresholds">
+        <span><i>★</i>800</span><span><i>★★</i>2,600</span><span><i>★★★</i>4,100</span>
+      </div>
+      <div class="a-twists">
+        <span class="tw bonus"><span class="ic">▲</span>Taps ×2</span>
+        <span class="tw malus"><span class="ic">▼</span>Their production +30%</span>
+        <span class="tw malus"><span class="ic">▼</span>Buildings +25%</span>
+        <span class="tw ban"><span class="ic">⊘</span>No chasing by hand</span>
+      </div>
+      <div class="legend"><span><i style="background:#7deab4"></i>helps you</span><span><i style="background:#ff9d92"></i>against you</span><span><i style="background:#cbbde6"></i>closed</span><span><i style="background:#ffd86b"></i>required</span></div>
+      <div class="rules"><span>Guard posts open</span><span>They send rats</span><span>You can't attack</span></div>
+      <div class="meta"><span>⏱ <b>4:00</b></span><span>First clear: <b>+25 nuggets</b></span></div>
+      <div class="play">Play</div>
+    </div>
+    <div class="label">In the match</div>
+    <div class="match">
+      <div class="score"><span>You <b>1,240</b></span><span>Them <b>1,610</b></span></div>
+      <div class="gchip"><small>Win · and chase 12 rats</small><b>Rats chased <em>5 / 12</em></b></div>
+      <div class="strip"><span class="mini bonus">▲ Taps ×2</span><span class="mini malus">▼ Them +30%</span><span class="mini malus">▼ Buildings +25%</span><span class="mini ban">⊘ No chasing</span></div>
+      <div class="crystal"><svg viewBox="0 0 64 64"><path d="M32 4 52 22 44 58H20L12 22z" fill="#a98bff" stroke="#160f24" stroke-width="3"/><path d="M32 4 36 24 32 58 28 24z" fill="#d7c7ff"/></svg><span class="no">⊘ No tapping here</span></div>
+    </div>
+  </section>
+
+  <!-- ───────────── B ───────────── -->
+  <section class="way">
+    <h2>B · Twist tiles</h2>
+    <p>A "Twists" block of big tiles with the value up front (×2, +30 %), like cards. The most game-like, and the clearest at a glance; takes more room.</p>
+    <div class="label">Level sheet</div>
+    <div class="sheet">
+      <div class="close">✕</div>
+      <div class="kicker">Level 27 · Chapter 7, The Dry Seam</div>
+      <h3>Golden Fingers</h3>
+      <p class="line">The vein sings under your hands. Their guards never sleep.</p>
+      <div class="foe">
+        <img src="../art/sprite-swarm.svg" alt="">
+        <span><b>Spark Wisps</b><small>you play as Rock Golems <span class="lock">🔒</span></small></span>
+        <span class="chip">Normal bot</span>
+      </div>
+      <div class="goal">
+        <small>To clear it</small>
+        <b>Win the duel</b>
+        <div class="also"><em>AND</em> Chase 12 rats</div>
+      </div>
+      <div class="thresholds">
+        <span><i>★</i>800</span><span><i>★★</i>2,600</span><span><i>★★★</i>4,100</span>
+      </div>
+      <h4 class="b-title">Twists</h4>
+      <div class="b-grid">
+        <div class="tile bonus"><span class="glyph">👆</span><span><b>×2</b><small>your taps mine double</small></span></div>
+        <div class="tile malus"><img src="../art/sprite-swarm.svg" alt=""><span><b>+30%</b><small>their production</small></span></div>
+        <div class="tile malus"><img src="../art/prospector.svg" alt=""><span><b>+25%</b><small>your buildings' prices</small></span></div>
+        <div class="tile ban"><img src="../art/rats.svg" alt=""><span><b>No chasing</b><small>only Guard posts chase</small></span></div>
+      </div>
+      <div class="rules"><span>Guard posts open</span><span>They send rats</span><span>You can't attack</span></div>
+      <div class="meta"><span>⏱ <b>4:00</b></span><span>First clear: <b>+25 nuggets</b></span></div>
+      <div class="play">Play</div>
+    </div>
+    <div class="label">In the match</div>
+    <div class="match">
+      <div class="score"><span>You <b>1,240</b></span><span>Them <b>1,610</b></span></div>
+      <div class="gchip"><small>Win · and chase 12 rats</small><b>Rats chased <em>5 / 12</em></b></div>
+      <div class="b-strip"><span class="bonus"><i>👆</i>×2 taps</span><span class="malus"><i>▼</i>+30% them</span><span class="malus"><i>▼</i>+25% buildings</span><span class="ban"><i>⊘</i>No chasing</span></div>
+      <div class="crystal"><svg viewBox="0 0 64 64"><path d="M32 4 52 22 44 58H20L12 22z" fill="#a98bff" stroke="#160f24" stroke-width="3"/><path d="M32 4 36 24 32 58 28 24z" fill="#d7c7ff"/></svg><span class="no">⊘ No tapping here</span></div>
+    </div>
+  </section>
+
+  <!-- ───────────── C ───────────── -->
+  <section class="way">
+    <h2>C · For you, against you</h2>
+    <p>Two short lists, "Helps you" and "Against you", then what's closed. Reads like a briefing. In the match, a single ⓘ button keeps the screen clear.</p>
+    <div class="label">Level sheet</div>
+    <div class="sheet">
+      <div class="close">✕</div>
+      <div class="kicker">Level 27 · Chapter 7, The Dry Seam</div>
+      <h3>Golden Fingers</h3>
+      <p class="line">The vein sings under your hands. Their guards never sleep.</p>
+      <div class="foe">
+        <img src="../art/sprite-swarm.svg" alt="">
+        <span><b>Spark Wisps</b><small>you play as Rock Golems <span class="lock">🔒</span></small></span>
+        <span class="chip">Normal bot</span>
+      </div>
+      <div class="goal">
+        <small>To clear it</small>
+        <b>Win the duel</b>
+        <div class="also"><em>AND</em> Chase 12 rats</div>
+      </div>
+      <div class="thresholds">
+        <span><i>★</i>800</span><span><i>★★</i>2,600</span><span><i>★★★</i>4,100</span>
+      </div>
+      <div class="c-cols">
+        <div class="c-col help"><h4>HELPS YOU</h4><ul><li><b>×2</b> taps</li><li>Guard posts open</li></ul></div>
+        <div class="c-col hurt"><h4>AGAINST YOU</h4><ul><li><b>+30%</b> their production</li><li><b>+25%</b> your buildings</li><li>They send rats</li></ul></div>
+      </div>
+      <div class="c-rules"><div>No chasing by hand: only Guard posts chase</div><div>You can't attack</div></div>
+      <div class="meta"><span>⏱ <b>4:00</b></span><span>First clear: <b>+25 nuggets</b></span></div>
+      <div class="play">Play</div>
+    </div>
+    <div class="label">In the match</div>
+    <div class="match">
+      <div class="score"><span>You <b>1,240</b></span><span>Them <b>1,610</b></span></div>
+      <div class="gchip"><small>Win · and chase 12 rats</small><b>Rats chased <em>5 / 12</em></b></div>
+      <div class="info">ⓘ</div>
+      <div class="pop"><span class="h">▲ ×2 taps</span><span class="m">▼ +30% their production</span><span class="m">▼ +25% your buildings</span><span class="x">⊘ No chasing by hand</span></div>
+      <div class="crystal"><svg viewBox="0 0 64 64"><path d="M32 4 52 22 44 58H20L12 22z" fill="#a98bff" stroke="#160f24" stroke-width="3"/><path d="M32 4 36 24 32 58 28 24z" fill="#d7c7ff"/></svg><span class="no">⊘ No tapping here</span></div>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>

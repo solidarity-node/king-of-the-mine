@@ -3,7 +3,7 @@
 
 import { Controller, Inject, Param, Req, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
-import type { BotLevel, Race } from "@clickerwars/core";
+import { AnyRace, type BotLevel, type Race } from "@clickerwars/core";
 import type { Context } from "../context.ts";
 import { CTX, Caller, Get, HttpError, Post, SessionGuard, bodyOf, num, reply } from "../http.ts";
 
@@ -48,12 +48,13 @@ export class ProgressController {
     return this.ctx.campaign.view(me);
   }
 
-  /** Starts an opened story level against its bot. */
+  /** Starts an opened story level against its bot, with the race the player chose, or the one the level imposes. */
   @Post("campaign/play")
   async playLevel(@Caller() me: string, @Req() req: Request) {
     const b = bodyOf(req);
     const def = await this.ctx.campaign.opened(me, num(b.level));
-    const id = this.ctx.games.createLevel(me, num(b.race) as Race, def);
+    const race = def.you !== undefined && def.you !== AnyRace ? def.you : num(b.race);
+    const id = this.ctx.games.createLevel(me, race as Race, def);
     await this.ctx.pool.fill(id, def.bot as BotLevel, def.race as Race);
     return { id };
   }

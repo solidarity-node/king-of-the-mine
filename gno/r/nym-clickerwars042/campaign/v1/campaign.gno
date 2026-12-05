@@ -55,6 +55,23 @@ const (
 	NumGoals
 )
 
+// A level's rules beyond the above: the player's
+// race, multipliers in basis points (NeutralBP leaves a thing as it is),
+// the bot's starting stock, what the level closes, and a second goal.
+const (
+	AnyRace         = -1 // `you`: the player chooses their race
+	NoGoal          = -1 // `goal2`: no second goal
+	NeutralBP int64 = 10_000
+	ModMinBP  int64 = 2_500
+	ModMaxBP  int64 = 40_000
+	// Bits of `flags`, for the player only: tapping the crystal is closed
+	// (the buildings mine alone), chasing by hand is closed (only Guard
+	// posts chase).
+	NoTap    int64 = 1 << 0
+	NoChase  int64 = 1 << 1
+	flagsAll int64 = 1<<2 - 1
+)
+
 type level struct {
 	chapter    int // 1-based
 	name, line string
@@ -70,6 +87,20 @@ type level struct {
 	stars      [3]int64 // the hoard at the end, in milli-gems, for 1, 2 and 3 stars
 	nuggets    int64    // given by the first clear
 	title      string   // a title look given by the first clear, "" for none
+	rules      rules
+}
+
+// rules are what a level adds to a plain duel (see AnyRace).
+type rules struct {
+	you       int   // the race the player must play, AnyRace for their choice
+	tapBP     int64 // what the player's taps on the crystal mine
+	buildBP   int64 // the price of the player's buildings
+	prodBP    int64 // what the player's buildings produce
+	botProdBP int64 // what the bot's buildings produce
+	botStock  int64 // the bot's starting milli-gems
+	flags     int64 // NoTap, NoChase
+	goal2     int   // a second goal to reach as well, NoGoal for none
+	target2   int64
 }
 
 var (
@@ -111,29 +142,31 @@ func SetChapter(cur realm, n int, name string) {
 }
 
 // AddLevel adds a level at the end of the campaign. Gems are in
-// milli-gems; open, attacks and botAttacks are bit sets (see OpenPickaxe).
-func AddLevel(cur realm, chapter int, name, line string, race, bot, seconds int, stock, open, attacks, botAttacks int64, trolls, goal int, target, star1, star2, star3, nuggets int64, title string) {
+// milli-gems; open, attacks and botAttacks are bit sets (see OpenPickaxe);
+// the rules from you to target2 are neutral with AnyRace, NeutralBP (four
+// times), the starting stock, 0, NoGoal and 0.
+func AddLevel(cur realm, chapter int, name, line string, race, bot, seconds int, stock, open, attacks, botAttacks int64, trolls, goal int, target, star1, star2, star3, nuggets int64, title string, you int, tapBP, buildBP, prodBP, botProdBP, botStock, flags int64, goal2 int, target2 int64) {
 	assertAdmin(cur)
 	if len(levels) >= MaxLevels {
 		panic("campaign: at most " + strconv.Itoa(MaxLevels) + " levels")
 	}
-	l := makeLevel(chapter, name, line, race, bot, seconds, stock, open, attacks, botAttacks, trolls, goal, target, star1, star2, star3, nuggets, title)
+	l := makeLevel(chapter, name, line, race, bot, seconds, stock, open, attacks, botAttacks, trolls, goal, target, star1, star2, star3, nuggets, title, you, tapBP, buildBP, prodBP, botProdBP, botStock, flags, goal2, target2)
 	levels = append(levels, l)
 	chain.Emit("LevelAdded", "level", strconv.Itoa(len(levels)))
 }
 
 // SetLevel replaces the settings of level n, to tune it.
-func SetLevel(cur realm, n int, chapter int, name, line string, race, bot, seconds int, stock, open, attacks, botAttacks int64, trolls, goal int, target, star1, star2, star3, nuggets int64, title string) {
+func SetLevel(cur realm, n int, chapter int, name, line string, race, bot, seconds int, stock, open, attacks, botAttacks int64, trolls, goal int, target, star1, star2, star3, nuggets int64, title string, you int, tapBP, buildBP, prodBP, botProdBP, botStock, flags int64, goal2 int, target2 int64) {
 	assertAdmin(cur)
 	if n < 1 || n > len(levels) {
 		panic("campaign: no such level")
 	}
-	levels[n-1] = makeLevel(chapter, name, line, race, bot, seconds, stock, open, attacks, botAttacks, trolls, goal, target, star1, star2, star3, nuggets, title)
+	levels[n-1] = makeLevel(chapter, name, line, race, bot, seconds, stock, open, attacks, botAttacks, trolls, goal, target, star1, star2, star3, nuggets, title, you, tapBP, buildBP, prodBP, botProdBP, botStock, flags, goal2, target2)
 	chain.Emit("LevelSet", "level", strconv.Itoa(n))
 }
 
 // makeLevel checks a level's settings and returns it.
-func makeLevel(chapter int, name, line string, race, bot, seconds int, stock, open, attacks, botAttacks int64, trolls, goal int, target, star1, star2, star3, nuggets int64, title string) level {
+func makeLevel(chapter int, name, line string, race, bot, seconds int, stock, open, attacks, botAttacks int64, trolls, goal int, target, star1, star2, star3, nuggets int64, title string, you int, tapBP, buildBP, prodBP, botProdBP, botStock, flags int64, goal2 int, target2 int64) level {
 	if chapter < 1 || chapter > len(chapters) {
 		panic("campaign: no such chapter")
 	}
@@ -174,10 +207,27 @@ func makeLevel(chapter int, name, line string, race, bot, seconds int, stock, op
 	if title != "" && !isID(title) {
 		panic("campaign: a title is 1 to 32 lowercase letters, digits and hyphens")
 	}
+	if you < AnyRace || you >= numRaces {
+		panic("campaign: unknown race")
+	}
+	for _, bp := range [4]int64{tapBP, buildBP, prodBP, botProdBP} {
+		if bp < ModMinBP || bp > ModMaxBP {
+			panic("campaign: a multiplier is " + strconv.FormatInt(ModMinBP, 10) + " to " + strconv.FormatInt(ModMaxBP, 10) + " basis points")
+		}
+	}
+	assertGems(botStock, "the bot's starting stock")
+	if flags < 0 || flags&^flagsAll != 0 {
+		panic("campaign: unknown flags")
+	}
+	if goal2 != NoGoal && (goal2 < 0 || goal2 >= NumGoals || goal2 == goal) {
+		panic("campaign: the second goal is NoGoal or another goal")
+	}
+	assertGems(target2, "the second goal")
 	return level{
 		chapter: chapter, name: name, line: line, race: race, bot: bot, seconds: seconds,
 		stock: stock, open: open, attacks: attacks, botAttacks: botAttacks, trolls: trolls,
 		goal: goal, target: target, stars: [3]int64{star1, star2, star3}, nuggets: nuggets, title: title,
+		rules: rules{you: you, tapBP: tapBP, buildBP: buildBP, prodBP: prodBP, botProdBP: botProdBP, botStock: botStock, flags: flags, goal2: goal2, target2: target2},
 	}
 }
 

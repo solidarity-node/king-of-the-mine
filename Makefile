@@ -11,7 +11,7 @@ REALMS := ./p/nym-clickerwars042/packed/v1 ./r/nym-clickerwars042/players ./r/ny
 export DATABASE_URL ?= postgres://clickerwars:clickerwars@localhost:$(or $(DB_PORT),5432)/clickerwars
 
 .DEFAULT_GOAL := help
-.PHONY: help install dev chain server web db db-stop db-reset db-psql db-import test test-server test-core test-gno typecheck lint-gno tlin sim up down logs image
+.PHONY: help install dev chain server web db db-stop db-reset db-psql db-import test test-server test-core test-gno typecheck lint-gno tlin sim story-check up down logs image
 
 help: ## Lists the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
@@ -76,6 +76,9 @@ tlin: ## Runs tlin, Gno's extra linter, on the Gno code
 
 sim: ## Runs the balance simulator (make sim ARGS="story 40")
 	pnpm --filter @clickerwars/server sim $(ARGS)
+
+story-check: ## Checks that every story level holds its floors (make story-check ARGS="40 13-16"); ~15 minutes for all
+	pnpm --filter @clickerwars/server sim story check $(ARGS)
 
 image: ## Builds the server's Docker image
 	docker build -f apps/server/Dockerfile -t clickerwars-server .

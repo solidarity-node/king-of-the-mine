@@ -11,7 +11,8 @@ import (
 //	{"chapters":["The Crystal"],"levels":[{"n":1,"chapter":1,"name":"First Swing",
 //	 "line":"…","race":0,"bot":0,"seconds":120,"stock":100000,"open":256,"attacks":0,
 //	 "botAttacks":0,"trolls":0,"goal":1,"target":120000,"stars":[200000,260000,320000],
-//	 "nuggets":10,"title":""}]}
+//	 "nuggets":10,"title":"","you":-1,"tapBP":10000,"buildBP":10000,"prodBP":10000,
+//	 "botProdBP":10000,"botStock":100000,"flags":0,"goal2":-1,"target2":0}]}
 func LevelsJSON() string {
 	names := make([]string, 0, len(chapters))
 	for _, c := range chapters {
@@ -37,6 +38,15 @@ func LevelsJSON() string {
 			jField("stars", "["+strconv.FormatInt(l.stars[0], 10)+","+strconv.FormatInt(l.stars[1], 10)+","+strconv.FormatInt(l.stars[2], 10)+"]"),
 			jField("nuggets", strconv.FormatInt(l.nuggets, 10)),
 			jField("title", jStr(l.title)),
+			jField("you", strconv.Itoa(l.rules.you)),
+			jField("tapBP", strconv.FormatInt(l.rules.tapBP, 10)),
+			jField("buildBP", strconv.FormatInt(l.rules.buildBP, 10)),
+			jField("prodBP", strconv.FormatInt(l.rules.prodBP, 10)),
+			jField("botProdBP", strconv.FormatInt(l.rules.botProdBP, 10)),
+			jField("botStock", strconv.FormatInt(l.rules.botStock, 10)),
+			jField("flags", strconv.FormatInt(l.rules.flags, 10)),
+			jField("goal2", strconv.Itoa(l.rules.goal2)),
+			jField("target2", strconv.FormatInt(l.rules.target2, 10)),
 		}, ",")+"}")
 	}
 	return "{" + jField("chapters", "["+strings.Join(names, ",")+"]") + "," + jField("levels", "["+strings.Join(rows, ",")+"]") + "}"

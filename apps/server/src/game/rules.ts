@@ -440,14 +440,29 @@ export interface Effect {
   intruder?: number;
 }
 
-export function baseRate(race: Race, buildings: number[], heroes: Heroes, paths: Paths = noPaths, crafts: Crafts = noCrafts): number {
+/**
+ * A seat's multipliers in a story level, in BP: what its taps on the
+ * crystal mine, the price of its buildings, what its buildings produce.
+ * Neutral elsewhere.
+ */
+export interface SeatMods {
+  tapBP: number;
+  buildBP: number;
+  prodBP: number;
+}
+export const noMods: SeatMods = { tapBP: BP, buildBP: BP, prodBP: BP };
+
+/** A price, or a production, under a level's multiplier. */
+export const modded = (v: number, bp: number) => (bp === BP ? v : mulDiv(v, bp, BP));
+
+export function baseRate(race: Race, buildings: number[], heroes: Heroes, paths: Paths = noPaths, crafts: Crafts = noCrafts, prodBP = BP): number {
   let fromBuildings = 0;
   for (const b of mines) {
     const n = buildings[b] ?? 0;
     if (n < 0) fail("negative building count");
     fromBuildings += output(b, n, paths, crafts);
   }
-  return rateFrom(race, fromBuildings, heroes);
+  return rateFrom(race, modded(fromBuildings, prodBP), heroes);
 }
 
 /** The production of a player whose buildings produce fromBuildings MG/s before any modifier. */
@@ -468,7 +483,7 @@ function rateFrom(race: Race, fromBuildings: number, heroes: Heroes): number {
  * modifiers included. building is -1, and loss 0, for a mine without a
  * building left to disable.
  */
-export function caveIn(race: Race, buildings: number[], disabled: number[], heroes: Heroes, paths: Paths = noPaths, crafts: Crafts = noCrafts): { building: number; loss: number } {
+export function caveIn(race: Race, buildings: number[], disabled: number[], heroes: Heroes, paths: Paths = noPaths, crafts: Crafts = noCrafts, prodBP = BP): { building: number; loss: number } {
   const active = (b: number) => Math.max(0, (buildings[b] ?? 0) - (disabled[b] ?? 0));
   let raw = 0;
   for (const b of mines) raw += output(b, active(b), paths, crafts);
@@ -483,7 +498,7 @@ export function caveIn(race: Race, buildings: number[], disabled: number[], hero
     }
   }
   if (best < 0) return { building: -1, loss: 0 };
-  return { building: best, loss: rateFrom(race, raw, heroes) - rateFrom(race, raw - bestDrop, heroes) };
+  return { building: best, loss: rateFrom(race, modded(raw, prodBP), heroes) - rateFrom(race, modded(raw - bestDrop, prodBP), heroes) };
 }
 
 /** What a cave-in that finds no building gives back to its sender: half its cost. */
@@ -518,8 +533,8 @@ const decoySpec: CostSpec = { base: 30 * MG, seconds: 8 };
 export const decoyCost = (rate: number) => capCost(priced(decoySpec, rate));
 
 /** The part of baseRate that comes from buildings, the Burrow excluded: what Overtime doubles. */
-export function buildingsRate(race: Race, buildings: number[], heroes: Heroes, paths: Paths = noPaths, crafts: Crafts = noCrafts): number {
-  return baseRate(race, buildings, heroes, paths, crafts) - baseRate(race, [], heroes, paths, crafts);
+export function buildingsRate(race: Race, buildings: number[], heroes: Heroes, paths: Paths = noPaths, crafts: Crafts = noCrafts, prodBP = BP): number {
+  return baseRate(race, buildings, heroes, paths, crafts, prodBP) - baseRate(race, [], heroes, paths, crafts, prodBP);
 }
 
 export function rateAt(base: number, effects: Effect[], t: number): number {
@@ -787,9 +802,10 @@ const upgradeSpecs = [
 /**
  * What one tap on the crystal mines, in MG: the base, the Pickaxe, a share
  * of the production per Instinct level, then the paths and the race.
- * `rush` says whether the match is in its last FinalRushSeconds.
+ * `rush` says whether the match is in its last FinalRushSeconds; `tapBP`
+ * is a story level's multiplier on the crystal.
  */
-export function clickGain(race: Race, pickaxe: number, instinct: number, rate: number, paths: Paths = noPaths, rush = false, fever = false): number {
+export function clickGain(race: Race, pickaxe: number, instinct: number, rate: number, paths: Paths = noPaths, rush = false, fever = false, tapBP = BP): number {
   if (pickaxe < 0 || instinct < 0) fail("negative upgrade level");
   if (rate < 0) fail("negative production rate");
   const share = took(paths, Fork.Instinct, 1) ? sharpInstinctShareBP : instinctShareBP;
@@ -799,7 +815,7 @@ export function clickGain(race: Race, pickaxe: number, instinct: number, rate: n
   if (race === Race.Sprite) gain = applyBP(gain, spriteClickBP);
   else if (race === Race.Dwarf) gain = applyBP(gain, dwarfClickBP);
   if (fever) gain = applyBP(gain, feverBP);
-  return gain;
+  return modded(gain, tapBP);
 }
 
 export function upgradeCost(u: Upgrade, level: number): number {

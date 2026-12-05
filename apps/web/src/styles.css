@@ -6784,11 +6784,20 @@ button.nugget-chip {
 }
 
 /* The level's goal under the lead, during the match. */
-.story-goal-chip {
+/* The goal during a level, and the level's rules under it. */
+.story-goal-wrap {
   position: absolute;
   top: calc(104px + env(safe-area-inset-top));
   left: 12px;
   max-width: calc(100% - 24px);
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+  pointer-events: none;
+}
+
+.story-goal-chip {
+  max-width: 100%;
   padding: 4px 12px;
   border: 2.5px solid #5be0a0;
   border-radius: 14px;
@@ -6811,6 +6820,142 @@ button.nugget-chip {
 .story-goal-chip em {
   font-style: normal;
   color: #ffd86b;
+}
+
+.story-goal-chip .story-goal-and {
+  display: block;
+}
+
+/* A level's rules (way A of mockups/level-rules.html): green helps, red hurts, lilac is closed, gold is required. */
+.story-twists,
+.story-twists-mini {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 10px 0 4px;
+}
+
+.story-twists-mini {
+  gap: 5px;
+  margin: 0;
+}
+
+.story-twist {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px 3px 4px;
+  border: 2px solid #160f24;
+  border-radius: 999px;
+  box-shadow: 0 2px 0 #160f24;
+  color: #160f24;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.story-twist i {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: rgba(22, 15, 36, 0.85);
+  color: #fff;
+  font-size: 0.66rem;
+  font-style: normal;
+}
+
+.story-twists-mini .story-twist {
+  padding: 1px 8px 1px 3px;
+  box-shadow: none;
+  font-size: 0.7rem;
+}
+
+.story-twists-mini .story-twist i {
+  width: 14px;
+  height: 14px;
+  font-size: 0.56rem;
+}
+
+.story-twist.bonus {
+  background: #7deab4;
+}
+
+.story-twist.malus {
+  background: #ff9d92;
+}
+
+.story-twist.ban {
+  background: #cbbde6;
+}
+
+.story-twist.must {
+  background: #ffd86b;
+}
+
+.story-legend {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 8px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #c9b7e6;
+}
+
+.story-legend span::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 3px;
+  border-radius: 50%;
+  vertical-align: -1px;
+}
+
+.story-legend .bonus::before {
+  background: #7deab4;
+}
+
+.story-legend .malus::before {
+  background: #ff9d92;
+}
+
+.story-legend .ban::before {
+  background: #cbbde6;
+}
+
+/* A second goal in the level's sheet, and the race a level imposes. */
+.story-also {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(255, 216, 107, 0.45);
+  font-family: "Lilita One", "Fredoka", sans-serif;
+  font-size: 1.12rem;
+}
+
+.story-also em {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #ffd86b;
+  color: #160f24;
+  font-family: "Fredoka", sans-serif;
+  font-size: 0.72rem;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.story-lock {
+  display: inline-block;
+  margin-left: 5px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(255, 216, 107, 0.16);
+  color: #ffd86b;
+  font-size: 0.72rem;
+  font-weight: 800;
 }
 
 @media (prefers-reduced-motion: reduce) {

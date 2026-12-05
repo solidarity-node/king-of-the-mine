@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AttackKind, Building, Goal, OpenHeroes, type CampaignView, type LevelDef, type MatchCampaign, type Race } from "@clickerwars/core";
+import { AnyRace, AttackKind, Building, Goal, NeutralBP, NoChase, NoGoal, NoTap, OpenHeroes, type CampaignView, type LevelDef, type LevelRules, type MatchCampaign, type Race } from "@clickerwars/core";
 import { RaceArt } from "./RaceArt.tsx";
 import { Art } from "./Art.tsx";
 import { CaveScene } from "./CaveScene.tsx";
@@ -44,6 +44,59 @@ export function goalText(l: { goal: Goal; target: number; botAttacks: number }):
   }
 }
 
+/** A goal's words inside a sentence: "Knock out 1 troll" becomes "knock out 1 troll", "Own 6 Prospectors" keeps its Prospectors. */
+export const inSentence = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+
+/** A level's second goal as a goal of its own, to word it like the first; null without one. */
+export function secondGoal(l: { goal2?: Goal | typeof NoGoal; target2?: number; value2?: number; botAttacks: number }): { goal: Goal; target: number; value: number; botAttacks: number } | null {
+  if (l.goal2 === undefined || l.goal2 === NoGoal) return null;
+  return { goal: l.goal2, target: l.target2 ?? 0, value: l.value2 ?? 0, botAttacks: l.botAttacks };
+}
+
+/** One of a level's rules, for its chip (way A of mockups/level-rules.html): what helps, what hurts, what is closed, what is required. */
+export interface Twist {
+  kind: "bonus" | "malus" | "ban" | "must";
+  text: string;
+}
+
+/** A multiplier in words: ×2, ÷2, or a change in percent. */
+function times(bp: number): string {
+  if (bp > NeutralBP && bp % NeutralBP === 0) return `×${bp / NeutralBP}`;
+  if (bp < NeutralBP && NeutralBP % bp === 0) return `÷${NeutralBP / bp}`;
+  return `${bp > NeutralBP ? "+" : "−"}${Math.round(Math.abs(bp - NeutralBP) / 100)}%`;
+}
+
+/** What a level's rules change from a plain duel, in chips; `stock` is the player's starting stock, to compare the bot's. */
+export function twistsOf(r: LevelRules, stock: number): Twist[] {
+  const out: Twist[] = [];
+  if (r.you !== AnyRace) out.push({ kind: "must", text: `Play as ${raceName(r.you)}` });
+  if (r.tapBP !== NeutralBP) out.push({ kind: r.tapBP > NeutralBP ? "bonus" : "malus", text: `Taps ${times(r.tapBP)}` });
+  if (r.buildBP !== NeutralBP) out.push({ kind: r.buildBP < NeutralBP ? "bonus" : "malus", text: `Buildings ${times(r.buildBP)}` });
+  if (r.prodBP !== NeutralBP) out.push({ kind: r.prodBP > NeutralBP ? "bonus" : "malus", text: `Production ${times(r.prodBP)}` });
+  if (r.botProdBP !== NeutralBP) out.push({ kind: r.botProdBP < NeutralBP ? "bonus" : "malus", text: `Their production ${times(r.botProdBP)}` });
+  if (r.botStock !== stock) out.push({ kind: r.botStock < stock ? "bonus" : "malus", text: `They start with ${gems(r.botStock)}` });
+  if (r.flags & NoTap) out.push({ kind: "ban", text: "No tapping" });
+  if (r.flags & NoChase) out.push({ kind: "ban", text: "No chasing by hand" });
+  return out;
+}
+
+const twistIcon: Record<Twist["kind"], string> = { bonus: "▲", malus: "▼", ban: "⊘", must: "!" };
+
+/** A level's rules as coloured chips; `mini` for the strip under the goal during the level. */
+export function TwistChips({ twists, mini = false }: { twists: Twist[]; mini?: boolean }) {
+  if (twists.length === 0) return null;
+  return (
+    <div className={mini ? "story-twists-mini" : "story-twists"}>
+      {twists.map((x) => (
+        <span key={x.text} className={`story-twist ${x.kind}`}>
+          <i aria-hidden="true">{twistIcon[x.kind]}</i>
+          {x.text}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 /** How far the player is towards the goal, in words, during the level. */
 export function goalProgress(c: MatchCampaign): string {
   switch (c.goal) {
@@ -79,7 +132,9 @@ function rulesOf(l: LevelDef): string[] {
   return out;
 }
 
-const raceName = (race: number) => races.find((r) => r.race === race)?.name ?? "";
+function raceName(race: number) {
+  return races.find((r) => r.race === race)?.name ?? "";
+}
 const time = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
 /** Stars, filled up to n, out of `of`. */
@@ -255,6 +310,9 @@ function Descent({ view, stateOf, onLevel }: { view: CampaignView; stateOf: (l: 
 /** A level's sheet: what clears it, who it faces, the stars, the rules, and Play. */
 function LevelSheet({ level: l, view, state, race, busy, onPlay, onClose }: { level: LevelDef; view: CampaignView; state: State; race: Race; busy: boolean; onPlay: () => void; onClose: () => void }) {
   const best = view.best[l.n - 1] ?? 0;
+  const imposed = l.you !== undefined && l.you !== AnyRace;
+  const second = secondGoal(l);
+  const twists = twistsOf(l, l.stock).filter((x) => x.kind !== "must");
   return (
     <>
       <div className="sheet-backdrop" onClick={onClose} />
@@ -272,13 +330,21 @@ function LevelSheet({ level: l, view, state, race, busy, onPlay, onClose }: { le
           <RaceArt race={l.race} size={52} />
           <span>
             <b>{raceName(l.race)}</b>
-            <small>you play as {raceName(race)}</small>
+            <small>
+              you play as {raceName(imposed ? l.you : race)}
+              {imposed && <span className="story-lock">🔒 this level</span>}
+            </small>
           </span>
           <span className={`story-chip bot${l.bot}`}>{botNames[l.bot]} bot</span>
         </div>
         <div className="story-goal">
           <small>To clear it</small>
           <b>{goalText(l)}</b>
+          {second && (
+            <div className="story-also">
+              <em>AND</em> {goalText(second)}
+            </div>
+          )}
         </div>
         <div className="story-thresholds">
           {l.stars.map((g, i) => (
@@ -291,6 +357,16 @@ function LevelSheet({ level: l, view, state, race, busy, onPlay, onClose }: { le
         <p className="story-hint">
           Stars: your hoard at the end; one star at least to clear it{best ? ` · your best: ${best} star${best > 1 ? "s" : ""}` : ""}
         </p>
+        {twists.length > 0 && (
+          <>
+            <TwistChips twists={twists} />
+            <div className="story-legend" aria-hidden="true">
+              <span className="bonus">helps you</span>
+              <span className="malus">against you</span>
+              <span className="ban">closed</span>
+            </div>
+          </>
+        )}
         <div className="story-rules">
           {rulesOf(l).map((r) => (
             <span key={r}>{r}</span>
@@ -341,6 +417,12 @@ export function LevelResultCard({ c, busy, onNext, onReplay, onMap }: { c: Match
         {r.cleared ? "✓" : "✗"} {goalText(c)}
         {c.goal !== Goal.Win && c.goal !== Goal.WinWithHero ? ` · ${goalProgress({ ...c, value: r.value })}` : ""}
       </div>
+      {secondGoal(c) && (
+        <div className={`story-goal-line ${r.cleared ? "ok" : "miss"}`}>
+          and {inSentence(goalText(secondGoal(c)!))}
+          {c.goal2 !== Goal.Win ? ` · ${goalProgress({ ...c, ...secondGoal({ ...c, value2: r.value2 ?? 0 })! })}` : ""}
+        </div>
+      )}
       {r.first ? (
         <div className="story-reward">
           {(r.nuggets ?? 0) > 0 && (
@@ -351,7 +433,7 @@ export function LevelResultCard({ c, busy, onNext, onReplay, onMap }: { c: Match
           {r.title && <span className="story-title-chip">New title! Wear it from your card.</span>}
         </div>
       ) : (
-        r.best !== undefined && r.best > 0 && <p className="story-sub">Best: {r.best} stars</p>
+        r.best !== undefined && r.best > 0 && <p className="story-sub">Best: {r.best} star{r.best > 1 ? "s" : ""}</p>
       )}
       <div className="story-buttons">
         {r.cleared && r.next ? (
