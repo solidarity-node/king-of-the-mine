@@ -161,12 +161,12 @@ const tables: Table[] = [
       frame: r.frame,
     }),
   }),
-  rows<{ xp: number; winDay: number; carried: boolean }>({
+  rows<{ xp: number; winDay: number }>({
     prefix: "xp",
     table: "experience",
     id: "home",
-    toRow: (v) => ({ xp: v.xp, win_day: v.winDay, carried: v.carried }),
-    fromRow: (r) => ({ xp: r.xp as number, winDay: r.win_day as number, carried: r.carried as boolean }),
+    toRow: (v) => ({ xp: v.xp, win_day: v.winDay }),
+    fromRow: (r) => ({ xp: r.xp as number, winDay: r.win_day as number }),
   }),
   entries<number>({
     key: /^bots\.levels$/,
