@@ -177,6 +177,8 @@ export interface SeatView {
   decorations?: Decorations;
   /** The shop's emotes this player can say, by number (see emoteOf). */
   emotesOwned?: number[];
+  /** A bot's seat: it does not vote to give up, it follows its team's players. */
+  bot?: boolean;
   surrendered: boolean;
   stock: number;
   produced: number;
@@ -682,6 +684,8 @@ export interface MatchView {
   ranked: boolean;
   /** A match of "Find a player" between ranked players: its result goes on chain, with the ratings. The others stay on the server. */
   onChain?: boolean;
+  /** In a ranked match, the seconds "Find a player" stays closed to a player who gives it up. */
+  leaveWait?: number;
   forfeitTeam: number;
   ratsDuration: number;
   /** The last seconds of the match when Final Rush doubles taps. */

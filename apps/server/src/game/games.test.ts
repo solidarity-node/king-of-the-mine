@@ -97,6 +97,31 @@ describe("games", () => {
     expect([c, d].map((id) => g.match(id).seats.length)).toEqual([2, 2]);
   });
 
+  test("giving up a ranked match closes Find a player for 5 minutes, on every key", () => {
+    const g = newGames();
+    const holders = new Map([["alice-laptop", "alice"]]);
+    g.holderOf = (a) => holders.get(a) ?? a;
+    const ranked = g.create("alice", Format.Duel, Length.Short, Race.Gnome);
+    g.join(ranked, "bob", Race.Goblin);
+    g.recordOnChain(ranked); // found by the queue, between ranked players
+    const friendly = g.create("carol", Format.Duel, Length.Short, Race.Gnome);
+    g.join(friendly, "dave", Race.Goblin);
+    expect(g.view(ranked).leaveWait).toBe(300); // what the app tells before the player leaves
+    expect(g.view(friendly).leaveWait).toBeUndefined();
+    now += 30;
+    g.play(ranked, "alice", [{ kind: "surrender" }]);
+    g.play(friendly, "carol", [{ kind: "surrender" }]);
+    expect(g.busy("alice")).toBe(false); // the match is over: bots and the story are open
+    expect(g.queueWait("alice")).toBe(300);
+    expect(g.queueWait("alice-laptop")).toBe(300);
+    expect(g.queueWait("bob")).toBe(0); // the winner waits for nothing
+    expect(g.queueWait("carol")).toBe(0); // an unranked match costs no wait
+    now += 299;
+    expect(g.queueWait("alice")).toBe(1);
+    now += 1;
+    expect(g.queueWait("alice")).toBe(0);
+  });
+
     test("moves sent together apply all or none", () => {
     const g = newGames();
     const id = g.create("alice", Format.Duel, Length.Short, Race.Gnome);

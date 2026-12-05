@@ -102,6 +102,8 @@ export interface SeatState {
   raidShieldUntil: number;
   inFlight: number;
   surrendered: boolean;
+  /** When the player gave up, for the wait after a ranked match. Absent in seats saved before the 6 December. */
+  surrenderedAt?: number;
   upgrades: number[];
   mineBank: number; // ms of clicking in hand at minedAt
   minedAt: number;
@@ -1401,7 +1403,10 @@ export function emote(m: MatchState, address: string, which: number, t: number) 
   if (m.emotes.length > 10) m.emotes = m.emotes.slice(-10);
 }
 
-/** Gives up the match. A team gives up when all its players have: the match ends at once, as a loss for that team. */
+/**
+ * Gives up the match. A team gives up when all its players have; its bots do
+ * not vote, they follow. The match then ends at once, as a loss for that team.
+ */
 export function surrender(m: MatchState, address: string, t: number) {
   const st = status(m, t);
   if (st !== "starting" && st !== "running") fail("nothing to surrender");
@@ -1409,8 +1414,9 @@ export function surrender(m: MatchState, address: string, t: number) {
   if (s.surrendered) fail("already surrendered");
   resolveUntil(m, t);
   s.surrendered = true;
+  s.surrenderedAt = t;
   record(m, t, "surrender", indexOf(m, s), indexOf(m, s), 0);
-  if (m.seats.some((o) => o.team === s.team && !o.surrendered)) return;
+  if (m.seats.some((o) => o.team === s.team && !o.surrendered && !o.bot)) return;
   m.endedAt = t;
   m.forfeitTeam = s.team;
 }
@@ -1571,7 +1577,7 @@ export function view(m: MatchState, t: number): MatchView {
     startAt: start(v),
     endAt: end(v),
     ranked: v.ranked,
-    ...(v.onChain ? { onChain: true } : {}),
+    ...(v.onChain ? { onChain: true, leaveWait: R.RankedLeaveWait } : {}),
     forfeitTeam: v.forfeitTeam,
     ratsDuration: tm.ratsDuration,
     finalRushSeconds: R.FinalRushSeconds,
@@ -1714,6 +1720,7 @@ function seatView(m: MatchState, i: number, s: SeatState, t: number, running: bo
     ...(s.skins ? { skins: { ...s.skins } } : {}),
     ...(s.decorations ? { decorations: { ...s.decorations } } : {}),
     ...(s.emotesOwned ? { emotesOwned: [...s.emotesOwned] } : {}),
+    ...(s.bot ? { bot: true } : {}),
     surrendered: s.surrendered,
     stock: s.stock,
     produced: s.produced,

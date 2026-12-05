@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>King of the Mine · Leaving a match: three ways to ask "Are you sure?"</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  /* The app's variables (:root of apps/web/src/styles.css). */
+  :root {
+    --primary: #ffd86b; --primary-light: #ffe38f; --primary-dark: #f2c14e;
+    --secondary: #8f5bd6; --secondary-light: #c3a3f2; --secondary-dark: #5b2fa0;
+    --ink: #160f24; --ink-muted: #6b6273; --panel: rgba(20, 12, 34, 0.82);
+    --text: #f4ecff; --text-muted: #c9b7e6;
+    --success: #5be0a0; --danger: #e05a4f; --danger-light: #ff8a7d; --info: #4aa3df;
+    --paper: #fffaf2;
+    --font-title: "Lilita One", "Fredoka", sans-serif;
+    --font-body: "Fredoka", ui-rounded, system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: var(--font-body); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+  img { display: block; }
+
+  .page { max-width: 1400px; margin: 0 auto; padding: 28px 20px 64px; }
+  .page-head h1 { margin: 0 0 6px; font-family: var(--font-title); font-weight: 400; font-size: 2rem; color: var(--primary); }
+  .page-head p { margin: 0 0 6px; max-width: 100ch; color: var(--text-muted); line-height: 1.45; }
+  .page-head b { color: var(--text); }
+  .who { display: inline-flex; gap: 4px; margin-top: 10px; padding: 4px; border-radius: 22px; background: rgba(0, 0, 0, 0.35); }
+  .who button { padding: 6px 16px; border: 0; border-radius: 999px; background: none; font-weight: 700; color: var(--text-muted); }
+  .who button.on { background: var(--primary-dark); color: var(--ink); }
+  .views { display: flex; flex-wrap: wrap; gap: 36px; margin-top: 26px; align-items: flex-start; }
+  .view { display: grid; gap: 12px; justify-items: center; margin: 0; }
+  .view figcaption { max-width: 375px; color: var(--text-muted); font-weight: 600; font-size: 0.9rem; line-height: 1.38; }
+  .view figcaption b { display: block; margin-bottom: 2px; font-family: var(--font-title); font-weight: 400; font-size: 1.3rem; color: var(--primary); }
+
+  /* A phone at 375 px, the width the app is checked at. */
+  .phone { position: relative; box-sizing: content-box; width: 375px; height: 812px; border: 10px solid #0b0712; border-radius: 50px; overflow: clip; transform: translateZ(0);
+    box-shadow: 0 0 0 2px #4a3668, 0 0 0 5px #0b0712, 0 26px 70px rgba(0, 0, 0, 0.55); background: #1a0f26; }
+
+  /* The match behind the dialog: the HUD, the arena, the scores and the dock. */
+  .arena { position: absolute; inset: 0 0 auto; height: 470px; background: radial-gradient(ellipse at 50% 30%, #3b2759, #1a0f26 75%); overflow: hidden; }
+  .hud { position: absolute; top: 44px; left: 12px; right: 12px; display: grid; grid-template-columns: 40px 1fr 40px 40px; gap: 6px; align-items: center; z-index: 2; }
+  .round { width: 40px; height: 40px; display: grid; place-items: center; border: 2px solid color-mix(in srgb, var(--primary-dark) 75%, transparent); border-radius: 50%;
+    background: color-mix(in srgb, var(--ink) 60%, transparent); color: var(--primary); font-family: var(--font-title); font-size: 1.25rem; }
+  .round.pressed { box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 45%, transparent); }
+  .timer { justify-self: center; padding: 2px 14px; border: 2px solid color-mix(in srgb, var(--primary-dark) 60%, transparent); border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 60%, transparent); font-family: var(--font-title); color: var(--primary); }
+  .lead { position: absolute; top: 94px; left: 50%; transform: translateX(-50%); padding: 3px 12px; border-radius: 999px; background: color-mix(in srgb, var(--success) 25%, var(--ink)); font-weight: 700; font-size: 0.8rem; }
+  .goal { position: absolute; top: 94px; left: 50%; transform: translateX(-50%); padding: 4px 12px; border: 2px solid var(--primary-dark); border-radius: 12px; background: var(--panel); font-size: 0.75rem; text-align: center; white-space: nowrap; }
+  .goal small { display: block; color: var(--text-muted); }
+  .island { position: absolute; border-radius: 50%; background: radial-gradient(ellipse at 50% 30%, #7a5a3c, #3a2718); box-shadow: 0 14px 0 #2a1b10; }
+  .island.far { width: 150px; height: 46px; left: 112px; top: 150px; opacity: 0.8; }
+  .island.near { width: 300px; height: 96px; left: 38px; top: 330px; }
+  .bridge { position: absolute; left: 186px; top: 190px; width: 4px; height: 150px; background: repeating-linear-gradient(#a07a50 0 6px, transparent 6px 10px); }
+  .crystal { position: absolute; left: 165px; top: 268px; width: 46px; height: 46px; transform: rotate(45deg); border: 3px solid var(--ink); border-radius: 8px; background: linear-gradient(135deg, var(--secondary-light), var(--secondary)); box-shadow: 0 0 30px var(--secondary); }
+  .mascot { position: absolute; width: 64px; height: 64px; border-radius: 22%; }
+  .mascot.me { left: 80px; top: 300px; }
+  .mascot.them { left: 160px; top: 118px; width: 44px; height: 44px; }
+  .lower { position: absolute; top: 478px; left: 12px; right: 12px; display: grid; gap: 8px; }
+  .scores { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .score { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 2px solid color-mix(in srgb, var(--primary-dark) 50%, transparent); border-radius: 14px; background: var(--panel); }
+  .score img { width: 30px; height: 30px; border-radius: 22%; }
+  .score b { display: block; font-family: var(--font-title); font-weight: 400; font-size: 1.1rem; }
+  .score small { color: var(--text-muted); font-size: 0.7rem; }
+  .tip { padding: 8px 10px; border-radius: 12px; background: var(--panel); color: var(--text-muted); font-size: 0.8rem; }
+  .dock { position: absolute; left: 0; right: 0; bottom: 0; height: 74px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 8px 10px 14px; background: #120b1e; border-top: 2px solid color-mix(in srgb, var(--primary-dark) 50%, transparent); }
+  .dock span { display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 12px; background: var(--primary-dark); color: var(--ink); font-weight: 700; font-size: 0.8rem; }
+
+  .backdrop { position: absolute; inset: 0; z-index: 5; background: color-mix(in srgb, var(--ink) 62%, transparent); }
+
+  /* The two buttons, the same in all three options. */
+  .stay, .go { width: 100%; padding: 12px 14px; border: 3px solid var(--ink); border-radius: 14px; font-family: var(--font-title); font-size: 1.15rem; box-shadow: 0 4px 0 var(--ink); }
+  .stay { background: linear-gradient(var(--primary-light), var(--primary-dark)); color: var(--ink); }
+  .go { background: var(--danger); color: var(--paper); }
+  .stay:active, .go:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+  .ranked-only { display: none; }
+  [data-mode="ranked"] .ranked-only { display: revert; }
+
+  /* A · a card in the middle. */
+  .a .dialog { position: absolute; z-index: 6; left: 22px; right: 22px; top: 50%; transform: translateY(-50%); padding: 22px 18px 18px; text-align: center;
+    border: 2px solid var(--primary-dark); border-radius: 22px; background: #241833; box-shadow: 0 18px 50px rgba(0, 0, 0, 0.6); }
+  .a .dialog .face { width: 76px; height: 76px; margin: -60px auto 8px; border: 3px solid var(--ink); border-radius: 24%; filter: grayscale(0.35); }
+  .a h2 { margin: 0 0 8px; font-family: var(--font-title); font-weight: 400; font-size: 1.6rem; color: var(--primary); }
+  .a p { margin: 0 0 12px; line-height: 1.4; color: var(--text); }
+  .a .lock { display: none; gap: 10px; align-items: center; margin: 0 0 16px; padding: 10px 12px; text-align: left; border: 2px solid var(--danger); border-radius: 14px; background: color-mix(in srgb, var(--danger) 18%, transparent); }
+  [data-mode="ranked"] .a .lock { display: flex; }
+  .a .lock .clock { flex: none; font-size: 1.6rem; }
+  .a .lock b { display: block; color: var(--danger-light); }
+  .a .lock small { color: var(--text-muted); }
+  .a .buttons { display: grid; gap: 10px; margin-top: 6px; }
+
+  /* B · a sheet from the bottom, like the match menu. */
+  .b .dialog { position: absolute; z-index: 6; left: 0; right: 0; bottom: 74px; padding: 16px 14px 18px; border: 2px solid var(--primary-dark); border-bottom: 0; border-radius: 22px 22px 0 0; background: #241833; }
+  .b .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .b h2 { margin: 0; font-family: var(--font-title); font-weight: 400; font-size: 1.35rem; color: var(--primary); }
+  .b .x { width: 34px; height: 34px; border: 2px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); font-weight: 700; }
+  .b ul { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 8px; }
+  .b li { display: grid; grid-template-columns: 36px 1fr; gap: 10px; align-items: center; padding: 9px 10px; border: 2px solid color-mix(in srgb, var(--primary-dark) 45%, transparent); border-radius: 14px; background: rgba(255, 255, 255, 0.06); }
+  .b li .icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 70%, transparent); font-size: 1.2rem; }
+  .b li b { display: block; }
+  .b li small { color: var(--text-muted); }
+  .b li.lock { display: none; border-color: var(--danger); background: color-mix(in srgb, var(--danger) 16%, transparent); }
+  [data-mode="ranked"] .b li.lock { display: grid; }
+  .b li.lock b { color: var(--danger-light); }
+  .b .buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* C · the whole screen, a stamp like "Time's up!". */
+  .c .dialog { position: absolute; z-index: 6; inset: 0; display: grid; align-content: center; justify-items: center; gap: 14px; padding: 24px 26px; text-align: center;
+    background: radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--secondary-dark) 55%, transparent), color-mix(in srgb, var(--ink) 92%, transparent) 70%); }
+  .c .flag { width: 110px; height: 110px; animation: wave 1.6s ease-in-out infinite alternate; transform-origin: 20% 90%; }
+  @keyframes wave { to { transform: rotate(-6deg); } }
+  @media (prefers-reduced-motion: reduce) { .c .flag { animation: none; } }
+  .c h2 { margin: 0; font-family: var(--font-title); font-weight: 400; font-size: 3rem; line-height: 1; color: var(--primary); transform: rotate(-3deg);
+    -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; text-shadow: 0 5px 0 var(--ink); }
+  .c p { margin: 0; max-width: 30ch; line-height: 1.4; color: var(--text); font-size: 1.02rem; }
+  .c .ring { position: relative; width: 132px; height: 132px; display: none; place-items: center; }
+  [data-mode="ranked"] .c .ring { display: grid; }
+  .c .ring svg { position: absolute; inset: 0; }
+  .c .ring b { font-family: var(--font-title); font-weight: 400; font-size: 2rem; color: var(--danger-light); }
+  .c .ring small { display: block; margin-top: -4px; font-size: 0.72rem; color: var(--text-muted); font-weight: 700; }
+  .c .ring-line { max-width: 28ch; color: var(--danger-light); font-weight: 700; }
+  .c .buttons { display: grid; gap: 10px; width: 100%; margin-top: 8px; }
+  .c .go { background: transparent; color: var(--danger-light); border-color: var(--danger); box-shadow: none; }
+</style>
+</head>
+<body>
+<div class="page" data-mode="bots">
+  <header class="page-head">
+    <h1>Leaving a match: "Are you sure?"</h1>
+    <p>Today, <b>‹</b> at the top left of a match goes back home and the match keeps running: you cannot start another one until it ends. Here, <b>‹</b> asks first. <b>Leave</b> gives the match up (it counts as a loss) and goes home; <b>Keep playing</b> closes the dialog.</p>
+    <p>Against bots and in a story level, that is all. In a match found by <b>Find a player</b> (ranked), a line adds how long you cannot play. <b>"5 min" is a placeholder</b>: the real wait is yours to choose, and the server will hold it.</p>
+    <div class="who" role="radiogroup" aria-label="Which match">
+      <button role="radio" aria-checked="true" class="on" data-mode="bots">Vs bots</button>
+      <button role="radio" aria-checked="false" data-mode="story">Story level</button>
+      <button role="radio" aria-checked="false" data-mode="ranked">Ranked</button>
+    </div>
+  </header>
+
+  <div class="views">
+    <figure class="view a">
+      <div class="phone"></div>
+      <figcaption><b>A · A card in the middle</b>Small and calm: the match stays visible around it. In ranked, a red box says how long you wait. Keep playing is the big button.</figcaption>
+    </figure>
+    <figure class="view b">
+      <div class="phone"></div>
+      <figcaption><b>B · A sheet from the bottom</b>Opens like the ? menu and the Build sheet: one line per thing you lose, the wait in red in ranked. The two buttons side by side, near the thumb.</figcaption>
+    </figure>
+    <figure class="view c">
+      <div class="phone"></div>
+      <figcaption><b>C · A stamp over the whole screen</b>"Give up?" stamped like "Time's up!", a white flag. In ranked, a red clock shows the wait. Hard to tap by mistake, and the loudest.</figcaption>
+    </figure>
+  </div>
+</div>
+
+<template id="match">
+  <div class="arena">
+    <div class="hud"><span class="round pressed">‹</span><span class="timer">⏱ 3:42</span><span class="round">…</span><span class="round">?</span></div>
+    <span class="lead">You lead +24</span>
+    <span class="goal"><small>Level 4 · goal</small><b>Hold 600 gems</b></span>
+    <span class="island far"></span><span class="bridge"></span><span class="island near"></span>
+    <img class="mascot them" src="/races/slimes.webp" alt="">
+    <span class="crystal"></span>
+    <img class="mascot me" src="/races/growers.webp" alt="">
+  </div>
+  <div class="lower">
+    <div class="scores">
+      <span class="score"><img src="/races/growers.webp" alt=""><span><b>312</b><small>You · 4.2/s</small></span></span>
+      <span class="score"><img src="/races/slimes.webp" alt=""><span><b>288</b><small><span class="rival">Bot</span> · 3.9/s</small></span></span>
+    </div>
+    <p class="tip">Tap the crystal to mine gems by hand.</p>
+  </div>
+  <div class="dock"><span>Build</span><span>Heroes</span><span>Attack</span><span>Click</span></div>
+  <div class="backdrop"></div>
+</template>
+
+<script>
+  const text = {
+    bots: { title: "Leave the match?", stamp: "Give up?", body: "You give up: it counts as a loss.", lose: "The bots win this one.", rival: "Bot" },
+    story: { title: "Leave level 4?", stamp: "Give up?", body: "You give up this try. You can play the level again from the map.", lose: "Play the level again from the map.", rival: "Bot" },
+    ranked: { title: "Leave this ranked match?", stamp: "Give up?", body: "You give up: it counts as a loss, and your rating drops.", lose: "And your rating drops.", rival: "Flint" },
+  };
+  const wait = "5 min";
+
+  const dialogs = {
+    a: (t) => `
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="a-title">
+        <img class="face" src="/races/growers.webp" alt="">
+        <h2 id="a-title">${t.title}</h2>
+        <p>${t.body}</p>
+        <div class="lock ranked-only"><span class="clock" aria-hidden="true">⏳</span><span><b>You can't play for ${wait}.</b><small>Leaving a ranked match keeps you out of the game for a while.</small></span></div>
+        <div class="buttons"><button class="stay">Keep playing</button><button class="go">Leave</button></div>
+      </div>`,
+    b: (t) => `
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="b-title">
+        <div class="head"><h2 id="b-title">${t.title}</h2><button class="x" aria-label="Keep playing">✕</button></div>
+        <ul>
+          <li><span class="icon" aria-hidden="true">🏳️</span><span><b>It counts as a loss</b><small>${t.lose}</small></span></li>
+          <li class="lock ranked-only"><span class="icon" aria-hidden="true">⏳</span><span><b>You can't play for ${wait}</b><small>The wait starts when you leave.</small></span></li>
+        </ul>
+        <div class="buttons"><button class="go">Leave</button><button class="stay">Keep playing</button></div>
+      </div>`,
+    c: (t) => `
+      <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="c-title">
+        <svg class="flag" viewBox="0 0 100 100" aria-hidden="true">
+          <rect x="18" y="10" width="7" height="86" rx="3" fill="#a07a50" stroke="#160f24" stroke-width="3"/>
+          <path d="M25 14 C45 6 58 22 82 14 L82 52 C58 60 45 44 25 52 Z" fill="#fffaf2" stroke="#160f24" stroke-width="4" stroke-linejoin="round"/>
+        </svg>
+        <h2 id="c-title">${t.stamp}</h2>
+        <p>${t.body}</p>
+        <div class="ring">
+          <svg viewBox="0 0 132 132" aria-hidden="true">
+            <circle cx="66" cy="66" r="58" fill="rgba(20,12,34,0.82)" stroke="rgba(224,90,79,0.3)" stroke-width="10"/>
+            <circle cx="66" cy="66" r="58" fill="none" stroke="#e05a4f" stroke-width="10" stroke-linecap="round" stroke-dasharray="364" stroke-dashoffset="0" transform="rotate(-90 66 66)"/>
+          </svg>
+          <span><b>${wait}</b><small>no games</small></span>
+        </div>
+        <p class="ring-line ranked-only">If you leave a ranked match, you can't play for ${wait}.</p>
+        <div class="buttons"><button class="stay">Keep mining!</button><button class="go">Give up</button></div>
+      </div>`,
+  };
+
+  const page = document.querySelector(".page");
+  const draw = () => {
+    const mode = page.dataset.mode;
+    const t = text[mode];
+    for (const k of ["a", "b", "c"]) {
+      const phone = document.querySelector(`.${k} .phone`);
+      phone.innerHTML = document.getElementById("match").innerHTML + dialogs[k](t);
+      phone.querySelector(".lead").hidden = mode === "story";
+      phone.querySelector(".goal").hidden = mode !== "story";
+      phone.querySelector(".rival").textContent = t.rival;
+    }
+  };
+  for (const b of document.querySelectorAll(".who button")) {
+    b.addEventListener("click", () => {
+      page.dataset.mode = b.dataset.mode;
+      for (const o of document.querySelectorAll(".who button")) {
+        o.classList.toggle("on", o === b);
+        o.setAttribute("aria-checked", String(o === b));
+      }
+      draw();
+    });
+  }
+  draw();
+</script>
+</body>
+</html>

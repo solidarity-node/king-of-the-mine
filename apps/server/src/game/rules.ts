@@ -62,6 +62,13 @@ export function seatsOf(f: Format): number {
  */
 export const offeredLengths: readonly Length[] = [Length.Short, Length.Medium];
 
+/**
+ * Seconds a player waits before "Find a player" takes them again, once they
+ * gave up a ranked match: leaving costs the others their match. Bots
+ * and the story stay open.
+ */
+export const RankedLeaveWait = 300;
+
 export function secondsOf(l: Length): number {
   if (l === Length.Short) return 180;
   if (l === Length.Medium) return 300;

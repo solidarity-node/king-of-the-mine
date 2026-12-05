@@ -7,6 +7,7 @@ import { CaveScene } from "./CaveScene.tsx";
 import { Coach, StoryGuide, storyGuide } from "./Coach.tsx";
 import { Crystal } from "./Crystal.tsx";
 import { HeroQuick } from "./HeroTiles.tsx";
+import { LeaveDialog } from "./LeaveDialog.tsx";
 import { PathChips, PathPick } from "./PathPick.tsx";
 import { LevelResultCard, TwistChips, goalProgress, goalText, inSentence, secondGoal, twistsOf } from "./Story.tsx";
 import { useMatch, useNow, usePending } from "./hooks.ts";
@@ -51,6 +52,9 @@ export function MatchScreen({
   const [error, setError] = useState<string | null>(null);
   const [targetSeat, setTargetSeat] = useState<number | null>(null);
   const [menu, setMenu] = useState(false);
+  /** "Are you sure?" before giving up: from ‹, to go home after ("leave"), or from the menu's Surrender. */
+  const [quitting, setQuitting] = useState<"leave" | "surrender" | null>(null);
+  const [givingUp, setGivingUp] = useState(false);
   const [saying, setSaying] = useState(false);
   /** The forks the player left for later: they wait in the Build or Click sheet. */
   const [later, setLater] = useState<number[]>([]);
@@ -173,6 +177,24 @@ export function MatchScreen({
         }
       : null;
     const left = view.status === "running" ? seconds(view.endAt - t) : view.status === "starting" ? seconds(view.startAt - t) : "0 s";
+    // A player gives up in the countdown or the match, once; after that, ‹ simply goes home.
+    const canGiveUp = !me.surrendered && (running || view.status === "starting");
+    /** Gives the match up; from ‹, then goes home, even if the match ended meanwhile. */
+    const giveUp = (home: boolean) => {
+      setGivingUp(true);
+      setError(null);
+      client
+        .surrender(view.id)
+        .then(
+          () => (home ? onLeave() : undefined),
+          (e: unknown) => (home ? onLeave() : setError(e instanceof Error ? e.message : String(e))),
+        )
+        .finally(() => {
+          setGivingUp(false);
+          setQuitting(null);
+          if (!home) live.refresh();
+        });
+    };
     return (
       <div className={`match cave arena-mode with-dock ${me.workshop ? "with-quick" : ""}`}>
         <CaveScene />
@@ -189,7 +211,7 @@ export function MatchScreen({
           }
         >
           <div className="arena-hud">
-            <button className="arena-round" onClick={onLeave} aria-label="Back to the home page">
+            <button className="arena-round" onClick={() => (canGiveUp ? setQuitting("leave") : onLeave())} aria-label={canGiveUp ? "Leave the match" : "Back to the home page"}>
               ‹
             </button>
             <span className={`arena-timer ${view.status === "running" && view.endAt - t < 30 ? "hurry" : ""}`}>⏱ {left}</span>
@@ -292,15 +314,13 @@ export function MatchScreen({
               <HowToPlay />
               <SoundToggle />
               <Journal view={view} myId={myId} />
-              {!me.surrendered && running && (
+              {canGiveUp && (
                 <p className="center">
                   <button
                     className="btn ghost small"
                     onClick={() => {
-                      if (confirm("Give up? It counts as a loss.")) {
-                        setMenu(false);
-                        act(() => client.surrender(view.id));
-                      }
+                      setMenu(false);
+                      setQuitting("surrender");
                     }}
                   >
                     Surrender
@@ -310,6 +330,17 @@ export function MatchScreen({
             </>
           )}
         </section>
+        {quitting && canGiveUp && (
+          <LeaveDialog
+            view={view}
+            me={me}
+            mate={mate}
+            leave={quitting === "leave"}
+            busy={givingUp}
+            onStay={() => setQuitting(null)}
+            onGo={() => giveUp(quitting === "leave")}
+          />
+        )}
       </div>
     );
   }

@@ -8,7 +8,7 @@
 import { Format, type FriendInvite, type Length, type LevelDef, type MatchView, type OpenMatch, type PlayerMatch, type Race, type Skins, type Decorations } from "@clickerwars/core";
 import { heroLocks, raceLocked } from "../progression.ts";
 import * as M from "./match.ts";
-import { offeredLengths, RuleError, seatsOf } from "./rules.ts";
+import { offeredLengths, RankedLeaveWait, RuleError, seatsOf } from "./rules.ts";
 
 export interface PlayerRecord {
   id: number;
@@ -243,6 +243,25 @@ export class Games {
       if ((st === "starting" || st === "running") && m.seats.some((s) => !s.bot && this.holderOf(s.address) === holder)) return true;
     }
     return false;
+  }
+
+  /**
+   * Seconds before "Find a player" takes a player again, on any of their
+   * keys: RankedLeaveWait after they gave up a ranked match; 0 when
+   * they may queue now.
+   */
+  queueWait(address: string): number {
+    const holder = this.holderOf(address);
+    const t = this.clock();
+    let until = 0;
+    for (const m of this.matches.values()) {
+      if (!m.onChain) continue;
+      for (const s of m.seats) {
+        if (s.bot || s.surrenderedAt === undefined || this.holderOf(s.address) !== holder) continue;
+        until = Math.max(until, s.surrenderedAt + RankedLeaveWait);
+      }
+    }
+    return Math.max(0, until - t);
   }
 
   changeRace(id: number, address: string, race: Race) {

@@ -657,6 +657,21 @@ describe("surrender", () => {
     settle(m);
     expect(view(m).winner).toBe(0);
   });
+
+  test("in 2v2, a team's bots do not vote: they give up with its players", () => {
+    const bot = (address: string): M.Joiner => ({ ...player(address, Race.Goblin), bot: true });
+    const m = create("alice", Race.Gnome, Format.Teams);
+    M.join(m, bot("flint"), 0, now);
+    M.join(m, bot("grit"), 1, now);
+    M.join(m, bot("moss"), 1, now);
+    wait(10);
+    surrender(m, "alice");
+    expect(view(m).status).toBe("ended");
+    expect(view(m).forfeitTeam).toBe(0);
+    expect(m.seats[0]!.surrenderedAt).toBe(now);
+    expect(m.seats[1]!.surrendered).toBe(false); // flint followed without a vote of its own
+    expect(view(m).players!.map((p) => !!p.bot)).toEqual([false, true, true, true]); // the app tells who votes
+  });
 });
 
 describe("prices by length", () => {

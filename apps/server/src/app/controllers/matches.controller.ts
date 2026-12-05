@@ -40,6 +40,9 @@ export class MatchesController {
     const locked = raceLocked(profiles.get(me).level, race);
     if (locked) return reply(409, { error: locked });
     if (this.ctx.games.busy(me)) return reply(409, { error: "you are playing a match already: finish it first" });
+    // Giving up a ranked match closes "Find a player" for a while.
+    const wait = this.ctx.games.queueWait(me);
+    if (wait > 0) return reply(409, { error: `you left a ranked match: Find a player opens again in ${Math.ceil(wait / 60)} min` });
     // Ranked players meet ranked players first: signed in, and at the ranked level.
     const id = await this.ctx.chainIdOf(me).catch(() => null);
     const card = id === null ? null : await rankings.card(id).catch(() => null);
