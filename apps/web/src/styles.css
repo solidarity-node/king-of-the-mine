@@ -2019,20 +2019,25 @@ html.in-cave body {
   object-fit: cover;
 }
 
-/* The name of the game, big, on the race to riches at the top of the home page (Lobby.tsx, Logo.tsx):
-   at the bottom of the image, where it hides the fewest creatures. */
-.home-logo {
+/* The name of the game (Logo.tsx): at the bottom of the race to riches on the home page,
+   at the top of the welcome page (.vs-logo). */
+.home-logo,
+.vs-logo {
   position: absolute;
   left: 50%;
-  bottom: 5%;
   z-index: 1;
-  width: 84%;
   margin: 0;
   line-height: 0;
   transform: translateX(-50%) rotate(-2deg);
 }
 
-.home-logo svg {
+.home-logo {
+  bottom: 5%;
+  width: 84%;
+}
+
+.home-logo svg,
+.vs-logo svg {
   display: block;
   width: 100%;
   height: auto;
@@ -3111,10 +3116,8 @@ html.in-cave body {
   }
 }
 
-/* ── The welcome page (Welcome.tsx, public/mockups/versus.html, then option C of welcome-signin.html) ──
-   The crowned name and a face-off, a card that says what signing in gives, then how a match goes,
-   the ranking and the levels; "Dig in!" stays at the bottom. The page goes edge to edge, over the
-   padding of .app. */
+/* ── The welcome page (Welcome.tsx, option C of public/mockups/welcome-signin.html) ──
+   Edge to edge, over the padding of .app. */
 .versus {
   --vs-ink: #160f24;
   --vs-gold: #ffd86b;
@@ -3143,9 +3146,7 @@ html.in-cave body {
   color: var(--vs-muted);
 }
 
-/* The face-off. Its height, --vs-h, leaves room under it for the line, the sign-in card and the dock: 370 px
-   at most (a 375 × 812 phone), less on a shorter screen or frame (100cqh, see .phone), and everything in it
-   is placed in proportion. */
+/* The face-off, scaled to --vs-h: the screen's height (100cqh) less the line, the sign-in card and the dock. */
 .vs-hero {
   --vs-h: clamp(256px, calc(100cqh - 444px), 370px);
   position: relative;
@@ -3174,24 +3175,10 @@ html.in-cave body {
   clip-path: polygon(0 26%, 100% 0, 100% 100%, 0 100%);
 }
 
-/* The name, as on the home page (Logo.tsx, .home-logo) */
-.versus .vs-logo {
-  position: absolute;
+.vs-logo {
   top: calc(var(--vs-h) * 0.049);
-  left: 50%;
   z-index: 7;
   width: min(80%, 320px, calc(var(--vs-h) * 0.865));
-  margin: 0;
-  line-height: 0;
-  transform: translateX(-50%) rotate(-2deg);
-}
-
-.vs-logo svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-  filter: drop-shadow(0 0 16px rgba(143, 91, 214, 0.6));
 }
 
 .vs-goblin,
@@ -3248,7 +3235,7 @@ html.in-cave body {
 }
 
 .vs-name.you {
-  top: calc(var(--vs-h) - 86px);
+  bottom: 16px;
   right: 20px;
   text-align: right;
 }
@@ -3352,7 +3339,7 @@ html.in-cave body {
   text-shadow: 0 3px 0 #000;
 }
 
-/* What signing in gives, for a guest: three tiles and a big Sign in button */
+/* The sign-in card */
 .vs-join {
   position: relative;
   z-index: 6;
@@ -3405,17 +3392,13 @@ html.in-cave body {
   height: 34px;
 }
 
-.vs-faces img {
+.vs-perk .race-art {
   border: 2px solid var(--vs-ink);
   border-radius: 30%;
 }
 
-.vs-faces img + img {
+.vs-perk img + img {
   margin-left: -10px;
-}
-
-.vs-join .vs-go {
-  padding: 10px;
 }
 
 .vs-more {
@@ -3589,7 +3572,6 @@ html.in-cave body {
   font-size: 0.78rem;
 }
 
-/* Dig in! for a guest: under the gold Sign in of the card, in purple. */
 .vs-go.purple {
   font-size: 1.45rem;
   background: linear-gradient(#a77ee8, #6a3fb0);

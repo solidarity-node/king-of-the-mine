@@ -9,16 +9,9 @@ import { RankingBoardView } from "./Ranking.tsx";
 import { markWelcomed, type Session } from "./session.ts";
 import { connectWallet, hasAdena } from "./wallet.ts";
 
-// The first page (public/mockups/versus.html,
-// then option C of public/mockups/welcome-signin.html on 5 December): the
-// crowned name and a face-off say what the game is; right under them, for a
-// guest, a card says what signing in gives (the story kept on every device,
-// ranked matches, friends) with a big Sign in button. Below, as you scroll,
-// how a match goes, the ranking of the chain, what levels unlock, and the
-// sign-in itself, by email (a magic link) or with a wallet (Adena). "Dig in!"
-// stays at the bottom: a match against a bot, at once, as a guest. The page
-// shows on the first visit, and again, opened at the sign-in, from "Sign in"
-// in the top bar.
+// The first page (option C of public/mockups/welcome-signin.html):
+// the name and a face-off, a sign-in card for a guest, how a match goes, the ranking, the
+// levels, the sign-in by email or wallet, and "Dig in!" docked at the bottom.
 
 type Open = "none" | "email" | "wallet";
 
@@ -28,6 +21,21 @@ const steps = [
   { art: "raid", title: "Raid and guard", text: "Steal their gems, send rats or rocks into their mine. When they strike back, tap the intruders to chase them out." },
   { art: "strongbox", title: "Win", text: "When the clock hits 0:00, the biggest hoard wins." },
 ] as const;
+
+const perks = [
+  { name: "Story", text: "saved on every device", art: <Art name="mine-shaft" size={34} /> },
+  { name: "Ranked", text: "climb the ranking", art: <CrownIcon size={34} /> },
+  {
+    name: "Friends",
+    text: "play together",
+    art: (
+      <>
+        <RaceArt race={Race.Gnome} size={30} />
+        <RaceArt race={Race.Goblin} size={30} />
+      </>
+    ),
+  },
+];
 
 const raceNames = ["Crystal Growers", "Gem Slimes", "Rock Golems", "Spark Wisps"];
 const titles = [
@@ -165,25 +173,13 @@ export function Welcome({
         <section className="vs-join" aria-label="What signing in gives">
           <h2>Sign in for the whole mine</h2>
           <ul>
-            <li>
-              <span className="vs-perk">
-                <Art name="mine-shaft" size={34} />
-              </span>
-              Story<small>saved on every device</small>
-            </li>
-            <li>
-              <span className="vs-perk">
-                <CrownIcon size={34} />
-              </span>
-              Ranked<small>climb the ranking</small>
-            </li>
-            <li>
-              <span className="vs-perk vs-faces">
-                <RaceArt race={Race.Gnome} size={30} />
-                <RaceArt race={Race.Goblin} size={30} />
-              </span>
-              Friends<small>play together</small>
-            </li>
+            {perks.map((p) => (
+              <li key={p.name}>
+                <span className="vs-perk">{p.art}</span>
+                {p.name}
+                <small>{p.text}</small>
+              </li>
+            ))}
           </ul>
           <button className="vs-go" onClick={showSignIn}>
             Sign in<small>with an email or a wallet · free</small>
@@ -338,8 +334,8 @@ export function Welcome({
           </p>
         )}
         {failed && <p className="error banner">{failed}</p>}
-        <button className={`vs-go ${guest ? "purple" : ""}`} disabled={busy} onClick={() => void digIn()}>
-          Dig in!<small>a match against a bot, right now{guest ? " · no account" : ""}</small>
+        <button className="vs-go purple" disabled={busy} onClick={() => void digIn()}>
+          Dig in!<small>a match against a bot, right now{guest && " · no account"}</small>
         </button>
         <p className="vs-ways">
           <button

@@ -14,14 +14,9 @@ export function GemLogo({ size = 44 }: { size?: number }) {
 const INK = "#160f24";
 
 /**
- * The name of the game, big, on the race to riches of the home page and at
- * the top of the welcome page (5 December, option D of
- * mockups/home-name.html): KING and MINE in gold
- * letters of the game's font, "of the" small between them, and a gold crown
- * set with the game's gems, tilted on the K. Outlined in the cave's ink, with a
- * dark step under them and a purple glow (styles.css, .home-logo and
- * .vs-logo). Once per page: its gold is a gradient with an id. In SVG, so
- * that the outline sits behind the letters in every browser.
+ * The name of the game (option D of mockups/home-name.html): KING and MINE in
+ * gold, "of the" small between them, and a crown tilted on the K. On the home
+ * page and the welcome page (styles.css, .home-logo and .vs-logo).
  */
 export function TitleLogo() {
   return (
@@ -38,11 +33,8 @@ export function TitleLogo() {
   );
 }
 
-/**
- * The crown of the name, alone, upright: the ranked matches among what signing
- * in gives, on the welcome page (Welcome.tsx). Decorative.
- */
-export function CrownIcon({ size = 34 }: { size?: number }) {
+/** The crown of the name, alone. Decorative. */
+export function CrownIcon({ size }: { size: number }) {
   return (
     <svg width={size} height={size} viewBox="-6 -4 92 70" aria-hidden="true">
       <defs>
@@ -81,7 +73,7 @@ function Word({ text, x, y, size, anchor = "middle" }: { text: string; x: number
   );
 }
 
-/** The king's crown: gold (`gold`, a fill), a ruby, an amethyst, a sapphire and an emerald, tilted by `tilt` degrees around its base. */
+/** The king's crown, filled with `gold` and set with four gems, tilted by `tilt` degrees around its base. */
 function Crown({ cx, bottom, width, tilt, gold }: { cx: number; bottom: number; width: number; tilt: number; gold: string }) {
   const h = width * 0.62;
   const left = cx - width / 2;
