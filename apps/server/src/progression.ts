@@ -61,8 +61,7 @@ export class Profiles {
   private load(home: string): Experience {
     const raw = this.store.get(`xp/${home}`);
     if (raw) return JSON.parse(raw) as Experience;
-    // Until 1 December the chain kept the experience, and the server the last
-    // level it read there: that experience is on chain already.
+    // An older server kept only the profile it read on chain: that experience is on chain already.
     const read = this.store.get(`profile/${home}`);
     return { xp: read ? (JSON.parse(read) as Profile).xp : 0, winDay: -1 };
   }

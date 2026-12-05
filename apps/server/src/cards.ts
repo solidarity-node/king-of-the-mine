@@ -36,7 +36,7 @@ export interface TopUpDeps {
 
 /**
  * What the next save of a card may need on the key, in ugnot, measured on
- * gnodev on 1 December: the fee of the 20 M gas asked (0.02 GNOT) and the
+ * gnodev: the fee of the 20 M gas asked (0.02 GNOT) and the
  * storage deposit, 100 ugnot a byte. A first name stores ~100 bytes in
  * r/players, packed (0.01 GNOT); a first avatar of a player who never
  * finished a match makes their profile, ~200 bytes (0.02 GNOT). A later
@@ -55,7 +55,7 @@ export function saveNeeds(card: Pick<PlayerCard, "name" | "matches" | "avatar">)
  * save needs, when they hold less, a few times a day at most. Requests for
  * the same key share one send. A key may move what it got elsewhere, and
  * every email alias makes a new account: so all the keys together get at
- * most budgetPerDay ugnot a day, whatever happens (the review of 1 December).
+ * most budgetPerDay ugnot a day, whatever happens.
  */
 export class TopUps {
   private sent = new Map<string, number[]>();

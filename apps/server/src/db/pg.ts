@@ -11,6 +11,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
+import { messageOf } from "../errors.ts";
 
 // bigint columns hold gem counts and times in seconds: all within JavaScript's safe integers.
 pg.types.setTypeParser(pg.types.builtins.INT8, (v) => Number(v));
@@ -44,7 +45,7 @@ export async function migrate(db: Db): Promise<string[]> {
         await client.query("COMMIT");
       } catch (err) {
         await client.query("ROLLBACK");
-        throw new Error(`migration ${name}: ${err instanceof Error ? err.message : String(err)}`);
+        throw new Error(`migration ${name}: ${messageOf(err)}`);
       }
       applied.push(name);
     }

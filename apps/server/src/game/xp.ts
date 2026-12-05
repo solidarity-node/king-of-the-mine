@@ -16,7 +16,7 @@ export const dailyWinXP = 100;
 export const dailyWinMinPlay = 120;
 /**
  * Seconds of play a match needs to give anything: experience, the progress
- * of the challenges, medals and nuggets (2 December). A match given up
+ * of the challenges, medals and nuggets. A match given up
  * sooner, by surrender or in the countdown, gives nothing; its rating still
  * changes when it is ranked.
  */

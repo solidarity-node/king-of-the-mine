@@ -7,6 +7,7 @@
 import { AttackKind, BotLevel, Building, Goal, NoChase, NoTap, OpenHeroes, OpenInstinct, OpenPickaxe, Race, neutralRules, type CampaignView, type KeyValueStorage, type LevelDef } from "@clickerwars/core";
 import type { Challenges } from "./challenges.ts";
 import type { MatchState } from "./game/match.ts";
+import { messageOf } from "./errors.ts";
 
 const MG = 1000;
 const bit = (n: number) => 1 << n;
@@ -26,7 +27,7 @@ export const seedChapters = [
   "The Crystal",
   "Rats in the Walls",
   "Traps and Trolls",
-  // Since 5 December: each chapter brings a kind of rule, then mixes them.
+  // From here each chapter brings a kind of rule, then mixes them.
   "Lucky Strike",
   "Market Day",
   "Other Shoes",
@@ -50,7 +51,7 @@ const level = (l: Partial<Seed> & Pick<Seed, "chapter" | "name" | "line" | "race
 };
 
 export const seedLevels: LevelDef[] = [
-  // Level 1 teaches the two ways to mine: tap the crystal, and let a Prospector dig (since 1 December; before, taps only).
+  // Level 1 teaches the two ways to mine: tap the crystal, and let a Prospector dig.
   level({ chapter: 1, name: "First Swing", line: "The crystal hums. Tap it, then let a Prospector dig for you.", race: Race.Gnome, bot: BotLevel.Easy, seconds: 120, open: bit(Building.Prospector) | OpenPickaxe, goal: Goal.HandMined, target: 120 * MG, stars: [300 * MG, 1000 * MG, 1650 * MG], nuggets: 10 }),
   level({ chapter: 1, name: "Dig In", line: "One Prospector mines while you tap. Six mine a lot.", race: Race.Gnome, bot: BotLevel.Easy, seconds: 150, open: bit(Building.Prospector) | OpenPickaxe, goal: Goal.Prospectors, target: 6, stars: [300 * MG, 1200 * MG, 1850 * MG], nuggets: 10 }),
   level({ chapter: 1, name: "Ten Strong", line: "At ten, every Prospector mines twice as much, and you pick a path.", race: Race.Gnome, bot: BotLevel.Easy, seconds: 180, open: bit(Building.Prospector) | upgrades, goal: Goal.Prospectors, target: 10, stars: [600 * MG, 2350 * MG, 3900 * MG], nuggets: 15 }),
@@ -207,7 +208,7 @@ export class Campaign {
         const raw = JSON.parse(await this.deps.readChain()) as { chapters: string[]; levels: LevelDef[] };
         if (raw.levels.length > 0) fresh = { chapters: raw.chapters, levels: raw.levels.map(withRules), fromChain: true, at: t };
       } catch (err) {
-        console.warn(`campaign: ${err instanceof Error ? err.message : String(err)}; playing the server's copy`);
+        console.warn(`campaign: ${messageOf(err)}; playing the server's copy`);
       }
     }
     this.cached = fresh;

@@ -1,21 +1,13 @@
-// Writes on chain the result of every ranked match, the only ones that go
-// there: a match of "Find a player" between ranked
-// players, without a bot. Who played, who won, the scores, the experience
-// the server counted, and the ratings (the realm clickerwars/v1 applies the
-// Elo). One transaction per match, paid by the server key. A player is on
-// chain when they signed in, with a wallet or by email; guests and bots stay
-// off chain, and a result with nobody on chain writes nothing. The key
-// of an email account the chain does not know yet is bound to the account's
-// player in the result's transaction: signing in wrote nothing on chain.
-// The experience a player gained off chain since their last result
-// there (as a guest, against bots, with friends) goes with it (CarryXP).
-//
-// A result that fails to go out is tried again later, with a growing delay:
-// the match is safe in the server's store until the chain has it. One that
-// ran out of gas is tried again with twice the gas, then four times.
+// Sends the chain the result of every ranked match, one transaction
+// per match, paid by the server key; clickerwars/v1 applies the Elo. Guests and bots stay off
+// chain. The key of an email account the chain does not know yet is bound in the same
+// transaction, and the experience gained off chain goes with it (CarryXP).
+// A result that fails is tried again later, with a growing delay; one that ran out of gas,
+// with twice the gas, then four times.
 
-import { qevalString, type ChainReader, type KeySigner, type RealmCall } from "@clickerwars/core";
+import { readJSON, type ChainReader, type KeySigner, type RealmCall } from "@clickerwars/core";
 import type { PendingKey } from "./accounts.ts";
+import { messageOf } from "./errors.ts";
 import type { Games, Recorded } from "./game/games.ts";
 import { end, type MatchState } from "./game/match.ts";
 
@@ -54,11 +46,11 @@ export class ResultRecorder {
           this.retryAt.delete(m.id);
           this.moreGas.delete(m.id);
         } catch (err) {
-          if (err instanceof Error && /out of gas/i.test(err.message)) this.moreGas.set(m.id, Math.min(2, (this.moreGas.get(m.id) ?? 0) + 1));
+          if (/out of gas/i.test(messageOf(err))) this.moreGas.set(m.id, Math.min(2, (this.moreGas.get(m.id) ?? 0) + 1));
           const tries = (wait?.tries ?? 0) + 1;
           const delay = Math.min(600_000, 10_000 * 2 ** (tries - 1));
           this.retryAt.set(m.id, { at: Date.now() + delay, tries });
-          console.warn(`result of match ${m.id} not on chain yet (try ${tries}): ${err instanceof Error ? err.message : err}`);
+          console.warn(`result of match ${m.id} not on chain yet (try ${tries}): ${messageOf(err)}`);
           if (isUnreachable(err)) break; // the chain is down: the others would fail too
         }
       }
@@ -121,19 +113,16 @@ export class ResultRecorder {
       // A key of an email account: bind it to the account's player, made by BindAddress(0, …) for a new account.
       if (p && !known[i] && who[i] === s.address) calls.push({ pkgPath: playersPath, func: "MarkGuest", args: [s.address] }, { pkgPath: playersPath, func: "BindAddress", args: [String(p.playerId), s.address] });
     }
-    // The experience a player gained off chain since their last result there
-    // goes first, so that the realm checks the level they have: what
-    // the server counted before this match, less what earlier results not on
-    // chain yet will bring (one may have failed), less what the chain has.
+    // The experience gained off chain goes first, so that the realm checks the level the player has.
     const queued = games.toRecord();
-    const earlier = queued.slice(0, Math.max(0, queued.findIndex((x) => x.id === m.id))).flatMap((x) => x.seats);
+    const earlier = queued.slice(0, Math.max(0, queued.findIndex((x) => x.id === m.id)));
+    const carry = this.deps.carry;
     const homes = new Set<string>();
     for (const [i, s] of m.seats.entries()) {
-      const home = this.deps.carry?.homeOf(s.address);
-      if (who[i] !== s.address || home === undefined || homes.has(home)) continue;
+      const home = carry?.homeOf(s.address);
+      if (!carry || who[i] !== s.address || home === undefined || homes.has(home)) continue;
       homes.add(home);
-      const waiting = earlier.filter((x) => !x.bot && this.deps.carry!.homeOf(x.address) === home).reduce((n, x) => n + (x.xp ?? 0), 0);
-      const xp = (s.xpBefore ?? 0) - waiting - (ids[i] ? await chainXP(reader, ids[i]!) : 0);
+      const xp = await xpToCarry(reader, (a) => carry.homeOf(a), { address: s.address, counted: s.xpBefore ?? 0, playerId: ids[i]! }, earlier);
       if (xp > 0) calls.push({ func: "CarryXP", args: [s.address, String(xp)] });
     }
     calls.push({ func: "RecordMatch", args: recordArgs(m, who) });
@@ -142,7 +131,7 @@ export class ResultRecorder {
       const res = await signer.callMany(gamePath, calls, { gasWanted, simulate: true });
       console.log(`result of match ${m.id} on chain at height ${res.height} (${res.gasUsed} gas)`);
     } catch (err) {
-      if (!(err instanceof Error && err.message.includes("already recorded"))) throw err;
+      if (!messageOf(err).includes("already recorded")) throw err;
     }
     const back = await this.readBack(m.id, m.seats.length);
     // Keys bound with this result are no longer pending.
@@ -158,23 +147,35 @@ export class ResultRecorder {
   }
 
   private async readBack(id: number, seats: number): Promise<Recorded & { playerIds: number[] }> {
-    let raw: string;
+    let r: { ranked: boolean; players: Array<{ playerId: number; eloDelta: number; xp: number }> };
     try {
-      raw = qevalString(await this.deps.reader.qeval(this.deps.reader.config.gamePath, `ResultJSON(${id})`));
+      r = await readJSON(this.deps.reader, this.deps.reader.config.gamePath, `ResultJSON(${id})`);
     } catch (err) {
-      // The realm keeps the last 50 results: one recorded long ago is only in its event.
-      if (!(err instanceof Error && err.message.includes("results are kept"))) throw err;
+      // The realm keeps only the latest results (recentKept): an older one is only in its event.
+      if (!messageOf(err).includes("results are kept")) throw err;
       return { ranked: false, eloDeltas: Array(seats).fill(0), xp: Array(seats).fill(0), playerIds: [] };
     }
-    const r = JSON.parse(raw) as { ranked: boolean; players: Array<{ playerId: number; eloDelta: number; xp: number }> };
     return { ranked: r.ranked, eloDeltas: r.players.map((p) => p.eloDelta), xp: r.players.map((p) => p.xp), playerIds: r.players.map((p) => p.playerId) };
   }
 }
 
-/** The experience the chain has for a player (ProfileJSON in clickerwars/v1). */
-export async function chainXP(reader: ChainReader, playerId: number): Promise<number> {
-  const p = JSON.parse(qevalString(await reader.qeval(reader.config.gamePath, `ProfileJSON(${playerId})`))) as { xp: number };
-  return p.xp;
+/**
+ * The experience of a player that the chain does not have yet: what the server
+ * `counted`, less what the `queued` results of the same home will bring, less what the chain has.
+ */
+export async function xpToCarry(
+  reader: ChainReader,
+  homeOf: (address: string) => string,
+  player: { address: string; counted: number; playerId: number },
+  queued: MatchState[],
+): Promise<number> {
+  const home = homeOf(player.address);
+  const waiting = queued
+    .flatMap((m) => m.seats)
+    .filter((s) => !s.bot && homeOf(s.address) === home)
+    .reduce((n, s) => n + (s.xp ?? 0), 0);
+  const onChain = player.playerId ? (await readJSON<{ xp: number }>(reader, reader.config.gamePath, `ProfileJSON(${player.playerId})`)).xp : 0;
+  return player.counted - waiting - onChain;
 }
 
 /**
@@ -205,6 +206,5 @@ export function field(value: string): string {
 }
 
 function isUnreachable(err: unknown): boolean {
-  const message = err instanceof Error ? err.message : String(err);
-  return /ECONNREFUSED|fetch failed|ENOTFOUND|socket hang up|node answered 5/.test(message);
+  return /ECONNREFUSED|fetch failed|ENOTFOUND|socket hang up|node answered 5/.test(messageOf(err));
 }

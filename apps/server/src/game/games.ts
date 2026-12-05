@@ -2,8 +2,8 @@
 // memory, and costs no transaction. Only the result of a match goes to the
 // chain, once it is settled (results.ts).
 //
-// The state is saved to a JSON file a moment after each change, so that a
-// restart loses at most the last second of play.
+// The state is saved half a second after a change (GameStore, in Postgres), so
+// that a restart loses at most the last second of play.
 
 import { Format, type FriendInvite, type Length, type LevelDef, type MatchView, type OpenMatch, type PlayerMatch, type Race, type Skins, type Decorations } from "@clickerwars/core";
 import { heroLocks, raceLocked } from "../progression.ts";

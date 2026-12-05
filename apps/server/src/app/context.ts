@@ -1,8 +1,6 @@
-// The King of the Mine server, put together: the
-// referee of the matches (game/), which cost the players nothing, the bots
-// that fill empty seats (bot/), the results sent to the chain by the server
-// key (results.ts), the accounts, challenges, story and shop, and the data
-// they keep in Postgres (db/). The HTTP routes are in the controllers (app/).
+// The King of the Mine server, put together: the referee
+// (game/), the bots (bot/), the results sent to the chain (results.ts), the accounts,
+// challenges, story and shop, and Postgres (db/). The routes are in controllers/.
 //
 // Configuration, from the environment:
 //   DATABASE_URL     Postgres                         (required unless DEV=1: then the database of `make db`)
@@ -27,52 +25,47 @@
 //   MAIL_FROM        the sender of sign-in emails
 //   SHOP_DEMO=0      closes the demo payment page; ADS=off plays no ad between matches
 
-import { ChainReader, Format, KeySigner, TxQueue, qevalString, qevalValues, type AdsView, type KeyValueStorage, type LevelDef, type RealmCall } from "@clickerwars/core";
+import { ChainReader, Format, KeySigner, TxQueue, qevalValues, readJSON, readString, type AdsView, type KeyValueStorage, type RealmCall } from "@clickerwars/core";
 import { GnoJSONRPCProvider, GnoWallet } from "@gnolang/gno-js-client";
 import { TransactionEndpoint } from "@gnolang/tm2-js-client";
 import { EmailAccounts, mailer } from "../accounts.ts";
 import { Sessions } from "../auth.ts";
 import { BotPool } from "../bot/pool.ts";
-import { Campaign, campaignCalls } from "../campaign.ts";
+import { Campaign } from "../campaign.ts";
 import { TopUps } from "../cards.ts";
 import { Challenges } from "../challenges.ts";
 import { openStorage } from "../db/storage.ts";
+import { messageOf } from "../errors.ts";
 import { Friends, Presence, type FriendViewDeps } from "../friends.ts";
 import { Games } from "../game/games.ts";
 import { Homes } from "../homes.ts";
 import { Queue } from "../matchmaking.ts";
 import { Profiles } from "../progression.ts";
 import { Rankings } from "../ranking.ts";
-import { ResultRecorder, chainXP } from "../results.ts";
-import { Shop, catalogueCalls, type ChainCatalog } from "../shop.ts";
+import { ResultRecorder, xpToCarry } from "../results.ts";
+import { ensureCampaign, ensureCatalogue, ensureServerKey, realmPaths, type Admin } from "../setup.ts";
+import { Shop, type ChainCatalog } from "../shop.ts";
 import { ClickStats } from "../stats.ts";
 import { FileStorage } from "../storage.ts";
 import { HttpError, isLocalUrl } from "./http.ts";
+import { RateLimit } from "./limits.ts";
 
 // The well-known gnodev test1 seed (gno.land/pkg/integration DefaultAccount_Seed).
 const devSeed =
   "source bonus chronic canvas draft south burst lottery vacant surface solve popular case indicate oppose farm nothing bullet exhibit title speed wink action roast";
 
-// Gas asked for the server's other transactions, about twice what they used
-// on gnodev: fees are paid on the gas asked, not on the gas used.
+// Gas asked, about twice what was used on gnodev.
 /** The first bind of an email account's key: MarkGuest and BindAddress, 6.3 to 8.5 M used. */
 const BIND_GAS = 15_000_000;
 /** The experience a player gained off chain, sent before they save their card (CarryXP alone). */
 const CARRY_GAS = 15_000_000;
 /** A grant of the shop after a demo payment: 5.8 to 7.6 M used. */
 const GRANT_GAS = 15_000_000;
-/** Ten items of the shop's catalogue: 7.7 to 11.8 M used. */
-const CATALOGUE_GAS = 25_000_000;
-/** Gas for a batch of campaign chapters and levels, added by the server on gnodev. */
-const CAMPAIGN_GAS = 30_000_000;
 
 const env = process.env;
 export const config = {
   rpcUrl: env.RPC_URL ?? "http://127.0.0.1:26657",
-  gamePath: env.GAME_PATH ?? "gno.land/r/nym-clickerwars042/clickerwars/v1",
-  playersPath: env.PLAYERS_PATH ?? "gno.land/r/nym-clickerwars042/players",
-  shopPath: env.SHOP_PATH ?? "gno.land/r/nym-clickerwars042/shop/v1",
-  campaignPath: env.CAMPAIGN_PATH ?? "gno.land/r/nym-clickerwars042/campaign/v1",
+  ...realmPaths,
   // Test mode: the demo payment page gives premium items for free. Off with SHOP_DEMO=0.
   shopDemo: env.SHOP_DEMO !== "0",
   // The ad break after every second match: "demo" plays a 5-second placeholder in place of the ad network's video; "off" plays none.
@@ -148,7 +141,7 @@ export async function createContext() {
   );
 
   // The rankings live on chain too; the server keeps each answer a few seconds.
-  const rankings = new Rankings(async (expr) => qevalString(await reader.qeval(config.gamePath, expr)));
+  const rankings = new Rankings((expr) => readString(reader, config.gamePath, expr));
   const games = new Games(storage.games, undefined, (address) => profiles.get(address).level);
   const sessions = new Sessions(store);
   // Every key of a player keeps its progress here under one home: another device or a sign-in by email finds it.
@@ -205,7 +198,7 @@ export async function createContext() {
   const campaign = new Campaign({
     store: store,
     challenges,
-    readChain: async () => qevalString(await reader.qeval(config.campaignPath, "LevelsJSON()")),
+    readChain: () => readString(reader, config.campaignPath, "LevelsJSON()"),
     realm: config.campaignPath,
     clock: () => games.clock(),
     home,
@@ -239,7 +232,7 @@ export async function createContext() {
         // The key of an email account not bound yet reads what its account's player owns.
         catalog: async (address) => {
           const at = accounts.pendingOf(address)?.chainAddress || address;
-          return JSON.parse(qevalString(await reader.qeval(config.shopPath, `CatalogJSON("${at}")`))) as ChainCatalog;
+          return readJSON<ChainCatalog>(reader, config.shopPath, `CatalogJSON("${at}")`);
         },
         grantDiamonds: async (address, pack, payment) =>
           void (await queue.enqueue("Grant diamonds", () =>
@@ -279,73 +272,10 @@ export async function createContext() {
     return { gas_wanted: BigInt(gasWanted), gas_fee: `${Math.ceil(gasWanted * config.feePerGas)}ugnot` };
   }
 
-  const callPlayers = (func: string, args: string[]) =>
-    queue.enqueue(func, () =>
-      wallet.callMethod(config.playersPath, func, args, TransactionEndpoint.BROADCAST_TX_COMMIT, undefined, undefined, fee(30_000_000)),
-    );
-
   function transfer(address: string, ugnot: number) {
     return queue.enqueue("transfer", () =>
       wallet.transferFunds(address, new Map([["ugnot", ugnot]]), TransactionEndpoint.BROADCAST_TX_COMMIT, fee(2_000_000)),
     );
-  }
-
-  async function readAddress(expr: string): Promise<string> {
-    const raw = await reader.qeval(config.playersPath, expr);
-    return raw.match(/"(g1[0-9a-z]+)"/)?.[1] ?? "";
-  }
-
-  // On a chain where the server key is also the admin (gnodev), it designates
-  // itself as the server key. Elsewhere the admin does it once, by hand.
-  async function ensureServerRole() {
-    const [admin, server] = [await readAddress("Admin()"), await readAddress("Server()")];
-    if (server === serverAddress) return;
-    if (admin === serverAddress) {
-      await callPlayers("SetServer", [serverAddress]);
-      console.log("designated itself as the server key");
-      return;
-    }
-    console.warn(`warning: the players realm has server ${server || "(none)"}; ask the admin to call SetServer(${serverAddress})`);
-  }
-
-  // On a chain where the server key also deployed the shop (gnodev), it adds
-  // the packs and the catalogue itself. Elsewhere the admin adds them with
-  // AddPack and AddItem.
-  async function ensureCatalogue(signer: KeySigner) {
-    const admin = (await reader.qeval(config.shopPath, "Admin()")).match(/"(g1[0-9a-z]+)"/)?.[1] ?? "";
-    const catalog = JSON.parse(qevalString(await reader.qeval(config.shopPath, 'CatalogJSON("")'))) as ChainCatalog;
-    const existing = new Set([...catalog.packs, ...catalog.items].map((i) => i.id));
-    const calls = catalogueCalls(existing);
-    if (calls.length === 0) return;
-    if (admin !== serverAddress) {
-      console.warn(`shop: ${calls.length} packs and items are missing from ${config.shopPath}; the admin adds them with AddPack and AddItem`);
-      return;
-    }
-    for (let i = 0; i < calls.length; i += 10) {
-      const batch = calls.slice(i, i + 10);
-      await queue.enqueue("Add shop items", () => signer.callMany(config.shopPath, batch, { gasWanted: CATALOGUE_GAS, simulate: true }));
-    }
-    console.log(`shop: added ${calls.length} packs and items to ${config.shopPath}`);
-  }
-
-  // On a chain where the server key also deployed the campaign (gnodev), it adds
-  // the first campaign itself. Elsewhere the admin adds it with AddChapter and
-  // AddLevel; until then the server plays its own copy.
-  async function ensureCampaign(signer: KeySigner) {
-    const admin = (await reader.qeval(config.campaignPath, "Admin()")).match(/"(g1[0-9a-z]+)"/)?.[1] ?? "";
-    const now = JSON.parse(qevalString(await reader.qeval(config.campaignPath, "LevelsJSON()"))) as { chapters: string[]; levels: LevelDef[] };
-    const calls = campaignCalls(now);
-    if (calls.length === 0) return;
-    if (admin !== serverAddress) {
-      console.warn(`campaign: ${calls.length} chapters and levels of ${config.campaignPath} differ from the server's; the admin adds or sets them`);
-      return;
-    }
-    for (let i = 0; i < calls.length; i += 6) {
-      const batch = calls.slice(i, i + 6);
-      await queue.enqueue("Add story levels", () => signer.callMany(config.campaignPath, batch, { gasWanted: CAMPAIGN_GAS, simulate: true }));
-    }
-    campaign.forget();
-    console.log(`campaign: added or set ${calls.length} chapters and levels in ${config.campaignPath}`);
   }
 
   /** Connects to the chain; the game runs without it, and results wait until it answers. */
@@ -353,9 +283,17 @@ export async function createContext() {
     const p = await GnoJSONRPCProvider.create(config.rpcUrl);
     wallet.connect(p);
     const signer = await KeySigner.fromMnemonic(mnemonic!, config.rpcUrl, { defaultGasWanted: config.recordGas, feePerGas: config.feePerGas });
-    await ensureServerRole();
-    await ensureCatalogue(signer).catch((err) => console.warn(`shop: ${err instanceof Error ? err.message : String(err)}`));
-    await ensureCampaign(signer).catch((err) => console.warn(`campaign: ${err instanceof Error ? err.message : String(err)}`));
+    // On gnodev the server key is the realms' admin and sets them up itself (setup.ts).
+    const admin: Admin = {
+      reader,
+      me: serverAddress,
+      send: (label, path, calls, gasWanted) => queue.enqueue(label, () => signer.callMany(path, calls, { gasWanted, simulate: true })),
+    };
+    await ensureServerKey(admin, serverAddress);
+    await ensureCatalogue(admin).catch((err) => console.warn(`shop: ${messageOf(err)}`));
+    await ensureCampaign(admin)
+      .then((changed) => changed && campaign.forget())
+      .catch((err) => console.warn(`campaign: ${messageOf(err)}`));
     const results = new ResultRecorder({
       games,
       reader,
@@ -389,7 +327,7 @@ export async function createContext() {
         const signer = chainSigner;
         if (!signer) throw new HttpError(503, "the chain cannot be reached; try again in a minute");
         // The experience the player gained off chain goes on chain with their key.
-        const carry = await xpToCarry(address, playerId);
+        const carry = await xpToCarryOf(address, playerId);
         const calls: RealmCall[] = [
           { func: "MarkGuest", args: [address] },
           { func: "BindAddress", args: [String(playerId), address] },
@@ -403,21 +341,9 @@ export async function createContext() {
     },
   });
 
-  /**
-   * The experience of a player that the chain does not have yet:
-   * what the server counted, less what waits in results not on chain yet
-   * (each carries its own), less what the chain has. Only ranked matches go
-   * on chain: the others' experience goes this way.
-   */
-  async function xpToCarry(address: string, playerId: number): Promise<number> {
-    const home = profiles.homeOf(address);
-    const waiting = games
-      .toRecord()
-      .flatMap((m) => m.seats)
-      .filter((s) => !s.bot && profiles.homeOf(s.address) === home)
-      .reduce((n, s) => n + (s.xp ?? 0), 0);
-    return profiles.get(address).xp - waiting - (playerId ? await chainXP(reader, playerId) : 0);
-  }
+  /** The experience of a player that the chain does not have yet. */
+  const xpToCarryOf = (address: string, playerId: number) =>
+    xpToCarry(reader, (a) => profiles.homeOf(a), { address, counted: profiles.get(address).xp, playerId }, games.toRecord());
 
   /** Sends the chain the experience a player gained off chain, before they save their card: SetAvatar checks their level there. */
   async function carryXP(address: string): Promise<void> {
@@ -426,36 +352,23 @@ export async function createContext() {
     await queue.enqueue("Carry experience", async () => {
       const id = await reader.playerIdOf(address);
       if (id === null) return;
-      const xp = await xpToCarry(address, id);
+      const xp = await xpToCarryOf(address, id);
       if (xp <= 0) return;
       const res = await signer.callMany(config.gamePath, [{ func: "CarryXP", args: [address, String(xp)] }], { gasWanted: CARRY_GAS, simulate: true });
       console.log(`${xp} XP of player ${id} carried on chain at height ${res.height} (${res.gasUsed} gas)`);
     });
   }
 
-  const signinsByIp = new Map<string, number[]>();
-  const demoBuysByIp = new Map<string, number[]>();
+  // ── Limits of the HTTP routes, by network, and by player for every request ──
 
-  function recentCount(byIp: Map<string, number[]>, ip: string, windowMs: number): number[] {
-    const recent = (byIp.get(ip) ?? []).filter((t) => t > Date.now() - windowMs);
-    byIp.set(ip, recent);
-    return recent;
-  }
-
-  // ── Limits of the HTTP routes ──
-
-  const fillsByIp = new Map<string, number[]>();
-  const topUpsByIp = new Map<string, number[]>();
-  const requestsByAddress = new Map<string, number[]>();
-
-  /** At most 40 requests in 5 seconds from one player: a tap sends at most one every second or so. */
-  function allowRequest(address: string): boolean {
-    const recent = recentCount(requestsByAddress, address, 5_000);
-    if (recent.length >= 40) return false;
-    recent.push(Date.now());
-    return true;
-  }
-
+  const HOUR = 3600_000;
+  const limits = {
+    signins: new RateLimit(config.signinsPerIpPerHour, HOUR),
+    demoBuys: new RateLimit(config.demoBuysPerIpPerHour, HOUR),
+    fills: new RateLimit(config.fillsPerIpPerHour, HOUR),
+    topUps: new RateLimit(config.topUpsPerIpPerDay, 24 * HOUR),
+    requests: new RateLimit(40, 5_000),
+  };
 
   // ── Clocks ──
 
@@ -466,17 +379,17 @@ export async function createContext() {
     started = true;
     await pool.init();
     setInterval(() => pool.tick(), 1500);
-    setInterval(() => void matchQueue.tick().catch((err) => console.warn("queue:", err instanceof Error ? err.message : err)), 1000);
+    setInterval(() => void matchQueue.tick().catch((err) => console.warn("queue:", messageOf(err))), 1000);
     setInterval(() => {
       const settled = games.sweep();
       if (settled.length > 0) console.log(`settled ${settled.map((id) => `#${id}`).join(", ")}`);
-      void recordResults?.().catch((err) => console.warn("results:", err instanceof Error ? err.message : err));
+      void recordResults?.().catch((err) => console.warn("results:", messageOf(err)));
     }, 2000);
     const keepConnecting = async () => {
       try {
         await connectChain();
       } catch (err) {
-        console.warn(`chain not reachable (${err instanceof Error ? err.message : err}); the game runs, results wait`);
+        console.warn(`chain not reachable (${messageOf(err)}); the game runs, results wait`);
         setTimeout(() => void keepConnecting(), 30_000).unref();
       }
     };
@@ -519,9 +432,7 @@ export async function createContext() {
     friends,
     presence,
     friendDeps,
-    recentCount,
-    allowRequest,
-    limits: { signinsByIp, demoBuysByIp, fillsByIp, topUpsByIp },
+    limits,
     start,
     stop,
   };

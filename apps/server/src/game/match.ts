@@ -54,8 +54,7 @@ import * as R from "./rules.ts";
 /** What every player owns when a match starts, in MG. */
 export const StartingStock = 100 * R.MG;
 
-// The cooldowns of a seat, by action. Slots 2 and 5 held Hide and the masked
-// attacks until 30 November; they stay free so that saved seats keep their places.
+// The cooldowns of a seat, by action. Slots 2 and 5 are unused; they stay free so that saved seats keep their places.
 const ACTION_RATS = 0;
 const ACTION_RAID = 1;
 const ACTION_CAVEIN = 3;
@@ -108,12 +107,12 @@ export interface SeatState {
   minedAt: number;
   /**
    * What the clicking in hand is worth, in MG: each second at what a tap was
-   * worth when it came into the bank (accrue). Absent in matches saved
-   * before 2 December.
+   * worth when it came into the bank (accrue). Absent in matches saved by an
+   * older server.
    */
   mineValue?: number;
   heroes: number[]; // level of each hero, 0 if not hired
-  heroRank: number[]; // hiring order, 1 to 3 (it priced the levels until 2 December)
+  heroRank: number[]; // hiring order, 1 to 3
   heroReadyAt: number[];
   heroUntil: number[];
   wallwalk: boolean;
@@ -137,9 +136,9 @@ export interface SeatState {
   xpBefore?: number;
   /** The path taken at each fork, by Fork: 0 before the pick, then 1 or 2; absent until the first pick. */
   paths?: number[];
-  /** The workshop's crafts bought, by Craft: 1 once bought; absent in matches saved before 4 December. */
+  /** The workshop's crafts bought, by Craft: 1 once bought; absent in matches saved by an older server. */
   crafts?: number[];
-  /** By Boost: until when it works, and when it can be used again; absent in matches saved before 4 December. */
+  /** By Boost: until when it works, and when it can be used again; absent in matches saved by an older server. */
   boostUntil?: number[];
   boostReadyAt?: number[];
 }
@@ -263,7 +262,7 @@ export interface LevelState {
   goal: Goal;
   target: number;
   stars: [number, number, number];
-  /** The level's rules and second goal; absent in matches saved before 5 December. */
+  /** The level's rules and second goal; absent in matches saved by an older server. */
   rules?: LevelRules;
   goal2?: Goal;
   target2?: number;
@@ -404,8 +403,7 @@ export function newMatch(id: number, format: Format, length: Length, t: number, 
 /**
  * A story level against a bot: a 1v1 that the bot joins, with the
  * level's length, starting stock, trolls and rules. Its timings (travel,
- * effects) are those of the story pace (R.StoryPace): a 4-minute match of
- * before 2 December, the timings its levels were tuned with.
+ * effects) are those of the story pace (R.StoryPace), a 4-minute match.
  */
 export function newLevelMatch(id: number, t: number, creator: Joiner, def: LevelDef): MatchState {
   if (!Number.isInteger(def.seconds) || def.seconds < 60 || def.seconds > 900) fail("a level lasts 60 to 900 seconds");
@@ -591,7 +589,7 @@ function producedBy(m: MatchState, s: SeatState, t: number): { amount: number; f
 /**
  * Fills seat s's bank of taps up to t: it holds MineWindow seconds of
  * clicking at most, and keeps what they are worth, each second at what a tap
- * was worth then (2 December, after the review of 1 December). Taps kept for
+ * was worth then. Taps kept for
  * later are not paid at a better price: a Pickaxe bought, a path taken or
  * the Final Rush counts only for the taps that come after it.
  */
@@ -605,7 +603,7 @@ function accrue(m: MatchState, s: SeatState, t: number) {
     s.mineValue = 0;
     s.minedAt = st;
   }
-  // A seat saved before 2 December: its bank at the price of now.
+  // A seat saved by an older server: its bank at the price of now.
   s.mineValue ??= R.tapsWorth(s.mineBank, clickGain(m, s, s.minedAt));
   if (t <= s.minedAt) return;
   // Each second at what a tap was worth then: cut where that changes (the Final Rush, Gem Fever).
@@ -1008,10 +1006,7 @@ function buildingPriceOf(m: MatchState, s: SeatState, b: number, owned: number, 
 /**
  * The mining a tap's Instinct shares: what the buildings mine, less
  * what attacks take from them now (rats, traps, cave-ins). The boosts of the
- * player's own heroes (Overtime, Automaton) and the Burrow do not count:
- * until 2 December the whole production counted, and Overtime or the
- * Automaton raised every tap through the Instinct, which made the economy
- * heroes win 78 to 85 % of the 6-minute duels.
+ * player's own heroes (Overtime, Automaton) and the Burrow do not count.
  */
 function instinctBase(s: SeatState, t: number): number {
   let r = buildingsRateOf(s);
@@ -1358,7 +1353,7 @@ export function useHero(m: MatchState, address: string, hero: number, target: nu
     case Hero.Foreman: {
       const boost = buildingsRateOf(s);
       if (boost === 0) fail("build something for the Foreman to boost");
-      // Overtime and the workshop's Overdrive do not add up (5 December): one doubles the buildings at a time.
+      // Overtime and the workshop's Overdrive do not add up: one doubles the buildings at a time.
       if (boostOn(s, Boost.Overdrive, t)) fail("Overdrive already doubles your buildings");
       s.effects.push({ start: t, end: t + d, delta: boost, source: 0 });
       s.heroUntil[x] = t + d;
@@ -1370,7 +1365,7 @@ export function useHero(m: MatchState, address: string, hero: number, target: nu
       break;
     case Hero.RatTamer:
       assertAttack(m, s, AttackKind.Rats);
-      // As strong as a paid wave since 2 December: free rats at the fewest taps were chased in a moment.
+      // As strong as a paid wave.
       launch(m, s, target, AttackKind.Rats, R.attackCost(AttackKind.Rats, s.race, rate(m, s, t)), t, 0, true);
       break;
     case Hero.Pilferer:

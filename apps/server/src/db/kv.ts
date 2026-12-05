@@ -130,7 +130,7 @@ interface ShopRow {
   premium: string[];
   owned: string[];
   wearing: Record<string, string>;
-  /** A payment's number (since 30 November), or the fingerprint sent before. */
+  /** A payment's number, or for an older payment its fingerprint. */
   payments: Array<{ at: number; item: string; id: string; n?: number; hash?: string }>;
 }
 

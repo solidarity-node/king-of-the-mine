@@ -219,7 +219,7 @@ const lengthNames = ["3 min", "6 min", "15 min"];
 /**
  * Each hero against each other one: in every duel, each bot hires only its
  * hero (or, with SIM_HEROES=plan, that hero first and then its race's plan);
- * races at random. A hero's win rate says what it is worth (2 December).
+ * races at random. A hero's win rate says what it is worth.
  */
 function heroDuels(perPair: number, length: Length) {
   const random = rng(5);

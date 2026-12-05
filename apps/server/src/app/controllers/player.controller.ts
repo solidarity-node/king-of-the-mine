@@ -1,7 +1,5 @@
 // A player: their level, the rankings, the miner's cards, the name check,
-// the GNOT a card's save costs. The faucet that gave
-// guests GNOT is gone since 2 December: anyone could drain the server key
-// with it.
+// the GNOT a card's save costs.
 
 import { Controller, Inject, Param, Query, Req, UseGuards } from "@nestjs/common";
 import type { Request } from "express";
@@ -11,6 +9,7 @@ import { avatarLevels, heroLevels, raceLevels, rankedLevel } from "../../progres
 import { rankingBoards } from "../../ranking.ts";
 import type { Context } from "../context.ts";
 import { CTX, Caller, Get, HttpError, Post, SessionGuard, ipOf, reply } from "../http.ts";
+import { messageOf } from "../../errors.ts";
 
 @Controller()
 export class PlayerController {
@@ -33,7 +32,7 @@ export class PlayerController {
       const [top, you] = await Promise.all([this.ctx.rankings.top(board as RankingBoard), id === null ? null : this.ctx.rankings.card(id)]);
       return { ...top, you };
     } catch (err) {
-      console.warn("ranking:", err instanceof Error ? err.message : err);
+      console.warn("ranking:", messageOf(err));
       return reply(503, { error: "the ranking cannot be read right now; try again in a moment" });
     }
   }
@@ -82,7 +81,7 @@ export class PlayerController {
       return { card, look: owner ? this.look(owner) : null };
     } catch (err) {
       if (err instanceof Error && "status" in err) throw err;
-      console.warn("card:", err instanceof Error ? err.message : err);
+      console.warn("card:", messageOf(err));
       return reply(503, { error: "the card cannot be read right now; try again in a moment" });
     }
   }
@@ -98,14 +97,11 @@ export class PlayerController {
   @Post("card/gas")
   @UseGuards(SessionGuard)
   async cardGas(@Caller() me: string, @Req() req: Request) {
-    const { accounts, rankings, reader, topUps, config, limits, recentCount } = this.ctx;
+    const { accounts, rankings, reader, topUps, config, limits } = this.ctx;
     if (!this.ctx.provider) return reply(503, { error: "the chain cannot be reached right now" });
-    // What costs the server GNOT here (a key bound, GNOT sent) happens a few times a day per network:
-    // every email alias is a new account. The slot is taken first, so that requests at the same time cannot all pass.
-    const recent = recentCount(limits.topUpsByIp, ipOf(req, config.trustProxy), 24 * 3600_000);
-    if (recent.length >= config.topUpsPerIpPerDay) return reply(429, { error: "many cards were saved from this network today; try again tomorrow" });
-    const slot = Date.now();
-    recent.push(slot);
+    // What costs the server GNOT here (a key bound, GNOT sent) happens a few times a day per network.
+    const ip = ipOf(req, config.trustProxy);
+    if (!limits.topUps.take(ip)) return reply(429, { error: "many cards were saved from this network today; try again tomorrow" });
     let spent = false;
     try {
       // The key of an email account is bound to its player before it signs the card.
@@ -128,8 +124,7 @@ export class PlayerController {
       throw err;
     } finally {
       // A save that cost the server nothing does not count.
-      const i = recent.indexOf(slot);
-      if (!spent && i >= 0) recent.splice(i, 1);
+      if (!spent) limits.topUps.giveBack(ip);
     }
   }
 }

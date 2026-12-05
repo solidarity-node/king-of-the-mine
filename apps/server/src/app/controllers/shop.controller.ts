@@ -26,11 +26,9 @@ export class ShopController {
   /** The demo payment page, for a pack of diamonds: free during the test. */
   @Post("shop/demo")
   async demoBuy(@Caller() me: string, @Req() req: Request) {
-    const { config, recentCount, limits, accounts, shop } = this.ctx;
+    const { config, limits, accounts, shop } = this.ctx;
     const pack = String(bodyOf(req).pack ?? "");
-    const recent = recentCount(limits.demoBuysByIp, ipOf(req, config.trustProxy), 3600_000);
-    if (recent.length >= config.demoBuysPerIpPerHour) return reply(429, { error: "too many demo purchases from this network; try again in an hour" });
-    recent.push(Date.now());
+    if (!limits.demoBuys.take(ipOf(req, config.trustProxy))) return reply(429, { error: "too many demo purchases from this network; try again in an hour" });
     // Diamonds are kept under the player: the key of an email account is bound first.
     await accounts.ensureBound(me);
     return shop.demoBuy(me, pack);

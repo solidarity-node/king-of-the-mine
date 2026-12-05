@@ -134,13 +134,11 @@ export class MatchesController {
   @Post("bots/fill")
   @UseGuards(SessionGuard)
   async fill(@Req() req: Request) {
-    const { recentCount, limits, config, pool } = this.ctx;
+    const { limits, config, pool } = this.ctx;
     const b = bodyOf(req);
     const id = num(b.matchId);
     if (!(id > 0)) return reply(400, { error: "invalid match id" });
-    const recent = recentCount(limits.fillsByIp, ipOf(req, config.trustProxy), 3600_000);
-    if (recent.length >= config.fillsPerIpPerHour) return reply(429, { error: "too many bot requests from this network" });
-    recent.push(Date.now());
+    if (!limits.fills.take(ipOf(req, config.trustProxy))) return reply(429, { error: "too many bot requests from this network" });
     const level = b.level === undefined ? BotLevel.Normal : num(b.level);
     if (level !== BotLevel.Easy && level !== BotLevel.Normal && level !== BotLevel.Hard) return reply(400, { error: "unknown bot level" });
     return { added: await pool.fill(id, level) };

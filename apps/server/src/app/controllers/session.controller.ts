@@ -36,12 +36,9 @@ export class SessionController {
   @Post("auth/email/start")
   @UseGuards(SessionGuard)
   async startEmail(@Req() req: Request, @Caller() me: string) {
-    const { config, accounts, recentCount, limits } = this.ctx;
+    const { config, accounts, limits } = this.ctx;
     if (!config.brevoKey && !config.dev) return reply(503, { error: "sign-in by email is not set up on this server yet" });
-    const recent = recentCount(limits.signinsByIp, ipOf(req, config.trustProxy), 3600_000);
-    if (recent.length >= config.signinsPerIpPerHour) return reply(429, { error: "too many sign-in emails from this network; try again later" });
-    // Counted before the email goes, so that requests at the same time cannot all pass.
-    recent.push(Date.now());
+    if (!limits.signins.take(ipOf(req, config.trustProxy))) return reply(429, { error: "too many sign-in emails from this network; try again later" });
     const out = await accounts.start(me, bodyOf(req).email);
     if ("error" in out) return reply(out.status, { error: out.error });
     // Without an email service, in development, the app shows the link itself.

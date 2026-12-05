@@ -49,7 +49,7 @@ interface Account {
   chainPlayerId: number;
   /** An address the chain knows for that player, to read what it owns; "" until there is one. */
   chainAddress?: string;
-  /** The key under which the server keeps the account's progress (homes.ts): the guest it kept, or its first key. Missing for accounts made before 1 December. */
+  /** The key under which the server keeps the account's progress (homes.ts): the guest it kept, or its first key. Missing for accounts made by an older server. */
   home?: string;
   createdAt: number;
 }

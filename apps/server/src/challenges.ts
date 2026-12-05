@@ -24,7 +24,7 @@ export const chestNuggets = 50;
 /** The nuggets of every 7th day in a row. */
 export const streakPrize = 100;
 /**
- * The least a nugget item or look costs, since 2 December: two full
+ * The least a nugget item or look costs: two full
  * days of challenges, at 145 nuggets at most a day (the best win, the two
  * best play challenges and the chest). Only the deal of the day goes under it.
  */
@@ -55,8 +55,7 @@ export interface Facts {
 // won: winning, mining, building, stealing, defending, the troll. None asks
 // for a spend that does not pay off (hiring heroes, sending gems), and none
 // is only about turning up. Each target was checked with the simulator
-// against the bots: one to three 4-minute matches,
-// one 8-minute match (3 and 5 minutes since 4 December, 3 and 6 from 2 December; "win-8" keeps its id). A day has one challenge to win and two to play, so a
+// against the bots. A day has one challenge to win and two to play, so a
 // player who loses still moves forward. Only what a new player can do: the
 // races of the challenges are the two open at level 1 (raceLevels in
 // progression.ts), and no challenge needs a hero.

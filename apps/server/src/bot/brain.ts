@@ -50,7 +50,7 @@ const styles: Record<
     margin: number;
     answers: number;
     react: number;
-    /** Taps on intruders a turn (about 1.5 s): doubled on 2 December with the taps a second. */
+    /** Taps on intruders a turn (about 1.5 s). */
     chase: number;
     calmFor: number;
     heroes: number;
@@ -86,7 +86,7 @@ const mayChase = (me: SeatView) => me.allowed?.chase !== false;
  * after 15 s, so that a level about rats has rats in it. Elsewhere it plays
  * its own game: spending everything on attacks would only make it poorer.
  * In a level about hiring a hero, it hires none, so that the player's hero
- * wins it (5 December: hiring one too, it made the level a coin toss). A
+ * wins it. A
  * second goal about defending counts as much as the first.
  */
 function levelStyle(view: MatchView, me: SeatView): Partial<BotStyle> {

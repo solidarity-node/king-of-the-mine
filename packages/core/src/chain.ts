@@ -44,17 +44,15 @@ export class ChainReader {
   }
 
   async match(id: number): Promise<MatchView> {
-    return JSON.parse(qevalString(await this.qeval(this.config.gamePath, `GetMatchJSON(${id})`))) as MatchView;
+    return readJSON(this, this.config.gamePath, `GetMatchJSON(${id})`);
   }
 
   async openMatches(): Promise<OpenMatch[]> {
-    return JSON.parse(qevalString(await this.qeval(this.config.gamePath, "OpenMatchesJSON()"))) as OpenMatch[];
+    return readJSON(this, this.config.gamePath, "OpenMatchesJSON()");
   }
 
   async playerMatches(playerId: number): Promise<PlayerMatch[]> {
-    return JSON.parse(
-      qevalString(await this.qeval(this.config.gamePath, `PlayerMatchesJSON(${playerId})`)),
-    ) as PlayerMatch[];
+    return readJSON(this, this.config.gamePath, `PlayerMatchesJSON(${playerId})`);
   }
 
   /** The id of the player holding an address, or null. */
@@ -63,6 +61,23 @@ export class ChainReader {
     const [id, found] = values;
     return found?.[0] === "true" && id ? Number(id[0]) : null;
   }
+}
+
+type Qeval = Pick<ChainReader, "qeval">;
+
+/** Evaluates an expression that returns a string. */
+export async function readString(reader: Qeval, pkgPath: string, expression: string): Promise<string> {
+  return qevalString(await reader.qeval(pkgPath, expression));
+}
+
+/** Evaluates an expression that returns a JSON string, and parses it. */
+export async function readJSON<T>(reader: Qeval, pkgPath: string, expression: string): Promise<T> {
+  return JSON.parse(await readString(reader, pkgPath, expression)) as T;
+}
+
+/** Evaluates an expression that returns an address, such as Admin(): "" when there is none. */
+export async function readAddress(reader: Qeval, pkgPath: string, expression: string): Promise<string> {
+  return (await reader.qeval(pkgPath, expression)).match(/"(g1[0-9a-z]+)"/)?.[1] ?? "";
 }
 
 interface QueryBase {

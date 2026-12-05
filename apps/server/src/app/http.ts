@@ -28,6 +28,7 @@ import { FriendError } from "../friends.ts";
 import { NotFound, isGameError } from "../game/games.ts";
 import { ShopError } from "../shop.ts";
 import type { Context } from "./context.ts";
+import { messageOf } from "../errors.ts";
 
 /** The token of the server's context, given to every controller. */
 export const CTX = "clickerwars.context";
@@ -112,7 +113,7 @@ export class SessionGuard implements CanActivate {
     const req = context.switchToHttp().getRequest<Request & { caller?: string }>();
     const address = this.ctx.sessions.addressOf(req.headers.authorization);
     if (!address) throw new HttpError(401, "open a session first");
-    if (!this.ctx.allowRequest(address)) throw new HttpError(429, "too many requests; slow down");
+    if (!this.ctx.limits.requests.take(address)) throw new HttpError(429, "too many requests; slow down");
     // Friends see who is in the app, once the server knows the player on chain.
     const id = this.ctx.knownChainId(address);
     if (id !== undefined) this.ctx.presence.mark(id, address);
@@ -141,7 +142,7 @@ export class ErrorFilter implements ExceptionFilter {
     const e = err as { status?: number; statusCode?: number; getStatus?: () => number };
     const status = e.getStatus?.() ?? e.status ?? e.statusCode;
     if (status === 413) return send(413, { error: "body too large" });
-    if (status === 400 && (err instanceof SyntaxError || /JSON/.test(err instanceof Error ? err.message : ""))) return send(400, { error: "the body is not JSON" });
+    if (status === 400 && (err instanceof SyntaxError || /JSON/.test(messageOf(err)))) return send(400, { error: "the body is not JSON" });
     if (status === 404) return send(404, { error: "not found" });
     if (status && status >= 400 && status < 500) return send(status, { error: err instanceof Error ? err.message : "bad request" });
     console.error(err);

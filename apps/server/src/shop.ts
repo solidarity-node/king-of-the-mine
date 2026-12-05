@@ -6,8 +6,8 @@
 // a day, the same for everyone, one of them at 30% off. It changes how the
 // game looks, never how it plays.
 //
-// Premium items cost diamonds, the premium currency, bought in four packs
-// (since 2 December). Both live on chain, in the shop realm: a wallet buys a
+// Premium items cost diamonds, the premium currency, bought in four packs.
+// Both live on chain, in the shop realm: a wallet buys a
 // pack with BuyDiamonds, in GNOT; any other player goes through the demo
 // payment page, and the server calls GrantDiamonds with the number it gave
 // the payment (free during the test). An item is bought with diamonds: the
@@ -21,6 +21,7 @@
 import { randomUUID } from "node:crypto";
 import { decorSlots, emotes, noAdsItem, premiumEmotes, skinCategories, type Decorations, type DecorSlot, type DiamondPack, type KeyValueStorage, type ShopItem, type ShopView, type SkinCategory, type Skins, type TraderView } from "@clickerwars/core";
 import { random, type Challenges } from "./challenges.ts";
+import { messageOf } from "./errors.ts";
 
 export class ShopError extends Error {}
 
@@ -68,7 +69,7 @@ const categoryWhat: Record<SkinCategory, string> = {
   buildings: "Prospectors, Mine Shafts, the Forge and the Strongbox.",
   heroes: "A look for the heroes you hire; everyone still knows who is who.",
 };
-// The prices in diamonds (2 December), from the dollar prices before: 100 diamonds for $0.99.
+// The prices in diamonds: 100 diamonds for $0.99.
 const skinDiamonds: Record<SkinCategory, number> = { crystal: 150, burst: 100, island: 100, mascot: 100, pickaxe: 100, attacks: 100, buildings: 100, heroes: 100 };
 
 /**
@@ -127,8 +128,7 @@ export const shopItems: readonly ItemDef[] = [
   ...skinCategories.map((c): ItemDef => ({ id: `moss-${c}`, name: `Moss ${categoryNames[c]}`, kind: "skin", category: c, theme: "moss", what: categoryWhat[c], nuggets: mossNuggets[c] })),
   { id: "gesture-wave", name: "Wave", kind: "emote", what: "A gesture of your mascot, on your island.", nuggets: 300 },
   { id: "gesture-fist", name: "Fist up", kind: "emote", what: "A gesture of your mascot, on your island.", nuggets: 400 },
-  // Small looks for nuggets (2 December): none under minNuggets, two full days of challenges, since the evening
-  // of 2 December (60 to 250 before). Only the deal of the day goes under it.
+  // Small looks for nuggets: none under minNuggets, two full days of challenges. Only the deal of the day goes under it.
   ...(
     [
       ["phrase-rematch", 300],
@@ -260,7 +260,7 @@ export class Shop {
         catalog = await chain.catalog(address);
         this.learn(address, catalog.items.filter((i) => i.owned && i.contents.length === 0).map((i) => i.id));
       } catch (err) {
-        console.warn(`shop: could not read the catalogue (${err instanceof Error ? err.message : String(err)})`);
+        console.warn(`shop: could not read the catalogue (${messageOf(err)})`);
       }
     }
     return this.build(address, catalog);
@@ -489,7 +489,7 @@ async function refused(call: Promise<void>): Promise<void> {
   try {
     await call;
   } catch (err) {
-    const refusal = (err instanceof Error ? err.message : String(err)).match(/shop: ([^"\n]+)/);
+    const refusal = messageOf(err).match(/shop: ([^"\n]+)/);
     if (refusal) throw new ShopError(refusal[1]!.trim());
     throw err;
   }

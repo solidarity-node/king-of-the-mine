@@ -8,9 +8,10 @@ import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { AppModule } from "./app/app.module.ts";
 import { createContext } from "./app/context.ts";
+import { messageOf } from "./errors.ts";
 
 const ctx = await createContext().catch((err: unknown) => {
-  console.error(err instanceof Error ? err.message : err);
+  console.error(messageOf(err));
   process.exit(1);
 });
 

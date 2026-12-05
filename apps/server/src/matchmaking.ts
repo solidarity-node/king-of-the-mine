@@ -8,6 +8,7 @@
 // it, and the app asks again.
 
 import type { Format, Length, Race } from "@clickerwars/core";
+import { messageOf } from "./errors.ts";
 
 export interface QueueRules {
   /** Seconds during which ranked players meet only ranked players. */
@@ -140,7 +141,7 @@ export class Queue {
       if (withBots && !full) await this.maker.fillWithBots(id);
     } catch (err) {
       // A seat the rules refused (a race locked since): the app asks again.
-      console.warn("queue:", err instanceof Error ? err.message : err);
+      console.warn("queue:", messageOf(err));
     }
   }
 }

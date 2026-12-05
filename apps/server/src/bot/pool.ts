@@ -8,6 +8,7 @@ import { randomBytes } from "node:crypto";
 import { BotLevel, KeyIdentity, Race, type KeyValueStorage } from "@clickerwars/core";
 import type { Games, Move } from "../game/games.ts";
 import { decide, type BotAction } from "./brain.ts";
+import { messageOf } from "../errors.ts";
 
 const names = ["Flint", "Pebble", "Quartz", "Cobble", "Garnet", "Slate", "Ember", "Basalt", "Mica", "Jasper", "Onyx", "Shale"];
 
@@ -105,7 +106,7 @@ export class BotPool {
           if (moves.length > 0) this.games.play(id, bot.address, moves.slice(0, 16));
         } catch (err) {
           // A move the rules refuse: the bot tries something else next turn.
-          console.warn(`bot ${bot.name} in match ${id}: ${err instanceof Error ? err.message : err}`);
+          console.warn(`bot ${bot.name} in match ${id}: ${messageOf(err)}`);
         }
       }
     }

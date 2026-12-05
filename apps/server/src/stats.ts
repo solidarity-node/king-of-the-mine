@@ -3,8 +3,7 @@ import { MaxClicksPerSecond } from "./game/rules.ts";
 
 // Click statistics: how many times each player clicked in each match. The
 // match only counts the gems the clicks mined; the app reports the count
-// here, in its session. Off-chain data, in the server's store: a JSON file
-// for now, Postgres with the hosting. Nothing
+// here, in its session. Off-chain data, in Postgres. Nothing
 // personal: the address is public, and the IP is only used for the rate
 // limit, in memory.
 
