@@ -31,7 +31,7 @@ export class SessionController {
   @Post("session")
   async open(@Body(WholeBody) body: Record<string, unknown>) {
     const out = await this.sessions.open(body);
-    await this.homes.settle(out.address);
+    await this.homes.findHome(out.address);
     return { token: out.token, playerId: this.games.player(out.address).id };
   }
 
@@ -39,10 +39,12 @@ export class SessionController {
   @UseGuards(SessionGuard)
   async startEmail(@Caller() me: string, @ClientIp() ip: string, @Body("email") email: unknown) {
     const { config } = this;
-    if (!config.brevoKey && !config.dev)
+    if (!config.brevoKey && !config.dev) {
       throw new ServiceUnavailableException("sign-in by email is not set up on this server yet");
-    if (!this.signins.take(ip))
+    }
+    if (!this.signins.take(ip)) {
       throw new TooManyRequestsException("too many sign-in emails from this network; try again later");
+    }
     const out = await this.accounts.start(me, email);
     // Without an email service, in development, the app shows the link itself.
     return { sent: true, ...(config.dev && !config.brevoKey ? { devLink: out.link } : {}) };
@@ -54,7 +56,7 @@ export class SessionController {
     // A key in a match keeps its account until the result is on chain: a loser cannot move it to another.
     if (this.games.inMatch(me)) throw new ConflictException("finish your match first, then sign in");
     const out = await this.accounts.finish(me, token);
-    await this.homes.settle(me);
+    await this.homes.findHome(me);
     return { email: out.email };
   }
 }

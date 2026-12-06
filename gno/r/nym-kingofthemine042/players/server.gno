@@ -11,16 +11,16 @@ func assertServer(cur realm) {
 	}
 }
 
-func setMark(addr address, m Mark) {
+func setMark(addr address, mark Mark) {
 	assertValid(addr)
 	if _, owned := playerIDOf(addr); owned {
 		panic("players: only a fresh address can be marked")
 	}
-	setKey(addr, 0, m)
+	setAddressEntry(addr, 0, mark)
 	chain.Emit(
 		"MarkSet",
 		"address", addr.String(),
-		"mark", strconv.Itoa(int(m)),
+		"mark", strconv.Itoa(int(mark)),
 	)
 }
 
@@ -48,31 +48,31 @@ func BindAddress(cur realm, playerID uint64, addr address) uint64 {
 	if markOf(addr) != Guest {
 		panic("players: the server binds only guest keys")
 	}
-	var p player
+	var player playerRecord
 	if playerID == 0 {
-		p = createPlayer(addr)
+		player = createPlayer(addr)
 	} else {
-		p = mustPlayer(playerID)
-		assertNoWallet(p)
-		bindAddress(&p, addr)
+		player = mustPlayer(playerID)
+		assertNoWallet(player)
+		bindAddress(&player, addr)
 	}
-	p.verified = true
-	save(p)
-	return p.id
+	player.verified = true
+	save(player)
+	return player.id
 }
 
 // UnbindAddress detaches addr from a player, when a device signs out. The
 // player must hold no wallet: its wallet manages its keys (RevokeKey).
 func UnbindAddress(cur realm, playerID uint64, addr address) {
 	assertServer(cur)
-	p := mustPlayer(playerID)
-	assertNoWallet(p)
-	unbindAddress(&p, addr)
-	save(p)
+	player := mustPlayer(playerID)
+	assertNoWallet(player)
+	unbindAddress(&player, addr)
+	save(player)
 }
 
-func assertNoWallet(p player) {
-	if hasWallet(p) {
+func assertNoWallet(player playerRecord) {
+	if hasWallet(player) {
 		panic("players: the server cannot change a wallet's player")
 	}
 }

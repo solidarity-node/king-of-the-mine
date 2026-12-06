@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Format, type FriendView, type FriendsView } from "@kingofthemine/core";
-import { playerName } from "../lib/names.ts";
+import { nameProblem, playerName } from "../lib/names.ts";
 import type { Session } from "../lib/session.ts";
+import { useHelpFacts } from "../lib/useHelpFacts.ts";
 import { FriendFace, type FriendsTab } from "./Friends.tsx";
 import { ago, type Board, boardScore, rankingOf, refusalSentence, whereText } from "./friendsText.ts";
 
@@ -38,13 +39,14 @@ export function FriendsSheet({
 }: {
   session: Session;
   view: FriendsView | null;
-  onView: (v: FriendsView) => void;
+  onView: (view: FriendsView) => void;
   tab: FriendsTab;
   onTab: (tab: FriendsTab) => void;
   now: number;
   busy: boolean;
   onInvite: (friend: FriendView, format: Format) => void;
-  onWatch: (matchId: number) => void;
+  /** Opens a friend's match, to watch it from their side. */
+  onWatch: (matchId: number, playerId: number) => void;
   onCard: (playerId: number) => void;
 }) {
   // The field, the note and the board stay while the tabs change.
@@ -53,10 +55,13 @@ export function FriendsSheet({
   const [working, setWorking] = useState(false);
   const [board, setBoard] = useState<Board>("1v1");
   const input = useRef<HTMLInputElement>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: the field takes the focus when the tab or the need changes, not at each read of the friends (a new view every 5 s), which would steal it back
+  // The field takes the focus when the tab, the need or the first read changes, not at each read of the
+  // friends (a new view every 5 s), which would steal it back.
+  const loaded = view !== null;
+  const need = view?.need;
   useEffect(() => {
-    if (tab === "friends" && view && !view.need) input.current?.focus({ preventScroll: true });
-  }, [tab, view?.need]);
+    if (tab === "friends" && loaded && !need) input.current?.focus({ preventScroll: true });
+  }, [tab, loaded, need]);
 
   const act = useCallback(
     async (request: () => Promise<FriendsView>, done?: string) => {
@@ -65,8 +70,8 @@ export function FriendsSheet({
       try {
         onView(await request());
         if (done) setNote({ ok: true, text: done });
-      } catch (e) {
-        setNote({ ok: false, text: refusalSentence(e) });
+      } catch (failure) {
+        setNote({ ok: false, text: refusalSentence(failure) });
       } finally {
         setWorking(false);
       }
@@ -188,14 +193,17 @@ function FriendsTabRows({
   run: FriendAct;
   onNote: (note: Note) => void;
   onInvite: (friend: FriendView, format: Format) => void;
-  onWatch: (matchId: number) => void;
+  /** Opens a friend's match, to watch it from their side. */
+  onWatch: (matchId: number, playerId: number) => void;
   onCard: (playerId: number) => void;
 }) {
-  const add = (e: React.FormEvent) => {
-    e.preventDefault();
+  const facts = useHelpFacts(session.server);
+  const add = (event: React.FormEvent) => {
+    event.preventDefault();
     const wanted = name.trim().toLowerCase();
-    if (!/^[a-z0-9_]{3,16}$/.test(wanted))
-      return onNote({ ok: false, text: "A name has 3 to 16 letters, numbers or _." });
+    // The server's rule of names; until it is read, the server's refusal says it.
+    const problem = facts ? nameProblem(wanted, facts.names) : null;
+    if (problem) return onNote({ ok: false, text: problem });
     run(async () => {
       const fresh = await session.server.addFriend({ name: wanted });
       onName("");
@@ -213,7 +221,7 @@ function FriendsTabRows({
     const { matchId } = friend;
     if (friend.status === "match" && matchId)
       return (
-        <button type="button" className="buy off" onClick={() => onWatch(matchId)}>
+        <button type="button" className="buy off" onClick={() => onWatch(matchId, friend.playerId)}>
           Watch
         </button>
       );
@@ -234,13 +242,13 @@ function FriendsTabRows({
         <input
           ref={inputRef}
           value={name}
-          maxLength={16}
+          maxLength={facts?.names.max}
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
           placeholder="Add a friend by name"
           aria-label="Friend's name"
-          onChange={(e) => onName(e.target.value.toLowerCase())}
+          onChange={(event) => onName(event.target.value.toLowerCase())}
         />
         <button className="buy primary" type="submit" disabled={working || name.trim().length < 3}>
           {working ? "…" : "Add"}

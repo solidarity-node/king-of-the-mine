@@ -1,6 +1,7 @@
-import type { ArtName, ChallengesView } from "@kingofthemine/core";
+import type { ChallengesView } from "@kingofthemine/core";
 import { Art } from "../ui/Art.tsx";
-import { boardNote } from "./lobbyText.ts";
+import { artOr } from "../lib/artName.ts";
+import { boardNote } from "./homeText.ts";
 
 /** The wooden sign of the home page: today's three notes, and what is left; it opens the notice board. */
 export function BoardSign({ view, onClick }: { view: ChallengesView; onClick: () => void }) {
@@ -11,7 +12,7 @@ export function BoardSign({ view, onClick }: { view: ChallengesView; onClick: ()
       <span className="home-board-notes" aria-hidden="true">
         {view.daily.map((challenge) => (
           <span key={challenge.id} className={challenge.n >= challenge.of ? "done" : ""}>
-            <Art name={challenge.art as ArtName} size={24} />
+            <Art name={artOr(challenge.art)} size={24} />
           </span>
         ))}
       </span>

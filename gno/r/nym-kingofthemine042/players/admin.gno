@@ -52,17 +52,17 @@ func SetGameRealm(cur realm, pkgPath string) {
 // ResetName clears an offensive name.
 func ResetName(cur realm, playerID uint64) {
 	assertAdmin(cur)
-	p := mustPlayer(playerID)
-	clearName(&p)
-	save(p)
+	player := mustPlayer(playerID)
+	clearName(&player)
+	save(player)
 }
 
 // ClearMark removes the guest or bot mark of an address, to repair marks set
 // by mistake or by a leaked server key.
 func ClearMark(cur realm, addr address) {
 	assertAdmin(cur)
-	id, _ := keyOf(addr)
-	setKey(addr, id, Unmarked)
+	id, _ := addressEntry(addr)
+	setAddressEntry(addr, id, Unmarked)
 	if id != 0 {
 		save(mustPlayer(id)) // the player may be ranked now
 	}
@@ -74,9 +74,9 @@ func ClearMark(cur realm, addr address) {
 // SetServer if it leaked.
 func DetachAddress(cur realm, playerID uint64, addr address) {
 	assertAdmin(cur)
-	p := mustPlayer(playerID)
-	unbindAddress(&p, addr)
-	save(p)
+	player := mustPlayer(playerID)
+	unbindAddress(&player, addr)
+	save(player)
 }
 
 // Withdraw sends GNOT that reached this realm by mistake: AuthorizeKey
@@ -87,11 +87,11 @@ func Withdraw(cur realm, to address, ugnot int64) {
 	if ugnot <= 0 {
 		panic("players: withdraw a positive amount")
 	}
-	b := banker.NewBanker(banker.BankerTypeRealmSend, cur)
-	if b.GetCoin(cur.Address(), "ugnot") < ugnot {
+	realmBanker := banker.NewBanker(banker.BankerTypeRealmSend, cur)
+	if realmBanker.GetCoin(cur.Address(), "ugnot") < ugnot {
 		panic("players: the realm holds less than that")
 	}
-	b.SendCoins(cur.Address(), to, chain.Coins{{Denom: "ugnot", Amount: ugnot}})
+	realmBanker.SendCoins(cur.Address(), to, chain.Coins{{Denom: "ugnot", Amount: ugnot}})
 	chain.Emit(
 		"Withdrawn",
 		"to", to.String(),

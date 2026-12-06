@@ -7,42 +7,42 @@ import { createHash } from "node:crypto";
 import { resolveUntil } from "./resolution.ts";
 import { fail, type MatchState, type SeatState } from "./state.ts";
 import { levelResult } from "./story.ts";
-import { end, settleableAt, status } from "./time.ts";
+import { endOf, settleableAt, status } from "./time.ts";
 
 /**
  * Freezes the scores of an ended match and picks the winner: the richer
  * team, or the one that produced more on a tie. `journal` is the match's
  * journal of moves (Games keeps it), whose sha256 becomes the proof.
  */
-export function settle(m: MatchState, t: number, journal: readonly string[] = []) {
-  if (m.settled) return;
-  if (status(m, t) !== "ended") fail("the match has not ended");
-  if (t < settleableAt(m)) fail("the last mined gems may still arrive; settle in a few seconds");
-  resolveUntil(m, end(m));
+export function settleMatch(match: MatchState, now: number, journal: readonly string[] = []) {
+  if (match.settled) return;
+  if (status(match, now) !== "ended") fail("the match has not ended");
+  if (now < settleableAt(match)) fail("the last mined gems may still arrive; settle in a few seconds");
+  resolveUntil(match, endOf(match));
   const score = [0, 0];
   const produced = [0, 0];
-  for (const s of m.seats) {
-    score[s.team]! += s.stock;
-    produced[s.team]! += s.produced;
+  for (const seat of match.seats) {
+    score[seat.team]! += seat.stock;
+    produced[seat.team]! += seat.produced;
   }
-  m.winner = winnerOf(m.surrenderTeam, score, produced);
-  m.summary = m.seats.map((s) => ({
-    playerId: s.playerId,
-    name: s.name,
-    team: s.team,
-    race: s.race,
-    score: s.stock,
-    produced: s.produced,
+  match.winner = winnerOf(match.surrenderTeam, score, produced);
+  match.summary = match.seats.map((seat) => ({
+    playerId: seat.playerId,
+    name: seat.name,
+    team: seat.team,
+    race: seat.race,
+    score: seat.stock,
+    produced: seat.produced,
     eloDelta: 0,
   }));
-  m.events = [];
-  if (m.level) m.level.result = levelResult(m);
-  m.settled = true;
-  m.proof = createHash("sha256").update(journal.join("\n")).digest("hex");
+  match.events = [];
+  if (match.level) match.level.result = levelResult(match);
+  match.settled = true;
+  match.proof = createHash("sha256").update(journal.join("\n")).digest("hex");
 }
 
-/** Whether seat s's team won settled match m: no team wins a draw. */
-export const won = (m: MatchState, s: SeatState) => m.winner >= 0 && s.team === m.winner;
+/** Whether the seat's team won the settled match: no team wins a draw. */
+export const hasWon = (match: MatchState, seat: SeatState) => match.winner >= 0 && seat.team === match.winner;
 
 /** The winning team: the other one if a team surrendered, then the higher score, then the higher production; -1 for a draw. */
 function winnerOf(surrenderTeam: number, score: number[], produced: number[]): number {

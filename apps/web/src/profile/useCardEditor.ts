@@ -81,8 +81,8 @@ export function useCardEditor({
       if (fresh) onFresh(fresh);
       setSaved(res.height);
       setFlipped(false);
-    } catch (e) {
-      onError(plainRefusal(messageOf(e)));
+    } catch (failure) {
+      onError(plainRefusal(messageOf(failure)));
     } finally {
       setStep(null);
     }

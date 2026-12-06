@@ -184,11 +184,6 @@
   box-shadow: none;
 }
 
-.threat-bar .buy.off {
-  background: rgba(255, 250, 242, 0.85);
-  color: var(--ink);
-}
-
 .shake {
   animation: shake 0.3s;
 }

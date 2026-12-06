@@ -23,7 +23,9 @@ COPY art art
 ARG VITE_CHAIN_ID=onyx-1
 ARG VITE_GNOWEB_URL=https://onyx.testnets.gno.land
 ENV VITE_CHAIN_ID=$VITE_CHAIN_ID VITE_GNOWEB_URL=$VITE_GNOWEB_URL
-RUN pnpm --filter @kingofthemine/web build
+# The design mockups (public/mockups) are for choosing screens in development:
+# the published site leaves them out.
+RUN pnpm --filter @kingofthemine/web build && rm -rf apps/web/dist/mockups
 
 FROM caddy:2-alpine
 COPY --from=build /app/apps/web/dist /srv

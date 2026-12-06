@@ -1,4 +1,4 @@
-/* The race to riches (Lobby.tsx): an image from edge to edge of the screen, past the app's padding (.app),
+/* The race to riches (Home.tsx): an image from edge to edge of the screen, past the app's padding (.app),
    with the name of the game on it and a shade at its bottom so that the name reads. */
 .home-hero {
   position: relative;

@@ -20,8 +20,9 @@ describe("experience", () => {
       [2750, 11, 0, 500],
       [2250 + 500 * 990 + 7, 1000, 7, 500],
     ];
-    for (const [xp, level, levelXp, nextLevelXp] of cases)
+    for (const [xp, level, levelXp, nextLevelXp] of cases) {
       expect(progress(xp)).toEqual({ level, levelXp, nextLevelXp });
+    }
   });
 
   test("a match gives 10 XP a minute, half as much again for a win, 100 for the first win of the day", () => {
@@ -40,22 +41,22 @@ describe("experience", () => {
     const games = new Games(store, () => now);
     const kv = new MemoryStorage();
     const homes = new Map([["alice-phone", "alice-guest"]]);
-    const profiles = new Profiles(kv, (a) => homes.get(a) ?? a);
-    games.onSettle = (m) => profiles.settle(m);
+    const profiles = new Profiles(kv, (address) => homes.get(address) ?? address);
+    games.onSettle = (match) => profiles.countExperience(match);
     games.player("flint", true, "Flint (bot)");
 
-    const duel = (a: string, b: string, winner: string) => {
-      const id = games.create(a, Format.Duel, Length.Short, Race.Gnome);
-      games.join(id, b, Race.Goblin);
+    const duel = (first: string, second: string, winner: string) => {
+      const id = games.create(first, Format.Duel, Length.Short, Race.Gnome);
+      games.join(id, second, Race.Goblin);
       now += 10;
-      games.play(id, winner === a ? b : a, [{ kind: "surrender" }]);
+      games.play(id, winner === first ? second : first, [{ kind: "surrender" }]);
       now += 400;
       games.sweep();
       return games.match(id);
     };
     // A surrender in the countdown: no play, so no experience, and no daily bonus.
-    let m = duel("alice-guest", "flint", "alice-guest");
-    expect(m.seats.map((s) => s.xp)).toEqual([0, undefined]);
+    let match = duel("alice-guest", "flint", "alice-guest");
+    expect(match.seats.map((seat) => seat.xp)).toEqual([0, undefined]);
     expect(profiles.get("alice-guest").xp).toBe(0);
 
     // Played matches: the second key of alice shares her home.
@@ -65,10 +66,10 @@ describe("experience", () => {
     games.play(id, "bob", [{ kind: "surrender" }]);
     now += 400;
     games.sweep();
-    m = games.match(id);
-    const alice = m.seats[0]!;
-    expect(m.winner).toBe(alice.team);
-    expect(alice.xp).toBeGreaterThan(m.seats[1]!.xp!);
+    match = games.match(id);
+    const alice = match.seats[0]!;
+    expect(match.winner).toBe(alice.team);
+    expect(alice.xp).toBeGreaterThan(match.seats[1]!.xp!);
     expect(alice.xpBefore).toBe(0);
     expect(profiles.get("alice-guest").xp).toBe(alice.xp);
     expect(profiles.get("alice-phone").xp).toBe(alice.xp);
@@ -77,7 +78,7 @@ describe("experience", () => {
   test("a player whose experience the chain kept before keeps it, already on chain", () => {
     const kv = new MemoryStorage();
     kv.set("profile/old", JSON.stringify({ xp: 700, level: 5, levelXp: 200, nextLevelXp: 250, title: "", frame: "" }));
-    const profiles = new Profiles(kv, (a) => a);
+    const profiles = new Profiles(kv, (address) => address);
     expect(profiles.get("old").level).toBe(5);
   });
 });

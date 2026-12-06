@@ -6,20 +6,21 @@
 // tried again later, with a growing delay; one that ran out of gas, with twice the gas,
 // then four times.
 
-import { readJSON, type ChainReader, type KeySigner, type RealmCall, messageOf } from "@kingofthemine/core";
+import { messageOf, readString, type RealmCall } from "@kingofthemine/core";
 import type { PendingKey } from "../accounts/accounts.ts";
-import type { ServerKey } from "../chain/serverKey.ts";
+import type { ChainReads, KeyQueue, RealmSigner } from "../chain/serverKey.ts";
 import type { Games, Recorded } from "../game/games.ts";
-import { end, type MatchState, type SeatState } from "../game/match.ts";
+import { endOf, type MatchState, type SeatState } from "../game/match.ts";
 import { xpToCarry } from "../players/xpCarry.ts";
+import { arrayOf, isBoolean, isNumber, objectOf, parseJson } from "../shape.ts";
 
 export interface RecorderDeps {
   games: Games;
-  reader: ChainReader;
+  reader: ChainReads;
   /** The server key: it signs the results, after its other transactions, once the chain answers. */
-  serverKey: Pick<ServerKey, "connected" | "send">;
+  serverKey: KeyQueue;
   /** The gas asked to record a match: a 2v2 needs more than a 1v1. */
-  gasWanted: (m: MatchState) => number;
+  gasWanted: (match: MatchState) => number;
   /** Called once a match's result is on chain, with its seats' addresses and their players on chain: their levels changed. */
   onRecorded?: (addresses: string[], chainPlayerIds: number[]) => void;
   /** The email accounts: their keys the chain does not know yet, bound with the result. */
@@ -27,6 +28,12 @@ export interface RecorderDeps {
   /** The homes of the keys (profiles.ts): the experience gained off chain goes with a player's next result on chain, once for their home. */
   carry?: { homeOf(address: string): string };
 }
+
+/** What the server reads of the realm's ResultJSON. */
+const isResult = objectOf({
+  ranked: isBoolean,
+  players: arrayOf(objectOf({ playerId: isNumber, eloDelta: isNumber, xp: isNumber })),
+});
 
 /** Who a seat of a match is for the chain. */
 interface SeatIdentity {
@@ -57,24 +64,25 @@ export class ResultRecorder {
   }
 
   /** Sends the results not on chain yet, oldest first, one transaction each. */
-  private async run(signer: KeySigner): Promise<void> {
+  private async run(signer: RealmSigner): Promise<void> {
     if (this.running) return;
     this.running = true;
     try {
-      for (const m of this.deps.games.toRecord()) {
-        const wait = this.retryAt.get(m.id);
+      for (const match of this.deps.games.toRecord()) {
+        const wait = this.retryAt.get(match.id);
         if (wait && Date.now() < wait.at) continue;
         try {
-          await this.record(m, signer);
-          this.retryAt.delete(m.id);
-          this.moreGas.delete(m.id);
+          await this.record(match, signer);
+          this.retryAt.delete(match.id);
+          this.moreGas.delete(match.id);
         } catch (err) {
-          if (/out of gas/i.test(messageOf(err)))
-            this.moreGas.set(m.id, Math.min(2, (this.moreGas.get(m.id) ?? 0) + 1));
+          if (/out of gas/i.test(messageOf(err))) {
+            this.moreGas.set(match.id, Math.min(2, (this.moreGas.get(match.id) ?? 0) + 1));
+          }
           const tries = (wait?.tries ?? 0) + 1;
           const delay = Math.min(600_000, 10_000 * 2 ** (tries - 1));
-          this.retryAt.set(m.id, { at: Date.now() + delay, tries });
-          console.warn(`result of match ${m.id} not on chain yet (try ${tries}): ${messageOf(err)}`);
+          this.retryAt.set(match.id, { at: Date.now() + delay, tries });
+          console.warn(`result of match ${match.id} not on chain yet (try ${tries}): ${messageOf(err)}`);
           if (isUnreachable(err)) break; // the chain is down: the others would fail too
         }
       }
@@ -83,65 +91,73 @@ export class ResultRecorder {
     }
   }
 
-  private async record(m: MatchState, signer: KeySigner) {
+  private async record(match: MatchState, signer: RealmSigner) {
     const { games } = this.deps;
-    await this.makeNewPlayers(m, signer);
-    const seats = await this.seatIdentities(m);
-    if (!seats.some((s) => s.onChain)) {
-      games.recorded(m.id, { ranked: false, eloDeltas: m.seats.map(() => 0), xp: m.seats.map((s) => s.xp ?? 0) });
+    await this.makeNewPlayers(match, signer);
+    const seats = await this.seatIdentities(match);
+    if (!seats.some((seat) => seat.onChain)) {
+      games.recorded(match.id, {
+        ranked: false,
+        eloDeltas: match.seats.map(() => 0),
+        xp: match.seats.map((seat) => seat.xp ?? 0),
+      });
       return;
     }
     const calls = [
-      ...this.bindCalls(m, seats),
-      ...(await this.carryCalls(m, seats)),
+      ...this.bindCalls(match, seats),
+      ...(await this.carryCalls(match, seats)),
       {
         func: "RecordMatch",
         args: recordArgs(
-          m,
-          seats.map((s) => s.who),
+          match,
+          seats.map((seat) => seat.who),
         ),
       },
     ];
     try {
-      const gasWanted = this.deps.gasWanted(m) * 2 ** (this.moreGas.get(m.id) ?? 0);
+      const gasWanted = this.deps.gasWanted(match) * 2 ** (this.moreGas.get(match.id) ?? 0);
       const res = await signer.callMany(this.deps.reader.config.gamePath, calls, { gasWanted, simulate: true });
-      console.log(`result of match ${m.id} on chain at height ${res.height} (${res.gasUsed} gas)`);
+      console.log(`result of match ${match.id} on chain at height ${res.height} (${res.gasUsed} gas)`);
     } catch (err) {
       if (!messageOf(err).includes("already recorded")) throw err;
     }
-    const back = await this.readBack(m.id, m.seats.length);
+    const back = await this.readBack(match.id, match.seats.length);
     // Keys bound with this result are no longer pending.
     seats.forEach(({ pending }, i) => {
       const id = back.chainPlayerIds[i];
-      if (pending && id) this.deps.accounts?.bound(m.seats[i]!.address, id);
+      if (pending && id) this.deps.accounts?.bound(match.seats[i]!.address, id);
     });
     // The experience is the server's count; a guest's or a bot's seat has none on chain.
-    games.recorded(m.id, { ranked: back.ranked, eloDeltas: back.eloDeltas, xp: m.seats.map((s) => s.xp ?? 0) });
+    games.recorded(match.id, {
+      ranked: back.ranked,
+      eloDeltas: back.eloDeltas,
+      xp: match.seats.map((seat) => seat.xp ?? 0),
+    });
     this.deps.onRecorded?.(
-      m.seats.map((s) => s.address),
+      match.seats.map((seat) => seat.address),
       back.chainPlayerIds,
     );
   }
 
-  private pendingOf(s: SeatState): PendingKey | null {
-    return s.bot ? null : (this.deps.accounts?.pendingOf(s.address) ?? null);
+  private pendingOf(seat: SeatState): PendingKey | null {
+    return seat.bot ? null : (this.deps.accounts?.pendingOf(seat.address) ?? null);
   }
 
   /**
    * A new account (no player yet) with two keys in this match: its player
    * is made first, with one key, so that both keys join the same player.
    */
-  private async makeNewPlayers(m: MatchState, signer: KeySigner) {
+  private async makeNewPlayers(match: MatchState, signer: RealmSigner) {
     const { reader } = this.deps;
     const seen = new Set<string>();
-    for (const s of m.seats) {
-      const p = this.pendingOf(s);
-      if (p?.chainPlayerId !== 0) continue;
-      if (!seen.has(p.email)) {
-        seen.add(p.email);
+    for (const seat of match.seats) {
+      const pending = this.pendingOf(seat);
+      if (pending?.chainPlayerId !== 0) continue;
+      if (!seen.has(pending.email)) {
+        seen.add(pending.email);
         continue;
       }
-      const first = m.seats.find((x) => this.pendingOf(x)?.email === p.email)!.address;
+      const first = match.seats.find((other) => this.pendingOf(other)?.email === pending.email)!.address;
       await signer.callMany(
         reader.config.playersPath,
         [
@@ -156,36 +172,37 @@ export class ResultRecorder {
   }
 
   /** Who each seat is for the chain, in seat order. */
-  private async seatIdentities(m: MatchState): Promise<SeatIdentity[]> {
+  private async seatIdentities(match: MatchState): Promise<SeatIdentity[]> {
     const out: SeatIdentity[] = [];
-    for (const s of m.seats) {
-      const pending = this.pendingOf(s);
-      const now = s.bot ? null : await this.deps.reader.playerIdOf(s.address);
-      const onChain = now !== null || (!s.bot && (pending !== null || s.chainId !== undefined));
-      let who = s.address;
-      if (!onChain) who = s.bot ? "bot" : "guest";
-      else if (s.chainId !== undefined && now !== s.chainId && pending?.chainPlayerId !== s.chainId)
-        who = `#${s.chainId}`;
+    for (const seat of match.seats) {
+      const pending = this.pendingOf(seat);
+      const now = seat.bot ? null : await this.deps.reader.playerIdOf(seat.address);
+      const onChain = now !== null || (!seat.bot && (pending !== null || seat.chainId !== undefined));
+      let who = seat.address;
+      if (!onChain) who = seat.bot ? "bot" : "guest";
+      else if (seat.chainId !== undefined && now !== seat.chainId && pending?.chainPlayerId !== seat.chainId) {
+        who = `#${seat.chainId}`;
+      }
       out.push({ pending, known: now !== null, chainPlayerId: now ?? pending?.chainPlayerId ?? 0, onChain, who });
     }
     return out;
   }
 
   /** A key of an email account: bound to the account's player, made by BindAddress(0, …) for a new account. */
-  private bindCalls(m: MatchState, seats: SeatIdentity[]): RealmCall[] {
+  private bindCalls(match: MatchState, seats: SeatIdentity[]): RealmCall[] {
     const { playersPath } = this.deps.reader.config;
-    return m.seats.flatMap((s, i) => {
+    return match.seats.flatMap((seat, i) => {
       const { pending, known, who } = seats[i]!;
-      if (!pending || known || who !== s.address) return [];
+      if (!pending || known || who !== seat.address) return [];
       return [
-        { pkgPath: playersPath, func: "MarkGuest", args: [s.address] },
-        { pkgPath: playersPath, func: "BindAddress", args: [String(pending.chainPlayerId), s.address] },
+        { pkgPath: playersPath, func: "MarkGuest", args: [seat.address] },
+        { pkgPath: playersPath, func: "BindAddress", args: [String(pending.chainPlayerId), seat.address] },
       ];
     });
   }
 
   /** The experience gained off chain, once per home: it goes first, so that the realm checks the level the player has. */
-  private async carryCalls(m: MatchState, seats: SeatIdentity[]): Promise<RealmCall[]> {
+  private async carryCalls(match: MatchState, seats: SeatIdentity[]): Promise<RealmCall[]> {
     const { carry, games, reader } = this.deps;
     if (!carry) return [];
     const queued = games.toRecord();
@@ -193,40 +210,41 @@ export class ResultRecorder {
       0,
       Math.max(
         0,
-        queued.findIndex((x) => x.id === m.id),
+        queued.findIndex((other) => other.id === match.id),
       ),
     );
     const calls: RealmCall[] = [];
     const homes = new Set<string>();
-    for (const [i, s] of m.seats.entries()) {
-      const home = carry.homeOf(s.address);
-      if (seats[i]!.who !== s.address || homes.has(home)) continue;
+    for (const [i, seat] of match.seats.entries()) {
+      const home = carry.homeOf(seat.address);
+      if (seats[i]!.who !== seat.address || homes.has(home)) continue;
       homes.add(home);
       const xp = await xpToCarry(
         reader,
-        (a) => carry.homeOf(a),
-        { address: s.address, counted: s.xpBefore ?? 0, chainPlayerId: seats[i]!.chainPlayerId },
+        (address) => carry.homeOf(address),
+        { address: seat.address, counted: seat.xpBefore ?? 0, chainPlayerId: seats[i]!.chainPlayerId },
         earlier,
       );
-      if (xp > 0) calls.push({ func: "CarryXP", args: [s.address, String(xp)] });
+      if (xp > 0) calls.push({ func: "CarryXP", args: [seat.address, String(xp)] });
     }
     return calls;
   }
 
   private async readBack(id: number, seats: number): Promise<Recorded & { chainPlayerIds: number[] }> {
-    let r: { ranked: boolean; players: Array<{ playerId: number; eloDelta: number; xp: number }> };
+    let result: { ranked: boolean; players: Array<{ playerId: number; eloDelta: number; xp: number }> };
     try {
-      r = await readJSON(this.deps.reader, this.deps.reader.config.gamePath, `ResultJSON(${id})`);
+      const { reader } = this.deps;
+      result = parseJson(await readString(reader, reader.config.gamePath, `ResultJSON(${id})`), isResult, "ResultJSON");
     } catch (err) {
       // The realm keeps only the latest results (recentKept): an older one is only in its event.
       if (!messageOf(err).includes("results are kept")) throw err;
       return { ranked: false, eloDeltas: Array(seats).fill(0), xp: Array(seats).fill(0), chainPlayerIds: [] };
     }
     return {
-      ranked: r.ranked,
-      eloDeltas: r.players.map((p) => p.eloDelta),
-      xp: r.players.map((p) => p.xp),
-      chainPlayerIds: r.players.map((p) => p.playerId),
+      ranked: result.ranked,
+      eloDeltas: result.players.map((player) => player.eloDelta),
+      xp: result.players.map((player) => player.xp),
+      chainPlayerIds: result.players.map((player) => player.playerId),
     };
   }
 }
@@ -242,23 +260,28 @@ export class ResultRecorder {
  * ('0' plus the length), then its value: the realm reads it without
  * searching for a separator, which costs gas on chain for every character.
  */
-export function recordArgs(m: MatchState, who: string[] = m.seats.map((s) => (s.bot ? "bot" : s.address))): string[] {
-  const seats = m.seats
-    .map((s, i) => {
+export function recordArgs(
+  match: MatchState,
+  who: string[] = match.seats.map((seat) => (seat.bot ? "bot" : seat.address)),
+): string[] {
+  const seats = match.seats
+    .map((seat, i) => {
       const off = who[i] === "guest" || who[i] === "bot";
-      return [who[i], s.team, s.race, s.stock, s.produced, off ? 0 : (s.xp ?? 0)].map((v) => field(String(v))).join("");
+      return [who[i], seat.team, seat.race, seat.stock, seat.produced, off ? 0 : (seat.xp ?? 0)]
+        .map((value) => field(String(value)))
+        .join("");
     })
     .join("");
   return [
-    String(m.id),
-    String(m.format),
-    String(m.length),
-    String(m.winner),
-    String(m.surrenderTeam),
-    String(m.startAt),
-    String(end(m)),
+    String(match.id),
+    String(match.format),
+    String(match.length),
+    String(match.winner),
+    String(match.surrenderTeam),
+    String(match.startAt),
+    String(endOf(match)),
     seats,
-    m.proof ?? "",
+    match.proof ?? "",
   ];
 }
 

@@ -4,7 +4,7 @@ import { skinCategories, type SkinCategory, type Skins } from "@kingofthemine/co
 // palette, materials and accessories on the same shapes. A skin changes the
 // style, never the information: Rats stay grey rats, a raid stays a sack, a
 // hero keeps its hat and its ring, the miner's pickaxe stays a pickaxe.
-// "base" is the look of the game; "founder" only dresses the crystal.
+// "base" is the game's own skin; "founder" only dresses the crystal.
 
 export type Decor = "none" | "lava" | "snow" | "moss";
 
@@ -172,11 +172,12 @@ export const THEMES: Record<string, Theme> = {
 
 export const themeOf = (id: string | undefined): Theme => THEMES[id ?? "base"] ?? base;
 
-/** Every category in the base look. */
-export const baseSkins: Skins = Object.fromEntries(skinCategories.map((c) => [c, "base"])) as Record<
+/** Every category in the base skin. */
+export const baseSkins: Skins = Object.fromEntries(skinCategories.map((category) => [category, "base"])) as Record<
   SkinCategory,
   string
 >;
 
 /** A key that changes when any skin changes. */
-export const skinsKey = (s: Skins | undefined) => (s ? skinCategories.map((c) => s[c]).join(",") : "");
+export const skinsKey = (skins: Skins | undefined) =>
+  skins ? skinCategories.map((category) => skins[category]).join(",") : "";

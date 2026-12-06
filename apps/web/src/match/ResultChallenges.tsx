@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import type { ArtName, MatchChallenges } from "@kingofthemine/core";
+import type { MatchChallenges } from "@kingofthemine/core";
 import { Art } from "../ui/Art.tsx";
+import { artOr } from "../lib/artName.ts";
 import { Medal, Nugget } from "../ui/Rewards.tsx";
 import { count } from "../lib/names.ts";
 import type { Session } from "../lib/session.ts";
@@ -42,7 +43,7 @@ export function ChallengesDone({ session, matchId }: { session: Session; matchId
         const at = filled ? challenge.to : challenge.from;
         return (
           <div key={challenge.title} className="result-challenge">
-            <Art name={challenge.art as ArtName} size={34} />
+            <Art name={artOr(challenge.art)} size={34} />
             <b>{challenge.title}</b>
             <small>{at >= challenge.of ? "Done ✓" : `${count(at)} / ${count(challenge.of)}`}</small>
             <span className={`board-prog ${at >= challenge.of ? "done" : ""}`} aria-hidden="true">

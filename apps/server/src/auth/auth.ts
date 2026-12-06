@@ -8,6 +8,7 @@ import { Secp256k1, Secp256k1Signature, sha256 } from "@cosmjs/crypto";
 import { randomBytes } from "node:crypto";
 import { base64ToBytes, sessionMessage, utf8, type KeyValueStorage } from "@kingofthemine/core";
 import { Unauthenticated } from "../errors.ts";
+import { isNumber, isString, objectOf, parseJson } from "../shape.ts";
 
 /** A gno.land address: g1, then 38 letters and digits of bech32 (no 1, b, i or o). */
 export const addressPattern = /^g1[02-9ac-hj-np-z]{38}$/;
@@ -17,10 +18,8 @@ const maxSkew = 300;
 /** A session lasts 30 days; the device opens a new one when it expires. */
 const sessionLength = 30 * 24 * 3600;
 
-interface Stored {
-  address: string;
-  expires: number;
-}
+const isStored = objectOf({ address: isString, expires: isNumber });
+type Stored = { address: string; expires: number };
 
 export class Sessions {
   constructor(
@@ -51,12 +50,12 @@ export class Sessions {
     if (!token) return null;
     const raw = this.store.get(`session/${token}`);
     if (!raw) return null;
-    const s = JSON.parse(raw) as Stored;
-    if (s.expires < this.clock()) {
+    const stored = parseJson(raw, isStored, "session");
+    if (stored.expires < this.clock()) {
       this.store.remove(`session/${token}`);
       return null;
     }
-    return s.address;
+    return stored.address;
   }
 }
 

@@ -14,14 +14,7 @@ import (
 // links that open a transaction in gnoweb ("$help&func=…") for a player who
 // signed in with a wallet.
 
-// avatarArt is the drawing of each avatar; the level avatars reuse the
-// drawing of their race, tinted in the app.
-var avatarArt = [numAvatars]string{
-	"gnome-tinkerer", "goblin-raider", "dwarf-warden", "sprite-swarm",
-	"hero-foreman", "hero-engineer", "hero-rat-tamer", "hero-pilferer", "hero-sentinel", "hero-ferret-breeder",
-	"gnome-tinkerer", "dwarf-warden", "goblin-raider", "sprite-swarm",
-}
-
+// raceArt is the mascot of each race.
 var raceArt = [numRaces]string{"gnome-tinkerer", "goblin-raider", "dwarf-warden", "sprite-swarm"}
 
 // Where gnoweb shows the pages and takes the calls of this realm and of
@@ -38,12 +31,12 @@ func picture(name string) string {
 // faceOf is the drawing a player shows: their avatar, or else the mascot of
 // the race of their last match.
 func faceOf(id uint64) string {
-	p := profileOf(id)
-	if a := avatarOf(p); a >= 0 {
-		return avatarArt[a]
+	playerProfile := profileOf(id)
+	if avatar := avatarOf(playerProfile); avatar >= 0 {
+		return avatars[avatar].drawing
 	}
-	if p.race > 0 {
-		return raceArt[p.race-1]
+	if playerProfile.race > 0 {
+		return raceArt[playerProfile.race-1]
 	}
 	return raceArt[0]
 }
@@ -87,21 +80,21 @@ func podium(board int) string {
 // profileLinks lists the transactions a player who signed in with a wallet
 // can send from gnoweb: their name in r/players, and each avatar here.
 func profileLinks() string {
-	var b strings.Builder
-	b.WriteString("## Your card\n\n")
-	b.WriteString("> [!TIP] Signed in with a wallet?\n")
-	b.WriteString("> These links open a transaction for your wallet. Players who signed in by email change their name and avatar on their card, in the game.\n\n")
-	b.WriteString(button(playersPath+"$help&func=SetName", "Choose your name") + "\n\n")
-	b.WriteString("Avatars, with the level each needs: ")
-	for i := 0; i < numAvatars; i++ {
+	var links strings.Builder
+	links.WriteString("## Your card\n\n")
+	links.WriteString("> [!TIP] Signed in with a wallet?\n")
+	links.WriteString("> These links open a transaction for your wallet. Players who signed in by email change their name and avatar on their card, in the game.\n\n")
+	links.WriteString(button(playersPath+"$help&func=SetName", "Choose your name") + "\n\n")
+	links.WriteString("Avatars, with the level each needs: ")
+	for i, avatar := range avatars {
 		if i > 0 {
-			b.WriteString(" · ")
+			links.WriteString(" · ")
 		}
-		b.WriteString("[" + avatarNames[i] + "](" + gamePath + "$help&func=SetAvatar&avatar=" + strconv.Itoa(i) + ")")
-		if need := avatarLevels[i]; need > 1 {
-			b.WriteString(" (" + strconv.FormatInt(need, 10) + ")")
+		links.WriteString("[" + avatar.name + "](" + gamePath + "$help&func=SetAvatar&avatar=" + strconv.Itoa(i) + ")")
+		if avatar.level > 1 {
+			links.WriteString(" (" + strconv.FormatInt(avatar.level, 10) + ")")
 		}
 	}
-	b.WriteString("\n")
-	return b.String()
+	links.WriteString("\n")
+	return links.String()
 }

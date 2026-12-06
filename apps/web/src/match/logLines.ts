@@ -87,16 +87,35 @@ function describe(entry: LogEntry, bounced: boolean, { subject, object, owner, i
 /** A line of the log as a key, to tell the lines a read adds to those of the read before: the log has no ids. */
 export const logKey = (entry: LogEntry) => `${entry.at}/${entry.what}/${entry.from}/${entry.to}/${entry.amount}`;
 
-/** The latest entries of the match's log, newest first, in sentences told to player `myId`. */
-export function logLines(view: MatchView, myId: number | null, count = 6): string[] {
+/** A line of the log told to a player, with a key that stays the same from one read to the next. */
+export interface LogItem {
+  key: string;
+  text: string;
+}
+
+/**
+ * The latest entries of the match's log, newest first, in sentences told to
+ * player `myId`. Two entries can say the same thing at the same second: each
+ * key adds how many alike came before it.
+ */
+export function logItems(view: MatchView, myId: number | null, count = 6): LogItem[] {
   const log = view.log ?? [];
   const names = namesFor(view, myId);
+  const seen = new Map<string, number>();
   return log
-    .map((entry, i) => {
+    .map((entry, index) => {
+      const said = logKey(entry);
+      const alike = seen.get(said) ?? 0;
+      seen.set(said, alike + 1);
       // An attack sent back by a Sentinel follows its "returned" entry.
-      const before = log[i - 1];
-      return describe(entry, before?.what === "returned" && before.at === entry.at, names);
+      const before = log[index - 1];
+      const text = describe(entry, before?.what === "returned" && before.at === entry.at, names);
+      return { key: `${said}#${alike}`, text };
     })
     .reverse()
     .slice(0, count);
 }
+
+/** The latest entries of the match's log, newest first, in sentences told to player `myId`. */
+export const logLines = (view: MatchView, myId: number | null, count = 6): string[] =>
+  logItems(view, myId, count).map((item) => item.text);

@@ -1,15 +1,14 @@
-import type { CampaignView, LevelDef } from "@kingofthemine/core";
 import { describe, expect, it } from "vitest";
 import { descentLayout } from "../../src/story/descentLayout.ts";
+import { campaignView, levelDef } from "../fixtures.ts";
 
-const level = (n: number, chapter: number, title = "") => ({ n, chapter, title }) as LevelDef;
+const level = (levelNumber: number, chapter: number, title = "") => levelDef({ n: levelNumber, chapter, title });
 
 describe("descentLayout", () => {
-  const view = {
+  const view = campaignView({
     chapters: ["The upper mine", "The deep"],
     levels: [level(1, 1), level(2, 1), level(3, 1, "The Boss"), level(4, 2)],
-    best: [],
-  } as unknown as CampaignView;
+  });
 
   it("winds the levels down the trail, the boss in the middle", () => {
     const { points } = descentLayout(view, 400);

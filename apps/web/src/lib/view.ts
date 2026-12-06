@@ -8,7 +8,7 @@
 export type View = "phone" | "tablet";
 
 const storageKey = "kingofthemine.view";
-const listeners = new Set<(v: View) => void>();
+const listeners = new Set<(mode: View) => void>();
 
 /** The view the player chose on this device; the tablet until they pick the phone. */
 export function viewMode(): View {
@@ -20,20 +20,20 @@ export function viewMode(): View {
 }
 
 /** Changes the view at once, and remembers it on the device. */
-export function setViewMode(v: View) {
+export function setViewMode(mode: View) {
   try {
-    localStorage.setItem(storageKey, v);
+    localStorage.setItem(storageKey, mode);
   } catch {
     // A private window: the choice lasts until the page closes.
   }
-  apply(v);
-  for (const l of listeners) l(v);
+  apply(mode);
+  for (const listener of listeners) listener(mode);
 }
 
 /** Calls l when the view changes; returns what stops it. */
-export function onViewChange(l: (v: View) => void): () => void {
-  listeners.add(l);
-  return () => listeners.delete(l);
+export function onViewChange(listener: (mode: View) => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 }
 
 /** Whether the screen is big enough for the view to matter: a laptop or a tablet, not a phone. */
@@ -44,6 +44,6 @@ export function installView() {
   apply(viewMode());
 }
 
-function apply(v: View) {
-  document.documentElement.classList.toggle("view-tablet", v === "tablet");
+function apply(mode: View) {
+  document.documentElement.classList.toggle("view-tablet", mode === "tablet");
 }

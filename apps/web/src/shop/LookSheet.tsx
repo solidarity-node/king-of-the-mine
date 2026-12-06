@@ -66,7 +66,7 @@ export function LookSheet({
 }) {
   const worn = view.wearing[look.kind] === look.id;
   return (
-    <div className="fit-veil" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fit-veil" onClick={(event) => event.target === event.currentTarget && onClose()}>
       <div className="fit-sheet item-sheet" role="dialog" aria-label={look.name}>
         <div className="item-preview">
           <div className="fit-looks">

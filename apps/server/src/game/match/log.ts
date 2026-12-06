@@ -27,22 +27,28 @@ export enum Stat {
   RaidLost,
 }
 /** The number of Stats: the length of a tally. */
-export const NumStats = Object.values(Stat).filter((v) => typeof v === "number").length;
+export const NumStats = Object.values(Stat).filter((value) => typeof value === "number").length;
 
 /** The log keeps this many entries, the latest. */
 const maxLog = 20;
 
-/** Adds n to seat s's tally of `stat`; nothing for a missing seat or n ≤ 0. */
-export function addToTally(s: SeatState | undefined, stat: Stat, n: number) {
-  if (!s || n <= 0) return;
-  s.tally ??= new Array<number>(NumStats).fill(0);
-  s.tally[stat] = (s.tally[stat] ?? 0) + n;
+/** Adds `amount` to the seat's tally of `stat`; nothing for a missing seat or an amount ≤ 0. */
+export function addToTally(seat: SeatState | undefined, stat: Stat, amount: number) {
+  if (!seat || amount <= 0) return;
+  seat.tally[stat]! += amount;
 }
 
 /** Writes an entry of the log, from seat `from` to seat `to` (-1 for none), and counts it in their tallies. */
-export function record(m: MatchState, at: number, what: LogEntry["what"], from: number, to: number, amount: number) {
-  const by = m.seats[from];
-  const victim = m.seats[to];
+export function logEvent(
+  match: MatchState,
+  at: number,
+  what: LogEntry["what"],
+  from: number,
+  to: number,
+  amount: number,
+) {
+  const by = match.seats[from];
+  const victim = match.seats[to];
   switch (what) {
     case "rats":
       // amount is the production diverted per second: catchUpSeat counts the gems as they flow.
@@ -72,6 +78,6 @@ export function record(m: MatchState, at: number, what: LogEntry["what"], from: 
       addToTally(victim, Stat.Lost, amount);
       break;
   }
-  m.log.push({ at, what, from, to, amount });
-  if (m.log.length > maxLog) m.log = m.log.slice(m.log.length - maxLog);
+  match.log.push({ at, what, from, to, amount });
+  if (match.log.length > maxLog) match.log = match.log.slice(match.log.length - maxLog);
 }

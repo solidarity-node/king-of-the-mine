@@ -1,7 +1,7 @@
 import { ClickBatcher } from "./clicks.ts";
 import { heroActive } from "./heroes.ts";
-import { TxQueue } from "./queue.ts";
-import type { GameServer, Move } from "./server.ts";
+import { RequestQueue } from "./queue.ts";
+import type { GameServer, Move, SendMove } from "./server.ts";
 import type { KeyValueStorage } from "./storage.ts";
 import {
   AttackKind,
@@ -12,7 +12,7 @@ import {
   type Format,
   Hero,
   type Length,
-  type Race,
+  Race,
   Upgrade,
 } from "./types.ts";
 
@@ -22,7 +22,7 @@ import {
  * queue, so that the app can show what is on its way.
  */
 export class GameClient {
-  readonly queue = new TxQueue();
+  readonly queue = new RequestQueue();
   private readonly batchers = new Map<number, ClickBatcher>();
 
   constructor(
@@ -49,8 +49,11 @@ export class GameClient {
 
   /** The race chosen for a match on this device, if any: the others see it only once the lobby is full. */
   chosenRace(id: number): Race | null {
-    const raw = this.storage.get(`kingofthemine.race.${id}`);
-    return raw === null ? null : (Number(raw) as Race);
+    const stored = this.storage.get(`kingofthemine.race.${id}`);
+    if (stored === null || stored.trim() === "") return null;
+    const race = Number(stored);
+    // The storage is the device's: anything else than a race is ignored.
+    return isRace(race) ? race : null;
   }
 
   leaveMatch(id: number) {
@@ -59,8 +62,8 @@ export class GameClient {
 
   /** The click counter of a match: click(gain) on each tap; the gems leave with the next move, or flush(). */
   clicker(id: number): ClickBatcher {
-    let b = this.batchers.get(id);
-    if (!b) {
+    let clicker = this.batchers.get(id);
+    if (!clicker) {
       // The click count survives a reload of the page: it is kept on the device.
       const key = `kingofthemine.clicks.${id}`;
       const batcher = new ClickBatcher(
@@ -75,10 +78,10 @@ export class GameClient {
         saved = batcher.clicks;
         this.storage.set(key, String(saved));
       });
-      b = batcher;
-      this.batchers.set(id, b);
+      clicker = batcher;
+      this.batchers.set(id, clicker);
     }
-    return b;
+    return clicker;
   }
 
   /** Saves gems mined by hand, in milli-gems, on their own, quietly; returns what the server credited. */
@@ -93,15 +96,15 @@ export class GameClient {
 
   // Every move carries the gems mined by hand since the last save, before
   // the move: they are in the stock when it lands.
-  private async spend(id: number, label: string, move: Move) {
+  private async playWithMinedGems(id: number, label: string, move: Move) {
     const taken = this.batchers.get(id)?.take();
     const moves: Move[] = [move];
     if (taken && taken.gems > 0) moves.unshift({ kind: "mine", gems: Math.floor(taken.gems) });
     try {
-      const res = await this.queue.enqueue(label, () => this.server.play(id, moves));
+      const results = await this.queue.enqueue(label, () => this.server.play(id, moves));
       // The gems went first: the first result is what the server credited for them.
-      taken?.done(true, taken.gems > 0 ? (res[0] ?? 0) : 0);
-      return res;
+      taken?.done(true, taken.gems > 0 ? (results[0] ?? 0) : 0);
+      return results;
     } catch (err) {
       taken?.done(false);
       throw err;
@@ -109,22 +112,22 @@ export class GameClient {
   }
 
   build(id: number, building: Building) {
-    return this.spend(id, `Build ${Building[building]}`, { kind: "build", building });
+    return this.playWithMinedGems(id, `Build ${Building[building]}`, { kind: "build", building });
   }
   upgrade(id: number, upgrade: Upgrade) {
-    return this.spend(id, Upgrade[upgrade], { kind: "upgrade", upgrade });
+    return this.playWithMinedGems(id, Upgrade[upgrade], { kind: "upgrade", upgrade });
   }
   /** Buys one of the workshop's crafts, once. */
   craft(id: number, craft: Craft) {
-    return this.spend(id, Craft[craft], { kind: "craft", craft });
+    return this.playWithMinedGems(id, Craft[craft], { kind: "craft", craft });
   }
   /** Uses one of the workshop's boosts: Gem Fever, Overdrive or the Crystal Shield. */
   boost(id: number, boost: Boost) {
-    return this.spend(id, Boost[boost], { kind: "boost", boost });
+    return this.playWithMinedGems(id, Boost[boost], { kind: "boost", boost });
   }
   /** Sends an attack, a trap with its setting: everyone sees it on its way. */
   attack(id: number, targetSeat: number, kind: AttackKind, setting?: number) {
-    return this.spend(id, AttackKind[kind], {
+    return this.playWithMinedGems(id, AttackKind[kind], {
       kind: "attack",
       target: targetSeat,
       attack: kind,
@@ -138,18 +141,22 @@ export class GameClient {
       () =>
         this.server.play(
           id,
-          hits.map((h) => ({ kind: "chase" as const, ...h })),
+          hits.map((hit) => ({ kind: "chase" as const, ...hit })),
         ),
       true,
     );
   }
   /** Sends gems, in MG, to a teammate's seat, at once or by convoy: the fee is destroyed, the teammate receives the rest. */
   send(id: number, toSeat: number, gems: number, convoy = false) {
-    return this.spend(id, convoy ? "Convoy" : "Send", { kind: "send", to: toSeat, gems, convoy });
+    // convoy is a boolean, but a move is a convoy or not: TypeScript needs each case spelled.
+    const move: SendMove = convoy
+      ? { kind: "send", to: toSeat, gems, convoy: true }
+      : { kind: "send", to: toSeat, gems, convoy: false };
+    return this.playWithMinedGems(id, convoy ? "Convoy" : "Send", move);
   }
   /** Sends a fake convoy to a teammate's seat: it shows what a convoy of `gems` MG would carry, and carries nothing. */
   decoy(id: number, toSeat: number, gems: number) {
-    return this.spend(id, "Fake convoy", { kind: "send", to: toSeat, gems, decoy: true });
+    return this.playWithMinedGems(id, "Fake convoy", { kind: "send", to: toSeat, gems, decoy: true });
   }
   /** Says one of the fixed emotes to the other players. */
   emote(id: number, emote: number) {
@@ -161,21 +168,21 @@ export class GameClient {
   }
   /** Sends an interception at a convoy of the other team. */
   intercept(id: number, convoy: number) {
-    return this.spend(id, "Intercept", { kind: "intercept", convoy });
+    return this.playWithMinedGems(id, "Intercept", { kind: "intercept", convoy });
   }
   hireHero(id: number, hero: Hero) {
-    return this.spend(id, `Hire ${Hero[hero]}`, { kind: "hire", hero });
+    return this.playWithMinedGems(id, `Hire ${Hero[hero]}`, { kind: "hire", hero });
   }
   levelUpHero(id: number, hero: Hero) {
-    return this.spend(id, `Level up ${Hero[hero]}`, { kind: "levelUp", hero });
+    return this.playWithMinedGems(id, `Level up ${Hero[hero]}`, { kind: "levelUp", hero });
   }
   /** Takes a path at a fork reached: free, for the rest of the match. */
   choosePath(id: number, fork: Fork, path: number) {
-    return this.spend(id, "Path", { kind: "path", fork, path });
+    return this.playWithMinedGems(id, "Path", { kind: "path", fork, path });
   }
   /** Fires a hero's active; targetSeat is where the Rat Tamer's Pack goes. */
-  useHero(id: number, hero: Hero, targetSeat = -1) {
-    return this.spend(id, heroActive[hero], { kind: "useHero", hero, target: targetSeat });
+  activateHero(id: number, hero: Hero, targetSeat = -1) {
+    return this.playWithMinedGems(id, heroActive[hero], { kind: "useHero", hero, target: targetSeat });
   }
   surrender(id: number) {
     return this.queue.enqueue("Surrender", () => this.server.play(id, [{ kind: "surrender" }]));
@@ -184,4 +191,9 @@ export class GameClient {
   private saveRace(id: number, race: Race) {
     this.storage.set(`kingofthemine.race.${id}`, String(race));
   }
+}
+
+/** Whether a number is one of the races. */
+function isRace(value: number): value is Race {
+  return Number.isInteger(value) && Race[value] !== undefined;
 }

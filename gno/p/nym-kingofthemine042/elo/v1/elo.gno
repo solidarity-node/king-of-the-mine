@@ -20,36 +20,38 @@ var expectedBP = [...]int64{
 	9595, 9648, 9693, 9733, 9768, 9799, 9825, 9848, 9868, 9886, 9901,
 }
 
-// Expected is the expected score, in BP, of a player rated ra against a
-// player rated rb. Values between table entries are interpolated linearly.
-func Expected(ra, rb int64) int64 {
-	d := ra - rb
-	negative := d < 0
+// Expected is the expected score, in BP, of a player rated rating against a
+// player rated opponent. Values between table entries are interpolated
+// linearly.
+func Expected(rating, opponent int64) int64 {
+	diff := rating - opponent
+	negative := diff < 0
 	if negative {
-		d = -d
+		diff = -diff
 	}
-	var e int64
-	if d >= maxDiff {
-		e = expectedBP[len(expectedBP)-1]
+	var expected int64
+	if diff >= maxDiff {
+		expected = expectedBP[len(expectedBP)-1]
 	} else {
-		i := d / step
+		i := diff / step
 		lo, hi := expectedBP[i], expectedBP[i+1]
-		e = lo + (hi-lo)*(d%step)/step
+		expected = lo + (hi-lo)*(diff%step)/step
 	}
 	if negative {
-		return 10000 - e
+		return Win - expected
 	}
-	return e
+	return expected
 }
 
-// Delta is the rating change of a player rated ra who scored `score` (BP)
-// against a player rated rb, rounded to the nearest integer.
-func Delta(ra, rb, score int64) int64 {
-	x := K * (score - Expected(ra, rb))
-	if x >= 0 {
-		return (x + 5000) / 10000
+// Delta is the rating change of a player rated rating who scored `score`
+// (BP) against a player rated opponent, rounded to the nearest integer,
+// halves away from zero.
+func Delta(rating, opponent, score int64) int64 {
+	scaled := K * (score - Expected(rating, opponent))
+	if scaled >= 0 {
+		return (scaled + Win/2) / Win
 	}
-	return -((-x + 5000) / 10000)
+	return -((-scaled + Win/2) / Win)
 }
 
 // TeamRating is the average rating of a team, rounded down.
@@ -58,8 +60,8 @@ func TeamRating(ratings []int64) int64 {
 		panic("elo: empty team")
 	}
 	var sum int64
-	for _, r := range ratings {
-		sum += r
+	for _, rating := range ratings {
+		sum += rating
 	}
 	return sum / int64(len(ratings))
 }

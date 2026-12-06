@@ -5,50 +5,51 @@ import (
 	"strings"
 
 	"gno.land/p/nt/markdown/sanitize/v0"
+	"gno.land/p/nym-kingofthemine042/glossary/v1"
 )
 
-var (
-	raceNames = [numRaces]string{"Crystal Growers", "Gem Slimes", "Rock Golems", "Spark Wisps"}
-	botNames  = [numBots]string{"Easy", "Normal", "Hard"}
-)
+var botNames = [numBots]string{"Easy", "Normal", "Hard"}
 
 // Render shows the campaign: each chapter and its levels, with what clears
 // them, who they face, and what the stars and the first clear give.
 func Render(_ string) string {
-	var b strings.Builder
-	b.WriteString("# King of the Mine — Story\n\n")
-	b.WriteString("The story mode of King of the Mine: solo matches against the game's bots, one level after the other. ")
-	b.WriteString("Only the levels' settings live here; the game server plays them and keeps each player's stars, so a level costs nothing on chain.\n\n")
+	var page strings.Builder
+	page.WriteString("# King of the Mine — Story\n\n")
+	page.WriteString("The story mode of King of the Mine: solo matches against the game's bots, one level after the other. ")
+	page.WriteString("Only the levels' settings live here; the game server plays them and keeps each player's stars, so a level costs nothing on chain.\n\n")
 	if len(levels) == 0 {
-		b.WriteString("No level yet.\n")
-		return b.String()
+		page.WriteString("No level yet.\n")
+		return page.String()
 	}
-	for c, name := range chapters {
-		b.WriteString("## Chapter " + strconv.Itoa(c+1) + " · " + sanitize.InlineText(name) + "\n\n")
-		b.WriteString("| # | Level | To clear it | Against | Time | Stars: your hoard | First clear | Rules |\n|---|---|---|---|---|---|---|---|\n")
-		for i, l := range levels {
-			if l.chapter != int64(c+1) {
+	for i, name := range chapters {
+		chapter := int64(i + 1)
+		page.WriteString("## Chapter " + strconv.FormatInt(chapter, 10) + " · " + sanitize.InlineText(name) + "\n\n")
+		page.WriteString("| # | Level | To clear it | Against | Time | Stars: your hoard | First clear | Rules |\n|---|---|---|---|---|---|---|---|\n")
+		for j, story := range levels {
+			if story.chapter != chapter {
 				continue
 			}
-			gives := strconv.FormatInt(l.nuggets, 10) + " nuggets"
-			if l.title != "" {
-				gives += ", title " + l.title
+			gives := strconv.FormatInt(story.nuggets, 10) + " nuggets"
+			if story.title != "" {
+				gives += ", title " + story.title
 			}
-			b.WriteString("| " + strconv.Itoa(i+1) + " | " + sanitize.TableCell(l.name) + " | " + goalText(l) + " | " +
-				raceNames[l.race] + ", " + botNames[l.bot] + " bot | " + strconv.FormatInt(l.seconds/60, 10) + ":" + twoDigits(l.seconds%60) + " | " +
-				gems(l.stars[0]) + " · " + gems(l.stars[1]) + " · " + gems(l.stars[2]) + " | " + gives + " | " + rulesText(l) + " |\n")
+			page.WriteString("| " + strconv.Itoa(j+1) + " | " + sanitize.TableCell(story.name) + " | " + goalText(story) + " | " +
+				glossary.RaceName(int(story.botRace)) + ", " + botNames[story.botLevel] + " bot | " +
+				strconv.FormatInt(story.seconds/60, 10) + ":" + twoDigits(story.seconds%60) + " | " +
+				wholeGems(story.stars[0]) + " · " + wholeGems(story.stars[1]) + " · " + wholeGems(story.stars[2]) + " | " +
+				gives + " | " + rulesText(story) + " |\n")
 		}
-		b.WriteString("\n")
+		page.WriteString("\n")
 	}
-	return b.String()
+	return page.String()
 }
 
 // goalText says what clears a level: its goal, and its second goal if any
 // ("Also" in the game).
-func goalText(l level) string {
-	text := oneGoal(l.goal, l.target, l.botAttacks)
-	if l.rules.goal2 != NoGoal {
-		second := oneGoal(l.rules.goal2, l.rules.target2, l.botAttacks)
+func goalText(story level) string {
+	text := oneGoal(story.goal, story.target, story.botAttacks)
+	if story.rules.goal2 != NoGoal {
+		second := oneGoal(story.rules.goal2, story.rules.target2, story.botAttacks)
 		text += ". Also: " + strings.ToLower(second[:1]) + second[1:]
 	}
 	return text
@@ -61,7 +62,7 @@ func oneGoal(goal, target, botAttacks int64) string {
 	case GoalWin:
 		return "Win the duel"
 	case GoalHandMined:
-		return "Mine " + gems(target) + " gems by hand"
+		return "Mine " + wholeGems(target) + " gems by hand"
 	case GoalProspectors:
 		return "Own " + strconv.FormatInt(target, 10) + " Prospectors"
 	case GoalChase:
@@ -75,7 +76,7 @@ func oneGoal(goal, target, botAttacks int64) string {
 		}
 		return "Chase " + strconv.FormatInt(target, 10) + " intruders"
 	case GoalRaidLoss:
-		return "Lose less than " + gems(target) + " gems to raids"
+		return "Lose less than " + wholeGems(target) + " gems to raids"
 	case GoalTrolls:
 		return "Knock out " + strconv.FormatInt(target, 10) + " trolls"
 	default:
@@ -85,31 +86,31 @@ func oneGoal(goal, target, botAttacks int64) string {
 
 // rulesText lists what a level changes from a plain duel, "—" for nothing,
 // under the names the game gives the level rules.
-func rulesText(l level) string {
-	r := l.rules
+func rulesText(story level) string {
+	levelRules := story.rules
 	var out []string
-	if r.you != AnyRace {
-		out = append(out, "you play as "+raceNames[r.you])
+	if levelRules.you != AnyRace {
+		out = append(out, "you play as "+glossary.RaceName(int(levelRules.you)))
 	}
-	if r.tapBP != NeutralBP {
-		out = append(out, "taps "+times(r.tapBP))
+	if levelRules.tapBP != NeutralBP {
+		out = append(out, "taps "+times(levelRules.tapBP))
 	}
-	if r.buildBP != NeutralBP {
-		out = append(out, "building prices "+times(r.buildBP))
+	if levelRules.buildBP != NeutralBP {
+		out = append(out, "building prices "+times(levelRules.buildBP))
 	}
-	if r.prodBP != NeutralBP {
-		out = append(out, "production "+times(r.prodBP))
+	if levelRules.prodBP != NeutralBP {
+		out = append(out, "production "+times(levelRules.prodBP))
 	}
-	if r.botProdBP != NeutralBP {
-		out = append(out, "their production "+times(r.botProdBP))
+	if levelRules.botProdBP != NeutralBP {
+		out = append(out, "their production "+times(levelRules.botProdBP))
 	}
-	if r.botStock != l.stock {
-		out = append(out, "their head start "+gems(r.botStock)+" gems")
+	if levelRules.botStock != story.stock {
+		out = append(out, "their head start "+wholeGems(levelRules.botStock)+" gems")
 	}
-	if r.flags&NoTap != 0 {
+	if levelRules.flags&NoTap != 0 {
 		out = append(out, "no tapping")
 	}
-	if r.flags&NoChase != 0 {
+	if levelRules.flags&NoChase != 0 {
 		out = append(out, "no chasing")
 	}
 	if len(out) == 0 {
@@ -131,18 +132,19 @@ func times(bp int64) string {
 	return "-" + strconv.FormatInt((NeutralBP-bp)/100, 10) + "%"
 }
 
-// gems writes milli-gems as whole gems, with thousands separated.
-func gems(milliGems int64) string {
-	s := strconv.FormatInt(milliGems/1000, 10)
-	for i := len(s) - 3; i > 0; i -= 3 {
-		s = s[:i] + "," + s[i:]
+// wholeGems writes milli-gems as whole gems, truncated, with thousands
+// separated.
+func wholeGems(milliGems int64) string {
+	text := strconv.FormatInt(milliGems/1000, 10)
+	for i := len(text) - 3; i > 0; i -= 3 {
+		text = text[:i] + "," + text[i:]
 	}
-	return s
+	return text
 }
 
-func twoDigits(n int64) string {
-	if n < 10 {
-		return "0" + strconv.FormatInt(n, 10)
+func twoDigits(number int64) string {
+	if number < 10 {
+		return "0" + strconv.FormatInt(number, 10)
 	}
-	return strconv.FormatInt(n, 10)
+	return strconv.FormatInt(number, 10)
 }

@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { BotLevel, Format, Length, Race, messageOf } from "@kingofthemine/core";
 import { useCaveColors } from "../ui/CaveScene.tsx";
 import { useProfile } from "../profile/useProfile.ts";
+import { durationWords } from "../lib/names.ts";
 import { markWelcomed, type Session } from "../lib/session.ts";
+import { useHelpFacts } from "../lib/useHelpFacts.ts";
 import { RankingBoardView } from "./Ranking.tsx";
 import { WelcomeHero } from "./WelcomeHero.tsx";
 import { GuestPerks, LevelsAndTitles, MatchSteps } from "./WelcomeSections.tsx";
@@ -28,6 +30,9 @@ export function Welcome({
 }) {
   useCaveColors();
   const profile = useProfile(session);
+  // The server's rules: the first match's length, the ranked level and the titles.
+  const facts = useHelpFacts(session.server);
+  const firstLength = facts?.seconds[Length.Short];
   const guest = !session.account;
   const [open, setOpen] = useState<SignInWay>(signInFirst || error ? "email" : "none");
   const [step, setStep] = useState<string | null>(null);
@@ -57,8 +62,8 @@ export function Welcome({
       await session.server.fillWithBots(id, BotLevel.Easy); // a first match: gentle bots
       markWelcomed();
       onOpen(id);
-    } catch (e) {
-      setFailed(messageOf(e));
+    } catch (failure) {
+      setFailed(messageOf(failure));
       setStep(null);
     }
   };
@@ -67,7 +72,7 @@ export function Welcome({
     <div className="versus">
       <WelcomeHero />
       <p className="vs-line">
-        Two gem mines. 3 minutes.
+        Two gem mines. {firstLength ? `${durationWords(firstLength)}.` : "A few minutes."}
         <br />
         The biggest hoard wins.
       </p>
@@ -81,12 +86,15 @@ export function Welcome({
       <section className="vs-sec">
         <h2>
           Climb the ranking
-          <small>Signed-in players at level 5 play ranked matches. The best miners of the mountain:</small>
+          <small>
+            Signed-in players{facts ? ` at level ${facts.rankedLevel}` : ""} play ranked matches. The best miners of the
+            mountain:
+          </small>
         </h2>
         <RankingBoardView session={session} onSignIn={guest ? showSignIn : undefined} />
       </section>
 
-      <LevelsAndTitles profile={profile} />
+      <LevelsAndTitles profile={profile} titles={facts?.titles ?? []} />
 
       {guest && (
         <SignInSection

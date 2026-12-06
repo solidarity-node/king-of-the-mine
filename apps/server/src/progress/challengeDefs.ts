@@ -45,14 +45,14 @@ export interface DailyDef {
   of: number;
   xp: number;
   nuggets: number;
-  amount: (f: Facts) => number;
+  amount: (facts: Facts) => number;
 }
 
 /** What a match counted for a player, by Stat (a tally of game/match/log.ts). */
-export const stat = (f: Facts, s: Stat) => f.tally[s] ?? 0;
+export const stat = (facts: Facts, kind: Stat) => facts.tally[kind] ?? 0;
 /** A Stat counted in milli-gems, in whole gems. */
-export const gems = (f: Facts, s: Stat) => Math.floor(stat(f, s) / MG);
-const wonAs = (f: Facts, race: Race) => +(f.won && f.race === race);
+export const gems = (facts: Facts, kind: Stat) => Math.floor(stat(facts, kind) / MG);
+const wonAs = (facts: Facts, race: Race) => +(facts.won && facts.race === race);
 
 export const dailyPool: readonly DailyDef[] = [
   {
@@ -64,7 +64,7 @@ export const dailyPool: readonly DailyDef[] = [
     of: 1,
     xp: 100,
     nuggets: 30,
-    amount: (f) => +f.won,
+    amount: (facts) => +facts.won,
   },
   {
     id: "win-gnomes",
@@ -75,7 +75,7 @@ export const dailyPool: readonly DailyDef[] = [
     of: 1,
     xp: 120,
     nuggets: 40,
-    amount: (f) => wonAs(f, Race.Gnome),
+    amount: (facts) => wonAs(facts, Race.Gnome),
   },
   {
     id: "win-goblins",
@@ -86,7 +86,7 @@ export const dailyPool: readonly DailyDef[] = [
     of: 1,
     xp: 120,
     nuggets: 40,
-    amount: (f) => wonAs(f, Race.Goblin),
+    amount: (facts) => wonAs(facts, Race.Goblin),
   },
   {
     id: "win-2v2",
@@ -97,7 +97,7 @@ export const dailyPool: readonly DailyDef[] = [
     of: 1,
     xp: 120,
     nuggets: 40,
-    amount: (f) => +(f.won && f.format === Format.Teams),
+    amount: (facts) => +(facts.won && facts.format === Format.Teams),
   },
   {
     id: "win-8",
@@ -108,7 +108,7 @@ export const dailyPool: readonly DailyDef[] = [
     of: 1,
     xp: 120,
     nuggets: 40,
-    amount: (f) => +(f.won && f.length === Length.Medium),
+    amount: (facts) => +(facts.won && facts.length === Length.Medium),
   },
   {
     id: "mine",
@@ -119,7 +119,7 @@ export const dailyPool: readonly DailyDef[] = [
     of: 1000,
     xp: 60,
     nuggets: 20,
-    amount: (f) => gems(f, Stat.HandMined),
+    amount: (facts) => gems(facts, Stat.HandMined),
   },
   {
     id: "prospectors",
@@ -130,7 +130,7 @@ export const dailyPool: readonly DailyDef[] = [
     of: 10,
     xp: 60,
     nuggets: 20,
-    amount: (f) => f.buildings[Building.Prospector] ?? 0,
+    amount: (facts) => facts.buildings[Building.Prospector] ?? 0,
   },
   {
     id: "mine-shafts",
@@ -141,7 +141,7 @@ export const dailyPool: readonly DailyDef[] = [
     of: 3,
     xp: 80,
     nuggets: 25,
-    amount: (f) => f.buildings[Building.MineShaft] ?? 0,
+    amount: (facts) => facts.buildings[Building.MineShaft] ?? 0,
   },
   {
     id: "steal",
@@ -152,7 +152,7 @@ export const dailyPool: readonly DailyDef[] = [
     of: 200,
     xp: 100,
     nuggets: 30,
-    amount: (f) => gems(f, Stat.Stolen),
+    amount: (facts) => gems(facts, Stat.Stolen),
   },
   {
     id: "cave-in",
@@ -163,7 +163,7 @@ export const dailyPool: readonly DailyDef[] = [
     of: 1,
     xp: 80,
     nuggets: 25,
-    amount: (f) => stat(f, Stat.CaveIns),
+    amount: (facts) => stat(facts, Stat.CaveIns),
   },
   {
     id: "stop",
@@ -174,7 +174,7 @@ export const dailyPool: readonly DailyDef[] = [
     of: 10,
     xp: 80,
     nuggets: 25,
-    amount: (f) => stat(f, Stat.Chased),
+    amount: (facts) => stat(facts, Stat.Chased),
   },
   {
     id: "troll",
@@ -185,7 +185,7 @@ export const dailyPool: readonly DailyDef[] = [
     of: 1,
     xp: 80,
     nuggets: 25,
-    amount: (f) => f.trolls,
+    amount: (facts) => facts.trolls,
   },
 ];
 
@@ -207,7 +207,7 @@ export enum Count {
   RacesWon,
 }
 /** The number of Counts: the length of a player's counts. */
-export const NumCounts = Object.values(Count).filter((v) => typeof v === "number").length;
+export const NumCounts = Object.values(Count).filter((value) => typeof value === "number").length;
 
 export interface Reward {
   nuggets?: number;
@@ -228,12 +228,12 @@ export interface AchievementDef {
   tiers: number[];
   rewards: Reward[];
   /** How far a player of `level` is, to compare with the tiers. */
-  progress: (p: Progress, level: number) => number;
+  progress: (progress: Progress, level: number) => number;
 }
 
 /** How many of the four lowest bits are set: the races won with. */
-const bits = (x: number) => [0, 1, 2, 3].filter((i) => x & (1 << i)).length;
-const countOf = (p: Progress, k: Count) => p.counts[k] ?? 0;
+const bits = (value: number) => [0, 1, 2, 3].filter((i) => value & (1 << i)).length;
+const countOf = (progress: Progress, count: Count) => progress.counts[count] ?? 0;
 
 export const achievementDefs: readonly AchievementDef[] = [
   {
@@ -243,7 +243,7 @@ export const achievementDefs: readonly AchievementDef[] = [
     art: "gem",
     tiers: [1],
     rewards: [{ nuggets: 20 }],
-    progress: (p) => countOf(p, Count.Wins),
+    progress: (progress) => countOf(progress, Count.Wins),
   },
   {
     id: "every-race",
@@ -252,7 +252,7 @@ export const achievementDefs: readonly AchievementDef[] = [
     art: "sprite-swarm",
     tiers: [4],
     rewards: [{ nuggets: 150 }],
-    progress: (p) => bits(countOf(p, Count.RacesWon)),
+    progress: (progress) => bits(countOf(progress, Count.RacesWon)),
   },
   {
     id: "troll-slayer",
@@ -261,7 +261,7 @@ export const achievementDefs: readonly AchievementDef[] = [
     art: "troll",
     tiers: [1, 10, 50],
     rewards: [{ nuggets: 20 }, { nuggets: 100 }, { look: "troll-horn" }],
-    progress: (p) => countOf(p, Count.Trolls),
+    progress: (progress) => countOf(progress, Count.Trolls),
   },
   {
     id: "raider",
@@ -270,7 +270,7 @@ export const achievementDefs: readonly AchievementDef[] = [
     art: "raid",
     tiers: [1_000, 10_000, 100_000],
     rewards: [{ nuggets: 20 }, { nuggets: 100 }, { look: "gem-thief" }],
-    progress: (p) => countOf(p, Count.Stolen),
+    progress: (progress) => countOf(progress, Count.Stolen),
   },
   {
     id: "bot-breaker",
@@ -279,7 +279,7 @@ export const achievementDefs: readonly AchievementDef[] = [
     art: "crystal-forge",
     tiers: [1],
     rewards: [{ nuggets: 40 }],
-    progress: (p) => countOf(p, Count.HardBotWins),
+    progress: (progress) => countOf(progress, Count.HardBotWins),
   },
   {
     id: "hot-streak",
@@ -288,7 +288,7 @@ export const achievementDefs: readonly AchievementDef[] = [
     art: "goblin-raider",
     tiers: [5],
     rewards: [{ nuggets: 60 }],
-    progress: (p) => countOf(p, Count.BestWinsInARow),
+    progress: (progress) => countOf(progress, Count.BestWinsInARow),
   },
   {
     id: "convoy-hunter",
@@ -297,7 +297,7 @@ export const achievementDefs: readonly AchievementDef[] = [
     art: "hero-pilferer",
     tiers: [1, 10, 50],
     rewards: [{ look: "convoy-hunter" }, { nuggets: 100 }, { nuggets: 200 }],
-    progress: (p) => countOf(p, Count.Intercepts),
+    progress: (progress) => countOf(progress, Count.Intercepts),
   },
   {
     id: "untouchable",
@@ -306,7 +306,7 @@ export const achievementDefs: readonly AchievementDef[] = [
     art: "hero-sentinel",
     tiers: [1],
     rewards: [{ nuggets: 60 }],
-    progress: (p) => countOf(p, Count.Untouched),
+    progress: (progress) => countOf(progress, Count.Untouched),
   },
   {
     id: "trapper",
@@ -315,7 +315,7 @@ export const achievementDefs: readonly AchievementDef[] = [
     art: "traps",
     tiers: [25, 250, 1000],
     rewards: [{ nuggets: 20 }, { nuggets: 100 }, { look: "iron-jaw" }],
-    progress: (p) => countOf(p, Count.Stopped),
+    progress: (progress) => countOf(progress, Count.Stopped),
   },
   {
     id: "loyal-miner",
@@ -324,7 +324,7 @@ export const achievementDefs: readonly AchievementDef[] = [
     art: "mine-shaft",
     tiers: [7, 30],
     rewards: [{ look: "lantern" }, { nuggets: 300 }],
-    progress: (p) => p.bestStreak,
+    progress: (progress) => progress.bestStreak,
   },
   {
     id: "regular",
@@ -333,7 +333,7 @@ export const achievementDefs: readonly AchievementDef[] = [
     art: "hero-foreman",
     tiers: [10, 100, 500],
     rewards: [{ nuggets: 20 }, { nuggets: 100 }, { look: "veteran" }],
-    progress: (p) => countOf(p, Count.Matches),
+    progress: (progress) => countOf(progress, Count.Matches),
   },
   {
     id: "tunneler",

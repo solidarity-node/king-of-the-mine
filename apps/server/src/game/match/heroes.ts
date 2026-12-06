@@ -2,95 +2,103 @@
 // up, and firing its active, which is free and then recharges.
 
 import { AttackKind, Boost, Hero, OpenHeroes } from "@kingofthemine/core";
-import * as R from "../rules.ts";
-import { begin, launch, pay } from "./actions.ts";
+import * as Rules from "../rules.ts";
+import { seatForMove, launch, pay } from "./actions.ts";
 import { chaseOut, huntable } from "./intrusions.ts";
-import { record } from "./log.ts";
+import { logEvent } from "./log.ts";
 import { boostOn, buildingsRateOf, clickGain, rateOf } from "./seat.ts";
 import { fail, type MatchState } from "./state.ts";
 import { assertAttack, assertOpen } from "./story.ts";
-import { pace, seatIndex } from "./time.ts";
+import { pace, indexOfSeat } from "./time.ts";
 
 function checkHero(hero: number): Hero {
-  if (!Number.isInteger(hero) || hero < 0 || hero >= R.NumHeroes) fail("unknown hero");
+  if (!Number.isInteger(hero) || hero < 0 || hero >= Rules.NumHeroes) fail("unknown hero");
   return hero as Hero;
 }
 
-export function hireHero(m: MatchState, address: string, which: number, t: number) {
-  const s = begin(m, address, t);
+export function hireHero(match: MatchState, address: string, which: number, now: number) {
+  const seat = seatForMove(match, address, now);
   const hero = checkHero(which);
-  assertOpen(m, OpenHeroes);
-  const need = s.heroLocks?.[hero] ?? 0;
+  assertOpen(match, OpenHeroes);
+  const need = seat.heroLocks[hero]!;
   if (need > 0) fail(`reach level ${need} to hire this hero`);
-  if (s.heroes[hero]! > 0) fail("this hero is already hired");
-  const hired = R.heroCount(s.heroes);
-  if (hired >= R.MaxHeroes) fail("no room left in the tavern");
-  pay(s, R.lengthPrice(pace(m), R.hireCost(hired)));
-  s.heroes[hero] = 1;
-  s.heroRank[hero] = hired + 1;
-  s.heroReadyAt[hero] = t;
+  if (seat.heroes[hero]! > 0) fail("this hero is already hired");
+  const hired = Rules.heroCount(seat.heroes);
+  if (hired >= Rules.MaxHeroes) fail("no room left in the tavern");
+  pay(seat, Rules.lengthPrice(pace(match), Rules.hireCost(hired)));
+  seat.heroes[hero] = 1;
+  seat.heroRank[hero] = hired + 1;
+  seat.heroReadyAt[hero] = now;
 }
 
-export function levelUpHero(m: MatchState, address: string, which: number, t: number) {
-  const s = begin(m, address, t);
+export function levelUpHero(match: MatchState, address: string, which: number, now: number) {
+  const seat = seatForMove(match, address, now);
   const hero = checkHero(which);
-  if (s.heroes[hero] === 0) fail("hire this hero first");
-  if (s.heroes[hero]! >= R.MaxHeroLevel) fail("this hero is at the last level");
-  pay(s, R.lengthPrice(pace(m), R.heroLevelCost(s.heroes[hero]!, hero)));
-  s.heroes[hero]!++;
+  if (seat.heroes[hero] === 0) fail("hire this hero first");
+  if (seat.heroes[hero]! >= Rules.MaxHeroLevel) fail("this hero is at the last level");
+  pay(seat, Rules.lengthPrice(pace(match), Rules.heroLevelCost(seat.heroes[hero]!, hero)));
+  seat.heroes[hero]!++;
 }
 
 /** Fires the active of a hired hero, at seat `target` for the Rat Tamer's Pack. It is free; then it recharges. */
-export function useHero(m: MatchState, address: string, which: number, target: number, t: number) {
-  const s = begin(m, address, t);
+export function useHero(match: MatchState, address: string, which: number, target: number, now: number) {
+  const seat = seatForMove(match, address, now);
   const hero = checkHero(which);
-  const level = s.heroes[hero]!;
+  const level = seat.heroes[hero]!;
   if (level === 0) fail("hire this hero first");
-  if (t < s.heroReadyAt[hero]!) fail("this hero is recharging");
-  const duration = R.heroDuration(hero, level, pace(m));
+  if (now < seat.heroReadyAt[hero]!) fail("this hero is recharging");
+  const duration = Rules.heroDuration(hero, level, pace(match));
   switch (hero) {
     case Hero.Foreman: {
-      // Overtime doubles what the buildings mine, frozen when it starts.
-      const extra = buildingsRateOf(s);
+      // Overtime multiplies what the buildings mine, frozen when it starts.
+      const extra = Rules.extraFrom(buildingsRateOf(seat), Rules.OvertimeBP);
       if (extra === 0) fail("build something for the Foreman to boost");
       // Overtime and the workshop's Overdrive do not add up: one doubles the buildings at a time.
-      if (boostOn(s, Boost.Overdrive, t)) fail("Overdrive already doubles your buildings");
-      s.effects.push({ start: t, end: t + duration, delta: extra, source: 0 });
-      s.heroUntil[hero] = t + duration;
+      if (boostOn(seat, Boost.Overdrive, now)) fail("Overdrive already doubles your buildings");
+      seat.effects.push({ start: now, end: now + duration, delta: extra, source: 0 });
+      seat.heroUntil[hero] = now + duration;
       break;
     }
     case Hero.Engineer:
       // The Automaton taps the crystal for the player.
-      s.effects.push({
-        start: t,
-        end: t + duration,
-        delta: R.AutomatonClicksPerSecond * clickGain(m, s, t),
+      seat.effects.push({
+        start: now,
+        end: now + duration,
+        delta: Rules.AutomatonClicksPerSecond * clickGain(match, seat, now),
         source: 0,
       });
-      s.heroUntil[hero] = t + duration;
+      seat.heroUntil[hero] = now + duration;
       break;
     case Hero.RatTamer:
       // The Pack: a free wave of Rats, as strong as a paid one.
-      assertAttack(m, s, AttackKind.Rats);
-      launch(m, s, target, AttackKind.Rats, R.attackCost(AttackKind.Rats, s.race, rateOf(s, t)), t, { free: true });
+      assertAttack(match, seat, AttackKind.Rats);
+      launch(
+        match,
+        seat,
+        target,
+        AttackKind.Rats,
+        Rules.attackCost(AttackKind.Rats, seat.race, rateOf(seat, now)),
+        now,
+        { free: true },
+      );
       break;
     case Hero.Pilferer:
       // Wallwalk: the next raid is free and ignores the Strongboxes.
-      if (s.wallwalk) fail("Wallwalk is already armed");
-      s.wallwalk = true;
+      if (seat.wallwalk) fail("Wallwalk is already armed");
+      seat.wallwalk = true;
       break;
     case Hero.Sentinel:
       // Return to Sender: the next attack that lands while it is open goes back.
-      s.heroUntil[hero] = t + duration;
+      seat.heroUntil[hero] = now + duration;
       break;
     case Hero.FerretBreeder: {
       // The Hunt: the ferrets chase every rat, thief, trap and tremor in the mine at once, without a tap.
-      const prey = huntable(m, s, t);
+      const prey = huntable(match, seat, now);
       if (prey.length === 0) fail("there are no rats, thieves, traps or tremors to hunt");
-      for (const { intrusion, intruder } of prey) chaseOut(m, intrusion, intruder, t);
-      record(m, t, "hunt", seatIndex(m, s), seatIndex(m, s), prey.length);
+      for (const { intrusion, intruder } of prey) chaseOut(match, intrusion, intruder, now);
+      logEvent(match, now, "hunt", indexOfSeat(match, seat), indexOfSeat(match, seat), prey.length);
       break;
     }
   }
-  s.heroReadyAt[hero] = t + R.heroCooldown(hero, level, pace(m));
+  seat.heroReadyAt[hero] = now + Rules.heroCooldown(hero, level, pace(match));
 }

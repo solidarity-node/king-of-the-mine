@@ -1,4 +1,4 @@
-import { BotLevel, Format, type CampaignView, type ChallengesView, type LevelDef } from "@kingofthemine/core";
+import { BotLevel, Format } from "@kingofthemine/core";
 import { describe, expect, it } from "vitest";
 import {
   boardNote,
@@ -10,13 +10,14 @@ import {
   storyLine,
   storyProgress,
   unfinished,
-} from "../../src/home/lobbyText.ts";
+} from "../../src/home/homeText.ts";
+import { campaignView, challengesView, levelDef, playerMatch } from "../fixtures.ts";
 
 describe("the home page's words", () => {
   it("tells a match that still goes on", () => {
-    expect(unfinished({ status: "running" } as Parameters<typeof unfinished>[0])).toBe(true);
-    expect(unfinished({ status: "settled" } as Parameters<typeof unfinished>[0])).toBe(false);
-    expect(unfinished({ status: "cancelled" } as Parameters<typeof unfinished>[0])).toBe(false);
+    expect(unfinished(playerMatch({ status: "running" }))).toBe(true);
+    expect(unfinished(playerMatch({ status: "settled" }))).toBe(false);
+    expect(unfinished(playerMatch({ status: "cancelled" }))).toBe(false);
   });
 
   it("names the formats and says who plays", () => {
@@ -43,8 +44,8 @@ describe("the home page's words", () => {
 });
 
 describe("the story's progress", () => {
-  const levels = [1, 2, 3].map((n) => ({ n, name: `Level ${n}` }) as LevelDef);
-  const story = (best: number[]) => ({ levels, best }) as CampaignView;
+  const levels = [1, 2, 3].map((level) => levelDef({ n: level, name: `Level ${level}` }));
+  const story = (best: number[]) => campaignView({ levels, best });
 
   it("counts the stars and finds the next level", () => {
     const progress = storyProgress(story([3, 1, 0]));
@@ -61,11 +62,10 @@ describe("the story's progress", () => {
 });
 
 describe("boardNote", () => {
-  const board = (fields: { ready?: boolean; opened?: boolean; days?: number }) =>
-    ({
-      chest: { ready: fields.ready ?? false, opened: fields.opened ?? false },
-      streak: { days: fields.days ?? 0 },
-    }) as ChallengesView;
+  const board = ({ ready = false, opened = false, days = 0 }: { ready?: boolean; opened?: boolean; days?: number }) => {
+    const empty = challengesView();
+    return challengesView({ chest: { ...empty.chest, ready, opened }, streak: { ...empty.streak, days } });
+  };
 
   it("calls to the chest, then says the day is done", () => {
     expect(boardNote(board({ ready: true }), 3)).toBe("The chest is ready to open!");

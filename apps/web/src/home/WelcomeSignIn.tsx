@@ -42,8 +42,8 @@ export function SignInSection({
     try {
       const out = await session.server.startEmailSignIn(email);
       setSent({ to: email.trim(), devLink: out.devLink });
-    } catch (e) {
-      onFailed(messageOf(e));
+    } catch (failure) {
+      onFailed(messageOf(failure));
     } finally {
       onStep(null);
     }
@@ -54,8 +54,8 @@ export function SignInSection({
     try {
       await connectWallet(onStep);
       location.reload();
-    } catch (e) {
-      onFailed(messageOf(e));
+    } catch (failure) {
+      onFailed(messageOf(failure));
       onStep(null);
     }
   };
@@ -164,8 +164,8 @@ function EmailWay({
   return (
     <form
       className="welcome-body"
-      onSubmit={(e) => {
-        e.preventDefault();
+      onSubmit={(event) => {
+        event.preventDefault();
         onSend();
       }}
     >
@@ -176,7 +176,7 @@ function EmailWay({
         placeholder="you@example.com"
         aria-label="Your email"
         value={email}
-        onChange={(e) => onEmail(e.target.value)}
+        onChange={(event) => onEmail(event.target.value)}
       />
       <button className="btn primary" type="submit" disabled={busy || !email.trim()}>
         Send the link

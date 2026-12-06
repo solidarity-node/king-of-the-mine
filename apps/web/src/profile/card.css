@@ -455,25 +455,6 @@
   text-align: center;
 }
 
-.mcard-soon {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
-.mcard-soon span {
-  display: grid;
-  place-items: center;
-  height: 60px;
-  padding: 4px;
-  border: 2px dashed color-mix(in srgb, var(--primary) 35%, transparent);
-  border-radius: 12px;
-  color: var(--text-muted);
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-align: center;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .mcard-flip {
     transition: none;

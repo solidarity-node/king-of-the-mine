@@ -5,13 +5,13 @@ SHELL := /bin/bash
 GNODEV ?= $(HOME)/go/bin/gnodev
 GNOBIN ?= $(HOME)/go/bin
 COMPOSE := docker compose
-REALMS := ./p/nym-kingofthemine042/codec/v1 ./p/nym-kingofthemine042/packed/v1 ./r/nym-kingofthemine042/players ./r/nym-kingofthemine042/game/v1 ./r/nym-kingofthemine042/shop/v1 \
+REALMS := ./p/nym-kingofthemine042/codec/v1 ./p/nym-kingofthemine042/packed/v1 ./p/nym-kingofthemine042/glossary/v1 ./r/nym-kingofthemine042/players ./r/nym-kingofthemine042/game/v1 ./r/nym-kingofthemine042/shop/v1 \
 	./r/nym-kingofthemine042/campaign/v1 ./p/nym-kingofthemine042/elo/v1 ./p/nym-kingofthemine042/art/v1
 # The local database of docker-compose.yml; a hosted server sets its own.
 export DATABASE_URL ?= postgres://kingofthemine:kingofthemine@localhost:$(or $(DB_PORT),5432)/kingofthemine
 
 .DEFAULT_GOAL := help
-.PHONY: help install dev chain server web db db-stop db-reset db-psql db-import test test-server test-core test-web test-gno typecheck lint format lint-gno tlin sim story-check up down logs image
+.PHONY: help install dev chain server web db db-stop db-reset db-psql db-import test check test-server test-core test-web test-gno typecheck lint format lint-gno tlin sim story-check up down logs image
 
 help: ## Lists the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
@@ -48,6 +48,8 @@ db-import: db ## Copies the server's former JSON files (apps/server/.data) into 
 	pnpm --filter @kingofthemine/server db:import
 
 test: test-server test-core test-web test-gno ## Runs every test: server (on Postgres too), core, web app and Gno
+
+check: typecheck lint test lint-gno ## Runs every check before a commit: types, lint, every test, Gno's lint (as the CI does)
 
 test-server: db
 	pnpm --filter @kingofthemine/server test

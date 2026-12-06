@@ -20,12 +20,12 @@ Ask GNOT on Onyx for both at https://faucet.gno.land: ~60 for the admin (the pac
 ## 2. The packages on Onyx (your computer)
 
 ```bash
-git worktree add /tmp/tapwars-release HEAD
-cd /tmp/tapwars-release
+git worktree add /tmp/kingofthemine-release HEAD
+cd /tmp/kingofthemine-release
 deploy/onyx-deploy.sh tapwars-admin
 ```
 
-It registers `nym-kingofthemine042`, then adds the seven packages in order, each signed by the admin key. A package whose import is not active yet fails in simulation, which costs nothing: wait a minute and run it again.
+It registers `nym-kingofthemine042`, then adds the nine packages in order, each signed by the admin key. A package whose import is not active yet fails in simulation, which costs nothing: wait a minute and run it again.
 
 ## 3. The admin setup (your computer, in the repository)
 
@@ -51,7 +51,7 @@ Then on the server:
 cd /root/projects/tapwars/deploy
 cp .env.example .env && chmod 600 .env
 openssl rand -hex 24        # the Postgres password
-nano .env                   # DOMAIN, POSTGRES_PASSWORD, SERVER_MNEMONIC, and BREVO_API_KEY / MAIL_FROM for email sign-in
+nano .env                   # DOMAIN, POSTGRES_PASSWORD, SERVER_MNEMONIC, BREVO_API_KEY / MAIL_FROM for email sign-in, and SUPPORT_EMAIL for support tickets
 docker compose up -d --build
 docker compose logs -f server
 ```

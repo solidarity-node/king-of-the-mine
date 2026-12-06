@@ -37,15 +37,15 @@ func (m *Map) Get(key string) (string, bool) {
 	if key == "" {
 		return "", false
 	}
-	_, pg, ok := m.pageOf(key)
+	_, page, ok := m.pageOf(key)
 	if !ok {
 		return "", false
 	}
-	i, found := search(pg, key)
+	index, found := search(page, key)
 	if !found {
 		return "", false
 	}
-	return pg[2*i+1], true
+	return page[2*index+1], true
 }
 
 // Has reports whether key has a value.
@@ -59,22 +59,22 @@ func (m *Map) Set(key, value string) (updated bool) {
 	if key == "" {
 		panic("packed: empty key")
 	}
-	bound, pg, ok := m.pageOf(key)
+	bound, page, ok := m.pageOf(key)
 	if !ok {
-		bound, pg = "", nil
+		bound, page = "", nil
 	}
-	i, found := search(pg, key)
+	index, found := search(page, key)
 	if found {
-		if pg[2*i+1] != value {
-			pg[2*i+1] = value
+		if page[2*index+1] != value {
+			page[2*index+1] = value
 		}
 		return true
 	}
 	// A new list of the exact size: a spare capacity would be stored too.
-	next := make([]string, len(pg)+2)
-	copy(next, pg[:2*i])
-	next[2*i], next[2*i+1] = key, value
-	copy(next[2*i+2:], pg[2*i:])
+	next := make([]string, len(page)+2)
+	copy(next, page[:2*index])
+	next[2*index], next[2*index+1] = key, value
+	copy(next[2*index+2:], page[2*index:])
 	m.size++
 	if len(next) <= 2*maxPageEntries {
 		m.pages.Set(bound, next)
@@ -96,51 +96,52 @@ func (m *Map) Remove(key string) (string, bool) {
 	if key == "" {
 		return "", false
 	}
-	bound, pg, ok := m.pageOf(key)
+	bound, page, ok := m.pageOf(key)
 	if !ok {
 		return "", false
 	}
-	i, found := search(pg, key)
+	index, found := search(page, key)
 	if !found {
 		return "", false
 	}
-	value := pg[2*i+1]
+	value := page[2*index+1]
 	m.size--
-	if len(pg) == 2 && bound != "" {
+	if len(page) == 2 && bound != "" {
 		m.pages.Remove(bound)
 		return value, true
 	}
-	next := make([]string, len(pg)-2)
-	copy(next, pg[:2*i])
-	copy(next[2*i:], pg[2*i+2:])
+	next := make([]string, len(page)-2)
+	copy(next, page[:2*index])
+	copy(next[2*index:], page[2*index+2:])
 	m.pages.Set(bound, next)
 	return value, true
 }
 
-// Iterate calls cb with each entry in key order, until cb returns true.
-func (m *Map) Iterate(cb func(key, value string) bool) {
-	m.IterateByOffset(0, m.size, cb)
+// Iterate calls visit with each entry in key order, until visit returns
+// true.
+func (m *Map) Iterate(visit func(key, value string) bool) {
+	m.IterateByOffset(0, m.size, visit)
 }
 
-// IterateByOffset calls cb with count entries at most in key order, from the
-// one at position offset (0 for the first), until cb returns true.
-func (m *Map) IterateByOffset(offset, count int, cb func(key, value string) bool) {
+// IterateByOffset calls visit with count entries at most in key order, from
+// the one at position offset (0 for the first), until visit returns true.
+func (m *Map) IterateByOffset(offset, count int, visit func(key, value string) bool) {
 	if offset < 0 {
 		offset = 0
 	}
-	m.pages.Iterate("", "", func(_ string, v any) bool {
+	m.pages.Iterate("", "", func(_ string, stored any) bool {
 		if count <= 0 {
 			return true
 		}
-		pg := v.([]string)
-		n := len(pg) / 2
-		if offset >= n {
-			offset -= n
+		page := stored.([]string)
+		entries := len(page) / 2
+		if offset >= entries {
+			offset -= entries
 			return false
 		}
-		for i := offset; i < n; i++ {
+		for i := offset; i < entries; i++ {
 			count--
-			if cb(pg[2*i], pg[2*i+1]) || count <= 0 {
+			if visit(page[2*i], page[2*i+1]) || count <= 0 {
 				count = 0
 				return true
 			}
@@ -150,26 +151,26 @@ func (m *Map) IterateByOffset(offset, count int, cb func(key, value string) bool
 	})
 }
 
-// ReverseIterateByOffset calls cb with count entries at most in reverse key
-// order, from the one at position offset from the end (0 for the last),
-// until cb returns true.
-func (m *Map) ReverseIterateByOffset(offset, count int, cb func(key, value string) bool) {
+// ReverseIterateByOffset calls visit with count entries at most in reverse
+// key order, from the one at position offset from the end (0 for the last),
+// until visit returns true.
+func (m *Map) ReverseIterateByOffset(offset, count int, visit func(key, value string) bool) {
 	if offset < 0 {
 		offset = 0
 	}
-	m.pages.ReverseIterate("", "", func(_ string, v any) bool {
+	m.pages.ReverseIterate("", "", func(_ string, stored any) bool {
 		if count <= 0 {
 			return true
 		}
-		pg := v.([]string)
-		n := len(pg) / 2
-		if offset >= n {
-			offset -= n
+		page := stored.([]string)
+		entries := len(page) / 2
+		if offset >= entries {
+			offset -= entries
 			return false
 		}
-		for i := n - 1 - offset; i >= 0; i-- {
+		for i := entries - 1 - offset; i >= 0; i-- {
 			count--
-			if cb(pg[2*i], pg[2*i+1]) || count <= 0 {
+			if visit(page[2*i], page[2*i+1]) || count <= 0 {
 				count = 0
 				return true
 			}
@@ -185,45 +186,45 @@ func (m *Map) IndexOf(key string) (int, bool) {
 	if key == "" {
 		return 0, false
 	}
-	bound, pg, ok := m.pageOf(key)
+	bound, page, ok := m.pageOf(key)
 	if !ok {
 		return 0, false
 	}
-	i, found := search(pg, key)
+	index, found := search(page, key)
 	if !found {
 		return 0, false
 	}
 	before := 0
-	m.pages.Iterate("", bound, func(k string, v any) bool {
-		if k == bound {
+	m.pages.Iterate("", bound, func(pageBound string, stored any) bool {
+		if pageBound == bound {
 			return true
 		}
-		before += len(v.([]string)) / 2
+		before += len(stored.([]string)) / 2
 		return false
 	})
-	return before + i, true
+	return before + index, true
 }
 
 // pageOf finds the page that holds key, or would hold it.
-func (m *Map) pageOf(key string) (bound string, pg []string, ok bool) {
-	m.pages.ReverseIterate("", key, func(k string, v any) bool {
-		bound, pg, ok = k, v.([]string), true
+func (m *Map) pageOf(key string) (bound string, page []string, ok bool) {
+	m.pages.ReverseIterate("", key, func(pageBound string, stored any) bool {
+		bound, page, ok = pageBound, stored.([]string), true
 		return true
 	})
 	return
 }
 
-// search is the position of key among the entries of page pg, or where it
+// search is the position of key among the entries of page, or where it
 // goes, and whether it is there.
-func search(pg []string, key string) (int, bool) {
-	lo, hi := 0, len(pg)/2
+func search(page []string, key string) (int, bool) {
+	lo, hi := 0, len(page)/2
 	for lo < hi {
 		mid := (lo + hi) / 2
-		if pg[2*mid] < key {
+		if page[2*mid] < key {
 			lo = mid + 1
 		} else {
 			hi = mid
 		}
 	}
-	return lo, 2*lo < len(pg) && pg[2*lo] == key
+	return lo, 2*lo < len(page) && page[2*lo] == key
 }

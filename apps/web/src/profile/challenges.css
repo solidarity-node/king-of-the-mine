@@ -25,7 +25,6 @@ button.nugget-chip {
 .board-tabs button:focus-visible,
 .shelf button:focus-visible,
 .home-board:focus-visible,
-.shop-buy:focus-visible,
 .board-open:focus-visible {
   outline: 3px solid var(--primary);
   outline-offset: 2px;
@@ -350,9 +349,10 @@ button.nugget-chip {
   color: var(--primary);
 }
 
+/* One column per candle of the server's cycle (StreakView.cycle). */
 .candles {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(var(--cycle, 7), 1fr);
   gap: 4px;
   margin-top: 10px;
   text-align: center;
@@ -588,4 +588,17 @@ button.nugget-chip {
 .medal-tiers span.got {
   background: color-mix(in srgb, var(--success) 18%, transparent);
   color: var(--success);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-stamp,
+  .board-fly,
+  .candle.lit i::before {
+    animation: none;
+  }
+
+  .chest-lid,
+  .board-prog span {
+    transition: none;
+  }
 }

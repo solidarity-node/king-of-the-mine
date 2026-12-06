@@ -64,13 +64,13 @@ export function setSoundOn(on: boolean) {
   if (ctx && master) master.gain.setTargetAtTime(on ? 1 : 0, ctx.currentTime, 0.05);
   if (on) startAmbience();
   else stopAmbience();
-  for (const l of listeners) l(on);
+  for (const listener of listeners) listener(on);
 }
 
 /** Calls l when the sound is turned on or off; returns what stops it. */
-export function onSoundChange(l: (on: boolean) => void): () => void {
-  listeners.add(l);
-  return () => listeners.delete(l);
+export function onSoundChange(listener: (on: boolean) => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 }
 
 /** Starts the audio, on a touch or a click. Cheap to call again. */
@@ -110,25 +110,25 @@ export function installSound() {
  */
 function installButtonSounds() {
   const mouse = matchMedia("(hover: hover) and (pointer: fine)");
-  const target = (t: EventTarget | null) => {
+  const target = (eventTarget: EventTarget | null) => {
     const el =
-      t instanceof Element
-        ? t.closest("button, a[href], [role='button'], [role='tab'], [role='radio'], summary")
+      eventTarget instanceof Element
+        ? eventTarget.closest("button, a[href], [role='button'], [role='tab'], [role='radio'], summary")
         : null;
     if (!el || el.closest("[data-quiet]") || el.matches(":disabled, [aria-disabled='true']")) return null;
     return el;
   };
   let hovered: Element | null = null;
-  document.addEventListener("pointerover", (e) => {
-    const el = e.pointerType === "mouse" && mouse.matches ? target(e.target) : null;
+  document.addEventListener("pointerover", (event) => {
+    const el = event.pointerType === "mouse" && mouse.matches ? target(event.target) : null;
     if (el !== hovered && el) play("hover");
     hovered = el;
   });
   // In the capture phase, before the app handles the click: a button it disables or removes still sounds.
   document.addEventListener(
     "click",
-    (e) => {
-      const el = target(e.target);
+    (event) => {
+      const el = target(event.target);
       if (!el) return;
       if (el.matches("[role='tab'], [role='radio']")) play("tab");
       else if (
@@ -141,9 +141,17 @@ function installButtonSounds() {
   );
 }
 
-/** The sound of a tap on the crystal: the player's tap sound from the shop, or the crystal's own. */
-export function tapSound(look: string | undefined): Sound {
-  return ({ pop: "tapPop", coin: "tapCoin", bell: "tapBell", crunch: "tapCrunch" } as const)[look ?? ""] ?? "tap";
+/** The tap sounds of the shop, by the variant of the "tap" decoration (Decorations). */
+const tapSounds: Partial<Record<string, Sound>> = {
+  pop: "tapPop",
+  coin: "tapCoin",
+  bell: "tapBell",
+  crunch: "tapCrunch",
+};
+
+/** The sound of a tap on the crystal: the variant of the player's tap sound from the shop, or the crystal's own. */
+export function tapSound(variant: string | undefined): Sound {
+  return tapSounds[variant ?? ""] ?? "tap";
 }
 
 /** The shortest time between two plays of a sound, in seconds: a sound repeated faster would only make noise. */
@@ -176,18 +184,18 @@ interface Tone {
   lowpass?: number;
 }
 
-function tone(c: AudioContext, out: AudioNode, spec: Tone) {
-  const osc = c.createOscillator();
+function tone(audio: AudioContext, out: AudioNode, spec: Tone) {
+  const osc = audio.createOscillator();
   osc.type = spec.type;
   osc.frequency.setValueAtTime(spec.freq, spec.at);
   if (spec.to) osc.frequency.exponentialRampToValueAtTime(spec.to, spec.at + spec.dur);
-  const envelope = c.createGain();
+  const envelope = audio.createGain();
   envelope.gain.setValueAtTime(0.0001, spec.at);
   envelope.gain.exponentialRampToValueAtTime(spec.gain, spec.at + Math.min(0.01, spec.dur / 4));
   envelope.gain.exponentialRampToValueAtTime(0.0001, spec.at + spec.dur);
   let node: AudioNode = osc;
   if (spec.lowpass) {
-    const filter = c.createBiquadFilter();
+    const filter = audio.createBiquadFilter();
     filter.type = "lowpass";
     filter.frequency.value = spec.lowpass;
     osc.connect(filter);
@@ -206,22 +214,22 @@ interface Noise {
   freq: number;
   /** The filter's frequency at the end, for a sweep. */
   to?: number;
-  q?: number;
+  resonance?: number;
   /** Seconds to rise, for a swell rather than a crack. */
   rise?: number;
   /** Brown noise, deeper, rather than white. */
   deep?: boolean;
 }
 
-function noise(c: AudioContext, out: AudioNode, spec: Noise) {
-  const src = c.createBufferSource();
-  src.buffer = spec.deep ? brownNoise(c) : whiteNoise(c);
-  const filter = c.createBiquadFilter();
+function noise(audio: AudioContext, out: AudioNode, spec: Noise) {
+  const src = audio.createBufferSource();
+  src.buffer = spec.deep ? brownNoise(audio) : whiteNoise(audio);
+  const filter = audio.createBiquadFilter();
   filter.type = spec.filter;
   filter.frequency.setValueAtTime(spec.freq, spec.at);
   if (spec.to) filter.frequency.exponentialRampToValueAtTime(spec.to, spec.at + spec.dur);
-  filter.Q.value = spec.q ?? 1;
-  const envelope = c.createGain();
+  filter.Q.value = spec.resonance ?? 1;
+  const envelope = audio.createGain();
   envelope.gain.setValueAtTime(0.0001, spec.at);
   envelope.gain.exponentialRampToValueAtTime(spec.gain, spec.at + (spec.rise ?? 0.005));
   envelope.gain.exponentialRampToValueAtTime(0.0001, spec.at + spec.dur);
@@ -230,17 +238,17 @@ function noise(c: AudioContext, out: AudioNode, spec: Noise) {
   src.stop(spec.at + spec.dur + 0.05);
 }
 
-function whiteNoise(c: AudioContext): AudioBuffer {
+function whiteNoise(audio: AudioContext): AudioBuffer {
   if (white) return white;
-  white = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
+  white = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate);
   const samples = white.getChannelData(0);
   for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
   return white;
 }
 
-function brownNoise(c: AudioContext): AudioBuffer {
+function brownNoise(audio: AudioContext): AudioBuffer {
   if (brown) return brown;
-  brown = c.createBuffer(1, c.sampleRate * 4, c.sampleRate);
+  brown = audio.createBuffer(1, audio.sampleRate * 4, audio.sampleRate);
   const samples = brown.getChannelData(0);
   let last = 0;
   for (let i = 0; i < samples.length; i++) {
@@ -254,82 +262,91 @@ const vary = (spread: number) => 1 + (Math.random() - 0.5) * spread;
 
 // ── The sounds ──
 
-type Recipe = (c: AudioContext, out: AudioNode, at: number) => void;
+type Recipe = (audio: AudioContext, out: AudioNode, at: number) => void;
 
 const recipes: Record<Sound, Recipe> = {
   // A crystal struck: two bright partials, a little different each time.
-  tap: (c, out, at) => {
+  tap: (audio, out, at) => {
     const pitch = vary(0.14);
-    tone(c, out, { type: "sine", freq: 1760 * pitch, at, dur: 0.11, gain: 0.11 });
-    tone(c, out, { type: "sine", freq: 2640 * pitch, at, dur: 0.07, gain: 0.05 });
-    tone(c, out, { type: "triangle", freq: 3520 * pitch, at, dur: 0.03, gain: 0.02 });
+    tone(audio, out, { type: "sine", freq: 1760 * pitch, at, dur: 0.11, gain: 0.11 });
+    tone(audio, out, { type: "sine", freq: 2640 * pitch, at, dur: 0.07, gain: 0.05 });
+    tone(audio, out, { type: "triangle", freq: 3520 * pitch, at, dur: 0.03, gain: 0.02 });
   },
   // The tap sounds of the shop: a pop, a coin, a bell, a crunch of rock.
-  tapPop: (c, out, at) => {
-    tone(c, out, { type: "sine", freq: 260 * vary(0.12), to: 900, at, dur: 0.08, gain: 0.2 });
+  tapPop: (audio, out, at) => {
+    tone(audio, out, { type: "sine", freq: 260 * vary(0.12), to: 900, at, dur: 0.08, gain: 0.2 });
   },
-  tapCoin: (c, out, at) => {
+  tapCoin: (audio, out, at) => {
     const pitch = vary(0.04);
-    tone(c, out, { type: "square", freq: 988 * pitch, at, dur: 0.06, gain: 0.05, lowpass: 5000 });
-    tone(c, out, { type: "square", freq: 1319 * pitch, at: at + 0.06, dur: 0.16, gain: 0.05, lowpass: 5000 });
+    tone(audio, out, { type: "square", freq: 988 * pitch, at, dur: 0.06, gain: 0.05, lowpass: 5000 });
+    tone(audio, out, { type: "square", freq: 1319 * pitch, at: at + 0.06, dur: 0.16, gain: 0.05, lowpass: 5000 });
   },
-  tapBell: (c, out, at) => {
+  tapBell: (audio, out, at) => {
     const pitch = vary(0.06);
-    tone(c, out, { type: "sine", freq: 1046 * pitch, at, dur: 0.5, gain: 0.1 });
-    tone(c, out, { type: "sine", freq: 1568 * pitch, at, dur: 0.35, gain: 0.035 });
-    tone(c, out, { type: "sine", freq: 2093 * pitch, at, dur: 0.2, gain: 0.025 });
+    tone(audio, out, { type: "sine", freq: 1046 * pitch, at, dur: 0.5, gain: 0.1 });
+    tone(audio, out, { type: "sine", freq: 1568 * pitch, at, dur: 0.35, gain: 0.035 });
+    tone(audio, out, { type: "sine", freq: 2093 * pitch, at, dur: 0.2, gain: 0.025 });
   },
-  tapCrunch: (c, out, at) => {
-    noise(c, out, { at, dur: 0.09, gain: 0.22, filter: "bandpass", freq: 1400 * vary(0.3), q: 0.8 });
-    tone(c, out, { type: "square", freq: 140 * vary(0.2), at, dur: 0.05, gain: 0.04, lowpass: 800 });
+  tapCrunch: (audio, out, at) => {
+    noise(audio, out, { at, dur: 0.09, gain: 0.22, filter: "bandpass", freq: 1400 * vary(0.3), resonance: 0.8 });
+    tone(audio, out, { type: "square", freq: 140 * vary(0.2), at, dur: 0.05, gain: 0.04, lowpass: 800 });
   },
   // A bonk on an intruder.
-  hit: (c, out, at) => {
-    tone(c, out, { type: "sine", freq: 340 * vary(0.2), to: 140, at, dur: 0.1, gain: 0.2 });
-    noise(c, out, { at, dur: 0.03, gain: 0.07, filter: "bandpass", freq: 1800 });
+  hit: (audio, out, at) => {
+    tone(audio, out, { type: "sine", freq: 340 * vary(0.2), to: 140, at, dur: 0.1, gain: 0.2 });
+    noise(audio, out, { at, dur: 0.03, gain: 0.07, filter: "bandpass", freq: 1800 });
   },
   // A puff of dust, and the intruder is gone.
-  chased: (c, out, at) => {
-    noise(c, out, { at, dur: 0.28, gain: 0.12, filter: "highpass", freq: 900, to: 3500 });
-    tone(c, out, { type: "sine", freq: 520, to: 1250, at, dur: 0.16, gain: 0.06 });
+  chased: (audio, out, at) => {
+    noise(audio, out, { at, dur: 0.28, gain: 0.12, filter: "highpass", freq: 900, to: 3500 });
+    tone(audio, out, { type: "sine", freq: 520, to: 1250, at, dur: 0.16, gain: 0.06 });
   },
   // Two hammer knocks.
-  build: (c, out, at) => {
-    for (const k of [0, 0.14]) {
-      tone(c, out, { type: "sine", freq: 150 * vary(0.1), to: 70, at: at + k, dur: 0.13, gain: 0.24 });
-      noise(c, out, { at: at + k, dur: 0.05, gain: 0.13, filter: "bandpass", freq: 950, q: 2 });
+  build: (audio, out, at) => {
+    for (const offset of [0, 0.14]) {
+      tone(audio, out, { type: "sine", freq: 150 * vary(0.1), to: 70, at: at + offset, dur: 0.13, gain: 0.24 });
+      noise(audio, out, { at: at + offset, dur: 0.05, gain: 0.13, filter: "bandpass", freq: 950, resonance: 2 });
     }
   },
   // A whoosh down the tunnel.
-  launch: (c, out, at) => {
-    noise(c, out, { at, dur: 0.38, gain: 0.16, filter: "bandpass", freq: 380, to: 2300, q: 1.6, rise: 0.12 });
+  launch: (audio, out, at) => {
+    noise(audio, out, {
+      at,
+      dur: 0.38,
+      gain: 0.16,
+      filter: "bandpass",
+      freq: 380,
+      to: 2300,
+      resonance: 1.6,
+      rise: 0.12,
+    });
   },
   // A low horn, twice: something comes.
-  incoming: (c, out, at) => {
-    tone(c, out, { type: "sawtooth", freq: 147, at, dur: 0.22, gain: 0.07, lowpass: 650 });
-    tone(c, out, { type: "sawtooth", freq: 131, at: at + 0.26, dur: 0.3, gain: 0.07, lowpass: 600 });
+  incoming: (audio, out, at) => {
+    tone(audio, out, { type: "sawtooth", freq: 147, at, dur: 0.22, gain: 0.07, lowpass: 650 });
+    tone(audio, out, { type: "sawtooth", freq: 131, at: at + 0.26, dur: 0.3, gain: 0.07, lowpass: 600 });
   },
   // Rats chittering.
-  rats: (c, out, at) => {
+  rats: (audio, out, at) => {
     for (let i = 0; i < 6; i++)
-      tone(c, out, { type: "sine", freq: 2300 * vary(0.3), to: 1900, at: at + i * 0.045, dur: 0.03, gain: 0.045 });
+      tone(audio, out, { type: "sine", freq: 2300 * vary(0.3), to: 1900, at: at + i * 0.045, dur: 0.03, gain: 0.045 });
   },
   // Footsteps, and a bag that clinks.
-  raid: (c, out, at) => {
+  raid: (audio, out, at) => {
     for (let i = 0; i < 3; i++)
-      noise(c, out, { at: at + i * 0.09, dur: 0.05, gain: 0.12, filter: "lowpass", freq: 650 });
-    tone(c, out, { type: "triangle", freq: 1250, to: 1050, at: at + 0.28, dur: 0.12, gain: 0.04 });
+      noise(audio, out, { at: at + i * 0.09, dur: 0.05, gain: 0.12, filter: "lowpass", freq: 650 });
+    tone(audio, out, { type: "triangle", freq: 1250, to: 1050, at: at + 0.28, dur: 0.12, gain: 0.04 });
   },
   // A trap snaps shut.
-  trap: (c, out, at) => {
-    noise(c, out, { at, dur: 0.05, gain: 0.2, filter: "highpass", freq: 2200 });
-    tone(c, out, { type: "square", freq: 95, at, dur: 0.09, gain: 0.07, lowpass: 900 });
+  trap: (audio, out, at) => {
+    noise(audio, out, { at, dur: 0.05, gain: 0.2, filter: "highpass", freq: 2200 });
+    tone(audio, out, { type: "square", freq: 95, at, dur: 0.09, gain: 0.07, lowpass: 900 });
   },
   // Rocks falling: a deep rumble with cracks.
-  caveIn: (c, out, at) => {
-    noise(c, out, { at, dur: 1.4, gain: 0.32, filter: "lowpass", freq: 190, deep: true, rise: 0.05 });
+  caveIn: (audio, out, at) => {
+    noise(audio, out, { at, dur: 1.4, gain: 0.32, filter: "lowpass", freq: 190, deep: true, rise: 0.05 });
     for (let i = 0; i < 5; i++)
-      noise(c, out, {
+      noise(audio, out, {
         at: at + Math.random() * 0.8,
         dur: 0.04,
         gain: 0.08,
@@ -338,84 +355,84 @@ const recipes: Record<Sound, Recipe> = {
       });
   },
   // A clang of metal.
-  blocked: (c, out, at) => {
-    tone(c, out, { type: "triangle", freq: 880, at, dur: 0.45, gain: 0.09 });
-    tone(c, out, { type: "sine", freq: 1330, at, dur: 0.3, gain: 0.04 });
-    noise(c, out, { at, dur: 0.05, gain: 0.06, filter: "bandpass", freq: 3000 });
+  blocked: (audio, out, at) => {
+    tone(audio, out, { type: "triangle", freq: 880, at, dur: 0.45, gain: 0.09 });
+    tone(audio, out, { type: "sine", freq: 1330, at, dur: 0.3, gain: 0.04 });
+    noise(audio, out, { at, dur: 0.05, gain: 0.06, filter: "bandpass", freq: 3000 });
   },
   // A shimmer of magic.
-  hero: (c, out, at) => {
+  hero: (audio, out, at) => {
     [784, 988, 1175, 1568].forEach((freq, i) => {
-      tone(c, out, { type: "sine", freq, at: at + i * 0.05, dur: 0.3, gain: 0.045 });
+      tone(audio, out, { type: "sine", freq, at: at + i * 0.05, dur: 0.3, gain: 0.045 });
     });
   },
   // The troll growls up out of the tunnel.
-  trollUp: (c, out, at) => {
-    tone(c, out, { type: "sawtooth", freq: 72, to: 52, at, dur: 0.8, gain: 0.12, lowpass: 320 });
-    noise(c, out, { at, dur: 0.8, gain: 0.07, filter: "lowpass", freq: 260, deep: true, rise: 0.15 });
+  trollUp: (audio, out, at) => {
+    tone(audio, out, { type: "sawtooth", freq: 72, to: 52, at, dur: 0.8, gain: 0.12, lowpass: 320 });
+    noise(audio, out, { at, dur: 0.8, gain: 0.07, filter: "lowpass", freq: 260, deep: true, rise: 0.15 });
   },
   // The troll falls with a thud.
-  trollDown: (c, out, at) => {
-    tone(c, out, { type: "sine", freq: 95, to: 38, at, dur: 0.55, gain: 0.3 });
-    noise(c, out, { at, dur: 0.35, gain: 0.18, filter: "lowpass", freq: 320, deep: true });
+  trollDown: (audio, out, at) => {
+    tone(audio, out, { type: "sine", freq: 95, to: 38, at, dur: 0.55, gain: 0.3 });
+    noise(audio, out, { at, dur: 0.35, gain: 0.18, filter: "lowpass", freq: 320, deep: true });
   },
   // A wood block, for the last seconds before the start.
-  tick: (c, out, at) => {
-    tone(c, out, { type: "sine", freq: 1050, at, dur: 0.06, gain: 0.12 });
+  tick: (audio, out, at) => {
+    tone(audio, out, { type: "sine", freq: 1050, at, dur: 0.06, gain: 0.12 });
   },
   // A gong: the match starts.
-  go: (c, out, at) => {
-    tone(c, out, { type: "sine", freq: 220, at, dur: 1.3, gain: 0.18 });
-    tone(c, out, { type: "sine", freq: 331, at, dur: 1.0, gain: 0.07 });
-    noise(c, out, { at, dur: 0.08, gain: 0.09, filter: "bandpass", freq: 650 });
+  go: (audio, out, at) => {
+    tone(audio, out, { type: "sine", freq: 220, at, dur: 1.3, gain: 0.18 });
+    tone(audio, out, { type: "sine", freq: 331, at, dur: 1.0, gain: 0.07 });
+    noise(audio, out, { at, dur: 0.08, gain: 0.09, filter: "bandpass", freq: 650 });
   },
   // A bell: time is up.
-  end: (c, out, at) => {
-    tone(c, out, { type: "sine", freq: 660, at, dur: 1.0, gain: 0.11 });
-    tone(c, out, { type: "sine", freq: 1320, at, dur: 0.6, gain: 0.035 });
+  end: (audio, out, at) => {
+    tone(audio, out, { type: "sine", freq: 660, at, dur: 1.0, gain: 0.11 });
+    tone(audio, out, { type: "sine", freq: 1320, at, dur: 0.6, gain: 0.035 });
   },
   // Gems poured out: a bright, rising chime.
-  win: (c, out, at) => {
+  win: (audio, out, at) => {
     [523, 659, 784, 1047].forEach((freq, i) => {
-      tone(c, out, { type: "triangle", freq, at: at + i * 0.09, dur: 0.4, gain: 0.08 });
+      tone(audio, out, { type: "triangle", freq, at: at + i * 0.09, dur: 0.4, gain: 0.08 });
     });
     for (let i = 0; i < 8; i++)
-      tone(c, out, { type: "sine", freq: 2400 * vary(0.4), at: at + 0.35 + i * 0.05, dur: 0.06, gain: 0.03 });
+      tone(audio, out, { type: "sine", freq: 2400 * vary(0.4), at: at + 0.35 + i * 0.05, dur: 0.06, gain: 0.03 });
   },
   // A low, falling sigh of the cave.
-  lose: (c, out, at) => {
-    tone(c, out, { type: "sine", freq: 330, at, dur: 0.45, gain: 0.09 });
-    tone(c, out, { type: "sine", freq: 247, at: at + 0.2, dur: 0.7, gain: 0.09 });
-    tone(c, out, { type: "sine", freq: 80, to: 45, at: at + 0.2, dur: 0.5, gain: 0.15 });
+  lose: (audio, out, at) => {
+    tone(audio, out, { type: "sine", freq: 330, at, dur: 0.45, gain: 0.09 });
+    tone(audio, out, { type: "sine", freq: 247, at: at + 0.2, dur: 0.7, gain: 0.09 });
+    tone(audio, out, { type: "sine", freq: 80, to: 45, at: at + 0.2, dur: 0.5, gain: 0.15 });
   },
   // The buttons: a tiny glassy tick under the mouse, quieter than anything else.
-  hover: (c, out, at) => {
-    tone(c, out, { type: "sine", freq: 2900 * vary(0.06), at, dur: 0.03, gain: 0.014 });
+  hover: (audio, out, at) => {
+    tone(audio, out, { type: "sine", freq: 2900 * vary(0.06), at, dur: 0.03, gain: 0.014 });
   },
   // A soft knock of wood: the button went down.
-  press: (c, out, at) => {
-    tone(c, out, { type: "sine", freq: 640 * vary(0.06), to: 380, at, dur: 0.07, gain: 0.09 });
-    noise(c, out, { at, dur: 0.018, gain: 0.03, filter: "bandpass", freq: 2600, q: 1.5 });
+  press: (audio, out, at) => {
+    tone(audio, out, { type: "sine", freq: 640 * vary(0.06), to: 380, at, dur: 0.07, gain: 0.09 });
+    noise(audio, out, { at, dur: 0.018, gain: 0.03, filter: "bandpass", freq: 2600, resonance: 1.5 });
   },
   // A light flick, rising: another tab, another choice.
-  tab: (c, out, at) => {
-    tone(c, out, { type: "sine", freq: 900 * vary(0.05), to: 1300, at, dur: 0.045, gain: 0.05 });
+  tab: (audio, out, at) => {
+    tone(audio, out, { type: "sine", freq: 900 * vary(0.05), to: 1300, at, dur: 0.045, gain: 0.05 });
   },
   // The same knock, falling: back, close.
-  back: (c, out, at) => {
-    tone(c, out, { type: "sine", freq: 560 * vary(0.05), to: 290, at, dur: 0.08, gain: 0.08 });
+  back: (audio, out, at) => {
+    tone(audio, out, { type: "sine", freq: 560 * vary(0.05), to: 290, at, dur: 0.08, gain: 0.08 });
   },
   // Coins in the hand, and a sparkle: bought.
-  buy: (c, out, at) => {
-    tone(c, out, { type: "triangle", freq: 1319, at, dur: 0.12, gain: 0.06 });
-    tone(c, out, { type: "triangle", freq: 1760, at: at + 0.07, dur: 0.28, gain: 0.06 });
+  buy: (audio, out, at) => {
+    tone(audio, out, { type: "triangle", freq: 1319, at, dur: 0.12, gain: 0.06 });
+    tone(audio, out, { type: "triangle", freq: 1760, at: at + 0.07, dur: 0.28, gain: 0.06 });
     for (let i = 0; i < 4; i++)
-      tone(c, out, { type: "sine", freq: 2600 * vary(0.3), at: at + 0.12 + i * 0.045, dur: 0.05, gain: 0.025 });
+      tone(audio, out, { type: "sine", freq: 2600 * vary(0.3), at: at + 0.12 + i * 0.045, dur: 0.05, gain: 0.025 });
   },
   // Two low knocks, falling: that did not work.
-  nope: (c, out, at) => {
-    tone(c, out, { type: "square", freq: 196, at, dur: 0.08, gain: 0.04, lowpass: 900 });
-    tone(c, out, { type: "square", freq: 147, at: at + 0.1, dur: 0.12, gain: 0.04, lowpass: 800 });
+  nope: (audio, out, at) => {
+    tone(audio, out, { type: "square", freq: 196, at, dur: 0.08, gain: 0.04, lowpass: 900 });
+    tone(audio, out, { type: "square", freq: 147, at: at + 0.1, dur: 0.12, gain: 0.04, lowpass: 800 });
   },
 };
 
@@ -423,25 +440,25 @@ const recipes: Record<Sound, Recipe> = {
 
 /** The ambience of the cave: wind in the tunnels, drops of water, a far rumble now and then. */
 function startAmbience() {
-  const c = ctx;
-  if (!c || !master || ambience) return;
-  const out = c.createGain();
+  const audio = ctx;
+  if (!audio || !master || ambience) return;
+  const out = audio.createGain();
   out.gain.value = 0.0001;
-  out.gain.setTargetAtTime(1, c.currentTime, 1.5);
+  out.gain.setTargetAtTime(1, audio.currentTime, 1.5);
   out.connect(master);
 
   // The wind: deep noise, low-passed, swelling slowly.
-  const wind = c.createBufferSource();
-  wind.buffer = brownNoise(c);
+  const wind = audio.createBufferSource();
+  wind.buffer = brownNoise(audio);
   wind.loop = true;
-  const lp = c.createBiquadFilter();
+  const lp = audio.createBiquadFilter();
   lp.type = "lowpass";
   lp.frequency.value = 340;
-  const windGain = c.createGain();
+  const windGain = audio.createGain();
   windGain.gain.value = 0.05;
-  const lfo = c.createOscillator();
+  const lfo = audio.createOscillator();
   lfo.frequency.value = 0.07;
-  const swell = c.createGain();
+  const swell = audio.createGain();
   swell.gain.value = 0.025;
   lfo.connect(swell).connect(windGain.gain);
   wind.connect(lp).connect(windGain).connect(out);
@@ -451,11 +468,11 @@ function startAmbience() {
   // Drops of water, with their echo.
   let dripTimer = 0;
   const drip = () => {
-    if (c.state === "running") {
-      const at = c.currentTime + 0.05;
+    if (audio.state === "running") {
+      const at = audio.currentTime + 0.05;
       const freq = 850 + Math.random() * 950;
-      tone(c, out, { type: "sine", freq, to: freq * 0.45, at, dur: 0.09, gain: 0.035 });
-      tone(c, out, { type: "sine", freq, to: freq * 0.45, at: at + 0.19, dur: 0.09, gain: 0.01 });
+      tone(audio, out, { type: "sine", freq, to: freq * 0.45, at, dur: 0.09, gain: 0.035 });
+      tone(audio, out, { type: "sine", freq, to: freq * 0.45, at: at + 0.19, dur: 0.09, gain: 0.01 });
     }
     dripTimer = window.setTimeout(drip, 1800 + Math.random() * 4500);
   };
@@ -464,9 +481,9 @@ function startAmbience() {
   // A far rumble, rarely.
   let rumbleTimer = 0;
   const rumble = () => {
-    if (c.state === "running")
-      noise(c, out, {
-        at: c.currentTime + 0.05,
+    if (audio.state === "running")
+      noise(audio, out, {
+        at: audio.currentTime + 0.05,
         dur: 2.6,
         gain: 0.05,
         filter: "lowpass",
@@ -482,7 +499,7 @@ function startAmbience() {
     stop: () => {
       clearTimeout(dripTimer);
       clearTimeout(rumbleTimer);
-      out.gain.setTargetAtTime(0.0001, c.currentTime, 0.25);
+      out.gain.setTargetAtTime(0.0001, audio.currentTime, 0.25);
       window.setTimeout(() => {
         wind.stop();
         lfo.stop();

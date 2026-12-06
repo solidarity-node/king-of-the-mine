@@ -122,17 +122,17 @@ describe("the friends sheet", () => {
     now += onlineFor - 1;
     presence.mark(4, "a4");
     now += 2; // 2 was seen just over a minute ago
-    const v = await friendsView(deps(), 1);
-    expect(v.friends.map((f) => [f.playerId, f.status])).toEqual([
+    const shown = await friendsView(deps(), 1);
+    expect(shown.friends.map((friend) => [friend.playerId, friend.status])).toEqual([
       [4, "online"],
       [3, "match"],
       [2, "offline"],
       [5, "offline"],
     ]);
-    expect(v.friends.find((f) => f.playerId === 3)).toMatchObject({ matchId: 42, matchEndAt: 1_000_200 });
-    expect(v.friends.find((f) => f.playerId === 5)!.seenAt).toBe(0);
-    expect(v.received.map((f) => f.name)).toEqual(["p6"]);
-    expect(v.me).toMatchObject({ playerId: 1, name: "p1" });
+    expect(shown.friends.find((friend) => friend.playerId === 3)).toMatchObject({ matchId: 42, matchEndAt: 1_000_200 });
+    expect(shown.friends.find((friend) => friend.playerId === 5)!.seenAt).toBe(0);
+    expect(shown.received.map((friend) => friend.name)).toEqual(["p6"]);
+    expect(shown.me).toMatchObject({ playerId: 1, name: "p1" });
   });
 
   test("only invites from friends are shown", async () => {
@@ -142,71 +142,71 @@ describe("the friends sheet", () => {
       { matchId: 10, from: 2, fromName: "p2", format: Format.Duel, length: Length.Short, lobbyDeadline: now + 300 },
       { matchId: 11, from: 9, fromName: "p9", format: Format.Duel, length: Length.Short, lobbyDeadline: now + 300 },
     ];
-    expect((await friendsView(deps(), 1)).invites.map((i) => i.matchId)).toEqual([10]);
+    expect((await friendsView(deps(), 1)).invites.map((invite) => invite.matchId)).toEqual([10]);
   });
 });
 
 describe("a match only for friends", () => {
   let gameStore = new MemoryGameStore();
   const newGames = () => new Games(gameStore, () => now);
-  const invite = (to: number[]) => ({ from: 1, fromName: "ana", to, names: to.map((n) => `p${n}`) });
+  const invite = (to: number[]) => ({ from: 1, fromName: "ana", to, names: to.map((playerId) => `p${playerId}`) });
   beforeEach(() => {
     gameStore = new MemoryGameStore();
   });
 
   test("only the friend invited joins, on the other team; it is never listed", () => {
-    const g = newGames();
-    const id = g.createInvite("ana", Format.Duel, Length.Short, Race.Gnome, invite([2]));
-    expect(g.openMatches()).toEqual([]);
-    expect(g.view(id).invite).toMatchObject({ from: 1, to: [2], names: ["p2"], team: 1, declined: [] });
-    expect(g.invitesFor(2).map((i) => i.matchId)).toEqual([id]);
-    expect(g.invitesFor(3)).toEqual([]);
-    expect(() => g.join(id, "stranger", Race.Goblin)).toThrow("only for the friends invited");
-    expect(() => g.join(id, "stranger", Race.Goblin, -1, 3)).toThrow("only for the friends invited");
-    expect(() => g.join(id, "bot", Race.Goblin)).toThrow(); // not invited either
-    g.join(id, "bob", Race.Goblin, -1, 2);
-    expect(g.view(id).players!.map((p) => p.team)).toEqual([0, 1]);
-    expect(g.view(id).status).toBe("starting");
-    expect(g.invitesFor(2)).toEqual([]);
+    const games = newGames();
+    const id = games.createInvite("ana", Format.Duel, Length.Short, Race.Gnome, invite([2]));
+    expect(games.openMatches()).toEqual([]);
+    expect(games.view(id).invite).toMatchObject({ from: 1, to: [2], names: ["p2"], team: 1, declined: [] });
+    expect(games.invitesFor(2).map((pending) => pending.matchId)).toEqual([id]);
+    expect(games.invitesFor(3)).toEqual([]);
+    expect(() => games.join(id, "stranger", Race.Goblin)).toThrow("only for the friends invited");
+    expect(() => games.join(id, "stranger", Race.Goblin, -1, 3)).toThrow("only for the friends invited");
+    expect(() => games.join(id, "bot", Race.Goblin)).toThrow(); // not invited either
+    games.join(id, "bob", Race.Goblin, -1, 2);
+    expect(games.view(id).players!.map((seatView) => seatView.team)).toEqual([0, 1]);
+    expect(games.view(id).status).toBe("starting");
+    expect(games.invitesFor(2)).toEqual([]);
   });
 
   test("a friend joins the inviter's team in a 2v2; bots take the rest once the friend came", () => {
-    const g = newGames();
-    g.player("botA", true);
-    g.player("botB", true);
-    const id = g.createInvite("ana", Format.Teams, Length.Short, Race.Gnome, invite([2]));
-    expect(() => g.join(id, "botA", Race.Dwarf, 1)).toThrow("waits for the friends invited");
-    g.join(id, "bob", Race.Goblin, -1, 2);
-    g.join(id, "botA", Race.Dwarf, 1);
-    g.join(id, "botB", Race.Sprite, 1);
-    expect(g.view(id).players!.map((p) => p.team)).toEqual([0, 0, 1, 1]);
+    const games = newGames();
+    games.player("botA", true);
+    games.player("botB", true);
+    const id = games.createInvite("ana", Format.Teams, Length.Short, Race.Gnome, invite([2]));
+    expect(() => games.join(id, "botA", Race.Dwarf, 1)).toThrow("waits for the friends invited");
+    games.join(id, "bob", Race.Goblin, -1, 2);
+    games.join(id, "botA", Race.Dwarf, 1);
+    games.join(id, "botB", Race.Sprite, 1);
+    expect(games.view(id).players!.map((seatView) => seatView.team)).toEqual([0, 0, 1, 1]);
   });
 
   test("a friend says no: the invite is gone, and a bot may take the seat", () => {
-    const g = newGames();
-    g.player("botA", true);
-    const id = g.createInvite("ana", Format.Duel, Length.Short, Race.Gnome, invite([2]));
-    expect(() => g.declineInvite(id, 3)).toThrow("no invite");
-    g.declineInvite(id, 2);
-    expect(g.view(id).invite!.declined).toEqual([2]);
-    expect(g.invitesFor(2)).toEqual([]);
-    expect(() => g.join(id, "bob", Race.Goblin, -1, 2)).toThrow("only for the friends invited");
-    g.join(id, "botA", Race.Dwarf);
-    expect(g.view(id).status).toBe("starting");
+    const games = newGames();
+    games.player("botA", true);
+    const id = games.createInvite("ana", Format.Duel, Length.Short, Race.Gnome, invite([2]));
+    expect(() => games.declineInvite(id, 3)).toThrow("no invite");
+    games.declineInvite(id, 2);
+    expect(games.view(id).invite!.declined).toEqual([2]);
+    expect(games.invitesFor(2)).toEqual([]);
+    expect(() => games.join(id, "bob", Race.Goblin, -1, 2)).toThrow("only for the friends invited");
+    games.join(id, "botA", Race.Dwarf);
+    expect(games.view(id).status).toBe("starting");
   });
 
   test("the invite closes with the lobby", () => {
-    const g = newGames();
-    const id = g.createInvite("ana", Format.Duel, Length.Short, Race.Gnome, invite([2]));
-    now = g.view(id).lobbyDeadline;
-    expect(g.invitesFor(2)).toEqual([]);
+    const games = newGames();
+    const id = games.createInvite("ana", Format.Duel, Length.Short, Race.Gnome, invite([2]));
+    now = games.view(id).lobbyDeadline;
+    expect(games.invitesFor(2)).toEqual([]);
   });
 
   test("what a friend plays now", () => {
-    const g = newGames();
-    const id = g.createInvite("ana", Format.Duel, Length.Short, Race.Gnome, invite([2]));
-    expect(g.playingNow("ana")).toBeNull(); // a lobby is not a match yet
-    g.join(id, "bob", Race.Goblin, -1, 2);
-    expect(g.playingNow("bob")).toEqual({ id, endAt: g.view(id).endAt });
+    const games = newGames();
+    const id = games.createInvite("ana", Format.Duel, Length.Short, Race.Gnome, invite([2]));
+    expect(games.playingNow("ana")).toBeNull(); // a lobby is not a match yet
+    games.join(id, "bob", Race.Goblin, -1, 2);
+    expect(games.playingNow("bob")).toEqual({ id, endAt: games.view(id).endAt });
   });
 });

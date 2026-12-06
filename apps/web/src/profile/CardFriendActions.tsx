@@ -77,7 +77,7 @@ export function CardFriendActions({
       )}
       {link === "friend" && (
         <div className="mcard-friend">
-          {/* A 1 vs 1 of 3 minutes as Crystal Growers, open at every level: the race changes in the lobby. */}
+          {/* A short 1 vs 1 (Length.Short) as Crystal Growers, open at every level: the race changes in the lobby. */}
           <button
             type="button"
             className="mcard-save"

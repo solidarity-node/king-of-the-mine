@@ -55,9 +55,9 @@ export interface StoryProgress {
 
 export function storyProgress(story: CampaignView): StoryProgress {
   return {
-    stars: story.best.reduce((a, b) => a + b, 0),
+    stars: story.best.reduce((sum, stars) => sum + stars, 0),
     of: story.levels.length * 3,
-    next: story.levels.find((_, i) => (story.best[i] ?? 0) === 0) ?? null,
+    next: story.levels.find((_, index) => (story.best[index] ?? 0) === 0) ?? null,
   };
 }
 

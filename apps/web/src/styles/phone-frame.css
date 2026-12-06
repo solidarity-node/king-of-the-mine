@@ -6,13 +6,17 @@
    screen) and, with its transform, the containing block of the fixed dock,
    sheet and cave scene: they stay inside it while its screen scrolls. */
 @media (min-width: 640px) and (min-height: 600px) and (pointer: fine) {
-  :root,
-  html.in-cave {
+  /* The page around the frame. These selectors outrank base.css (`:root`,
+     `body`) and cave.css (`html.in-cave`, `html.in-cave body`) whatever the
+     order of the files: `html:root` and `html body` over the first, the extra
+     `:root` over the cave's. */
+  html:root,
+  html.in-cave:root {
     background: radial-gradient(ellipse at 50% 35%, #3b2759 0%, #1d1430 55%, #120b1e 100%);
   }
 
-  body,
-  html.in-cave body {
+  html body,
+  html.in-cave:root body {
     height: 100dvh;
     min-height: 0;
     overflow: hidden;

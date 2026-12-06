@@ -1,14 +1,12 @@
-import type { MatchView, SeatView } from "@kingofthemine/core";
+import type { SeatView } from "@kingofthemine/core";
 import { describe, expect, it } from "vitest";
-import type { Session } from "../../../src/lib/session.ts";
 import { defendRows } from "../../../src/match/actions/defendRows.ts";
-import { makeCant, type ActionButton, type ActionProps, type SheetItem } from "../../../src/match/actions/rows.ts";
+import { whyNotSpendFor } from "../../../src/match/actions/rows.ts";
+import { actionProps, anyItems, matchView, seatView } from "../../fixtures.ts";
 
 /** A seat with one Strongbox and one Guard post (buildings by Building); the protection as the server computes it, in basis points. */
 const seat = (fields: Partial<SeatView> = {}) =>
-  ({
-    seat: 0,
-    workshop: false,
+  seatView({
     buildings: [0, 0, 0, 0, 1, 1, 0],
     nextCost: [0, 0, 0, 0, 20_000, 30_000, 0],
     protection: 2_500,
@@ -17,15 +15,13 @@ const seat = (fields: Partial<SeatView> = {}) =>
     crafts: [0, 0, 0, 0],
     craftCost: [0, 0, 0, 45_000],
     ...fields,
-  }) as unknown as SeatView;
+  });
 
-const view = { id: 1, status: "running", endAt: 1_000, maxGuardPosts: 3 } as unknown as MatchView;
+const view = matchView({ maxGuardPosts: 3 });
 
-type Row = SheetItem & { key?: string; name?: string; what?: string; help?: string; buttons?: ActionButton[] };
-
-const rows = (me: SeatView, stock = 100_000) => {
-  const props = { view, me, target: null, t: 100, stock, session: { client: {} } as Session } as unknown as ActionProps;
-  return defendRows(props, makeCant(props)) as Row[];
+const rows = (me: SeatView, stock = 100_000, shown = view) => {
+  const props = actionProps({ view: shown, me, target: null, stock });
+  return anyItems(defendRows(props, whyNotSpendFor(props)));
 };
 
 describe("defendRows", () => {
@@ -57,6 +53,15 @@ describe("defendRows", () => {
     const full = rows(seat({ buildings: [0, 0, 0, 0, 1, 3, 0] }))[2];
     expect(full?.what).toBe("Taps intruders for you: 3 a second · 3 at most");
     expect(full?.buttons?.[0]).toMatchObject({ label: "Max", why: "Max" });
+  });
+
+  it("says the Guard posts' rhythm and tap the server sends", () => {
+    const [, , guard] = rows(seat(), 100_000, matchView({ maxGuardPosts: 3, guardTapEvery: 2, guardTapBP: 5_000 }));
+    expect(guard?.what).toBe("Taps intruders for you: 0.5 → 1 a second · up to 3");
+    expect(guard?.help).toContain(
+      "for you, every 2 s: the one the Chase button aims at. Each of its taps counts half of one of your taps.",
+    );
+    expect(rows(seat())[2]?.help).toContain("for you, once a second:");
   });
 
   it("names a Guard post without a count before the first", () => {

@@ -1,18 +1,21 @@
 import type { MatchView } from "@kingofthemine/core";
 import { Sheet } from "../ui/Sheet.tsx";
 import { SoundToggle } from "../ui/SoundToggle.tsx";
-import { logLines } from "./logLines.ts";
+import { logItems } from "./logLines.ts";
 import { matchTitle, rankedMatch } from "./matchText.ts";
 
 /** The sheet behind the arena's "?": the rules in five lines, the sound, the log, and Surrender. */
 export function MatchMenu({
   view,
+  lengthSeconds,
   myId,
   open,
   onClose,
   onSurrender,
 }: {
   view: MatchView;
+  /** How long a match of each length lasts (HelpFacts.seconds); undefined until it is read. */
+  lengthSeconds: readonly number[] | undefined;
   myId: number | null;
   open: boolean;
   onClose: () => void;
@@ -24,16 +27,16 @@ export function MatchMenu({
       open={open}
       title={
         <>
-          {matchTitle(view)}
+          {matchTitle(view, lengthSeconds)}
           {rankedMatch(view) ? " · ranked" : ""}
         </>
       }
       label="Match menu"
       onClose={onClose}
     >
-      <ShortHowToPlay />
+      <ShortHowToPlay maxHeroes={view.maxHeroes} />
       <SoundToggle />
-      <Journal view={view} myId={myId} />
+      <Log view={view} myId={myId} />
       {onSurrender && (
         <p className="center">
           <button type="button" className="btn ghost small" onClick={onSurrender}>
@@ -46,7 +49,7 @@ export function MatchMenu({
 }
 
 /** The rules in five lines, for a player in the middle of a match. */
-function ShortHowToPlay() {
+function ShortHowToPlay({ maxHeroes }: { maxHeroes: number }) {
   return (
     <section className="how-to">
       <h4>How to play</h4>
@@ -58,8 +61,8 @@ function ShortHowToPlay() {
           <b>Build</b> from the dock: buildings mine gems for you every second, and appear on your island.
         </li>
         <li>
-          <b>Hire up to 3 heroes</b>: they stand in front of the crystal. When a hero's ring turns green, tap the hero
-          to fire its power.
+          <b>Hire up to {maxHeroes} heroes</b>: they stand in front of the crystal. When a hero's ring turns green, tap
+          the hero to fire its power.
         </li>
         <li>
           <b>Attack</b> with rats, raids and cave-ins: they cross the bridge. When one comes at you, a red bar says how
@@ -74,16 +77,15 @@ function ShortHowToPlay() {
   );
 }
 
-/** What happened lately, newest first. */
-function Journal({ view, myId }: { view: MatchView; myId: number | null }) {
+/** The log: what happened lately, newest first. */
+function Log({ view, myId }: { view: MatchView; myId: number | null }) {
   if ((view.log ?? []).length === 0) return null;
   return (
     <section className="log-card">
       <h4>What happened</h4>
       <ul className="log">
-        {logLines(view, myId).map((text, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: plain lines without state, and the log has no id: two entries can read the same
-          <li key={i}>{text}</li>
+        {logItems(view, myId).map((item) => (
+          <li key={item.key}>{item.text}</li>
         ))}
       </ul>
     </section>

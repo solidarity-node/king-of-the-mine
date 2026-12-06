@@ -58,5 +58,5 @@ export function itemsOf(category: Category, items: ShopItem[]): ShopItem[] {
   if (!test) return [];
   return items
     .filter((item) => test(item) && (item.forSale || item.owned || item.diamonds !== undefined))
-    .sort((a, b) => (a.nuggets ?? a.diamonds ?? 0) - (b.nuggets ?? b.diamonds ?? 0));
+    .sort((x, y) => (x.nuggets ?? x.diamonds ?? 0) - (y.nuggets ?? y.diamonds ?? 0));
 }

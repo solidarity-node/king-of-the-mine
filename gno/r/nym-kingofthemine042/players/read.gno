@@ -14,19 +14,19 @@ type PlayerInfo struct {
 
 // Player returns a copy of player id.
 func Player(id uint64) (PlayerInfo, bool) {
-	p, ok := lookupPlayer(id)
+	player, ok := lookupPlayer(id)
 	if !ok {
 		return PlayerInfo{}, false
 	}
-	addrs := make([]address, len(p.addresses))
-	copy(addrs, p.addresses)
+	addresses := make([]address, len(player.addresses))
+	copy(addresses, player.addresses)
 	return PlayerInfo{
-		ID:        p.id,
-		Name:      p.name,
-		Addresses: addrs,
-		Verified:  p.verified,
+		ID:        player.id,
+		Name:      player.name,
+		Addresses: addresses,
+		Verified:  player.verified,
 		Ranked:    rankedFlag(id),
-		CreatedAt: p.createdAt,
+		CreatedAt: player.createdAt,
 	}, true
 }
 
@@ -52,7 +52,7 @@ func MarkOf(addr address) Mark {
 
 // IsPendingKey reports whether key waits for AcceptKey(playerID).
 func IsPendingKey(key address, playerID uint64) bool {
-	return pending.Has(pendingKey(key, playerID))
+	return pendingKeys.Has(pendingKey(key, playerID))
 }
 
 // NameOwner returns the id of the player using name.
@@ -61,11 +61,11 @@ func NameOwner(name string) (uint64, bool) {
 }
 
 func nameOwner(name string) (uint64, bool) {
-	s, ok := names.Get(name)
+	encoded, ok := nameOwners.Get(name)
 	if !ok {
 		return 0, false
 	}
-	return codec.Atou(s), true
+	return codec.Atou(encoded), true
 }
 
 // PlayerCount is the number of players.

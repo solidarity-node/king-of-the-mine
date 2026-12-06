@@ -27,6 +27,7 @@ import {
   IdParam,
   type MatchChoice,
   MatchChoiceBody,
+  MovesField,
   RaceField,
   TeamField,
   WholeBody,
@@ -153,7 +154,7 @@ export class MatchesController {
   /** Moves sent together apply all or none; the referee checks each of them. */
   @Post("matches/:id/moves")
   @UseGuards(SessionGuard)
-  moves(@Caller() me: string, @Param("id", IdParam) id: number, @Body("moves") moves: Move[]) {
+  moves(@Caller() me: string, @Param("id", IdParam) id: number, @Body("moves", MovesField) moves: Move[]) {
     return { results: this.games.play(id, me, moves) };
   }
 

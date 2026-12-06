@@ -12,11 +12,11 @@ type entry struct{ key, value string }
 type model struct{ entries []entry }
 
 func (md *model) index(key string) (int, bool) {
-	for i, e := range md.entries {
-		if e.key == key {
+	for i, item := range md.entries {
+		if item.key == key {
 			return i, true
 		}
-		if e.key > key {
+		if item.key > key {
 			return i, false
 		}
 	}
@@ -40,37 +40,37 @@ func (md *model) remove(key string) (string, bool) {
 	if !found {
 		return "", false
 	}
-	v := md.entries[i].value
+	value := md.entries[i].value
 	md.entries = append(md.entries[:i], md.entries[i+1:]...)
-	return v, true
+	return value, true
 }
 
 // rng is a small deterministic generator, so that a failure replays.
 type rng struct{ state uint64 }
 
-func (r *rng) next(n int) int {
-	r.state = r.state*6364136223846793005 + 1442695040888963407
-	return int((r.state >> 33) % uint64(n))
+func (random *rng) next(entryCount int) int {
+	random.state = random.state*6364136223846793005 + 1442695040888963407
+	return int((random.state >> 33) % uint64(entryCount))
 }
 
-func keyOf(r *rng) string {
+func keyOf(random *rng) string {
 	// Keys of different lengths and shared prefixes, as addresses and ids are.
-	return "k" + strconv.Itoa(r.next(400)) + strings.Repeat("x", r.next(3))
+	return "k" + strconv.Itoa(random.next(400)) + strings.Repeat("x", random.next(3))
 }
 
-func valueOf(r *rng) string {
-	return strings.Repeat("v", r.next(120)) + strconv.Itoa(r.next(1000))
+func valueOf(random *rng) string {
+	return strings.Repeat("v", random.next(120)) + strconv.Itoa(random.next(1000))
 }
 
-func checkSame(t *testing.T, m *Map, md *model) {
+func checkSame(t *testing.T, packedMap *Map, md *model) {
 	t.Helper()
-	if m.Size() != len(md.entries) {
-		t.Fatalf("size %d, want %d", m.Size(), len(md.entries))
+	if packedMap.Size() != len(md.entries) {
+		t.Fatalf("size %d, want %d", packedMap.Size(), len(md.entries))
 	}
 	i := 0
-	m.Iterate(func(k, v string) bool {
-		if i >= len(md.entries) || md.entries[i].key != k || md.entries[i].value != v {
-			t.Fatalf("entry %d is %q=%q, want %v", i, k, v, md.entries[i])
+	packedMap.Iterate(func(key, value string) bool {
+		if i >= len(md.entries) || md.entries[i].key != key || md.entries[i].value != value {
+			t.Fatalf("entry %d is %q=%q, want %v", i, key, value, md.entries[i])
 		}
 		i++
 		return false
@@ -78,77 +78,77 @@ func checkSame(t *testing.T, m *Map, md *model) {
 	if i != len(md.entries) {
 		t.Fatalf("iterated %d entries, want %d", i, len(md.entries))
 	}
-	for j, e := range md.entries {
-		v, ok := m.Get(e.key)
-		if !ok || v != e.value {
-			t.Fatalf("Get(%q) = %q, %v; want %q", e.key, v, ok, e.value)
+	for j, item := range md.entries {
+		value, ok := packedMap.Get(item.key)
+		if !ok || value != item.value {
+			t.Fatalf("Get(%q) = %q, %v; want %q", item.key, value, ok, item.value)
 		}
-		if idx, ok := m.IndexOf(e.key); !ok || idx != j {
-			t.Fatalf("IndexOf(%q) = %d, %v; want %d", e.key, idx, ok, j)
+		if idx, ok := packedMap.IndexOf(item.key); !ok || idx != j {
+			t.Fatalf("IndexOf(%q) = %d, %v; want %d", item.key, idx, ok, j)
 		}
 	}
 }
 
 func TestMatchesModel(t *testing.T) {
-	var m Map
+	var packedMap Map
 	md := &model{}
-	r := &rng{state: 42}
+	random := &rng{state: 42}
 	for step := 0; step < 2000; step++ {
-		key := keyOf(r)
-		if r.next(4) == 0 {
-			gotV, gotOK := m.Remove(key)
+		key := keyOf(random)
+		if random.next(4) == 0 {
+			gotV, gotOK := packedMap.Remove(key)
 			wantV, wantOK := md.remove(key)
 			if gotV != wantV || gotOK != wantOK {
 				t.Fatalf("step %d: Remove(%q) = %q, %v; want %q, %v", step, key, gotV, gotOK, wantV, wantOK)
 			}
 		} else {
-			value := valueOf(r)
-			if got, want := m.Set(key, value), md.set(key, value); got != want {
+			value := valueOf(random)
+			if got, want := packedMap.Set(key, value), md.set(key, value); got != want {
 				t.Fatalf("step %d: Set(%q) updated = %v, want %v", step, key, got, want)
 			}
 		}
 		if step%500 == 0 {
-			checkSame(t, &m, md)
+			checkSame(t, &packedMap, md)
 		}
 	}
-	checkSame(t, &m, md)
-	if m.pages.Size() < 3 {
-		t.Fatalf("the map should have split into several pages, has %d", m.pages.Size())
+	checkSame(t, &packedMap, md)
+	if packedMap.pages.Size() < 3 {
+		t.Fatalf("the map should have split into several pages, has %d", packedMap.pages.Size())
 	}
 }
 
 func TestOffsets(t *testing.T) {
-	var m Map
+	var packedMap Map
 	md := &model{}
-	r := &rng{state: 7}
+	random := &rng{state: 7}
 	for i := 0; i < 600; i++ {
-		key := keyOf(r)
-		value := valueOf(r)
-		m.Set(key, value)
+		key := keyOf(random)
+		value := valueOf(random)
+		packedMap.Set(key, value)
 		md.set(key, value)
 	}
-	n := len(md.entries)
-	for _, c := range [][2]int{{0, 5}, {3, 10}, {n - 4, 10}, {n, 3}, {37, 200}, {0, n}} {
-		offset, count := c[0], c[1]
+	entryCount := len(md.entries)
+	for _, window := range [][2]int{{0, 5}, {3, 10}, {entryCount - 4, 10}, {entryCount, 3}, {37, 200}, {0, entryCount}} {
+		offset, count := window[0], window[1]
 		var got []string
-		m.IterateByOffset(offset, count, func(k, _ string) bool {
-			got = append(got, k)
+		packedMap.IterateByOffset(offset, count, func(key, _ string) bool {
+			got = append(got, key)
 			return false
 		})
 		var want []string
-		for i := offset; i < n && i < offset+count; i++ {
+		for i := offset; i < entryCount && i < offset+count; i++ {
 			want = append(want, md.entries[i].key)
 		}
 		if strings.Join(got, ",") != strings.Join(want, ",") {
 			t.Fatalf("IterateByOffset(%d, %d) = %v, want %v", offset, count, got, want)
 		}
 		got = nil
-		m.ReverseIterateByOffset(offset, count, func(k, _ string) bool {
-			got = append(got, k)
+		packedMap.ReverseIterateByOffset(offset, count, func(key, _ string) bool {
+			got = append(got, key)
 			return false
 		})
 		want = nil
-		for i := n - 1 - offset; i >= 0 && i > n-1-offset-count; i-- {
+		for i := entryCount - 1 - offset; i >= 0 && i > entryCount-1-offset-count; i-- {
 			want = append(want, md.entries[i].key)
 		}
 		if strings.Join(got, ",") != strings.Join(want, ",") {
@@ -157,7 +157,7 @@ func TestOffsets(t *testing.T) {
 	}
 	// A callback that returns true stops the walk.
 	seen := 0
-	m.Iterate(func(_, _ string) bool {
+	packedMap.Iterate(func(_, _ string) bool {
 		seen++
 		return seen == 3
 	})
@@ -167,29 +167,29 @@ func TestOffsets(t *testing.T) {
 }
 
 func TestEmptyAndMissing(t *testing.T) {
-	var m Map
-	if _, ok := m.Get("a"); ok {
+	var packedMap Map
+	if _, ok := packedMap.Get("a"); ok {
 		t.Fatal("an empty map has no entry")
 	}
-	if _, ok := m.Remove("a"); ok {
+	if _, ok := packedMap.Remove("a"); ok {
 		t.Fatal("an empty map removes nothing")
 	}
-	if _, ok := m.IndexOf("a"); ok {
+	if _, ok := packedMap.IndexOf("a"); ok {
 		t.Fatal("an empty map has no position")
 	}
-	m.Set("b", "")
-	if v, ok := m.Get("b"); !ok || v != "" {
+	packedMap.Set("b", "")
+	if value, ok := packedMap.Get("b"); !ok || value != "" {
 		t.Fatal("an empty value is a value")
 	}
-	if _, ok := m.Get(""); ok {
+	if _, ok := packedMap.Get(""); ok {
 		t.Fatal("the empty key is never set")
 	}
-	m.Remove("b")
-	if m.Size() != 0 || m.Has("b") {
+	packedMap.Remove("b")
+	if packedMap.Size() != 0 || packedMap.Has("b") {
 		t.Fatal("the map should be empty again")
 	}
-	m.Set("c", "1")
-	if v, _ := m.Get("c"); v != "1" {
+	packedMap.Set("c", "1")
+	if value, _ := packedMap.Get("c"); value != "1" {
 		t.Fatal("the first page works again once emptied")
 	}
 }
@@ -200,14 +200,14 @@ func TestRefusesTheEmptyKey(t *testing.T) {
 			t.Fatal("Set with an empty key should panic")
 		}
 	}()
-	var m Map
-	m.Set("", "v")
+	var packedMap Map
+	packedMap.Set("", "v")
 }
 
 func TestAnyCharacter(t *testing.T) {
-	var m Map
-	m.Set("a\tb\nc|d", "x\ny\tz")
-	if v, ok := m.Get("a\tb\nc|d"); !ok || v != "x\ny\tz" {
+	var packedMap Map
+	packedMap.Set("a\tb\nc|d", "x\ny\tz")
+	if value, ok := packedMap.Get("a\tb\nc|d"); !ok || value != "x\ny\tz" {
 		t.Fatal("keys and values may hold any character")
 	}
 }

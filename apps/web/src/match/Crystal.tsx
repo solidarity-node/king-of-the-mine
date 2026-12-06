@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { artDataUrl, type MatchView } from "@kingofthemine/core";
+import { useLater } from "../lib/hooks.ts";
 import { gems, perSecond } from "../lib/names.ts";
 import { CountdownNumber, EndStamp } from "./Countdown.tsx";
 import { logKey } from "./logLines.ts";
@@ -43,7 +44,7 @@ function crystalHint(view: MatchView, open: boolean, gain: number): string {
 export function Crystal(props: {
   view: MatchView;
   /** Estimated server time. */
-  t: number;
+  serverTime: number;
   mySeat: number;
   /** My stock as displayed, including clicks not read back yet. */
   stock: number;
@@ -52,19 +53,24 @@ export function Crystal(props: {
   /** Registers a click, false when above the rate limit; absent while the mine is closed. */
   onMine?: () => boolean;
 }) {
-  const { view, t, mySeat, stock, gain, onMine } = props;
+  const { view, serverTime, mySeat, stock, gain, onMine } = props;
   const [floaters, setFloaters] = useState<Floater[]>([]);
   const [hits, setHits] = useState(0);
   const [sparks, setSparks] = useState<Spark[]>([]);
   const nextId = useRef(0);
   const seenLog = useRef<Set<string> | null>(null);
   const zone = useRef<HTMLDivElement>(null);
+  // The floaters and the sparks leave after their animation; none is removed once the crystal is gone.
+  const later = useLater();
 
-  const float = useCallback((x: number, y: number, text: string, tone: Floater["tone"]) => {
-    const floater = { id: nextId.current++, x, y, text, tone };
-    setFloaters((list) => [...list, floater]);
-    setTimeout(() => setFloaters((list) => list.filter((other) => other.id !== floater.id)), 1000);
-  }, []);
+  const float = useCallback(
+    (x: number, y: number, text: string, tone: Floater["tone"]) => {
+      const floater = { id: nextId.current++, x, y, text, tone };
+      setFloaters((list) => [...list, floater]);
+      later(() => setFloaters((list) => list.filter((other) => other.id !== floater.id)), 1000);
+    },
+    [later],
+  );
 
   // What lands on me or pays me floats up from the crystal.
   useEffect(() => {
@@ -98,11 +104,11 @@ export function Crystal(props: {
     }
     setSparks((list) => [...list.slice(-24), ...made]);
     const ids = new Set(made.map((spark) => spark.id));
-    setTimeout(() => setSparks((list) => list.filter((spark) => !ids.has(spark.id))), 650);
+    later(() => setSparks((list) => list.filter((spark) => !ids.has(spark.id))), 650);
   };
 
   // The countdown, and its ring that empties from the moment the start is known.
-  const startsIn = countdownAt(view, t);
+  const startsIn = countdownAt(view, serverTime);
   const counting = startsIn !== null;
   const countFrom = useRef(0);
   if (view.status === "starting" && counting) countFrom.current = Math.max(countFrom.current, startsIn);
@@ -119,19 +125,19 @@ export function Crystal(props: {
           className={`crystal ${crystalState(open, counting)}`}
           aria-label={open ? "Mine gems" : "The mine opens when the match starts"}
           aria-disabled={!open}
-          onPointerDown={(e) => {
+          onPointerDown={(event) => {
             if (!onMine) return;
-            setHits((hits) => hits + 1);
+            setHits((count) => count + 1);
             const rect = zone.current?.getBoundingClientRect();
             // Clicks above the rate limit are simply not counted.
             if (onMine() && rect) {
               float(
-                ((e.clientX - rect.left) / rect.width) * 100,
-                ((e.clientY - rect.top) / rect.height) * 100,
+                ((event.clientX - rect.left) / rect.width) * 100,
+                ((event.clientY - rect.top) / rect.height) * 100,
                 `+${gems(gain, 1)}`,
                 "gain",
               );
-              burst(e.clientX - rect.left, e.clientY - rect.top);
+              burst(event.clientX - rect.left, event.clientY - rect.top);
             }
           }}
         >
@@ -188,31 +194,32 @@ export function Crystal(props: {
 
 /** A cluster of three faceted crystals on a rock, with two sparkles. */
 function CrystalCluster() {
-  const prism = (x: number, y: number, w: number, h: number) => {
+  // A prism whose tip is at (x, y), `halfWidth` wide on each side and `height` tall.
+  const prism = (x: number, y: number, halfWidth: number, height: number) => {
     const top = `${x},${y}`;
-    const left = `${x - w},${y + h * 0.28}`;
-    const right = `${x + w},${y + h * 0.28}`;
-    const bl = `${x - w * 0.8},${y + h}`;
-    const br = `${x + w * 0.8},${y + h}`;
-    const bm = `${x},${y + h}`;
+    const left = `${x - halfWidth},${y + height * 0.28}`;
+    const right = `${x + halfWidth},${y + height * 0.28}`;
+    const bottomLeft = `${x - halfWidth * 0.8},${y + height}`;
+    const bottomRight = `${x + halfWidth * 0.8},${y + height}`;
+    const bottomMiddle = `${x},${y + height}`;
     return (
       <g>
         <polygon
-          points={`${top} ${right} ${br} ${bm}`}
+          points={`${top} ${right} ${bottomRight} ${bottomMiddle}`}
           fill="#5b2fa0"
           stroke="#160f24"
           strokeWidth="5"
           strokeLinejoin="round"
         />
         <polygon
-          points={`${top} ${left} ${bl} ${bm}`}
+          points={`${top} ${left} ${bottomLeft} ${bottomMiddle}`}
           fill="#8f5bd6"
           stroke="#160f24"
           strokeWidth="5"
           strokeLinejoin="round"
         />
         <polygon
-          points={`${top} ${x - w * 0.35},${y + h * 0.3} ${x - w * 0.3},${y + h * 0.85}`}
+          points={`${top} ${x - halfWidth * 0.35},${y + height * 0.3} ${x - halfWidth * 0.3},${y + height * 0.85}`}
           fill="#b48cff"
           opacity="0.9"
         />

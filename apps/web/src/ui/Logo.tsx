@@ -93,12 +93,12 @@ function Crown({
   tilt: number;
   gold: string;
 }) {
-  const h = width * 0.62;
+  const height = width * 0.62;
   const left = cx - width / 2;
   const right = cx + width / 2;
-  const top = bottom - h;
-  const shoulder = top + h * 0.18;
-  const dip = top + h * 0.55;
+  const top = bottom - height;
+  const shoulder = top + height * 0.18;
+  const dip = top + height * 0.55;
   const outline = `M${left},${bottom} L${left},${shoulder} L${left + width * 0.25},${dip} L${cx},${top} L${right - width * 0.25},${dip} L${right},${shoulder} L${right},${bottom} Z`;
   const tips = [
     [left, shoulder, "#e05a4f"],
@@ -109,11 +109,11 @@ function Crown({
     <g transform={`rotate(${tilt} ${cx} ${bottom})`}>
       <path d={outline} transform="translate(0 6)" fill={INK} stroke={INK} strokeWidth="12" strokeLinejoin="round" />
       <path d={outline} fill={gold} stroke={INK} strokeWidth="8" strokeLinejoin="round" paintOrder="stroke fill" />
-      <rect x={left + 2} y={bottom - h * 0.28} width={width - 4} height={h * 0.16} fill="#f0a12e" />
+      <rect x={left + 2} y={bottom - height * 0.28} width={width - 4} height={height * 0.16} fill="#f0a12e" />
       {tips.map(([x, y, color]) => (
         <circle key={color} cx={x} cy={y} r={width * 0.075} fill={color} stroke={INK} strokeWidth="4" />
       ))}
-      <circle cx={cx} cy={bottom - h * 0.2} r={width * 0.09} fill="#5be0a0" stroke={INK} strokeWidth="4" />
+      <circle cx={cx} cy={bottom - height * 0.2} r={width * 0.09} fill="#5be0a0" stroke={INK} strokeWidth="4" />
     </g>
   );
 }

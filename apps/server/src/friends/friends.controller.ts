@@ -22,21 +22,24 @@ import { Get, Post } from "../http/routes.ts";
 import { Rankings } from "../players/ranking.ts";
 import { SignIns } from "../players/signIns.ts";
 import { type FriendViewDeps, Friends, Presence, friendsView } from "./friends.ts";
+import { nameRule, validName } from "../players/names.ts";
+import { isObject } from "../shape.ts";
 
 /** Who a friend request is for: a name, or a player's number on chain. */
 type FriendTarget = { name: string } | { playerId: number };
 
 const FriendTargetBody: PipeTransform<unknown, FriendTarget> = {
   transform(body) {
-    const b = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
-    if (typeof b.name === "string") {
-      const name = b.name.trim().toLowerCase();
-      if (!/^[a-z0-9_]{3,16}$/.test(name)) throw new BadRequestException("a name has 3 to 16 letters, numbers or _");
+    const fields = isObject(body) ? body : {};
+    if (typeof fields.name === "string") {
+      const name = fields.name.trim().toLowerCase();
+      if (!validName(name)) throw new BadRequestException(nameRule);
       return { name };
     }
-    const playerId = b.playerId;
-    if (typeof playerId !== "number" || !Number.isInteger(playerId) || playerId <= 0)
+    const playerId = fields.playerId;
+    if (typeof playerId !== "number" || !Number.isInteger(playerId) || playerId <= 0) {
       throw new BadRequestException("name or playerId is needed");
+    }
     return { playerId };
   },
 };
@@ -115,13 +118,14 @@ export class FriendsController {
     @Body("playerId", PlayerId) friend: number,
   ) {
     const id = await this.myChainPlayerId(me);
-    if (!this.friends.areFriends(id, friend))
+    if (!this.friends.areFriends(id, friend)) {
       throw new ConflictException("invite a friend: this player is not one yet");
+    }
     const [mine, theirs] = await Promise.all([
       this.rankings.card(id).catch(() => null),
       this.rankings.card(friend).catch(() => null),
     ]);
-    const nameOf = (n: number, card: { name: string } | null) => card?.name || `Player #${n}`;
+    const nameOf = (playerId: number, card: { name: string } | null) => card?.name || `Player #${playerId}`;
     const matchId = this.games.createInvite(me, choice.format, choice.length, choice.race, {
       from: id,
       fromName: nameOf(id, mine),

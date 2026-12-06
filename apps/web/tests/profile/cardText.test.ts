@@ -1,4 +1,4 @@
-import type { FriendsView, PlayerCard } from "@kingofthemine/core";
+import type { PlayerCard } from "@kingofthemine/core";
 import { describe, expect, it } from "vitest";
 import {
   cardName,
@@ -9,9 +9,9 @@ import {
   rankText,
   ratingText,
 } from "../../src/profile/cardText.ts";
+import { friendsView, friendView, playerCard } from "../fixtures.ts";
 
-const card = (fields: Partial<PlayerCard>) =>
-  ({ playerId: 7, name: "", ranked: true, ratings: [1250], ranks: [3, 0], ...fields }) as PlayerCard;
+const card = (fields: Partial<PlayerCard>) => playerCard({ ratings: [1250], ranks: [3, 0], ...fields });
 
 describe("the card's words", () => {
   it("drops the realm from a refusal", () => {
@@ -28,9 +28,10 @@ describe("the card's words", () => {
   });
 
   it("writes ratings and ranks", () => {
-    expect(ratingText(card({}), 0)).toBe("1,250");
-    expect(ratingText(card({}), 1)).toBe("1,000");
-    expect(ratingText(null, 0)).toBe("1,000");
+    expect(ratingText(card({}), 0, 1_000)).toBe("1,250");
+    expect(ratingText(card({ ratings: [1250] }), 1, 1_000)).toBe("1,000");
+    expect(ratingText(null, 0, 1_200)).toBe("1,200");
+    expect(ratingText(null, 0, null)).toBe("—");
     expect(rankText(card({}), 0)).toBe("#3");
     expect(rankText(card({}), 1)).toBe("unranked");
   });
@@ -49,9 +50,8 @@ describe("the card's words", () => {
 });
 
 describe("friendLink", () => {
-  const view = (fields: Partial<FriendsView>) =>
-    ({ friends: [], sent: [], received: [], ...fields }) as unknown as FriendsView;
-  const seven = [{ playerId: 7 }] as FriendsView["friends"];
+  const view = friendsView;
+  const seven = [friendView({ playerId: 7 })];
 
   it("finds where the reader stands with the player", () => {
     expect(friendLink(view({ friends: seven }), card({}))).toBe("friend");

@@ -13,8 +13,8 @@ import (
 
 // In gno test, r/players has no admin (its init has no deployer), so no
 // test can name a server key there: setup names serverAddr through
-// serverKey. Most tests call record, the part of RecordMatch after the check
-// of the caller; TestOnlyTheServerRecords goes through RecordMatch.
+// serverKey. testing.SetRealm applies to the frame that calls it, so each
+// test that records a match calls it to act as the server.
 
 var serverAddr = testutils.TestAddress("server")
 
@@ -32,11 +32,11 @@ func setup() {
 // played, and their place in the level ranking.
 func reach(addr address, xp int64) {
 	id, _ := players.PlayerIDOf(addr)
-	p := profileOf(id)
-	from := p.xp
-	p.xp = xp
-	move(&p, id, levelBoard, from, xp)
-	saveProfile(id, p)
+	playerProfile := profileOf(id)
+	from := playerProfile.xp
+	playerProfile.xp = xp
+	move(&playerProfile, id, levelBoard, from, xp)
+	saveProfile(id, playerProfile)
 }
 
 // seat is a seat of RecordMatch that gains no experience.
@@ -60,28 +60,29 @@ func seatOf(player string, team, race int, score, produced, xp int64) string {
 }
 
 // fld writes a field of the seats: its length as '0' plus the length, then the value.
-func fld(v string) string {
-	return string([]byte{byte('0' + len(v))}) + v
+func fld(value string) string {
+	return string([]byte{byte('0' + len(value))}) + value
 }
 
-func has(t *testing.T, s, fragment string) {
-	if !strings.Contains(s, fragment) {
-		t.Errorf("missing %q in %s", fragment, s)
+func has(t *testing.T, text, fragment string) {
+	if !strings.Contains(text, fragment) {
+		t.Errorf("missing %q in %s", fragment, text)
 	}
 }
 
 func TestRecordRankedDuel(cur realm, t *testing.T) {
 	setup()
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
 	alice := testutils.TestAddress("res_alice") // wallets: unmarked, so ranked
 	bob := testutils.TestAddress("res_bob")
 
 	// A first match, a draw: both players are new, at level 1, so it is not ranked.
-	record(cross(cur), 6, 0, 0, -1, -1, 1_000_000, 1_000_180, seat(alice, 0, 0, 1, 1)+seat(bob, 1, 1, 1, 1), "")
+	RecordMatch(cross(cur), 6, 0, 0, -1, -1, 1_000_000, 1_000_180, seat(alice, 0, 0, 1, 1)+seat(bob, 1, 1, 1, 1), "")
 	has(t, ResultJSON(6), `"ranked":false`)
 	reach(alice, 500) // level 5: ranked matches open
 	reach(bob, 500)
 
-	record(cross(cur), 7, 0, 0, 0, -1, 1_000_060, 1_000_240, seatXP(alice, 0, 0, 670_000, 670_000, 160)+seatXP(bob, 1, 1, 355_000, 355_000, 40), "")
+	RecordMatch(cross(cur), 7, 0, 0, 0, -1, 1_000_060, 1_000_240, seatXP(alice, 0, 0, 670_000, 670_000, 160)+seatXP(bob, 1, 1, 355_000, 355_000, 40), "")
 
 	js := ResultJSON(7)
 	has(t, js, `{"id":7,"format":0,"length":0,"startAt":1000060,"endedAt":1000240,`)
@@ -97,7 +98,7 @@ func TestRecordRankedDuel(cur realm, t *testing.T) {
 	uassert.Equal(t, int64(2), ResultCount())
 
 	uassert.AbortsWithMessage(t, cur, "game: match already recorded", func() {
-		record(cross(cur), 7, 0, 0, 0, -1, 1_000_060, 1_000_240, seat(alice, 0, 0, 1, 1)+seat(bob, 1, 1, 0, 0), "")
+		RecordMatch(cross(cur), 7, 0, 0, 0, -1, 1_000_060, 1_000_240, seat(alice, 0, 0, 1, 1)+seat(bob, 1, 1, 0, 0), "")
 	})
 	uassert.Equal(t, int64(1016), players.Elo(aliceID, 0), "a second record changes nothing")
 
@@ -155,9 +156,10 @@ func TestOnlyTheServerRecords(cur realm, t *testing.T) {
 
 func TestDraw(cur realm, t *testing.T) {
 	setup()
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
 	alice := testutils.TestAddress("draw_alice")
 	bob := testutils.TestAddress("draw_bob")
-	record(cross(cur), 2, 0, 1, -1, -1, 10, 50, seatXP(alice, 0, 2, 100_000, 90_000, 6)+seatXP(bob, 1, 3, 100_000, 90_000, 6), "")
+	RecordMatch(cross(cur), 2, 0, 1, -1, -1, 10, 50, seatXP(alice, 0, 2, 100_000, 90_000, 6)+seatXP(bob, 1, 3, 100_000, 90_000, 6), "")
 	has(t, ResultJSON(2), `"length":1,`)
 	has(t, ResultJSON(2), `"eloDelta":0,"xp":6}`)
 	has(t, Render("match/2"), "**Draw**")
@@ -166,34 +168,37 @@ func TestDraw(cur realm, t *testing.T) {
 
 func TestSurrenderAndTeams(cur realm, t *testing.T) {
 	setup()
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
 	a1, a2 := testutils.TestAddress("team_a1"), testutils.TestAddress("team_a2")
 	b1, b2 := testutils.TestAddress("team_b1"), testutils.TestAddress("team_b2")
 	seats := seat(a1, 0, 0, 10, 10) + seat(a2, 0, 0, 10, 10) + seat(b1, 1, 0, 99, 99) + seat(b2, 1, 0, 99, 99)
 
 	uassert.AbortsWithMessage(t, cur, "game: the team that surrendered loses", func() {
-		record(cross(cur), 3, 1, 0, 1, 1, 10, 50, seats, "")
+		RecordMatch(cross(cur), 3, 1, 0, 1, 1, 10, 50, seats, "")
 	})
-	record(cross(cur), 3, 1, 0, 0, 1, 10, 50, seats, "") // team 2 led, but gave up
+	RecordMatch(cross(cur), 3, 1, 0, 0, 1, 10, 50, seats, "") // team 2 led, but gave up
 	has(t, Render("match/3"), "won: team 2 surrendered")
 	has(t, ResultJSON(3), `"format":1,`)
 }
 
 func TestProof(cur realm, t *testing.T) {
 	setup()
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
 	alice := testutils.TestAddress("proof_alice")
 	bob := testutils.TestAddress("proof_bob")
 	duel := seat(alice, 0, 0, 2, 2) + seat(bob, 1, 0, 1, 1)
 	proof := "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
-	record(cross(cur), 40, 0, 0, 0, -1, 10, 50, duel, proof)
+	RecordMatch(cross(cur), 40, 0, 0, 0, -1, 10, 50, duel, proof)
 	has(t, ResultJSON(40), `"proof":"`+proof+`"`)
 	has(t, Render("match/40"), "Proof: `"+proof+"`")
 	uassert.AbortsWithMessage(t, cur, "game: a proof is 64 hexadecimal digits", func() {
-		record(cross(cur), 41, 0, 0, 0, -1, 10, 50, duel, "not-a-proof")
+		RecordMatch(cross(cur), 41, 0, 0, 0, -1, 10, 50, duel, "not-a-proof")
 	})
 }
 
 func TestInvalidResults(cur realm, t *testing.T) {
 	setup()
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
 	alice := testutils.TestAddress("bad_alice")
 	bob := testutils.TestAddress("bad_bob")
 	duel := seat(alice, 0, 0, 1, 1) + seat(bob, 1, 0, 0, 0)
@@ -201,48 +206,50 @@ func TestInvalidResults(cur realm, t *testing.T) {
 		message string
 		call    func()
 	}{
-		{"game: unknown match", func() { record(cross(cur), 0, 0, 0, 0, -1, 10, 50, duel, "") }},
-		{"game: unknown format", func() { record(cross(cur), 4, 2, 0, 0, -1, 10, 50, duel, "") }},
-		{"game: unknown length", func() { record(cross(cur), 4, 0, 3, 0, -1, 10, 50, duel, "") }},
-		{"game: a team is 0, 1 or -1", func() { record(cross(cur), 4, 0, 0, 2, -1, 10, 50, duel, "") }},
-		{"game: invalid start or end time", func() { record(cross(cur), 4, 0, 0, 0, -1, 10, 0, duel, "") }},
-		{"game: invalid start or end time", func() { record(cross(cur), 4, 0, 0, 0, -1, 0, 50, duel, "") }},
-		{"game: invalid start or end time", func() { record(cross(cur), 4, 0, 0, 0, -1, 10, 191, duel, "") }}, // 181 s in 3 minutes
-		{"game: wrong number of seats for this format", func() { record(cross(cur), 4, 1, 0, 0, -1, 10, 50, duel, "") }},
+		{"game: a match id is from 1 to 999999999999", func() { RecordMatch(cross(cur), 0, 0, 0, 0, -1, 10, 50, duel, "") }},
+		{"game: a match id is from 1 to 999999999999", func() { RecordMatch(cross(cur), maxMatchID+1, 0, 0, 0, -1, 10, 50, duel, "") }},
+		{"game: a match id is from 1 to 999999999999", func() { RecordMatch(cross(cur), 1<<63, 0, 0, 0, -1, 10, 50, duel, "") }},
+		{"game: unknown format", func() { RecordMatch(cross(cur), 4, 2, 0, 0, -1, 10, 50, duel, "") }},
+		{"game: unknown length", func() { RecordMatch(cross(cur), 4, 0, 3, 0, -1, 10, 50, duel, "") }},
+		{"game: a team is 0, 1 or -1", func() { RecordMatch(cross(cur), 4, 0, 0, 2, -1, 10, 50, duel, "") }},
+		{"game: invalid start or end time", func() { RecordMatch(cross(cur), 4, 0, 0, 0, -1, 10, 0, duel, "") }},
+		{"game: invalid start or end time", func() { RecordMatch(cross(cur), 4, 0, 0, 0, -1, 0, 50, duel, "") }},
+		{"game: invalid start or end time", func() { RecordMatch(cross(cur), 4, 0, 0, 0, -1, 10, 191, duel, "") }}, // 181 s in 3 minutes
+		{"game: wrong number of seats for this format", func() { RecordMatch(cross(cur), 4, 1, 0, 0, -1, 10, 50, duel, "") }},
 		{"game: the teams must have the same size", func() {
-			record(cross(cur), 4, 0, 0, 0, -1, 10, 50, seat(alice, 0, 0, 1, 1)+seat(bob, 0, 0, 0, 0), "")
+			RecordMatch(cross(cur), 4, 0, 0, 0, -1, 10, 50, seat(alice, 0, 0, 1, 1)+seat(bob, 0, 0, 0, 0), "")
 		}},
-		{"game: a field of the seats is cut short", func() { record(cross(cur), 4, 0, 0, 0, -1, 10, 50, "x;y", "") }},
+		{"game: a field of the seats is cut short", func() { RecordMatch(cross(cur), 4, 0, 0, 0, -1, 10, 50, "x;y", "") }},
 		{"game: wrong number of seats for this format", func() {
-			record(cross(cur), 4, 0, 0, 0, -1, 10, 50, seat(alice, 0, 0, 1, 1), "")
+			RecordMatch(cross(cur), 4, 0, 0, 0, -1, 10, 50, seat(alice, 0, 0, 1, 1), "")
 		}},
 		{"game: wrong number of seats for this format", func() {
-			record(cross(cur), 4, 0, 0, 0, -1, 10, 50, duel+fld("x"), "")
+			RecordMatch(cross(cur), 4, 0, 0, 0, -1, 10, 50, duel+fld("x"), "")
 		}},
 		{`game: invalid seat value "-5"`, func() {
-			record(cross(cur), 4, 0, 0, 0, -1, 10, 50, seatXP(alice, 0, 0, 1, 1, -5)+seat(bob, 1, 0, 0, 0), "")
+			RecordMatch(cross(cur), 4, 0, 0, 0, -1, 10, 50, seatXP(alice, 0, 0, 1, 1, -5)+seat(bob, 1, 0, 0, 0), "")
 		}},
 		{`game: invalid seat value "1000000001"`, func() {
-			record(cross(cur), 4, 0, 0, 0, -1, 10, 50, seatXP(alice, 0, 0, 1, 1, maxSeatXP+1)+seat(bob, 1, 0, 0, 0), "")
+			RecordMatch(cross(cur), 4, 0, 0, 0, -1, 10, 50, seatXP(alice, 0, 0, 1, 1, maxSeatXP+1)+seat(bob, 1, 0, 0, 0), "")
 		}},
 		{"game: invalid address", func() {
-			record(cross(cur), 4, 0, 0, 0, -1, 10, 50, offSeat("nope", 0, 0, 1, 1, 0)+seat(bob, 1, 0, 0, 0), "")
+			RecordMatch(cross(cur), 4, 0, 0, 0, -1, 10, 50, offSeat("nope", 0, 0, 1, 1, 0)+seat(bob, 1, 0, 0, 0), "")
 		}},
 		{"game: a result needs a player on chain", func() {
-			record(cross(cur), 4, 0, 0, 0, -1, 10, 50, offSeat("guest", 0, 0, 1, 1, 0)+offSeat("bot", 1, 0, 0, 0, 0), "")
+			RecordMatch(cross(cur), 4, 0, 0, 0, -1, 10, 50, offSeat("guest", 0, 0, 1, 1, 0)+offSeat("bot", 1, 0, 0, 0, 0), "")
 		}},
 		{`game: invalid seat value "9"`, func() {
-			record(cross(cur), 4, 0, 0, 0, -1, 10, 50, seat(alice, 0, 9, 1, 1)+seat(bob, 1, 0, 0, 0), "")
+			RecordMatch(cross(cur), 4, 0, 0, 0, -1, 10, 50, seat(alice, 0, 9, 1, 1)+seat(bob, 1, 0, 0, 0), "")
 		}},
 		{`game: invalid seat value "-1"`, func() {
-			record(cross(cur), 4, 0, 0, 0, -1, 10, 50, seat(alice, 0, 0, -1, 1)+seat(bob, 1, 0, 0, 0), "")
+			RecordMatch(cross(cur), 4, 0, 0, 0, -1, 10, 50, seat(alice, 0, 0, -1, 1)+seat(bob, 1, 0, 0, 0), "")
 		}},
 		{"game: a player holds two seats", func() {
-			record(cross(cur), 4, 0, 0, 0, -1, 10, 50, seat(alice, 0, 0, 1, 1)+seat(alice, 1, 0, 0, 0), "")
+			RecordMatch(cross(cur), 4, 0, 0, 0, -1, 10, 50, seat(alice, 0, 0, 1, 1)+seat(alice, 1, 0, 0, 0), "")
 		}},
 	}
-	for _, c := range cases {
-		uassert.AbortsWithMessage(t, cur, c.message, c.call)
+	for _, testCase := range cases {
+		uassert.AbortsWithMessage(t, cur, testCase.message, testCase.call)
 	}
 	uassert.Equal(t, int64(0), ResultCount())
 }
@@ -250,13 +257,14 @@ func TestInvalidResults(cur realm, t *testing.T) {
 // The game server counts the experience of each seat; the realm adds it up.
 func TestExperience(cur realm, t *testing.T) {
 	setup()
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
 	alice := testutils.TestAddress("xp_alice")
 	bob := testutils.TestAddress("xp_bob")
-	record(cross(cur), 10, 0, 0, 0, -1, 1_000_000, 1_000_180, seatXP(alice, 0, 0, 2, 2, 160)+seatXP(bob, 1, 0, 1, 1, 40), "")
+	RecordMatch(cross(cur), 10, 0, 0, 0, -1, 1_000_000, 1_000_180, seatXP(alice, 0, 0, 2, 2, 160)+seatXP(bob, 1, 0, 1, 1, 40), "")
 	has(t, ResultJSON(10), `"xp":160}`)
 	has(t, ResultJSON(10), `"xp":40}`)
 	// Carried experience, from a guest who signed in, comes with a seat too.
-	record(cross(cur), 11, 0, 2, 0, -1, 1_001_000, 1_001_900, seatXP(alice, 0, 0, 2, 2, 761)+seatXP(bob, 1, 0, 1, 1, 0), "")
+	RecordMatch(cross(cur), 11, 0, 2, 0, -1, 1_001_000, 1_001_900, seatXP(alice, 0, 0, 2, 2, 761)+seatXP(bob, 1, 0, 1, 1, 0), "")
 
 	aliceID, _ := players.PlayerIDOf(alice)
 	has(t, ProfileJSON(aliceID), `"xp":921,"level":6,"levelXp":171,"nextLevelXp":300,`)
@@ -268,9 +276,10 @@ func TestExperience(cur realm, t *testing.T) {
 // nothing here; the match is never ranked.
 func TestGuestsAndBotsStayOffChain(cur realm, t *testing.T) {
 	setup()
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
 	alice := testutils.TestAddress("off_alice")
 	before := players.PlayerCount()
-	record(cross(cur), 60, 0, 0, 1, -1, 1_000_000, 1_000_180, seatXP(alice, 0, 0, 2, 2, 600)+offSeat("bot", 1, 2, 9, 9, 500), "")
+	RecordMatch(cross(cur), 60, 0, 0, 1, -1, 1_000_000, 1_000_180, seatXP(alice, 0, 0, 2, 2, 600)+offSeat("bot", 1, 2, 9, 9, 500), "")
 	uassert.Equal(t, before+1, players.PlayerCount(), "only alice is on chain")
 	js := ResultJSON(60)
 	has(t, js, `"ranked":false`)
@@ -279,7 +288,7 @@ func TestGuestsAndBotsStayOffChain(cur realm, t *testing.T) {
 	has(t, Render("match/60"), "| a bot | 2 | Rock Golems |")
 
 	// Alice is at level 5 now, but a guest is never ranked.
-	record(cross(cur), 61, 0, 0, 0, -1, 1_001_000, 1_001_180, seatXP(alice, 0, 0, 2, 2, 60)+offSeat("guest", 1, 1, 1, 1, 0), "")
+	RecordMatch(cross(cur), 61, 0, 0, 0, -1, 1_001_000, 1_001_180, seatXP(alice, 0, 0, 2, 2, 60)+offSeat("guest", 1, 1, 1, 1, 0), "")
 	has(t, ResultJSON(61), `"ranked":false`)
 	has(t, ResultJSON(61), `"kind":"guest"`)
 	aliceID, _ := players.PlayerIDOf(alice)
@@ -288,47 +297,138 @@ func TestGuestsAndBotsStayOffChain(cur realm, t *testing.T) {
 	uassert.Equal(t, int64(1000), players.Elo(aliceID, 0))
 }
 
-// The experience a guest gained before signing in comes once, before their
-// first result on chain.
 // A loser who detaches their key during the match does not escape: the
 // game server names the player it noted when the lobby filled.
 func TestSeatOfANotedPlayer(cur realm, t *testing.T) {
 	setup()
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
 	alice := testutils.TestAddress("noted_alice")
 	bob := testutils.TestAddress("noted_bob")
-	record(cross(cur), 80, 0, 0, 0, -1, 1_000_000, 1_000_180, seatXP(alice, 0, 0, 2, 2, 600)+seatXP(bob, 1, 0, 1, 1, 600), "")
+	RecordMatch(cross(cur), 80, 0, 0, 0, -1, 1_000_000, 1_000_180, seatXP(alice, 0, 0, 2, 2, 600)+seatXP(bob, 1, 0, 1, 1, 600), "")
 	bobID, _ := players.PlayerIDOf(bob)
 	// Bob's key left his player; the server names the player.
-	record(cross(cur), 81, 0, 0, 0, -1, 1_001_000, 1_001_180, seatXP(alice, 0, 0, 2, 2, 60)+offSeat("#"+strconv.FormatUint(bobID, 10), 1, 0, 1, 1, 40), "")
+	RecordMatch(cross(cur), 81, 0, 0, 0, -1, 1_001_000, 1_001_180, seatXP(alice, 0, 0, 2, 2, 60)+offSeat("#"+strconv.FormatUint(bobID, 10), 1, 0, 1, 1, 40), "")
 	has(t, ResultJSON(81), `"ranked":true`)
 	has(t, ResultJSON(81), `{"playerId":`+strconv.FormatUint(bobID, 10)+`,"kind":"player",`)
 	uassert.Equal(t, int64(984), players.Elo(bobID, 0))
 	has(t, ProfileJSON(bobID), `"xp":640,`)
 	uassert.AbortsWithMessage(t, cur, "game: unknown player", func() {
-		record(cross(cur), 82, 0, 0, 0, -1, 1_002_000, 1_002_180, seat(alice, 0, 0, 2, 2)+offSeat("#999999", 1, 0, 1, 1, 0), "")
+		RecordMatch(cross(cur), 82, 0, 0, 0, -1, 1_002_000, 1_002_180, seat(alice, 0, 0, 2, 2)+offSeat("#999999", 1, 0, 1, 1, 0), "")
 	})
 	uassert.AbortsWithMessage(t, cur, `game: invalid seat value "x"`, func() {
-		record(cross(cur), 82, 0, 0, 0, -1, 1_002_000, 1_002_180, seat(alice, 0, 0, 2, 2)+offSeat("#x", 1, 0, 1, 1, 0), "")
+		RecordMatch(cross(cur), 82, 0, 0, 0, -1, 1_002_000, 1_002_180, seat(alice, 0, 0, 2, 2)+offSeat("#x", 1, 0, 1, 1, 0), "")
 	})
 }
 
 func TestCarryXP(cur realm, t *testing.T) {
 	setup()
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
 	ana := testutils.TestAddress("carry_ana") // a wallet: ranked
-	carry(cross(cur), ana, 620)
+	CarryXP(cross(cur), ana, 620)
 	anaID, _ := players.PlayerIDOf(ana)
 	has(t, ProfileJSON(anaID), `"xp":620,"level":5,`)
 	has(t, RankingJSON(2, 0, 10), `"total":1,"players":[{"rank":1,"playerId":`+strconv.FormatUint(anaID, 10)+`,`)
-	record(cross(cur), 70, 0, 0, 0, -1, 1_000_000, 1_000_180, seatXP(ana, 0, 0, 2, 2, 60)+offSeat("bot", 1, 0, 1, 1, 0), "")
+	RecordMatch(cross(cur), 70, 0, 0, 0, -1, 1_000_000, 1_000_180, seatXP(ana, 0, 0, 2, 2, 60)+offSeat("bot", 1, 0, 1, 1, 0), "")
 	has(t, ProfileJSON(anaID), `"xp":680,`)
 	has(t, RankingJSON(2, 0, 10), `"total":1,`)
-	uassert.AbortsWithMessage(t, cur, "game: invalid experience", func() { carry(cross(cur), ana, 0) })
-	testing.SetRealm(testing.NewUserRealm(ana))
-	uassert.AbortsWithMessage(t, cur, "game: only the game server carries experience", func() { CarryXP(cross(cur), ana, 10) })
-	testing.SetRealm(testing.NewUserRealm(serverAddr))
+	uassert.AbortsWithMessage(t, cur, "game: invalid experience", func() { CarryXP(cross(cur), ana, 0) })
+	uassert.AbortsWithMessage(t, cur, "game: invalid experience", func() { CarryXP(cross(cur), ana, maxSeatXP+1) })
+	uassert.AbortsWithMessage(t, cur, "game: invalid address", func() { CarryXP(cross(cur), "nope", 10) })
 	CarryXP(cross(cur), ana, 10)
 	has(t, ProfileJSON(anaID), `"xp":690,`)
-	uassert.AbortsWithMessage(t, cur, "game: invalid address", func() { CarryXP(cross(cur), "nope", 10) })
+	testing.SetRealm(testing.NewUserRealm(ana))
+	uassert.AbortsWithMessage(t, cur, "game: only the game server carries experience", func() { CarryXP(cross(cur), ana, 10) })
+}
+
+// A player who can no longer stand in the rankings, as when the admin
+// detached their wallet, leaves them when the server carries experience to
+// them, and leaves no key behind at their old experience.
+func TestCarryXPToAnUnrankedPlayer(cur realm, t *testing.T) {
+	setup()
+	wallet := testutils.TestAddress("unranked_wallet")
+	key := testutils.TestAddress("unranked_key")
+	// A key the wallet authorized, then revoked, stays a game key: the
+	// player the chain makes for it is not ranked.
+	testing.SetRealm(testing.NewUserRealm(wallet))
+	players.AuthorizeKey(cross(cur), key)
+	walletPlayer, _ := players.PlayerIDOf(wallet)
+	testing.SetRealm(testing.NewUserRealm(key))
+	players.AcceptKey(cross(cur), walletPlayer)
+	testing.SetRealm(testing.NewUserRealm(wallet))
+	players.RevokeKey(cross(cur), key)
+
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
+	CarryXP(cross(cur), key, 20)
+	keyPlayer, _ := players.PlayerIDOf(key)
+	uassert.False(t, players.IsRanked(keyPlayer))
+	uassert.Equal(t, `{"board":2,"total":0,"players":[]}`, RankingJSON(2, 0, 10))
+
+	reach(key, 500) // in the level ranking, as they were before the admin detached their wallet
+	has(t, RankingJSON(2, 0, 10), `"total":1,`)
+	CarryXP(cross(cur), key, 10)
+	uassert.Equal(t, `{"board":2,"total":0,"players":[]}`, RankingJSON(2, 0, 10))
+	has(t, CardJSON(keyPlayer), `{"ranks":[0,0,0],"ranked":false,`)
+
+	// Their next match finds nothing to remove, and leaves the ranking empty.
+	RecordMatch(cross(cur), 90, 0, 0, 0, -1, 1_000_000, 1_000_180, seatXP(key, 0, 0, 2, 2, 30)+offSeat("bot", 1, 0, 1, 1, 0), "")
+	uassert.Equal(t, `{"board":2,"total":0,"players":[]}`, RankingJSON(2, 0, 10))
+	has(t, ProfileJSON(keyPlayer), `"xp":540,`)
+}
+
+// The experience stops at the most a profile holds: a server key that
+// carried too much could otherwise make every later result of the player
+// fail.
+func TestExperienceStopsAtTheMost(cur realm, t *testing.T) {
+	setup()
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
+	ana := testutils.TestAddress("most_ana")
+	bob := testutils.TestAddress("most_bob")
+	CarryXP(cross(cur), ana, 10)
+	reach(ana, maxXP-5)
+	CarryXP(cross(cur), ana, maxSeatXP)
+	anaID, _ := players.PlayerIDOf(ana)
+	has(t, ProfileJSON(anaID), `"xp":999999999999,`)
+	has(t, RankingJSON(2, 0, 10), `"total":1,"players":[{"rank":1,"playerId":`+strconv.FormatUint(anaID, 10)+`,`)
+
+	RecordMatch(cross(cur), 95, 0, 0, 0, -1, 1_000_000, 1_000_180, seatXP(ana, 0, 0, 2, 2, maxSeatXP)+seatXP(bob, 1, 0, 1, 1, 10), "")
+	has(t, ProfileJSON(anaID), `"xp":999999999999,`)
+	has(t, PlayerResultsJSON(anaID), `[{"id":95,"format":0,"length":0,"won":true,"draw":false,"ranked":false,"eloDelta":0,"xp":1000000000}`)
+	has(t, RankingJSON(2, 0, 10), `"total":2,"players":[{"rank":1,"playerId":`+strconv.FormatUint(anaID, 10)+`,`)
+
+	full := profile{xp: maxXP, matches: maxCount, wins: maxCount}
+	full.gain(maxSeatXP, true)
+	uassert.Equal(t, maxXP, full.xp)
+	uassert.Equal(t, maxCount, full.matches)
+	uassert.Equal(t, maxCount, full.wins)
+	uassert.Equal(t, encodeProfile(full), encodeProfile(decodeProfile(encodeProfile(full))))
+}
+
+// The largest match id fits a profile's last matches; a larger one is
+// refused before anything is written.
+func TestMatchIDBounds(cur realm, t *testing.T) {
+	setup()
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
+	ana := testutils.TestAddress("bounds_ana")
+	bob := testutils.TestAddress("bounds_bob")
+	RecordMatch(cross(cur), maxMatchID, 0, 0, 0, -1, 1_000_000, 1_000_180, seat(ana, 0, 0, 2, 2)+seat(bob, 1, 0, 1, 1), "")
+	anaID, _ := players.PlayerIDOf(ana)
+	has(t, PlayerResultsJSON(anaID), `[{"id":999999999999,`)
+	has(t, ResultJSON(maxMatchID), `{"id":999999999999,`)
+	uassert.Equal(t, int64(1), ResultCount())
+}
+
+// The team columns of a match page name a guest or a bot by its kind, as
+// the table below them does, not as player #0.
+func TestMatchPageNamesGuestsAndBots(cur realm, t *testing.T) {
+	setup()
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
+	ana := testutils.TestAddress("columns_ana")
+	RecordMatch(cross(cur), 50, 1, 0, 0, -1, 1_000_000, 1_000_180,
+		seat(ana, 0, 0, 2_000, 2_000)+offSeat("guest", 0, 1, 1_500, 1_500, 0)+offSeat("bot", 1, 2, 1_000, 1_000, 0)+offSeat("bot", 1, 3, 500, 500, 0), "")
+	page := Render("match/50")
+	has(t, page, "a guest — 1.5 gems")
+	has(t, page, "a bot — 1.0 gems")
+	uassert.False(t, strings.Contains(page, "Player #0"), "no guest or bot shows as player #0")
 }
 
 func TestLevels(t *testing.T) {
@@ -337,11 +437,11 @@ func TestLevels(t *testing.T) {
 		{2249, 9, 449, 450}, {2250, 10, 0, 500}, {2749, 10, 499, 500}, {2750, 11, 0, 500},
 		{2250 + 500*90, 100, 0, 500}, {2250 + 500*990 + 7, 1000, 7, 500},
 	}
-	for _, c := range cases {
-		level, into, next := progress(c.xp)
-		uassert.Equal(t, c.level, level, "level for "+strconv.FormatInt(c.xp, 10))
-		uassert.Equal(t, c.into, into, "into for "+strconv.FormatInt(c.xp, 10))
-		uassert.Equal(t, c.next, next, "next for "+strconv.FormatInt(c.xp, 10))
+	for _, testCase := range cases {
+		level, into, next := progress(testCase.xp)
+		uassert.Equal(t, testCase.level, level, "level for "+strconv.FormatInt(testCase.xp, 10))
+		uassert.Equal(t, testCase.into, into, "into for "+strconv.FormatInt(testCase.xp, 10))
+		uassert.Equal(t, testCase.next, next, "next for "+strconv.FormatInt(testCase.xp, 10))
 	}
 	uassert.Equal(t, "", titleOf(9))
 	uassert.Equal(t, "Tunneler", titleOf(10))
@@ -357,15 +457,16 @@ func TestLevels(t *testing.T) {
 
 func TestRanking(cur realm, t *testing.T) {
 	setup()
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
 	alice, bob, carol := testutils.TestAddress("rank_alice"), testutils.TestAddress("rank_bob"), testutils.TestAddress("rank_carol")
 	duel := func(id uint64, winner, loser address, at, winXP, loseXP int64) {
-		record(cross(cur), id, 0, 0, 0, -1, at, at+180, seatXP(winner, 0, 1, 2, 2, winXP)+seatXP(loser, 1, 2, 1, 1, loseXP), "")
+		RecordMatch(cross(cur), id, 0, 0, 0, -1, at, at+180, seatXP(winner, 0, 1, 2, 2, winXP)+seatXP(loser, 1, 2, 1, 1, loseXP), "")
 	}
-	idOf := func(a address) uint64 {
-		id, _ := players.PlayerIDOf(a)
+	idOf := func(wallet address) uint64 {
+		id, _ := players.PlayerIDOf(wallet)
 		return id
 	}
-	str := func(a address) string { return strconv.FormatUint(idOf(a), 10) }
+	str := func(wallet address) string { return strconv.FormatUint(idOf(wallet), 10) }
 
 	// At level 1 the match is not ranked: the level ranking takes both players, the ratings nobody.
 	duel(20, alice, bob, 1_000_000, 160, 40)
@@ -404,9 +505,10 @@ func TestRanking(cur realm, t *testing.T) {
 
 func TestAvatars(cur realm, t *testing.T) {
 	setup()
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
 	ana := testutils.TestAddress("avatar_ana")
 	ben := testutils.TestAddress("avatar_ben")
-	record(cross(cur), 30, 0, 0, 0, -1, 1_000_000, 1_000_180, seatXP(ana, 0, 3, 2, 2, 160)+seat(ben, 1, 0, 1, 1), "")
+	RecordMatch(cross(cur), 30, 0, 0, 0, -1, 1_000_000, 1_000_180, seatXP(ana, 0, 3, 2, 2, 160)+seat(ben, 1, 0, 1, 1), "")
 	anaID, _ := players.PlayerIDOf(ana)
 	has(t, CardJSON(anaID), `"level":3,`)
 	has(t, CardJSON(anaID), `"avatar":-1,"race":3,"matches":1,"wins":1}`)
@@ -436,11 +538,12 @@ func TestRenderPaths(cur realm, t *testing.T) {
 // matches of each player: a match adds nothing once those are full.
 func TestKeptResults(cur realm, t *testing.T) {
 	setup()
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
 	alice := testutils.TestAddress("kept_alice")
 	bob := testutils.TestAddress("kept_bob")
 	for id := uint64(1); id <= recentKept+5; id++ {
 		start := int64(2_000_000 + id*1000)
-		record(cross(cur), id, 0, 0, int(id%2), -1, start, start+180, seat(alice, 0, 0, 10, 10)+seat(bob, 1, 1, 9, 9), strings.Repeat("a", 64))
+		RecordMatch(cross(cur), id, 0, 0, int(id%2), -1, start, start+180, seat(alice, 0, 0, 10, 10)+seat(bob, 1, 1, 9, 9), strings.Repeat("a", 64))
 	}
 	uassert.Equal(t, int64(recentKept+5), ResultCount())
 	uassert.Equal(t, recentKept, len(recent))
@@ -454,7 +557,7 @@ func TestKeptResults(cur realm, t *testing.T) {
 	})
 	// A match that left the last results is still known: never recorded twice.
 	uassert.AbortsWithMessage(t, cur, "game: match already recorded", func() {
-		record(cross(cur), 5, 0, 0, 0, -1, 2_005_000, 2_005_180, seat(alice, 0, 0, 1, 1)+seat(bob, 1, 1, 0, 0), "")
+		RecordMatch(cross(cur), 5, 0, 0, 0, -1, 2_005_000, 2_005_180, seat(alice, 0, 0, 1, 1)+seat(bob, 1, 1, 0, 0), "")
 	})
 	has(t, Render("match/5"), "is in the MatchRecorded event")
 	has(t, Render("match/25"), "# Match #25")
@@ -472,27 +575,27 @@ func TestKeptResults(cur realm, t *testing.T) {
 }
 
 func TestEncodeResult(t *testing.T) {
-	r := &result{id: 9, format: 1, length: 2, startAt: 10, endedAt: 900, recordedAt: 950, winner: -1, surrenderTeam: -1, ranked: true, proof: strings.Repeat("b", 64),
+	matchResult := &result{id: 9, format: 1, length: 2, startAt: 10, endedAt: 900, recordedAt: 950, winner: -1, surrenderTeam: -1, ranked: true, proof: strings.Repeat("b", 64),
 		players: []resultPlayer{{playerID: 3, team: 0, race: 2, score: 1_500, produced: 2_000, eloDelta: -4, xp: 210}, {kind: botSeat, team: 1, race: 3, score: 1_500, produced: 1_900}}}
-	enc := encodeResult(r)
+	enc := encodeResult(matchResult)
 	uassert.Equal(t, "9|1|2|10|900|950|-1|-1|1|"+strings.Repeat("b", 64)+"|3,0,2,1500,2000,-4,210;bot,1,3,1500,1900,0,0", enc)
 	uassert.Equal(t, enc, encodeResult(decodeResult(enc)))
 }
 
 // A profile and its last matches are read at the offsets their widths give.
 func TestProfileWidths(t *testing.T) {
-	r := &result{id: 123_456_789_012, format: 1, length: 2, winner: 0, ranked: true}
-	p := profile{xp: 999_999_999_999, matches: 12_345_678, wins: 7, avatar: numAvatars, race: numRaces}
-	p.in[levelBoard] = true
-	p.remember(r, resultPlayer{team: 1, race: 2, eloDelta: -4_999, xp: 9_999_999_999})
-	p.remember(&result{id: 5, winner: -1}, resultPlayer{eloDelta: 4_999})
-	enc := encodeProfile(p)
+	matchResult := &result{id: 123_456_789_012, format: 1, length: 2, winner: 0, ranked: true}
+	playerProfile := profile{xp: 999_999_999_999, matches: 12_345_678, wins: 7, avatar: numAvatars, race: numRaces}
+	playerProfile.in[levelBoard] = true
+	playerProfile.remember(matchResult, resultPlayer{team: 1, race: 2, eloDelta: -4_999, xp: 9_999_999_999})
+	playerProfile.remember(&result{id: 5, winner: -1}, resultPlayer{eloDelta: 4_999})
+	enc := encodeProfile(playerProfile)
 	uassert.Equal(t, profileHead+2*lastWidth, len(enc))
 	uassert.Equal(t, enc, encodeProfile(decodeProfile(enc)))
 	back := decodeProfile(enc)
-	uassert.Equal(t, p.xp, back.xp)
-	uassert.Equal(t, p.matches, back.matches)
-	uassert.Equal(t, p.wins, back.wins)
+	uassert.Equal(t, playerProfile.xp, back.xp)
+	uassert.Equal(t, playerProfile.matches, back.matches)
+	uassert.Equal(t, playerProfile.wins, back.wins)
 	uassert.Equal(t, 1, back.race, "the race of the last match, plus one")
 	uassert.Equal(t, numAvatars, back.avatar)
 	uassert.True(t, back.in[levelBoard])
@@ -513,8 +616,8 @@ func TestProfileWidths(t *testing.T) {
 
 // The player of a key of rankKey starts after the value and the separator.
 func TestRankKey(t *testing.T) {
-	for _, v := range []int64{-rankTop - 1, -5, 0, 1016, rankTop + 1} {
-		uassert.Equal(t, uint64(42), rankedID(rankKey(v, 42)))
+	for _, rank := range []int64{-rankTop - 1, -5, 0, 1016, rankTop + 1} {
+		uassert.Equal(t, uint64(42), rankedID(rankKey(rank, 42)))
 	}
 	uassert.True(t, rankKey(1100, 9) < rankKey(1000, 1), "the highest value first")
 	uassert.True(t, rankKey(1000, 1) < rankKey(1000, 2), "then the oldest player")
@@ -522,12 +625,12 @@ func TestRankKey(t *testing.T) {
 
 // Each kind of seat has one name, in the seats, the results and ResultJSON.
 func TestSeatKinds(t *testing.T) {
-	for k := onChain; k < numSeatKinds; k++ {
-		kind, ok := offChainKind(k.String())
-		uassert.Equal(t, k != onChain, ok, k.String())
+	for seatKindID := onChain; seatKindID < numSeatKinds; seatKindID++ {
+		kind, ok := offChainKind(seatKindID.String())
+		uassert.Equal(t, seatKindID != onChain, ok, seatKindID.String())
 		if ok {
-			uassert.True(t, k == kind, k.String())
-			uassert.Equal(t, k.String(), seatToken(resultPlayer{kind: k}))
+			uassert.True(t, seatKindID == kind, seatKindID.String())
+			uassert.Equal(t, seatKindID.String(), seatToken(resultPlayer{kind: seatKindID}))
 		}
 	}
 	uassert.Equal(t, "7", seatToken(resultPlayer{playerID: 7}))

@@ -99,6 +99,11 @@
   width: min(220px, 66%);
 }
 
+/* Also a .races (base.css), whose grid this one replaces. */
+.howto-art.races {
+  display: flex;
+}
+
 .howto-art.races img {
   width: min(130px, 42%);
   border: 3px solid var(--ink);

@@ -5,12 +5,12 @@
 # the certificate is a Cloudflare origin certificate for that domain, in the
 # proxy's certs/ folder.
 
-(tapwars_tls) {
+(kingofthemine_tls) {
 	tls /etc/caddy/certs/origin.pem /etc/caddy/certs/origin.key
 }
 
 tapwars.example.com {
-	import tapwars_tls
+	import kingofthemine_tls
 	encode zstd gzip
 
 	# The game server, as /api like in development (vite.config.ts). Cloudflare

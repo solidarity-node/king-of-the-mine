@@ -1,15 +1,12 @@
-import { Building, Craft, type MatchView, type SeatView } from "@kingofthemine/core";
+import { Building, Craft, type SeatView } from "@kingofthemine/core";
 import { describe, expect, it, vi } from "vitest";
-import type { Session } from "../../../src/lib/session.ts";
 import { buildRows } from "../../../src/match/actions/buildRows.ts";
-import { makeCant, notInLevel, type ActionProps } from "../../../src/match/actions/rows.ts";
+import { notInLevel, whyNotSpendFor } from "../../../src/match/actions/rows.ts";
+import { actionProps, type ClientDouble, matchView, seatView, sessionDouble } from "../../fixtures.ts";
 
 /** A seat with 3 Prospectors; each mine's price, gain and milestone as the server would send them. */
 const seat = (fields: Partial<SeatView> = {}) =>
-  ({
-    seat: 0,
-    team: 0,
-    workshop: false,
+  seatView({
     buildings: [0, 3, 0, 0, 0, 0, 0],
     nextCost: [0, 10_000, 100_000, 1_000_000, 0, 0, 2_000_000],
     buildingGain: [0, 1_000, 5_000, 20_000, 0, 0, 30_000],
@@ -18,13 +15,13 @@ const seat = (fields: Partial<SeatView> = {}) =>
     craftCost: [50_000, 60_000, 70_000, 80_000],
     craftGain: [1_500, 0, 0, 0],
     ...fields,
-  }) as unknown as SeatView;
+  });
 
-const view = { id: 1, status: "running", endAt: 1_000, craftMineBP: 15_000 } as unknown as MatchView;
+const view = matchView({ craftMineBP: 15_000 });
 
-const rows = (me: SeatView, stock = 10_000, client: object = {}) => {
-  const props = { view, me, target: null, t: 100, stock, session: { client } as Session } as unknown as ActionProps;
-  return buildRows(props, makeCant(props));
+const rows = (me: SeatView, stock = 10_000, client: ClientDouble = {}, shown = view) => {
+  const props = actionProps({ view: shown, me, target: null, stock, session: sessionDouble(client) });
+  return buildRows(props, whyNotSpendFor(props));
 };
 
 describe("buildRows", () => {
@@ -32,11 +29,19 @@ describe("buildRows", () => {
     const [prospector, shaft, forge] = rows(seat());
     expect(prospector?.name).toBe("Prospector (3)");
     expect(prospector?.badge).toBe("Best");
-    expect(prospector?.what).toBe("+1.00 / s · back in 10 s · doubles them all!");
+    expect(prospector?.what).toBe("+1.00 / s · back in 10 s · ×2 for them all!");
     expect(shaft?.name).toBe("Mine Shaft");
     expect(shaft?.badge).toBeUndefined();
     expect(shaft?.what).toBe("+5.00 / s · back in 20 s · 10 more → ×2");
     expect(forge?.what).toBe("+20.00 / s · back in 50 s");
+  });
+
+  it("says the milestone's multiplier the server sends", () => {
+    const [prospector, shaft] = rows(seat(), 10_000, {}, matchView({ craftMineBP: 15_000, milestoneBP: 15_000 }));
+    expect(prospector?.what).toContain(" · ×1.5 for them all!");
+    expect(shaft?.what).toContain(" · 10 more → ×1.5");
+    expect(shaft?.help).toContain("At 10 Mine Shafts, they all mine ×1.5 as much.");
+    expect(rows(seat())[1]?.help).toContain("At 10 Mine Shafts, they all mine twice as much.");
   });
 
   it("prices each mine, and says what is missing to buy it", () => {

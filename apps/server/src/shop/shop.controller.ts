@@ -10,7 +10,7 @@ import { TooManyRequestsException } from "../http/errors.ts";
 import { RateLimit } from "../http/limits.ts";
 import { Text } from "../http/pipes.ts";
 import { Get, Post } from "../http/routes.ts";
-import { Shop } from "./shop.ts";
+import { adEvery, Shop } from "./shop.ts";
 
 @Controller()
 @UseGuards(SessionGuard)
@@ -30,18 +30,19 @@ export class ShopController {
     return this.shop.view(me);
   }
 
-  /** Which ads play, and whether the player owns No ads. */
+  /** Which ads play, whether the player owns No ads, and how often a break comes. */
   @Get("ads")
   async ads(@Caller() me: string): Promise<AdsView> {
     const mode = this.config.ads;
-    return { mode, noAds: mode !== "off" && (await this.shop.noAds(me)) };
+    return { mode, noAds: mode !== "off" && (await this.shop.noAds(me)), every: adEvery };
   }
 
   /** The demo payment page, for a pack of diamonds: free during the test. */
   @Post("shop/demo")
   async demoBuy(@Caller() me: string, @ClientIp() ip: string, @Body("pack", Text) pack: string) {
-    if (!this.demoBuys.take(ip))
+    if (!this.demoBuys.take(ip)) {
       throw new TooManyRequestsException("too many demo purchases from this network; try again in an hour");
+    }
     // Diamonds are kept under the player: the key of an email account is bound first.
     await this.accounts.ensureBound(me);
     return this.shop.demoBuy(me, pack);

@@ -3,48 +3,48 @@
 // a seat.
 
 import type { Status } from "@kingofthemine/core";
-import * as R from "../rules.ts";
+import * as Rules from "../rules.ts";
 import { fail, type MatchState, type SeatState } from "./state.ts";
 
-/** The pace of the match's timings: its length, or the story pace in a story level (R.StoryPace). */
-export const pace = (m: MatchState) => (m.level ? R.StoryPace : m.length);
-export const timings = (m: MatchState) => R.timingsFor(pace(m));
+/** The pace of the match's timings: its length, or the story pace in a story level (Rules.StoryPace). */
+export const pace = (match: MatchState) => (match.level ? Rules.StoryPace : match.length);
+export const timings = (match: MatchState) => Rules.timingsFor(pace(match));
 /** How long the match lasts, in seconds: a story level's own length, or the format's. */
-const lengthOf = (m: MatchState) => m.seconds ?? R.secondsOf(m.length);
-export const full = (m: MatchState) => m.seats.length === R.seatsOf(m.format);
-export const start = (m: MatchState) => m.startAt;
+const lengthOf = (match: MatchState) => match.seconds ?? Rules.secondsOf(match.length);
+export const isFull = (match: MatchState) => match.seats.length === Rules.seatsOf(match.format);
+export const startOf = (match: MatchState) => match.startAt;
 
 /** When the match ends: its full length after the start, or when a team surrendered; 0 before the lobby fills. */
-export function end(m: MatchState): number {
-  if (m.endedAt !== 0) return m.endedAt;
-  return m.startAt === 0 ? 0 : m.startAt + lengthOf(m);
+export function endOf(match: MatchState): number {
+  if (match.endedAt !== 0) return match.endedAt;
+  return match.startAt === 0 ? 0 : match.startAt + lengthOf(match);
 }
 
 /** When the match may be settled: MineGrace seconds after the end, so the last gems mined by hand can still be saved. */
-export const settleableAt = (m: MatchState) => end(m) + R.MineGrace;
+export const settleableAt = (match: MatchState) => endOf(match) + Rules.MineGrace;
 
-export function status(m: MatchState, t: number): Status {
-  if (m.settled) return "settled";
-  if (m.cancelled) return "cancelled";
-  if (!full(m)) return t < m.lobbyDeadline ? "lobby" : "cancelled";
-  if (m.endedAt !== 0) return "ended";
-  if (t < m.startAt) return "starting";
-  if (t < m.startAt + lengthOf(m)) return "running";
+export function status(match: MatchState, now: number): Status {
+  if (match.settled) return "settled";
+  if (match.cancelled) return "cancelled";
+  if (!isFull(match)) return now < match.lobbyDeadline ? "lobby" : "cancelled";
+  if (match.endedAt !== 0) return "ended";
+  if (now < match.startAt) return "starting";
+  if (now < match.startAt + lengthOf(match)) return "running";
   return "ended";
 }
 
-export function seatOf(m: MatchState, address: string): SeatState | null {
-  return m.seats.find((s) => s.address === address) ?? null;
+export function seatOf(match: MatchState, address: string): SeatState | null {
+  return match.seats.find((seat) => seat.address === address) ?? null;
 }
 
 /** The seat of the player who sends a move; refuses a player who has none. */
-export function callerSeat(m: MatchState, address: string): SeatState {
-  return seatOf(m, address) ?? fail("you do not play in this match");
+export function callerSeat(match: MatchState, address: string): SeatState {
+  return seatOf(match, address) ?? fail("you do not play in this match");
 }
 
-/** Seat s's number: its index in m.seats. */
-export const seatIndex = (m: MatchState, s: SeatState) => m.seats.indexOf(s);
-export const teamSize = (m: MatchState, team: number) => m.seats.filter((s) => s.team === team).length;
+/** The seat's number: its index in match.seats. */
+export const indexOfSeat = (match: MatchState, seat: SeatState) => match.seats.indexOf(seat);
+export const teamSize = (match: MatchState, team: number) => match.seats.filter((seat) => seat.team === team).length;
 
 /** Races are secret until the lobby is full. */
-export const racePublic = (m: MatchState) => full(m);
+export const racePublic = (match: MatchState) => isFull(match);

@@ -4,9 +4,9 @@ import { attackRows } from "./attackRows.ts";
 import { buildRows } from "./buildRows.ts";
 import { clickRows } from "./clickRows.ts";
 import { defendRows } from "./defendRows.ts";
-import { heroActionsReady, heroRows } from "./heroRows.ts";
+import { heroActionsReady, heroRows, hiredHeroes } from "./heroRows.ts";
 import { pathRows } from "./pathRows.ts";
-import { makeCant, type ActionProps, type ActionRow, type SheetItem, type TrapChoice } from "./rows.ts";
+import { usableButtons, whyNotSpendFor, type ActionProps, type SheetItem, type TrapChoice } from "./rows.ts";
 import { teamRows } from "./teamRows.ts";
 
 export type DockKey = "build" | "heroes" | "attack" | "click";
@@ -21,27 +21,25 @@ export const dockItems: Array<{ key: DockKey; label: string; art: ArtName }> = [
 /** A section of a sheet: its title, when it has rows. */
 const titled = (title: string, rows: SheetItem[]): SheetItem[] => (rows.length ? [{ title }, ...rows] : []);
 
-/** How many buttons of the sheet can be used now. */
-const usable = (rows: SheetItem[]) =>
-  rows
-    .filter((row): row is ActionRow => "buttons" in row)
-    .reduce((sum, row) => sum + row.buttons.filter((button) => button.why === null && button.run).length, 0);
-
 export function actionSheets(props: ActionProps, trap: TrapChoice) {
-  const cant = makeCant(props);
+  const whyNotSpend = whyNotSpendFor(props);
   const sheets: Record<DockKey, SheetItem[]> = {
-    build: [...pathRows(props, "Build"), ...buildRows(props, cant)],
-    heroes: heroRows(props, cant),
-    attack: [...titled("Attack", attackRows(props, cant, trap)), ...defendRows(props, cant), ...teamRows(props, cant)],
-    click: [...pathRows(props, "Click"), ...clickRows(props, cant)],
+    build: [...pathRows(props, "Build"), ...buildRows(props, whyNotSpend)],
+    heroes: heroRows(props, whyNotSpend),
+    attack: [
+      ...titled("Attack", attackRows(props, whyNotSpend, trap)),
+      ...defendRows(props, whyNotSpend),
+      ...teamRows(props, whyNotSpend),
+    ],
+    click: [...pathRows(props, "Click"), ...clickRows(props, whyNotSpend)],
   };
   const counts: Record<DockKey, number> = {
-    build: usable(sheets.build),
-    heroes: heroActionsReady(props, cant),
-    attack: usable(sheets.attack),
-    click: usable(sheets.click),
+    build: usableButtons(sheets.build),
+    heroes: heroActionsReady(props, whyNotSpend),
+    attack: usableButtons(sheets.attack),
+    click: usableButtons(sheets.click),
   };
-  const hired = props.me.heroes.filter((hero) => hero.level > 0).length;
+  const hired = hiredHeroes(props.me).length;
   /** The name of a sheet, on its dock button and at its top: the Heroes one counts the heroes hired. */
   const title = (key: DockKey) => {
     const label = dockItems.find((item) => item.key === key)?.label ?? "";

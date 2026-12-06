@@ -13,11 +13,11 @@ import {
   type LevelRules,
   type MatchCampaign,
 } from "@kingofthemine/core";
-import * as R from "../rules.ts";
+import * as Rules from "../rules.ts";
 import { Stat } from "./log.ts";
 import { trollsKnockedOut } from "./resolution.ts";
-import { fail, StartingStock, type MatchState, type SeatState } from "./state.ts";
-import { seatIndex } from "./time.ts";
+import { fail, type MatchState, type SeatState } from "./state.ts";
+import { indexOfSeat } from "./time.ts";
 
 /** The flags a level may set, and the bounds of its multipliers in BP, as the campaign realm checks them. */
 export const LevelFlags = NoTap | NoChase;
@@ -29,11 +29,12 @@ export const ModMaxBP = 40_000;
  * level on chain may have none); refuses multipliers out of bounds, unknown
  * flags or races, as the campaign realm does.
  */
-export function levelRules(def: LevelDef): LevelRules {
+export function levelRules(def: Pick<LevelDef, "stock"> & Partial<LevelRules>): LevelRules {
   const multiplier = (value: number | undefined) => {
-    const bp = value ?? R.BP;
-    if (!Number.isInteger(bp) || bp < ModMinBP || bp > ModMaxBP)
+    const bp = value ?? Rules.BP;
+    if (!Number.isInteger(bp) || bp < ModMinBP || bp > ModMaxBP) {
       fail(`a level's multiplier is ${ModMinBP} to ${ModMaxBP}`);
+    }
     return bp;
   };
   const you = def.you ?? AnyRace;
@@ -54,54 +55,54 @@ export function levelRules(def: LevelDef): LevelRules {
 }
 
 /** In a story level, refuses what the level does not open: a building (its bit), an upgrade or the heroes. */
-export function assertOpen(m: MatchState, bit: number) {
-  if (m.level && (m.level.open & bit) === 0) fail("not open in this level");
+export function assertOpen(match: MatchState, bit: number) {
+  if (match.level && (match.level.open & bit) === 0) fail("not open in this level");
 }
 
 /** Refuses what the workshop sells in a match that does not open it: 3 minutes, or a story level. */
-export function assertWorkshop(m: MatchState) {
-  if (m.level || !R.workshopOpen(m.length)) fail("for matches of 5 minutes and more");
+export function assertWorkshop(match: MatchState) {
+  if (match.level || !Rules.workshopOpen(match.length)) fail("for matches of 5 minutes and more");
 }
 
 /** In a story level, refuses an attack the seat may not send: the player's and the bot's are set apart. */
-export function assertAttack(m: MatchState, s: SeatState, kind: number) {
-  if (!m.level) return;
-  const allowed = s.bot ? m.level.botAttacks : m.level.attacks;
+export function assertAttack(match: MatchState, seat: SeatState, kind: number) {
+  if (!match.level) return;
+  const allowed = seat.bot ? match.level.botAttacks : match.level.attacks;
   if ((allowed & (1 << kind)) === 0) fail("this attack is not open in this level");
 }
 
-/** Whether a story level closes `flag` (NoTap, NoChase) to seat s: the player only, never the bot. */
-export const closedByLevel = (m: MatchState, s: SeatState, flag: number) =>
-  !s.bot && ((m.level?.rules?.flags ?? 0) & flag) !== 0;
+/** Whether a story level closes `flag` (NoTap, NoChase) to the seat: the player only, never the bot. */
+export const closedByLevel = (match: MatchState, seat: SeatState, flag: number) =>
+  !seat.bot && ((match.level?.rules.flags ?? 0) & flag) !== 0;
 
 /** The player of a story level: the seat that is not the bot. */
-const levelPlayer = (m: MatchState) => m.seats.find((s) => !s.bot) ?? m.seats[0]!;
+const levelPlayer = (match: MatchState) => match.seats.find((seat) => !seat.bot) ?? match.seats[0]!;
 
 /** How far the player of a story level is towards its goal, in the goal's unit: MG, a count, or 1 for a win. */
-const levelValue = (m: MatchState) => goalValue(m, m.level!.goal);
+const levelValue = (match: MatchState) => goalValue(match, match.level!.goal);
 
 /** How far the player of a story level is towards `goal` (its first or its second). */
-function goalValue(m: MatchState, goal: Goal): number {
-  const s = levelPlayer(m);
-  const seat = seatIndex(m, s);
-  const tally = (stat: Stat) => s.tally?.[stat] ?? 0;
+function goalValue(match: MatchState, goal: Goal): number {
+  const seat = levelPlayer(match);
+  const seatIndex = indexOfSeat(match, seat);
+  const tally = (stat: Stat) => seat.tally[stat]!;
   switch (goal) {
     case Goal.HandMined:
       return tally(Stat.HandMined);
     case Goal.Prospectors:
-      return s.buildings[Building.Prospector] ?? 0;
+      return seat.buildings[Building.Prospector] ?? 0;
     case Goal.Chase:
       return tally(Stat.Chased);
     case Goal.RaidLoss:
       return tally(Stat.RaidLost);
     case Goal.Trolls:
-      return trollsKnockedOut(m, seat);
+      return trollsKnockedOut(match, seatIndex);
     case Goal.WinWithHero:
-      return R.heroCount(s.heroes);
+      return Rules.heroCount(seat.heroes);
     default: {
       // A win: 1 once the match is decided for the player's team.
-      const decided = m.settled || m.winner >= 0;
-      return decided && m.winner === s.team ? 1 : 0;
+      const decided = match.settled || match.winner >= 0;
+      return decided && match.winner === seat.team ? 1 : 0;
     }
   }
 }
@@ -117,27 +118,27 @@ function settledValue(goal: Goal, value: number, won: boolean): number {
  * reached and the hoard is worth at least one star; then a star for each
  * threshold the hoard reaches.
  */
-export function levelResult(m: MatchState): {
+export function levelResult(match: MatchState): {
   cleared: boolean;
   stars: number;
   hoard: number;
   value: number;
   value2?: number;
 } {
-  const level = m.level!;
-  const s = levelPlayer(m);
-  const won = m.winner === s.team;
-  const value = levelValue(m);
+  const level = match.level!;
+  const seat = levelPlayer(match);
+  const won = match.winner === seat.team;
+  const value = levelValue(match);
   let goal = goalReached(level.goal, level.target, value, won);
   let second = {};
   if (level.goal2 !== undefined) {
-    const value2 = goalValue(m, level.goal2);
+    const value2 = goalValue(match, level.goal2);
     goal &&= goalReached(level.goal2, level.target2 ?? 0, value2, won);
     second = { value2: settledValue(level.goal2, value2, won) };
   }
-  const hoard = s.stock;
+  const hoard = seat.stock;
   const stars = level.stars.filter((threshold) => hoard >= threshold).length;
-  const cleared = goal && !s.surrendered && stars >= 1;
+  const cleared = goal && !seat.surrendered && stars >= 1;
   return { cleared, stars: cleared ? stars : 0, hoard, value: settledValue(level.goal, value, won), ...second };
 }
 
@@ -146,11 +147,11 @@ export function levelResult(m: MatchState): {
  * once it reaches its target; a win, or losing little to raids, only once
  * the match is decided.
  */
-function reachedForGood(m: MatchState, goal: Goal, target: number): boolean {
-  const value = goalValue(m, goal);
+function reachedForGood(match: MatchState, goal: Goal, target: number): boolean {
+  const value = goalValue(match, goal);
   if (goal === Goal.Win || goal === Goal.RaidLoss || goal === Goal.WinWithHero) {
-    const decided = m.settled || m.winner >= 0;
-    return decided && goalReached(goal, target, value, m.winner === levelPlayer(m).team);
+    const decided = match.settled || match.winner >= 0;
+    return decided && goalReached(goal, target, value, match.winner === levelPlayer(match).team);
   }
   return goalReached(goal, target, value, false);
 }
@@ -170,26 +171,26 @@ function goalReached(goal: Goal, target: number, value: number, won: boolean): b
 }
 
 /** A story level as the match shows it: its goal and how far the player is. */
-export function levelView(m: MatchState): MatchCampaign {
-  const level = m.level!;
+export function levelView(match: MatchState): MatchCampaign {
+  const level = match.level!;
   return {
     level: level.n,
     name: level.name,
     goal: level.goal,
     target: level.target,
     botAttacks: level.botAttacks,
-    value: levelValue(m),
-    reached: reachedForGood(m, level.goal, level.target),
+    value: levelValue(match),
+    reached: reachedForGood(match, level.goal, level.target),
     stars: [...level.stars],
     ...(level.goal2 !== undefined
       ? {
           goal2: level.goal2,
           target2: level.target2 ?? 0,
-          value2: goalValue(m, level.goal2),
-          reached2: reachedForGood(m, level.goal2, level.target2 ?? 0),
+          value2: goalValue(match, level.goal2),
+          reached2: reachedForGood(match, level.goal2, level.target2 ?? 0),
         }
       : {}),
-    rules: { ...(level.rules ?? levelRules({ stock: m.startStock ?? StartingStock } as LevelDef)) },
+    rules: { ...level.rules },
     ...(level.result ? { result: { ...level.result } } : {}),
   };
 }

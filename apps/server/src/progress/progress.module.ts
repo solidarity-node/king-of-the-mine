@@ -75,7 +75,7 @@ export class ProgressModule implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    this.games.onSettle = (m) => this.settlement.settle(m);
+    this.games.onSettle = (match) => this.settlement.countSettled(match);
     // On gnodev the server key writes the story's levels on chain; the server reads them again if they changed.
     this.serverKey.whenConnected((admin) =>
       ensureCampaign(admin)

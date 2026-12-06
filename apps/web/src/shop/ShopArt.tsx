@@ -4,8 +4,7 @@ import { premiumEmotes, type ShopItem } from "@kingofthemine/core";
 // The fitting room shows the real thing in 3D;
 // these thumbnails follow the same palettes (arena/themes.ts). Decorative:
 // built from constants only, never from what a player typed. The drawing
-// helpers take a theme `t`, a place (x, y) and a scale `s`; `k` is the
-// theme's palette.
+// helpers take a theme, a place (x, y) and a scale.
 
 const INK = "#160f24";
 
@@ -14,7 +13,7 @@ interface Palette {
   top: string;
   side: string;
   line: string;
-  cr: [string, string, string];
+  crystals: [string, string, string];
   glow: string;
   wood: string;
   trim: string;
@@ -29,7 +28,7 @@ const palettes: Record<string, Palette> = {
     top: "#7a5a9a",
     side: "#3e2a5a",
     line: "#9b7cc0",
-    cr: ["#c3a3f2", "#8f5bd6", "#efe4ff"],
+    crystals: ["#c3a3f2", "#8f5bd6", "#efe4ff"],
     glow: "#a47bff",
     wood: "#a86b3c",
     trim: "#9fb3c8",
@@ -41,7 +40,7 @@ const palettes: Record<string, Palette> = {
     top: "#3d2b33",
     side: "#1d1218",
     line: "#ff7a1a",
-    cr: ["#ffb35c", "#ff5a1f", "#ffe2a8"],
+    crystals: ["#ffb35c", "#ff5a1f", "#ffe2a8"],
     glow: "#ff6a00",
     wood: "#3b2a2f",
     trim: "#ff8a2a",
@@ -53,7 +52,7 @@ const palettes: Record<string, Palette> = {
     top: "#e6f6ff",
     side: "#7fb6dc",
     line: "#bde9ff",
-    cr: ["#d6f8ff", "#4fc0ec", "#ffffff"],
+    crystals: ["#d6f8ff", "#4fc0ec", "#ffffff"],
     glow: "#7fe0ff",
     wood: "#6f8fb0",
     trim: "#e8fbff",
@@ -65,7 +64,7 @@ const palettes: Record<string, Palette> = {
     top: "#4f7a4a",
     side: "#2c3f2a",
     line: "#7be0a0",
-    cr: ["#9ff0bf", "#2fb36a", "#e0ffe9"],
+    crystals: ["#9ff0bf", "#2fb36a", "#e0ffe9"],
     glow: "#3be08a",
     wood: "#6b4a2a",
     trim: "#9fc38a",
@@ -77,7 +76,7 @@ const palettes: Record<string, Palette> = {
     top: "#7a5a9a",
     side: "#3e2a5a",
     line: "#ffd86b",
-    cr: ["#ffe38f", "#c9952a", "#fff6d6"],
+    crystals: ["#ffe38f", "#c9952a", "#fff6d6"],
     glow: "#a05cff",
     wood: "#a86b3c",
     trim: "#ffd86b",
@@ -85,146 +84,146 @@ const palettes: Record<string, Palette> = {
     accent: "#ffd86b",
   },
 };
-const paletteOf = (t: string | undefined) => palettes[t ?? "base"] ?? palettes.base!;
+const paletteOf = (theme: string | undefined) => palettes[theme ?? "base"] ?? palettes.base!;
 
-function crystal(t: string, x: number, y: number, s: number) {
-  const k = paletteOf(t);
-  const [a, b, c] = k.cr;
+function crystal(theme: string, x: number, y: number, scale: number) {
+  const palette = paletteOf(theme);
+  const [face, shade, highlight] = palette.crystals;
   let extra = "";
-  if (t === "founder")
-    extra = `<path d="M${x - 26 * s} ${y} l6 ${-14 * s} l10 ${8 * s} l10 ${-12 * s} l10 ${12 * s} l10 ${-8 * s} l6 ${14 * s} z" fill="#ffd86b" stroke="${INK}" stroke-width="2.5"/>`;
-  if (t === "lava")
-    extra = `<path d="M${x - 4 * s} ${y - 50 * s} l6 ${14 * s} l-6 ${10 * s} l8 ${14 * s}" stroke="#fff1c4" stroke-width="${2.5 * s}" fill="none"/>`;
-  if (t === "frost")
-    extra = `<path d="M${x - 22 * s} ${y - 30 * s} l-10 -8 M${x + 22 * s} ${y - 26 * s} l11 -7" stroke="${c}" stroke-width="${3 * s}" stroke-linecap="round"/>`;
-  if (t === "moss")
-    extra = `<path d="M${x - 18 * s} ${y - 2} q-10 -8 -4 -16 q6 6 4 16z M${x + 16 * s} ${y - 2} q12 -6 6 -16 q-8 6 -6 16z" fill="#3bb37f" stroke="${INK}" stroke-width="2"/>`;
-  const body = `M${x} ${y - 70 * s} L${x + 24 * s} ${y - 42 * s} L${x + 18 * s} ${y} L${x - 18 * s} ${y} L${x - 24 * s} ${y - 42 * s} Z`;
-  return `<circle cx="${x}" cy="${y - 34 * s}" r="${46 * s}" fill="${k.glow}" opacity="0.28"/>
-    <path d="${body}" fill="${a}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
-    <path d="M${x} ${y - 70 * s} L${x + 24 * s} ${y - 42 * s} L${x + 18 * s} ${y} L${x + 4 * s} ${y} Z" fill="${b}"/>
-    <path d="M${x - 8 * s} ${y - 54 * s} L${x - 16 * s} ${y - 40 * s} L${x - 10 * s} ${y - 12 * s}" stroke="${c}" stroke-width="${4 * s}" fill="none" stroke-linecap="round"/>
+  if (theme === "founder")
+    extra = `<path d="M${x - 26 * scale} ${y} l6 ${-14 * scale} l10 ${8 * scale} l10 ${-12 * scale} l10 ${12 * scale} l10 ${-8 * scale} l6 ${14 * scale} z" fill="#ffd86b" stroke="${INK}" stroke-width="2.5"/>`;
+  if (theme === "lava")
+    extra = `<path d="M${x - 4 * scale} ${y - 50 * scale} l6 ${14 * scale} l-6 ${10 * scale} l8 ${14 * scale}" stroke="#fff1c4" stroke-width="${2.5 * scale}" fill="none"/>`;
+  if (theme === "frost")
+    extra = `<path d="M${x - 22 * scale} ${y - 30 * scale} l-10 -8 M${x + 22 * scale} ${y - 26 * scale} l11 -7" stroke="${highlight}" stroke-width="${3 * scale}" stroke-linecap="round"/>`;
+  if (theme === "moss")
+    extra = `<path d="M${x - 18 * scale} ${y - 2} q-10 -8 -4 -16 q6 6 4 16z M${x + 16 * scale} ${y - 2} q12 -6 6 -16 q-8 6 -6 16z" fill="#3bb37f" stroke="${INK}" stroke-width="2"/>`;
+  const body = `M${x} ${y - 70 * scale} L${x + 24 * scale} ${y - 42 * scale} L${x + 18 * scale} ${y} L${x - 18 * scale} ${y} L${x - 24 * scale} ${y - 42 * scale} Z`;
+  return `<circle cx="${x}" cy="${y - 34 * scale}" r="${46 * scale}" fill="${palette.glow}" opacity="0.28"/>
+    <path d="${body}" fill="${face}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+    <path d="M${x} ${y - 70 * scale} L${x + 24 * scale} ${y - 42 * scale} L${x + 18 * scale} ${y} L${x + 4 * scale} ${y} Z" fill="${shade}"/>
+    <path d="M${x - 8 * scale} ${y - 54 * scale} L${x - 16 * scale} ${y - 40 * scale} L${x - 10 * scale} ${y - 12 * scale}" stroke="${highlight}" stroke-width="${4 * scale}" fill="none" stroke-linecap="round"/>
     <path d="${body}" fill="none" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>${extra}`;
 }
 
-function island(t: string, x: number, y: number, w: number) {
-  const k = paletteOf(t);
+function island(theme: string, x: number, y: number, width: number) {
+  const palette = paletteOf(theme);
   let deco = "";
-  if (t === "lava")
-    deco = `<path d="M${x - w * 0.7} ${y + 10} l14 8 l10 -5 l16 10 M${x + w * 0.2} ${y + 12} l12 6 l16 -3" stroke="${k.line}" stroke-width="4" fill="none" stroke-linecap="round"/>`;
-  if (t === "frost")
-    deco = `<path d="M${x - w + 4} ${y} q${w / 6} 10 ${w / 3} 0 q${w / 6} 10 ${w / 3} 0 q${w / 6} 10 ${w / 3} 0 q${w / 6} 10 ${w / 3} 0 q${w / 6} 10 ${w / 3} 0 q${w / 6} 10 ${w / 3} 0" fill="#fff" stroke="${INK}" stroke-width="2"/>`;
-  if (t === "moss")
+  if (theme === "lava")
+    deco = `<path d="M${x - width * 0.7} ${y + 10} l14 8 l10 -5 l16 10 M${x + width * 0.2} ${y + 12} l12 6 l16 -3" stroke="${palette.line}" stroke-width="4" fill="none" stroke-linecap="round"/>`;
+  if (theme === "frost")
+    deco = `<path d="M${x - width + 4} ${y} q${width / 6} 10 ${width / 3} 0 q${width / 6} 10 ${width / 3} 0 q${width / 6} 10 ${width / 3} 0 q${width / 6} 10 ${width / 3} 0 q${width / 6} 10 ${width / 3} 0 q${width / 6} 10 ${width / 3} 0" fill="#fff" stroke="${INK}" stroke-width="2"/>`;
+  if (theme === "moss")
     deco = [-0.6, -0.1, 0.45]
       .map(
-        (d) =>
-          `<circle cx="${x + d * w}" cy="${y - 4}" r="${w * 0.1}" fill="#3bb37f" stroke="${INK}" stroke-width="1.5"/>`,
+        (offset) =>
+          `<circle cx="${x + offset * width}" cy="${y - 4}" r="${width * 0.1}" fill="#3bb37f" stroke="${INK}" stroke-width="1.5"/>`,
       )
       .join("");
-  return `<path d="M${x - w} ${y} Q${x - w + 10} ${y + w * 0.4} ${x} ${y + w * 0.42} Q${x + w - 10} ${y + w * 0.4} ${x + w} ${y} Z" fill="${k.side}" stroke="${INK}" stroke-width="3"/>
-    <ellipse cx="${x}" cy="${y}" rx="${w}" ry="${w * 0.24}" fill="${k.top}" stroke="${INK}" stroke-width="3"/>${deco}`;
+  return `<path d="M${x - width} ${y} Q${x - width + 10} ${y + width * 0.4} ${x} ${y + width * 0.42} Q${x + width - 10} ${y + width * 0.4} ${x + width} ${y} Z" fill="${palette.side}" stroke="${INK}" stroke-width="3"/>
+    <ellipse cx="${x}" cy="${y}" rx="${width}" ry="${width * 0.24}" fill="${palette.top}" stroke="${INK}" stroke-width="3"/>${deco}`;
 }
 
-function shaft(t: string, x: number, y: number) {
-  const k = paletteOf(t);
+function shaft(theme: string, x: number, y: number) {
+  const palette = paletteOf(theme);
   let extra = "";
-  if (t === "lava") extra = `<path d="M${x - 20} ${y - 6} h40" stroke="${k.trim}" stroke-width="4"/>`;
-  if (t === "frost")
+  if (theme === "lava") extra = `<path d="M${x - 20} ${y - 6} h40" stroke="${palette.trim}" stroke-width="4"/>`;
+  if (theme === "frost")
     extra = `<path d="M${x - 16} ${y - 34} q16 -8 32 0" stroke="#fff" stroke-width="6" stroke-linecap="round"/>`;
-  if (t === "moss")
+  if (theme === "moss")
     extra = `<circle cx="${x - 12}" cy="${y - 50}" r="6" fill="#3bb37f" stroke="${INK}" stroke-width="2"/><circle cx="${x + 14}" cy="${y - 24}" r="5" fill="#5fcf7f" stroke="${INK}" stroke-width="2"/>`;
-  return `<path d="M${x - 24} ${y} L${x - 6} ${y - 62} M${x + 24} ${y} L${x + 6} ${y - 62} M${x - 16} ${y - 30} H${x + 16}" stroke="${k.wood}" stroke-width="7" stroke-linecap="round"/>
-    <circle cx="${x}" cy="${y - 66}" r="12" fill="${k.trim}" stroke="${INK}" stroke-width="3"/><circle cx="${x}" cy="${y - 66}" r="3.5" fill="${INK}"/>
-    <rect x="${x - 18}" y="${y - 22}" width="36" height="24" rx="4" fill="${k.wood}" stroke="${INK}" stroke-width="3"/><rect x="${x - 7}" y="${y - 14}" width="14" height="16" rx="3" fill="${INK}"/>${extra}`;
+  return `<path d="M${x - 24} ${y} L${x - 6} ${y - 62} M${x + 24} ${y} L${x + 6} ${y - 62} M${x - 16} ${y - 30} H${x + 16}" stroke="${palette.wood}" stroke-width="7" stroke-linecap="round"/>
+    <circle cx="${x}" cy="${y - 66}" r="12" fill="${palette.trim}" stroke="${INK}" stroke-width="3"/><circle cx="${x}" cy="${y - 66}" r="3.5" fill="${INK}"/>
+    <rect x="${x - 18}" y="${y - 22}" width="36" height="24" rx="4" fill="${palette.wood}" stroke="${INK}" stroke-width="3"/><rect x="${x - 7}" y="${y - 14}" width="14" height="16" rx="3" fill="${INK}"/>${extra}`;
 }
 
-function gnome(t: string, x: number, y: number, s: number, ring: boolean) {
-  const k = paletteOf(t);
+function gnome(theme: string, x: number, y: number, scale: number, ring: boolean) {
+  const palette = paletteOf(theme);
   const collar: Record<string, string> = {
-    lava: `<path d="M${x - 16 * s} ${y - 32 * s} q${16 * s} ${10 * s} ${32 * s} 0" stroke="#ff6a00" stroke-width="${5 * s}" fill="none"/><path d="M${x - 18 * s} ${y - 30 * s} l-6 -10 l8 4z M${x + 18 * s} ${y - 30 * s} l6 -10 l-8 4z" fill="#2b1f26" stroke="${INK}" stroke-width="1.5"/>`,
-    frost: `<path d="M${x - 17 * s} ${y - 31 * s} q${17 * s} ${11 * s} ${34 * s} 0" stroke="#f4fbff" stroke-width="${7 * s}" fill="none" stroke-linecap="round"/>`,
-    moss: `<ellipse cx="${x - 16 * s}" cy="${y - 30 * s}" rx="${7 * s}" ry="${3 * s}" fill="#3bb37f" stroke="${INK}" stroke-width="1.5"/><ellipse cx="${x + 16 * s}" cy="${y - 30 * s}" rx="${7 * s}" ry="${3 * s}" fill="#3bb37f" stroke="${INK}" stroke-width="1.5"/>`,
+    lava: `<path d="M${x - 16 * scale} ${y - 32 * scale} q${16 * scale} ${10 * scale} ${32 * scale} 0" stroke="#ff6a00" stroke-width="${5 * scale}" fill="none"/><path d="M${x - 18 * scale} ${y - 30 * scale} l-6 -10 l8 4z M${x + 18 * scale} ${y - 30 * scale} l6 -10 l-8 4z" fill="#2b1f26" stroke="${INK}" stroke-width="1.5"/>`,
+    frost: `<path d="M${x - 17 * scale} ${y - 31 * scale} q${17 * scale} ${11 * scale} ${34 * scale} 0" stroke="#f4fbff" stroke-width="${7 * scale}" fill="none" stroke-linecap="round"/>`,
+    moss: `<ellipse cx="${x - 16 * scale}" cy="${y - 30 * scale}" rx="${7 * scale}" ry="${3 * scale}" fill="#3bb37f" stroke="${INK}" stroke-width="1.5"/><ellipse cx="${x + 16 * scale}" cy="${y - 30 * scale}" rx="${7 * scale}" ry="${3 * scale}" fill="#3bb37f" stroke="${INK}" stroke-width="1.5"/>`,
   };
-  return `${ring ? `<ellipse cx="${x}" cy="${y + 2}" rx="${26 * s}" ry="${8 * s}" fill="none" stroke="#5be0a0" stroke-width="4"/>` : ""}
-    <path d="M${x - 18 * s} ${y} q${-2 * s} ${-34 * s} ${18 * s} ${-34 * s} q${20 * s} 0 ${18 * s} ${34 * s}z" fill="${t === "founder" ? palettes.base!.cloth : k.cloth}" stroke="${INK}" stroke-width="3"/>
-    <circle cx="${x}" cy="${y - 44 * s}" r="${13 * s}" fill="#f2c9a0" stroke="${INK}" stroke-width="3"/>
-    <path d="M${x - 11 * s} ${y - 40 * s} q${11 * s} ${22 * s} ${22 * s} 0" fill="#fff" stroke="${INK}" stroke-width="2.5"/>
-    <path d="M${x - 16 * s} ${y - 46 * s} L${x} ${y - 82 * s} L${x + 16 * s} ${y - 46 * s} Z" fill="#e05a4f" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>${collar[t] ?? ""}`;
+  return `${ring ? `<ellipse cx="${x}" cy="${y + 2}" rx="${26 * scale}" ry="${8 * scale}" fill="none" stroke="#5be0a0" stroke-width="4"/>` : ""}
+    <path d="M${x - 18 * scale} ${y} q${-2 * scale} ${-34 * scale} ${18 * scale} ${-34 * scale} q${20 * scale} 0 ${18 * scale} ${34 * scale}z" fill="${theme === "founder" ? palettes.base!.cloth : palette.cloth}" stroke="${INK}" stroke-width="3"/>
+    <circle cx="${x}" cy="${y - 44 * scale}" r="${13 * scale}" fill="#f2c9a0" stroke="${INK}" stroke-width="3"/>
+    <path d="M${x - 11 * scale} ${y - 40 * scale} q${11 * scale} ${22 * scale} ${22 * scale} 0" fill="#fff" stroke="${INK}" stroke-width="2.5"/>
+    <path d="M${x - 16 * scale} ${y - 46 * scale} L${x} ${y - 82 * scale} L${x + 16 * scale} ${y - 46 * scale} Z" fill="#e05a4f" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>${collar[theme] ?? ""}`;
 }
 
 /** A Crystal Grower, the mascot of the cave folk, in a theme: a boulder on stubby feet, crystals growing from its back. */
-function grower(t: string, x: number, y: number, s: number) {
-  const k = paletteOf(t);
+function grower(theme: string, x: number, y: number, scale: number) {
+  const palette = paletteOf(theme);
   const rock: Record<string, string> = { lava: "#2b1f26", frost: "#cfe9f7", moss: "#7d8f68" };
-  const body = rock[t] ?? "#a89077";
-  const [a, b] = t === "base" || t === "founder" ? ["#ffbf4a", "#c96a00"] : k.cr;
-  const spike = (dx: number, h: number, tilt: number) =>
-    `<path d="M${x + dx * s - 6 * s} ${y - 36 * s} L${x + dx * s + tilt * s} ${y - (36 + h) * s} L${x + dx * s + 6 * s} ${y - 36 * s} Z" fill="${a}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="M${x + dx * s + tilt * s} ${y - (36 + h) * s} L${x + dx * s + 6 * s} ${y - 36 * s} L${x + dx * s + 1 * s} ${y - 36 * s} Z" fill="${b}"/>`;
+  const body = rock[theme] ?? "#a89077";
+  const [face, shade] = theme === "base" || theme === "founder" ? ["#ffbf4a", "#c96a00"] : palette.crystals;
+  const spike = (dx: number, length: number, tilt: number) =>
+    `<path d="M${x + dx * scale - 6 * scale} ${y - 36 * scale} L${x + dx * scale + tilt * scale} ${y - (36 + length) * scale} L${x + dx * scale + 6 * scale} ${y - 36 * scale} Z" fill="${face}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="M${x + dx * scale + tilt * scale} ${y - (36 + length) * scale} L${x + dx * scale + 6 * scale} ${y - 36 * scale} L${x + dx * scale + 1 * scale} ${y - 36 * scale} Z" fill="${shade}"/>`;
   let deco = "";
-  if (t === "lava")
-    deco = `<path d="M${x - 12 * s} ${y - 20 * s} l6 5 l-3 6 l7 4 M${x + 10 * s} ${y - 30 * s} l-4 7 l6 4" stroke="#ff7a1a" stroke-width="${2.5 * s}" fill="none" stroke-linecap="round"/>`;
-  if (t === "frost")
-    deco = `<path d="M${x - 20 * s} ${y - 32 * s} q${20 * s} ${-12 * s} ${40 * s} 0" stroke="#ffffff" stroke-width="${6 * s}" fill="none" stroke-linecap="round"/>`;
-  if (t === "moss")
-    deco = `<circle cx="${x - 14 * s}" cy="${y - 30 * s}" r="${6 * s}" fill="#3bb37f" stroke="${INK}" stroke-width="1.5"/><circle cx="${x + 12 * s}" cy="${y - 10 * s}" r="${5 * s}" fill="#5fcf7f" stroke="${INK}" stroke-width="1.5"/>`;
+  if (theme === "lava")
+    deco = `<path d="M${x - 12 * scale} ${y - 20 * scale} l6 5 l-3 6 l7 4 M${x + 10 * scale} ${y - 30 * scale} l-4 7 l6 4" stroke="#ff7a1a" stroke-width="${2.5 * scale}" fill="none" stroke-linecap="round"/>`;
+  if (theme === "frost")
+    deco = `<path d="M${x - 20 * scale} ${y - 32 * scale} q${20 * scale} ${-12 * scale} ${40 * scale} 0" stroke="#ffffff" stroke-width="${6 * scale}" fill="none" stroke-linecap="round"/>`;
+  if (theme === "moss")
+    deco = `<circle cx="${x - 14 * scale}" cy="${y - 30 * scale}" r="${6 * scale}" fill="#3bb37f" stroke="${INK}" stroke-width="1.5"/><circle cx="${x + 12 * scale}" cy="${y - 10 * scale}" r="${5 * scale}" fill="#5fcf7f" stroke="${INK}" stroke-width="1.5"/>`;
   return `${spike(-12, 20, -4)}${spike(10, 18, 4)}${spike(0, 28, 0)}
-    <ellipse cx="${x - 10 * s}" cy="${y - 2 * s}" rx="${7 * s}" ry="${4 * s}" fill="${body}" stroke="${INK}" stroke-width="2.5"/>
-    <ellipse cx="${x + 10 * s}" cy="${y - 2 * s}" rx="${7 * s}" ry="${4 * s}" fill="${body}" stroke="${INK}" stroke-width="2.5"/>
-    <path d="M${x - 24 * s} ${y - 16 * s} Q${x - 26 * s} ${y - 40 * s} ${x - 4 * s} ${y - 42 * s} Q${x + 24 * s} ${y - 42 * s} ${x + 25 * s} ${y - 18 * s} Q${x + 22 * s} ${y - 2 * s} ${x} ${y - 4 * s} Q${x - 22 * s} ${y - 2 * s} ${x - 24 * s} ${y - 16 * s} Z" fill="${body}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
-    <circle cx="${x - 7 * s}" cy="${y - 22 * s}" r="${2.6 * s}" fill="${INK}"/><circle cx="${x + 7 * s}" cy="${y - 22 * s}" r="${2.6 * s}" fill="${INK}"/>${deco}`;
+    <ellipse cx="${x - 10 * scale}" cy="${y - 2 * scale}" rx="${7 * scale}" ry="${4 * scale}" fill="${body}" stroke="${INK}" stroke-width="2.5"/>
+    <ellipse cx="${x + 10 * scale}" cy="${y - 2 * scale}" rx="${7 * scale}" ry="${4 * scale}" fill="${body}" stroke="${INK}" stroke-width="2.5"/>
+    <path d="M${x - 24 * scale} ${y - 16 * scale} Q${x - 26 * scale} ${y - 40 * scale} ${x - 4 * scale} ${y - 42 * scale} Q${x + 24 * scale} ${y - 42 * scale} ${x + 25 * scale} ${y - 18 * scale} Q${x + 22 * scale} ${y - 2 * scale} ${x} ${y - 4 * scale} Q${x - 22 * scale} ${y - 2 * scale} ${x - 24 * scale} ${y - 16 * scale} Z" fill="${body}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="${x - 7 * scale}" cy="${y - 22 * scale}" r="${2.6 * scale}" fill="${INK}"/><circle cx="${x + 7 * scale}" cy="${y - 22 * scale}" r="${2.6 * scale}" fill="${INK}"/>${deco}`;
 }
 
 /** The colour of a pickaxe's head, by theme. */
-function pickaxeHead(t: string): string {
-  if (t === "base" || t === "founder") return "#b8c4d2";
-  if (t === "lava") return "#ff8a2a";
-  return t === "frost" ? "#9fe6ff" : "#7d8f68";
+function pickaxeHead(theme: string): string {
+  if (theme === "base" || theme === "founder") return "#b8c4d2";
+  if (theme === "lava") return "#ff8a2a";
+  return theme === "frost" ? "#9fe6ff" : "#7d8f68";
 }
 
-function pickaxeHandle(t: string, wood: string): string {
-  if (t === "lava") return "#2b1f26";
-  return t === "frost" ? "#e8fbff" : wood;
+function pickaxeHandle(theme: string, wood: string): string {
+  if (theme === "lava") return "#2b1f26";
+  return theme === "frost" ? "#e8fbff" : wood;
 }
 
-function pickaxe(t: string, x: number, y: number, s: number) {
-  const k = paletteOf(t);
-  const head = pickaxeHead(t);
-  const handle = pickaxeHandle(t, k.wood);
+function pickaxe(theme: string, x: number, y: number, scale: number) {
+  const palette = paletteOf(theme);
+  const head = pickaxeHead(theme);
+  const handle = pickaxeHandle(theme, palette.wood);
   let extra = "";
-  if (t === "lava")
-    extra = `<circle cx="${x - 20 * s}" cy="${y - 34 * s}" r="${4 * s}" fill="#ffd08a" stroke="#ff5a1f" stroke-width="2"/><circle cx="${x + 18 * s}" cy="${y - 44 * s}" r="${3.5 * s}" fill="#ffd08a" stroke="#ff5a1f" stroke-width="2"/>`;
-  if (t === "frost")
-    extra = `<path d="M${x - 30 * s} ${y - 26 * s} l-6 10 l8 -2z M${x + 26 * s} ${y - 50 * s} l10 -4 l-6 8z" fill="#ffffff" stroke="${INK}" stroke-width="1.8"/>`;
-  if (t === "moss")
-    extra = `<ellipse cx="${x - 2 * s}" cy="${y - 8 * s}" rx="${8 * s}" ry="${3 * s}" fill="#3bb37f" stroke="${INK}" stroke-width="1.5" transform="rotate(-30 ${x - 2 * s} ${y - 8 * s})"/>`;
-  return `<circle cx="${x}" cy="${y - 30 * s}" r="${40 * s}" fill="${k.glow}" opacity="0.22"/>
-    <path d="M${x - 22 * s} ${y + 12 * s} L${x + 14 * s} ${y - 40 * s}" stroke="${INK}" stroke-width="${10 * s}" stroke-linecap="round"/>
-    <path d="M${x - 22 * s} ${y + 12 * s} L${x + 14 * s} ${y - 40 * s}" stroke="${handle}" stroke-width="${6 * s}" stroke-linecap="round"/>
-    <path d="M${x - 30 * s} ${y - 24 * s} Q${x - 6 * s} ${y - 62 * s} ${x + 34 * s} ${y - 50 * s} Q${x + 2 * s} ${y - 48 * s} ${x - 30 * s} ${y - 24 * s} Z" fill="${head}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>${extra}`;
+  if (theme === "lava")
+    extra = `<circle cx="${x - 20 * scale}" cy="${y - 34 * scale}" r="${4 * scale}" fill="#ffd08a" stroke="#ff5a1f" stroke-width="2"/><circle cx="${x + 18 * scale}" cy="${y - 44 * scale}" r="${3.5 * scale}" fill="#ffd08a" stroke="#ff5a1f" stroke-width="2"/>`;
+  if (theme === "frost")
+    extra = `<path d="M${x - 30 * scale} ${y - 26 * scale} l-6 10 l8 -2z M${x + 26 * scale} ${y - 50 * scale} l10 -4 l-6 8z" fill="#ffffff" stroke="${INK}" stroke-width="1.8"/>`;
+  if (theme === "moss")
+    extra = `<ellipse cx="${x - 2 * scale}" cy="${y - 8 * scale}" rx="${8 * scale}" ry="${3 * scale}" fill="#3bb37f" stroke="${INK}" stroke-width="1.5" transform="rotate(-30 ${x - 2 * scale} ${y - 8 * scale})"/>`;
+  return `<circle cx="${x}" cy="${y - 30 * scale}" r="${40 * scale}" fill="${palette.glow}" opacity="0.22"/>
+    <path d="M${x - 22 * scale} ${y + 12 * scale} L${x + 14 * scale} ${y - 40 * scale}" stroke="${INK}" stroke-width="${10 * scale}" stroke-linecap="round"/>
+    <path d="M${x - 22 * scale} ${y + 12 * scale} L${x + 14 * scale} ${y - 40 * scale}" stroke="${handle}" stroke-width="${6 * scale}" stroke-linecap="round"/>
+    <path d="M${x - 30 * scale} ${y - 24 * scale} Q${x - 6 * scale} ${y - 62 * scale} ${x + 34 * scale} ${y - 50 * scale} Q${x + 2 * scale} ${y - 48 * scale} ${x - 30 * scale} ${y - 24 * scale} Z" fill="${head}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>${extra}`;
 }
 
-function rat(t: string, x: number, y: number, s: number) {
+function rat(theme: string, x: number, y: number, scale: number) {
   const acc: Record<string, string> = {
-    lava: `<path d="M${x + 6 * s} ${y - 12 * s} q8 -8 16 0z" fill="#2b1f26" stroke="${INK}" stroke-width="2"/>`,
-    frost: `<path d="M${x + 4 * s} ${y - 3 * s} q8 4 16 -2" stroke="#e05a4f" stroke-width="${4 * s}" fill="none" stroke-linecap="round"/>`,
-    moss: `<ellipse cx="${x - 2 * s}" cy="${y - 10 * s}" rx="${9 * s}" ry="${3 * s}" fill="#3bb37f" stroke="${INK}" stroke-width="1.5"/>`,
+    lava: `<path d="M${x + 6 * scale} ${y - 12 * scale} q8 -8 16 0z" fill="#2b1f26" stroke="${INK}" stroke-width="2"/>`,
+    frost: `<path d="M${x + 4 * scale} ${y - 3 * scale} q8 4 16 -2" stroke="#e05a4f" stroke-width="${4 * scale}" fill="none" stroke-linecap="round"/>`,
+    moss: `<ellipse cx="${x - 2 * scale}" cy="${y - 10 * scale}" rx="${9 * scale}" ry="${3 * scale}" fill="#3bb37f" stroke="${INK}" stroke-width="1.5"/>`,
   };
-  return `<path d="M${x - 16 * s} ${y + 2 * s} q-14 -2 -18 -12" stroke="#e8a07a" stroke-width="${3 * s}" fill="none" stroke-linecap="round"/>
-    <ellipse cx="${x}" cy="${y}" rx="${16 * s}" ry="${9 * s}" fill="#9a8f84" stroke="${INK}" stroke-width="2.5"/>
-    <circle cx="${x + 14 * s}" cy="${y - 4 * s}" r="${7 * s}" fill="#9a8f84" stroke="${INK}" stroke-width="2.5"/>
-    <circle cx="${x + 10 * s}" cy="${y - 10 * s}" r="${4 * s}" fill="#e8a07a" stroke="${INK}" stroke-width="2"/>
-    <circle cx="${x + 17 * s}" cy="${y - 5 * s}" r="1.6" fill="${INK}"/>${acc[t] ?? ""}`;
+  return `<path d="M${x - 16 * scale} ${y + 2 * scale} q-14 -2 -18 -12" stroke="#e8a07a" stroke-width="${3 * scale}" fill="none" stroke-linecap="round"/>
+    <ellipse cx="${x}" cy="${y}" rx="${16 * scale}" ry="${9 * scale}" fill="#9a8f84" stroke="${INK}" stroke-width="2.5"/>
+    <circle cx="${x + 14 * scale}" cy="${y - 4 * scale}" r="${7 * scale}" fill="#9a8f84" stroke="${INK}" stroke-width="2.5"/>
+    <circle cx="${x + 10 * scale}" cy="${y - 10 * scale}" r="${4 * scale}" fill="#e8a07a" stroke="${INK}" stroke-width="2"/>
+    <circle cx="${x + 17 * scale}" cy="${y - 5 * scale}" r="1.6" fill="${INK}"/>${acc[theme] ?? ""}`;
 }
 
-function sack(t: string, x: number, y: number, s: number) {
+function sack(theme: string, x: number, y: number, scale: number) {
   const tie =
-    { base: "#7a4a28", lava: "#ff6a00", frost: "#ffffff", moss: "#3bb37f", founder: "#7a4a28" }[t] ?? "#7a4a28";
-  return `<path d="M${x - 18 * s} ${y + 16 * s} q-6 -26 8 -32 l-4 -8 h28 l-4 8 q14 6 8 32 z" fill="#a8794a" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
-    <path d="M${x - 10 * s} ${y - 16 * s} h20" stroke="${tie}" stroke-width="${5 * s}" stroke-linecap="round"/>`;
+    { base: "#7a4a28", lava: "#ff6a00", frost: "#ffffff", moss: "#3bb37f", founder: "#7a4a28" }[theme] ?? "#7a4a28";
+  return `<path d="M${x - 18 * scale} ${y + 16 * scale} q-6 -26 8 -32 l-4 -8 h28 l-4 8 q14 6 8 32 z" fill="#a8794a" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M${x - 10 * scale} ${y - 16 * scale} h20" stroke="${tie}" stroke-width="${5 * scale}" stroke-linecap="round"/>`;
 }
 
-function burst(t: string, x: number, y: number) {
-  const k = paletteOf(t);
+function burst(theme: string, x: number, y: number) {
+  const palette = paletteOf(theme);
   const at = [
     [-30, 6],
     [28, -2],
@@ -236,13 +235,13 @@ function burst(t: string, x: number, y: number) {
     .map(([dx, dy], i) => {
       const px = x + dx!,
         py = y + dy!;
-      if (t === "lava")
+      if (theme === "lava")
         return `<circle cx="${px}" cy="${py}" r="${4 + (i % 2)}" fill="#ffb347" stroke="#ff5a1f" stroke-width="2"/>`;
-      if (t === "frost")
+      if (theme === "frost")
         return `<path d="M${px - 6} ${py} h12 M${px} ${py - 6} v12 M${px - 4} ${py - 4} l8 8 M${px + 4} ${py - 4} l-8 8" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>`;
-      if (t === "moss")
+      if (theme === "moss")
         return `<ellipse cx="${px}" cy="${py}" rx="7" ry="3" fill="#6be09a" stroke="${INK}" stroke-width="1.5" transform="rotate(${i * 40} ${px} ${py})"/>`;
-      return `<path d="M${px} ${py - 6} l5 6 l-5 6 l-5 -6z" fill="${k.cr[0]}" stroke="${INK}" stroke-width="1.8"/>`;
+      return `<path d="M${px} ${py - 6} l5 6 l-5 6 l-5 -6z" fill="${palette.crystals[0]}" stroke="${INK}" stroke-width="1.8"/>`;
     })
     .join("");
 }
@@ -255,8 +254,8 @@ const SLIME = `<path d="M-26 0 C-30 -18 -22 -44 0 -46 C22 -44 30 -18 26 0 Q13 5 
   <ellipse cx="-8" cy="-22" rx="3.2" ry="4.6" fill="${INK}"/><ellipse cx="8" cy="-22" rx="3.2" ry="4.6" fill="${INK}"/>
   <path d="M-6 -12 q6 5 12 0" stroke="${INK}" stroke-width="2.5" fill="none" stroke-linecap="round"/>
   <path d="M9 -7 l4 -5 l4 5 l-4 4z" fill="#c3a3f2" stroke="${INK}" stroke-width="1.5"/><circle cx="-12" cy="-6" r="2.6" fill="#f2c14e" stroke="${INK}" stroke-width="1.2"/>`;
-const flower = (x: number, y: number, c: string) =>
-  `<circle cx="${x}" cy="${y}" r="5" fill="${c}" stroke="${INK}" stroke-width="2"/><circle cx="${x}" cy="${y}" r="1.8" fill="#fff3c4"/>`;
+const flower = (x: number, y: number, color: string) =>
+  `<circle cx="${x}" cy="${y}" r="5" fill="${color}" stroke="${INK}" stroke-width="2"/><circle cx="${x}" cy="${y}" r="1.8" fill="#fff3c4"/>`;
 const HATS: Record<string, string> = {
   party: `<path d="M-12 -40 L0 -74 L12 -40 Z" fill="#e05a4f" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M-7 -50 L6 -57 M-10 -43 L9 -51 M-3 -60 L4 -64" stroke="#ffd86b" stroke-width="3"/><circle cx="0" cy="-75" r="5" fill="#ffd86b" stroke="${INK}" stroke-width="2.5"/>`,
   helmet: `<path d="M-23 -36 q0 -24 23 -24 q23 0 23 24 z" fill="#f2c14e" stroke="${INK}" stroke-width="3"/><path d="M-27 -36 h54" stroke="${INK}" stroke-width="5" stroke-linecap="round"/><path d="M-27 -36 h54" stroke="#c9952a" stroke-width="2" stroke-linecap="round"/><circle cx="0" cy="-49" r="6.5" fill="#fff7c9" stroke="${INK}" stroke-width="2.5"/>`,
@@ -273,8 +272,8 @@ const PROPS: Record<string, string> = {
   lantern: `<path d="M0 0 V-60 h18" stroke="#7a5a3c" stroke-width="5" stroke-linecap="round" fill="none"/><circle cx="18" cy="-42" r="16" fill="#ffd86b" opacity="0.35"/><path d="M18 -60 v6" stroke="${INK}" stroke-width="2"/><path d="M11 -54 h14 l2 20 h-18z" fill="#ffe38f" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="M9 -54 h18 M8 -34 h20" stroke="${INK}" stroke-width="3" stroke-linecap="round"/>`,
   banner: `<path d="M0 0 V-74" stroke="#5c4129" stroke-width="4" stroke-linecap="round"/><circle cx="0" cy="-76" r="3.5" fill="#f2c14e" stroke="${INK}" stroke-width="2"/><path d="M2 -70 h32 l-7 11 l7 11 h-32z" fill="#8f5bd6" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="M16 -66 l5 7 l-5 7 l-5 -7z" fill="#6fdc5a" stroke="${INK}" stroke-width="1.6"/>`,
 };
-const slime = (x: number, y: number, s: number, hat = "") =>
-  `<g transform="translate(${x} ${y}) scale(${s})">${SLIME}${HATS[hat] ?? ""}</g>`;
+const slime = (x: number, y: number, scale: number, hat = "") =>
+  `<g transform="translate(${x} ${y}) scale(${scale})">${SLIME}${HATS[hat] ?? ""}</g>`;
 
 /** A phrase in a speech bubble, on one line or two. */
 /** The size of a phrase in its bubble: smaller on two lines, or when it is long. */
@@ -302,8 +301,8 @@ function bubble(text: string) {
   const ys = lines.length > 1 ? [36, 50] : [44];
   return `<path d="M10 16 h60 a8 8 0 0 1 8 8 v30 a8 8 0 0 1 -8 8 h-34 l-10 10 v-10 h-16 a8 8 0 0 1 -8 -8 v-30 a8 8 0 0 1 8 -8z" fill="#fff" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>${lines
     .map(
-      (l, i) =>
-        `<text x="40" y="${ys[i]}" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="700" font-size="${size}" fill="${INK}">${l}</text>`,
+      (line, i) =>
+        `<text x="40" y="${ys[i]}" text-anchor="middle" font-family="Fredoka, sans-serif" font-weight="700" font-size="${size}" fill="${INK}">${line}</text>`,
     )
     .join("")}`;
 }
@@ -322,12 +321,12 @@ function decorArt(slot: string, variant: string): string {
         minecart: [40, 66, 0.85],
         snowman: [40, 72, 1.15],
       };
-      const [x, y, k] = at[variant] ?? [40, 70, 1];
-      return `<g transform="translate(${x} ${y}) scale(${k})">${PROPS[variant] ?? ""}</g>`;
+      const [x, y, scale] = at[variant] ?? [40, 70, 1];
+      return `<g transform="translate(${x} ${y}) scale(${scale})">${PROPS[variant] ?? ""}</g>`;
     }
     case "tap": {
-      const c = { pop: "#ff8fc8", coin: "#f2c14e", bell: "#7fd3ff", crunch: "#d9a874" }[variant] ?? "#f2c14e";
-      return `<path d="M14 32 h10 l14 -12 v40 l-14 -12 h-10z" fill="${c}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="M45 30 q6 10 0 20 M53 23 q11 17 0 34" stroke="${c}" stroke-width="3.5" fill="none" stroke-linecap="round"/><circle cx="62" cy="62" r="6.5" fill="${c}" stroke="${INK}" stroke-width="2"/>`;
+      const color = { pop: "#ff8fc8", coin: "#f2c14e", bell: "#7fd3ff", crunch: "#d9a874" }[variant] ?? "#f2c14e";
+      return `<path d="M14 32 h10 l14 -12 v40 l-14 -12 h-10z" fill="${color}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="M45 30 q6 10 0 20 M53 23 q11 17 0 34" stroke="${color}" stroke-width="3.5" fill="none" stroke-linecap="round"/><circle cx="62" cy="62" r="6.5" fill="${color}" stroke="${INK}" stroke-width="2"/>`;
     }
     case "numbers":
       if (variant === "comic")
@@ -360,8 +359,8 @@ function decorArt(slot: string, variant: string): string {
         [40, 8, "#ff8fc8", 15],
       ]
         .map(
-          ([x, y, c, r]) =>
-            `<rect x="${x}" y="${y}" width="7" height="4" fill="${c}" transform="rotate(${r} ${x} ${y})"/>`,
+          ([x, y, color, angle]) =>
+            `<rect x="${x}" y="${y}" width="7" height="4" fill="${color}" transform="rotate(${angle} ${x} ${y})"/>`,
         )
         .join("")}<g transform="rotate(-12 40 76)">${slime(40, 76, 0.85)}</g>`;
   }
@@ -387,12 +386,12 @@ export function stallArt(): string {
 }
 
 /** A diamond, the premium currency: icy white and blue with a sparkle, where the gems of a match are purple. */
-const diamond = (x: number, y: number, s: number) =>
-  `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-10 -2 L0 9 L10 -2Z" fill="#8fdcff" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M-6 -7.5 H6 L10 -2 H-10Z" fill="#f2fcff" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M-3 -2 L0 9 L3 -2 M-6 -7.5 L-3 -2 M6 -7.5 L3 -2" fill="none" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/><path d="M9 -13 l0.9 2.1 2.1 0.9 -2.1 0.9 -0.9 2.1 -0.9 -2.1 -2.1 -0.9 2.1 -0.9z" fill="#fff" stroke="${INK}" stroke-width="0.8"/></g>`;
+const diamond = (x: number, y: number, scale: number) =>
+  `<g transform="translate(${x} ${y}) scale(${scale})"><path d="M-10 -2 L0 9 L10 -2Z" fill="#8fdcff" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M-6 -7.5 H6 L10 -2 H-10Z" fill="#f2fcff" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/><path d="M-3 -2 L0 9 L3 -2 M-6 -7.5 L-3 -2 M6 -7.5 L3 -2" fill="none" stroke="${INK}" stroke-width="1.2" stroke-linejoin="round"/><path d="M9 -13 l0.9 2.1 2.1 0.9 -2.1 0.9 -0.9 2.1 -0.9 -2.1 -2.1 -0.9 2.1 -0.9z" fill="#fff" stroke="${INK}" stroke-width="0.8"/></g>`;
 
 /** The drawing of a pack of diamonds: a pouch, a sack, a chest, a minecart, fuller and fuller. */
 export function packArt(id: string): string {
-  const shadow = (w: number) => `<ellipse cx="50" cy="75" rx="${w}" ry="4.5" fill="rgba(0,0,0,0.3)"/>`;
+  const shadow = (radius: number) => `<ellipse cx="50" cy="75" rx="${radius}" ry="4.5" fill="rgba(0,0,0,0.3)"/>`;
   const body: Record<string, string> = {
     pouch: `${shadow(28)}<path d="M30 40 q-8 30 20 33 q28 -3 20 -33z" fill="#b07a45" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M33 40 q17 6 34 0" fill="none" stroke="${INK}" stroke-width="3"/>${diamond(43, 30, 1)}${diamond(58, 33, 0.9)}`,
     sack: `${shadow(36)}<path d="M22 38 q-10 34 28 36 q38 -2 28 -36z" fill="#c08a52" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/><path d="M26 38 q24 8 48 0" fill="none" stroke="${INK}" stroke-width="3"/>${diamond(36, 27, 1)}${diamond(52, 21, 1.1)}${diamond(66, 28, 1)}${diamond(76, 66, 0.7)}`,
@@ -433,7 +432,7 @@ function decorBackground(slot: string, variant: string): string {
 
 /** The drawing of one item, in a rounded square of its theme's colour. */
 export function itemArt(item: Pick<ShopItem, "id" | "kind" | "category" | "theme" | "slot" | "variant">): string {
-  const t = item.theme ?? "base";
+  const theme = item.theme ?? "base";
   let body = "";
   if (item.kind === "decor" && item.slot && item.variant) {
     const bg = decorBackground(item.slot, item.variant);
@@ -445,26 +444,26 @@ export function itemArt(item: Pick<ShopItem, "id" | "kind" | "category" | "theme
   else if (item.kind === "pack")
     body = `<circle cx="40" cy="40" r="33" fill="none" stroke="#ffd86b" stroke-width="5" stroke-dasharray="10 5"/>${crystal("founder", 40, 62, 0.6)}`;
   else if (item.kind === "set")
-    body = `<g transform="translate(-64 -60) scale(0.65)">${island(t, 160, 150, 110)}</g>${crystal(t, 40, 56, 0.45)}`;
+    body = `<g transform="translate(-64 -60) scale(0.65)">${island(theme, 160, 150, 110)}</g>${crystal(theme, 40, 56, 0.45)}`;
   else if (item.kind === "emote") {
-    const e = premiumEmotes.find((x) => x.id === item.id);
-    if (e?.text) body = bubble(e.text);
+    const emote = premiumEmotes.find((x) => x.id === item.id);
+    if (emote?.text) body = bubble(emote.text);
     else
-      body = `${grower(t, 40, 70, 1)}<path d="M62 18 q8 6 4 16 M68 12 q12 10 6 26" stroke="#ffd86b" stroke-width="3" fill="none" stroke-linecap="round"/>`;
+      body = `${grower(theme, 40, 70, 1)}<path d="M62 18 q8 6 4 16 M68 12 q12 10 6 26" stroke="#ffd86b" stroke-width="3" fill="none" stroke-linecap="round"/>`;
   } else {
     body =
       {
-        crystal: `<g transform="translate(0 8)">${crystal(t, 40, 70, 0.78)}</g>`,
-        burst: `${crystal(t, 40, 76, 0.4)}${burst(t, 40, 40)}`,
-        island: `<g transform="translate(-64 -64) scale(0.65)">${island(t, 160, 150, 120)}</g>${crystal(t, 40, 38, 0.3)}`,
-        mascot: grower(t, 40, 72, 1.15),
-        pickaxe: pickaxe(t, 40, 64, 0.85),
-        attacks: `${rat(t, 26, 60, 0.8)}${sack(t, 58, 46, 0.75)}`,
-        buildings: shaft(t, 40, 76),
-        heroes: gnome(t, 40, 72, 0.8, true),
+        crystal: `<g transform="translate(0 8)">${crystal(theme, 40, 70, 0.78)}</g>`,
+        burst: `${crystal(theme, 40, 76, 0.4)}${burst(theme, 40, 40)}`,
+        island: `<g transform="translate(-64 -64) scale(0.65)">${island(theme, 160, 150, 120)}</g>${crystal(theme, 40, 38, 0.3)}`,
+        mascot: grower(theme, 40, 72, 1.15),
+        pickaxe: pickaxe(theme, 40, 64, 0.85),
+        attacks: `${rat(theme, 26, 60, 0.8)}${sack(theme, 58, 46, 0.75)}`,
+        buildings: shaft(theme, 40, 76),
+        heroes: gnome(theme, 40, 72, 0.8, true),
       }[item.category ?? "crystal"] ?? "";
   }
-  return `<svg viewBox="0 0 80 80" aria-hidden="true"><rect x="2" y="2" width="76" height="76" rx="16" fill="${paletteOf(t).bg}"/>${body}</svg>`;
+  return `<svg viewBox="0 0 80 80" aria-hidden="true"><rect x="2" y="2" width="76" height="76" rx="16" fill="${paletteOf(theme).bg}"/>${body}</svg>`;
 }
 
 /** An item's drawing as an element. */

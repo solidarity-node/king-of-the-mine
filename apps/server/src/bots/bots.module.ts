@@ -19,11 +19,11 @@ import { BotPool } from "./pool.ts";
       useFactory: (games: Games, store: KeyValueStorage, config: Config) => {
         // The bots' keys are secrets: in the data folder, never in the database; the rest of their data in Postgres.
         const keys = new FileStorage(`${config.dataDir}/bots.json`);
-        const storeOf = (k: string) => (k === "bots.keys" ? keys : store);
+        const storeOf = (key: string) => (key === "bots.keys" ? keys : store);
         const botStore: KeyValueStorage = {
-          get: (k) => storeOf(k).get(k),
-          set: (k, v) => storeOf(k).set(k, v),
-          remove: (k) => storeOf(k).remove(k),
+          get: (key) => storeOf(key).get(key),
+          set: (key, value) => storeOf(key).set(key, value),
+          remove: (key) => storeOf(key).remove(key),
         };
         return new BotPool(games, botStore, config.bots);
       },

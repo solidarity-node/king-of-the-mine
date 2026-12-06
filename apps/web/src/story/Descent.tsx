@@ -33,7 +33,7 @@ export function Descent({ view, onLevel }: { view: CampaignView; onLevel: (level
   const { points, bands, height } = descentLayout(view, width);
 
   // The current level comes into view when the map opens.
-  const current = points.find((p) => levelState(view, p.level) === "current");
+  const current = points.find((point) => levelState(view, point.level) === "current");
   useEffect(() => {
     document.getElementById(`story-level-${current?.level.n ?? 1}`)?.scrollIntoView({ block: "center" });
   }, [current?.level.n]);
@@ -58,7 +58,7 @@ export function Descent({ view, onLevel }: { view: CampaignView; onLevel: (level
               </small>
             </span>
             <span className="story-ch-stars">
-              <Stars n={1} of={1} /> {chapterStars(chapter)}/{levelsOf(chapter).length * 3}
+              <Stars filled={1} of={1} /> {chapterStars(chapter)}/{levelsOf(chapter).length * 3}
             </span>
           </div>
         </div>
@@ -127,7 +127,7 @@ function LevelNode({
       aria-label={levelLabel(view, level, state)}
     >
       {face}
-      {state === "done" && <Stars n={view.best[level.n - 1] ?? 0} className="story-node-stars" />}
+      {state === "done" && <Stars filled={view.best[level.n - 1] ?? 0} className="story-node-stars" />}
       {boss && <span className="story-node-name">{level.name}</span>}
       {state === "current" && <span className="story-play-tag">Play</span>}
     </button>

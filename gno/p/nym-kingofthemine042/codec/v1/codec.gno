@@ -22,22 +22,22 @@ const zeros = "00000000000000000000" // IDKeyWidth zeros
 
 // IDKey writes id in IDKeyWidth digits, so that the keys sort like the ids.
 func IDKey(id uint64) string {
-	s := strconv.FormatUint(id, 10)
-	return zeros[:IDKeyWidth-len(s)] + s
+	digits := strconv.FormatUint(id, 10)
+	return zeros[:IDKeyWidth-len(digits)] + digits
 }
 
-// Pad writes v, 0 or more, in width digits, at most IDKeyWidth. It panics
-// when v is negative or does not fit: a realm stores only what it can read
-// back.
-func Pad(v int64, width int) string {
-	if v < 0 {
+// Pad writes value, 0 or more, in width digits, at most IDKeyWidth. It
+// panics when value is negative or does not fit: a realm stores only what
+// it can read back.
+func Pad(value int64, width int) string {
+	if value < 0 {
 		panic("codec: a negative number where none can be")
 	}
-	d := strconv.FormatInt(v, 10)
-	if len(d) > width || width > IDKeyWidth {
+	digits := strconv.FormatInt(value, 10)
+	if len(digits) > width || width > IDKeyWidth {
 		panic("codec: a number too large to store")
 	}
-	return zeros[:width-len(d)] + d
+	return zeros[:width-len(digits)] + digits
 }
 
 // Atou reads a number of digits only, as a realm wrote it (IDKey, Pad,
@@ -46,12 +46,12 @@ func Pad(v int64, width int) string {
 //
 // The loops of this package range over their strings: ~1,600 gas a
 // character, against ~4,600 for a loop on an index (measured with gno test).
-func Atou(s string) uint64 {
-	var v uint64
-	for _, c := range s {
-		v = v*10 + uint64(c-'0')
+func Atou(digits string) uint64 {
+	var value uint64
+	for _, char := range digits {
+		value = value*10 + uint64(char-'0')
 	}
-	return v
+	return value
 }
 
 // maxDigits bounds ParseInt: 18 digits always fit in an int64.
@@ -59,38 +59,38 @@ const maxDigits = 18
 
 // ParseInt reads a number given to a realm: an optional "-", then 1 to 18
 // digits. It reports false for anything else.
-func ParseInt(s string) (int64, bool) {
-	digits := s
-	if len(s) > 0 && s[0] == '-' {
-		digits = s[1:]
+func ParseInt(text string) (int64, bool) {
+	digits := text
+	if len(text) > 0 && text[0] == '-' {
+		digits = text[1:]
 	}
 	if len(digits) == 0 || len(digits) > maxDigits {
 		return 0, false
 	}
-	var v int64
-	for _, c := range digits {
-		if c < '0' || c > '9' {
+	var value int64
+	for _, char := range digits {
+		if char < '0' || char > '9' {
 			return 0, false
 		}
-		v = v*10 + int64(c-'0')
+		value = value*10 + int64(char-'0')
 	}
-	if len(digits) < len(s) {
-		v = -v
+	if len(digits) < len(text) {
+		value = -value
 	}
-	return v, true
+	return value, true
 }
 
 // MaxIDLen bounds the length of an id.
 const MaxIDLen = 32
 
-// IsID reports whether s is an id, as the shop's items and packs and the
+// IsID reports whether text is an id, as the shop's items and packs and the
 // story's titles have: 1 to MaxIDLen lowercase letters, digits and hyphens.
-func IsID(s string) bool {
-	if len(s) == 0 || len(s) > MaxIDLen {
+func IsID(text string) bool {
+	if len(text) == 0 || len(text) > MaxIDLen {
 		return false
 	}
-	for _, c := range s {
-		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
+	for _, char := range text {
+		if !(char >= 'a' && char <= 'z' || char >= '0' && char <= '9' || char == '-') {
 			return false
 		}
 	}
@@ -102,32 +102,32 @@ func IsID(s string) bool {
 // precision of large integers. Each function returns a JSON value, ready to
 // go in Field, Obj or Arr.
 
-// Str writes s as a JSON string: a quote, a backslash or a control character
-// in s is escaped, so that no text can end the string early. The rest is
-// copied byte for byte.
-func Str(s string) string {
+// Str writes text as a JSON string: a quote, a backslash or a control
+// character in text is escaped, so that no text can end the string early.
+// The rest is copied byte for byte.
+func Str(text string) string {
 	const hexDigits = "0123456789abcdef"
-	var b strings.Builder
-	b.WriteByte('"')
+	var out strings.Builder
+	out.WriteByte('"')
 	from := 0 // the first byte not written yet
-	for i, c := range s {
-		if c != '"' && c != '\\' && c >= 0x20 {
+	for i, char := range text {
+		if char != '"' && char != '\\' && char >= 0x20 {
 			continue
 		}
-		b.WriteString(s[from:i])
-		if c < 0x20 {
-			b.WriteString("\\u00")
-			b.WriteByte(hexDigits[c>>4])
-			b.WriteByte(hexDigits[c&0xf])
+		out.WriteString(text[from:i])
+		if char < 0x20 {
+			out.WriteString("\\u00")
+			out.WriteByte(hexDigits[char>>4])
+			out.WriteByte(hexDigits[char&0xf])
 		} else {
-			b.WriteByte('\\')
-			b.WriteByte(byte(c))
+			out.WriteByte('\\')
+			out.WriteByte(byte(char))
 		}
 		from = i + 1
 	}
-	b.WriteString(s[from:])
-	b.WriteByte('"')
-	return b.String()
+	out.WriteString(text[from:])
+	out.WriteByte('"')
+	return out.String()
 }
 
 // Field writes a member of an object: key, then raw, a JSON value.
@@ -139,15 +139,15 @@ func Obj(fields ...string) string { return "{" + strings.Join(fields, ",") + "}"
 // Arr writes an array of JSON values.
 func Arr(items []string) string { return "[" + strings.Join(items, ",") + "]" }
 
-// Int writes v as a JSON number.
-func Int(v int64) string { return strconv.FormatInt(v, 10) }
+// Int writes value as a JSON number.
+func Int(value int64) string { return strconv.FormatInt(value, 10) }
 
-// Uint writes v as a JSON number.
-func Uint(v uint64) string { return strconv.FormatUint(v, 10) }
+// Uint writes value as a JSON number.
+func Uint(value uint64) string { return strconv.FormatUint(value, 10) }
 
-// Bool writes v as true or false.
-func Bool(v bool) string {
-	if v {
+// Bool writes value as true or false.
+func Bool(value bool) string {
+	if value {
 		return "true"
 	}
 	return "false"

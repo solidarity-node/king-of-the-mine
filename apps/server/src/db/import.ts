@@ -4,8 +4,10 @@
 // stay where they are; the bots' keys go to bots.json, beside them.
 
 import { existsSync, readFileSync } from "node:fs";
-import type { SavedGames } from "../game/games.ts";
+import { fromStored } from "../game/match.ts";
+import { isString, parseJson, recordOf } from "../shape.ts";
 import { FileStorage } from "./fileStorage.ts";
+import { isSavedGames } from "./games.ts";
 import { openStorage } from "./open.ts";
 
 const url = process.env.DATABASE_URL;
@@ -16,10 +18,10 @@ if (!url) {
 const dir = process.env.DATA_DIR ?? ".data";
 const force = process.argv.includes("--force");
 
-const s = await openStorage(url);
-if (!force && (s.kv.keys().length > 0 || s.games.load() !== null)) {
+const storage = await openStorage(url);
+if (!force && (storage.kv.keys().length > 0 || storage.games.load() !== null)) {
   console.error("the database already holds data; run with --force to import over it");
-  await s.close();
+  await storage.close();
   process.exit(1);
 }
 
@@ -29,31 +31,36 @@ const skipped = new Map<string, number>();
 for (const file of ["state.json", "homes.json", "challenges.json", "campaign.json", "shop.json", "stats.json"]) {
   const path = `${dir}/${file}`;
   if (!existsSync(path)) continue;
-  const values = JSON.parse(readFileSync(path, "utf8")) as Record<string, string>;
-  for (const [k, v] of Object.entries(values)) {
+  const values = parseJson(readFileSync(path, "utf8"), recordOf(isString), file);
+  for (const [key, value] of Object.entries(values)) {
     // The bots' keys are secrets: they go to the data folder, never to the database.
-    if (k === "bots.keys") {
+    if (key === "bots.keys") {
       const bots = new FileStorage(`${dir}/bots.json`);
-      if (bots.get(k) === null) bots.set(k, v);
+      if (bots.get(key) === null) bots.set(key, value);
       console.log(`bots.keys: kept in ${dir}/bots.json`);
       continue;
     }
-    if (!s.kv.keeps(k)) {
-      const kind = k.replace(/g1[0-9a-z]{38}/g, "<address>").replace(/\d+/g, "<n>");
+    if (!storage.kv.keeps(key)) {
+      const kind = key.replace(/g1[0-9a-z]{38}/g, "<address>").replace(/\d+/g, "<n>");
       skipped.set(kind, (skipped.get(kind) ?? 0) + 1);
       continue;
     }
-    s.kv.set(k, v);
+    storage.kv.set(key, value);
     keys++;
   }
   console.log(`${file}: ${Object.keys(values).length} keys`);
 }
-for (const [kind, n] of skipped) console.log(`skipped ${n} × ${kind}: no longer read by the server`);
+for (const [kind, count] of skipped) console.log(`skipped ${count} × ${kind}: no longer read by the server`);
 const games = `${dir}/games.json`;
 if (existsSync(games)) {
-  const saved = JSON.parse(readFileSync(games, "utf8")) as SavedGames;
-  s.games.save(saved);
+  const saved = parseJson(readFileSync(games, "utf8"), isSavedGames, "games.json");
+  // Matches saved by an older server, filled in to the current engine.
+  const matches = saved.matches.map(({ journal, ...stored }) => ({
+    ...fromStored(stored),
+    ...(journal ? { journal } : {}),
+  }));
+  storage.games.save({ ...saved, matches, forgotten: [] });
   console.log(`games.json: ${saved.players.length} players, ${saved.matches.length} matches`);
 }
-await s.close();
+await storage.close();
 console.log(`imported ${keys} keys into Postgres`);

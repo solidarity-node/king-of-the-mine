@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"gno.land/p/nym-kingofthemine042/codec/v1"
+	"gno.land/p/nym-kingofthemine042/glossary/v1"
 )
 
 const (
@@ -28,7 +29,6 @@ const (
 	MaxNuggets int64 = 1_000
 	// MaxTrolls bounds the trolls of a level.
 	MaxTrolls = 2
-	numRaces  = 4 // Crystal Growers, Gem Slimes, Rock Golems, Spark Wisps
 	numBots   = 3 // Easy, Normal, Hard
 )
 
@@ -90,7 +90,8 @@ const (
 type level struct {
 	chapter    int64 // 1-based
 	name, line string
-	race, bot  int64 // the bot's race and level
+	botRace    int64 // the bot's race, settings key "race"
+	botLevel   int64 // the bot's level, Easy, Normal or Hard: settings key "bot"
 	seconds    int64
 	stock      int64 // milli-gems each player starts with
 	open       int64
@@ -119,9 +120,10 @@ type rules struct {
 }
 
 var (
-	admin    address // the deployer
-	chapters []string
-	levels   []level // a level's number is its place, from 1
+	admin        address // the deployer, until they hand the realm over
+	pendingAdmin address // the admin ProposeAdmin named, until they accept
+	chapters     []string
+	levels       []level // a level's number is its place, from 1
 )
 
 func init(cur realm) {
@@ -132,6 +134,27 @@ func assertAdmin(cur realm) {
 	if cur.Previous().Address() != admin {
 		panic("campaign: only the admin can do this")
 	}
+}
+
+// ProposeAdmin starts handing the admin role to addr. The handover completes
+// only when addr calls AcceptAdmin, so a typo cannot lock the realm.
+func ProposeAdmin(cur realm, addr address) {
+	assertAdmin(cur)
+	if !addr.IsValid() {
+		panic("campaign: invalid address")
+	}
+	pendingAdmin = addr
+}
+
+// AcceptAdmin completes a handover started by ProposeAdmin.
+func AcceptAdmin(cur realm) {
+	caller := cur.Previous().Address()
+	if pendingAdmin == "" || caller != pendingAdmin {
+		panic("campaign: no admin handover pending for this address")
+	}
+	admin = caller
+	pendingAdmin = ""
+	chain.Emit("AdminChanged", "admin", caller.String())
 }
 
 // AddChapter adds a chapter at the end of the campaign.
@@ -145,15 +168,15 @@ func AddChapter(cur realm, name string) {
 	chain.Emit("ChapterAdded", "chapter", strconv.Itoa(len(chapters)))
 }
 
-// SetChapter renames chapter n.
-func SetChapter(cur realm, n int, name string) {
+// SetChapter renames the chapter of number chapter, from 1.
+func SetChapter(cur realm, chapter int, name string) {
 	assertAdmin(cur)
-	if n < 1 || n > len(chapters) {
+	if chapter < 1 || chapter > len(chapters) {
 		panic("campaign: no such chapter")
 	}
 	assertText(name, maxNameLen, "a chapter name")
-	chapters[n-1] = name
-	chain.Emit("ChapterSet", "chapter", strconv.Itoa(n))
+	chapters[chapter-1] = name
+	chain.Emit("ChapterSet", "chapter", strconv.Itoa(chapter))
 }
 
 // AddLevel adds a level at the end of the campaign. settings are the level's
@@ -175,15 +198,15 @@ func AddLevel(cur realm, settings string) {
 	chain.Emit("LevelAdded", "level", strconv.Itoa(len(levels)))
 }
 
-// SetLevel replaces the settings of level n, to tune it; settings are as in
-// AddLevel.
-func SetLevel(cur realm, n int, settings string) {
+// SetLevel replaces the settings of the level of number number, from 1, to
+// tune it; settings are as in AddLevel.
+func SetLevel(cur realm, number int, settings string) {
 	assertAdmin(cur)
-	if n < 1 || n > len(levels) {
+	if number < 1 || number > len(levels) {
 		panic("campaign: no such level")
 	}
-	levels[n-1] = makeLevel(settings)
-	chain.Emit("LevelSet", "level", strconv.Itoa(n))
+	levels[number-1] = makeLevel(settings)
+	chain.Emit("LevelSet", "level", strconv.Itoa(number))
 }
 
 // The keys of a level's settings, in the order LevelsJSON writes them.
@@ -222,16 +245,16 @@ var keyNames = [numKeys]string{
 	"botProdBP", "botStock", "flags", "goal2", "target2",
 }
 
-// number is where level l keeps setting k, when it is a number: nil for a
-// text or the stars.
-func (l *level) number(k int) *int64 {
-	switch k {
+// number is where level l keeps setting key, when it is a number: nil for
+// a text or the stars.
+func (l *level) number(key int) *int64 {
+	switch key {
 	case keyChapter:
 		return &l.chapter
 	case keyRace:
-		return &l.race
+		return &l.botRace
 	case keyBot:
-		return &l.bot
+		return &l.botLevel
 	case keySeconds:
 		return &l.seconds
 	case keyStock:
@@ -272,9 +295,10 @@ func (l *level) number(k int) *int64 {
 	return nil
 }
 
-// text is where level l keeps setting k, when it is a text: nil otherwise.
-func (l *level) text(k int) *string {
-	switch k {
+// text is where level l keeps setting key, when it is a text: nil
+// otherwise.
+func (l *level) text(key int) *string {
+	switch key {
 	case keyName:
 		return &l.name
 	case keyLine:
@@ -290,75 +314,75 @@ func (l *level) text(k int) *string {
 // each on chain); the admin sends a level once, and no match reads them.
 // Names and lines hold no ";" (assertText), so the pairs need no escaping.
 func makeLevel(settings string) level {
-	l := level{rules: rules{you: AnyRace, tapBP: NeutralBP, buildBP: NeutralBP, prodBP: NeutralBP, botProdBP: NeutralBP, goal2: NoGoal}}
+	made := level{rules: rules{you: AnyRace, tapBP: NeutralBP, buildBP: NeutralBP, prodBP: NeutralBP, botProdBP: NeutralBP, goal2: NoGoal}}
 	var given [numKeys]bool
-	k := -1
-	at, eq := 0, -1 // where the pair starts, and its "=" (-1 until met)
-	for i, c := range settings + ";" {
+	key := -1
+	at, equals := 0, -1 // where the pair starts, and its "=" (-1 until met)
+	for i, char := range settings + ";" {
 		switch {
-		case c == '=' && eq < 0:
-			eq = i
-		case c == ';':
-			if eq < 0 {
+		case char == '=' && equals < 0:
+			equals = i
+		case char == ';':
+			if equals < 0 {
 				panic("campaign: a setting is key=value, not " + strconv.Quote(settings[at:i]))
 			}
-			k = keyOf(settings[at:eq], k+1)
-			if given[k] {
-				panic("campaign: " + keyNames[k] + " is given twice")
+			key = keyOf(settings[at:equals], key+1)
+			if given[key] {
+				panic("campaign: " + keyNames[key] + " is given twice")
 			}
-			given[k] = true
-			l.set(k, settings[eq+1:i])
-			at, eq = i+1, -1
+			given[key] = true
+			made.set(key, settings[equals+1:i])
+			at, equals = i+1, -1
 		}
 	}
 	if !given[keyBotStock] {
-		l.rules.botStock = l.stock
+		made.rules.botStock = made.stock
 	}
-	checkLevel(l)
-	return l
+	made.check()
+	return made
 }
 
 // keyOf is the key named name, looked for from key next on: the server
 // sends the keys in order.
 func keyOf(name string, next int) int {
 	for i := 0; i < numKeys; i++ {
-		k := (next + i) % numKeys
-		if keyNames[k] == name {
-			return k
+		key := (next + i) % numKeys
+		if keyNames[key] == name {
+			return key
 		}
 	}
 	panic("campaign: unknown setting " + strconv.Quote(name))
 }
 
-// set sets setting k of level l to the value v, as written in the settings.
-func (l *level) set(k int, v string) {
-	if t := l.text(k); t != nil {
-		*t = v
+// set sets setting key of level l to value, as written in the settings.
+func (l *level) set(key int, value string) {
+	if text := l.text(key); text != nil {
+		*text = value
 		return
 	}
-	if k == keyStars {
-		s := strings.Split(v, ",")
-		if len(s) != len(l.stars) {
+	if key == keyStars {
+		thresholds := strings.Split(value, ",")
+		if len(thresholds) != len(l.stars) {
 			panic("campaign: stars are three thresholds, separated by commas")
 		}
 		for i := range l.stars {
-			l.stars[i] = parseNumber(k, s[i])
+			l.stars[i] = parseNumber(key, thresholds[i])
 		}
 		return
 	}
-	*l.number(k) = parseNumber(k, v)
+	*l.number(key) = parseNumber(key, value)
 }
 
-func parseNumber(k int, v string) int64 {
-	n, ok := codec.ParseInt(v)
+func parseNumber(key int, value string) int64 {
+	number, ok := codec.ParseInt(value)
 	if !ok {
-		panic("campaign: " + keyNames[k] + " is a number, not " + strconv.Quote(v))
+		panic("campaign: " + keyNames[key] + " is a number, not " + strconv.Quote(value))
 	}
-	return n
+	return number
 }
 
-// checkLevel panics unless level l can be played.
-func checkLevel(l level) {
+// check panics unless level l can be played.
+func (l level) check() {
 	if l.chapter < 1 || l.chapter > int64(len(chapters)) {
 		panic("campaign: no such chapter")
 	}
@@ -366,10 +390,10 @@ func checkLevel(l level) {
 	if l.line != "" {
 		assertText(l.line, maxLineLen, "a level line")
 	}
-	if l.race < 0 || l.race >= numRaces {
+	if l.botRace < 0 || l.botRace >= glossary.NumRaces {
 		panic("campaign: unknown race")
 	}
-	if l.bot < 0 || l.bot >= numBots {
+	if l.botLevel < 0 || l.botLevel >= numBots {
 		panic("campaign: unknown bot level")
 	}
 	if l.seconds < MinSeconds || l.seconds > MaxSeconds {
@@ -399,40 +423,40 @@ func checkLevel(l level) {
 	if l.title != "" && !codec.IsID(l.title) {
 		panic("campaign: a title is 1 to " + strconv.Itoa(codec.MaxIDLen) + " lowercase letters, digits and hyphens")
 	}
-	r := l.rules
-	if r.you < AnyRace || r.you >= numRaces {
+	levelRules := l.rules
+	if levelRules.you < AnyRace || levelRules.you >= glossary.NumRaces {
 		panic("campaign: unknown race")
 	}
-	for _, bp := range [4]int64{r.tapBP, r.buildBP, r.prodBP, r.botProdBP} {
+	for _, bp := range [4]int64{levelRules.tapBP, levelRules.buildBP, levelRules.prodBP, levelRules.botProdBP} {
 		if bp < ModMinBP || bp > ModMaxBP {
 			panic("campaign: a multiplier is " + strconv.FormatInt(ModMinBP, 10) + " to " + strconv.FormatInt(ModMaxBP, 10) + " basis points")
 		}
 	}
-	assertGems(r.botStock, "the bot's starting stock")
-	if r.flags < 0 || r.flags&^flagsAll != 0 {
+	assertGems(levelRules.botStock, "the bot's starting stock")
+	if levelRules.flags < 0 || levelRules.flags&^flagsAll != 0 {
 		panic("campaign: unknown flags")
 	}
-	if r.goal2 != NoGoal && (r.goal2 < 0 || r.goal2 >= NumGoals || r.goal2 == l.goal) {
+	if levelRules.goal2 != NoGoal && (levelRules.goal2 < 0 || levelRules.goal2 >= NumGoals || levelRules.goal2 == l.goal) {
 		panic("campaign: the second goal is NoGoal or another goal")
 	}
-	assertGems(r.target2, "the second goal")
+	assertGems(levelRules.target2, "the second goal")
 }
 
-func assertGems(v int64, what string) {
-	if v < 0 || v > MaxGems {
+func assertGems(milliGems int64, what string) {
+	if milliGems < 0 || milliGems > MaxGems {
 		panic("campaign: " + what + " is 0 to " + strconv.FormatInt(MaxGems, 10) + " milli-gems")
 	}
 }
 
 // assertText accepts plain text: ASCII letters, digits, spaces and a few
 // signs. A text holds no ";", so that it fits in a level's settings.
-func assertText(s string, max int, what string) {
-	if len(s) == 0 || len(s) > max {
-		panic("campaign: " + what + " is 1 to " + strconv.Itoa(max) + " characters")
+func assertText(text string, maxLen int, what string) {
+	if len(text) == 0 || len(text) > maxLen {
+		panic("campaign: " + what + " is 1 to " + strconv.Itoa(maxLen) + " characters")
 	}
-	for _, c := range s {
-		ok := c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
-		switch c {
+	for _, char := range text {
+		ok := char >= 'a' && char <= 'z' || char >= 'A' && char <= 'Z' || char >= '0' && char <= '9'
+		switch char {
 		case ' ', '!', '?', ',', '.', '-', '\'', ':':
 			ok = true
 		}
@@ -444,3 +468,6 @@ func assertText(s string, max int, what string) {
 
 // Admin is the address that manages the campaign.
 func Admin() address { return admin }
+
+// PendingAdmin is the address ProposeAdmin named, "" when none waits.
+func PendingAdmin() address { return pendingAdmin }

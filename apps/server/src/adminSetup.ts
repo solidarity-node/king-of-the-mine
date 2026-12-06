@@ -13,10 +13,11 @@ const serverAddress = process.env.SERVER_ADDRESS ?? "";
 
 async function main() {
   const mnemonic = process.env.ADMIN_MNEMONIC?.trim();
-  if (!mnemonic)
+  if (!mnemonic) {
     throw new Error(
       "set ADMIN_MNEMONIC, the admin key's seed phrase (read -rs ADMIN_MNEMONIC && export ADMIN_MNEMONIC)",
     );
+  }
   if (!/^g1[0-9a-z]{38}$/.test(serverAddress)) throw new Error("set SERVER_ADDRESS, the game server key's g1… address");
   const signer = await KeySigner.fromMnemonic(mnemonic, rpcUrl);
   const admin: Admin = {

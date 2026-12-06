@@ -16,10 +16,11 @@ import { useShop } from "./useShop.ts";
 import { count } from "../lib/names.ts";
 
 // The shop, as the Trader's stall: the Trader sells
-// four nugget items a day, the same for everyone, one of them at 30% off, and
-// a new stall comes at midnight UTC. Below, everything is in stock, in two
+// four nugget items a day, the same for everyone, one of them the deal of the
+// day (its discount is the server's, TraderView.dealOff), and a new stall
+// comes at midnight UTC. Below, everything is in stock, in two
 // parts, each sorted by category: what nuggets buy (decorations, phrases,
-// frames and titles, the Moss collection) and the premium looks. Tapping an
+// frames and titles, the Moss collection) and the premium items. Tapping an
 // item opens it: the island in 3D tries it on, mixed with what you wear, or
 // you hear a tap sound, see the numbers fly, before you buy or wear it.
 // Premium items cost diamonds, sold in four packs at the Jeweler's counter,
@@ -44,7 +45,7 @@ export function ShopScreen({
   view: ChallengesView | null;
   /** The avatar shown in the frames. */
   avatar: number;
-  onChange: (v: ChallengesView) => void;
+  onChange: (view: ChallengesView) => void;
   onBack: () => void;
 }) {
   useCaveColors();
@@ -200,9 +201,9 @@ export function ShopScreen({
             onLook={(id) => setOpen({ look: id })}
           />
           <p className="shop-hint">
-            Nuggets come from the challenges: about 140 on a day with all three and the chest. Premium looks cost
-            diamonds, sold in packs at the Jeweler's. A look changes how your mine looks, never how it plays. Your
-            diamonds and premium looks are recorded on Gno.land, in your name.
+            Nuggets come from the challenges: each one done, and the chest once all three are. Premium items cost
+            diamonds, sold in packs at the Jeweler's. An item changes how your mine looks, never how it plays. Your
+            diamonds and premium items are recorded on Gno.land, in your name.
           </p>
         </>
       )}

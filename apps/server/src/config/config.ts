@@ -19,7 +19,8 @@
 //   DATA_DIR         the bots' keys, secrets kept out of the database (default .data)
 //   APP_URL          the app, where sign-in links lead  (default http://localhost:5173)
 //   BREVO_API_KEY    sends sign-in emails; without it, links only go to the log (DEV=1 only)
-//   MAIL_FROM        the sender of sign-in emails
+//   MAIL_FROM        the sender of sign-in emails and support tickets
+//   SUPPORT_EMAIL    where support tickets are sent (with BREVO_API_KEY); without it, they stay in the database
 //   SHOP_DEMO=0      closes the demo payment page; ADS=off plays no ad between matches
 
 import type { AdsView } from "@kingofthemine/core";
@@ -50,6 +51,8 @@ export class Config {
   readonly appUrl = (env.APP_URL ?? "http://localhost:5173").replace(/\/$/, "");
   readonly brevoKey = env.BREVO_API_KEY;
   readonly mailFrom = env.MAIL_FROM;
+  /** The team's address, where support tickets go (support/). */
+  readonly supportEmail = env.SUPPORT_EMAIL;
 
   /** Test mode: the demo payment page gives premium items for free. Off with SHOP_DEMO=0. */
   readonly shopDemo = env.SHOP_DEMO !== "0";
@@ -63,6 +66,9 @@ export class Config {
   readonly demoBuysPerIpPerHour = dev ? 1000 : 20;
   readonly fillsPerIpPerHour = dev ? 1000 : 20;
   readonly topUpsPerIpPerDay = dev ? 1000 : 10;
+  /** Support tickets in an hour, per player (all their keys) and per network. */
+  readonly ticketsPerPlayerPerHour = dev ? 1000 : 5;
+  readonly ticketsPerIpPerHour = dev ? 1000 : 20;
   /** The GNOT sent to keys for their cards (cards/cards.ts), all keys together, in ugnot a day. */
   readonly topUpBudgetPerDay = Number(env.TOPUP_UGNOT_PER_DAY ?? 5_000_000);
 }

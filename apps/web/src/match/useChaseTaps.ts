@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { mineBankAt, type MatchView, type SeatView } from "@kingofthemine/core";
+import type { MatchView, SeatView } from "@kingofthemine/core";
 import type { Session } from "../lib/session.ts";
 
 // The player's taps on the intruders in their mine, by intruder. The
@@ -28,8 +28,6 @@ const keyParts = (key: string) => key.split("/").map(Number) as [number, number]
 
 /** The taps on intruders go to the server together, this often, in milliseconds. */
 const sendEvery = 300;
-/** The server takes 16 moves a request: one per intruder. */
-const intrudersPerMove = 16;
 /** Once the taps sent are this old, the read is right even if it shows fewer: the server did not count the rest (no taps left). */
 const trustReadAfter = 3_000;
 
@@ -61,16 +59,17 @@ export function pendingOf(chase: ChaseTaps | undefined, health: number, power: n
   return chase.unsent + (chase.sent > 0 ? chase.sent - countedOf(chase, health, power) : 0);
 }
 
-/** Taps the player has in hand at t: a second of the mining bank holds the view's taps a second; chases not read yet are spent. */
-export function tapsInHand(view: MatchView, me: SeatView, t: number, chases: Chases): number {
+/** Taps the player has in hand: those the server last counted in the mining bank, less the chases it has not read yet. */
+export function tapsInHand(me: SeatView, chases: Chases): number {
   let spent = 0;
   for (const chase of chases.values()) spent += chase.unsent + chase.sent;
-  return (mineBankAt(view, me, t) / 1000) * view.maxClicksPerSecond - spent;
+  return me.mineBankTaps - spent;
 }
 
 /**
- * The taps not sent yet, as the hits of one chase move, at most one move's
- * worth: they count as sent from now on, against the health `view` shows.
+ * The taps not sent yet, as the hits of one request of chases, one move per
+ * intruder and at most the view's maxMoves: they count as sent from now on,
+ * against the health `view` shows.
  */
 export function takeUnsent(
   chases: Chases,
@@ -88,7 +87,7 @@ export function takeUnsent(
     hits.push({ attack, intruder, hits: chase.unsent });
     chase.sent += chase.unsent;
     chase.unsent = 0;
-    if (hits.length === intrudersPerMove) break;
+    if (hits.length === view.maxMoves) break;
   }
   return hits;
 }

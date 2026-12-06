@@ -1,0 +1,46 @@
+# The checks of `make check` on each push and pull request: types, Biome, every test (the server's on Postgres) and the
+# Gno tests and lint, with gno built from the tag the realms target.
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: kingofthemine
+          POSTGRES_PASSWORD: kingofthemine
+          POSTGRES_DB: kingofthemine
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U kingofthemine -d kingofthemine"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      DATABASE_URL: postgres://kingofthemine:kingofthemine@localhost:5432/kingofthemine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.25"
+      - name: Build gno v1.8.0-rc.1
+        run: |
+          git clone --depth 1 --branch v1.8.0-rc.1 https://github.com/gnolang/gno.git .tools/gno
+          make -C .tools/gno install.gno
+      - run: pnpm install --frozen-lockfile
+      - run: make typecheck
+      - run: make lint
+      # The Postgres service stands in for `make db`, which starts Docker.
+      - run: pnpm --filter @kingofthemine/server test
+      - run: make test-core test-web
+      - run: make test-gno lint-gno

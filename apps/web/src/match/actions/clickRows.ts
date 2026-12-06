@@ -1,9 +1,9 @@
 // The Click tab: the upgrades of the tap, the Pickaxe and the Instinct.
 import { OpenInstinct, OpenPickaxe, Upgrade } from "@kingofthemine/core";
 import { gems } from "../../lib/names.ts";
-import { closedBit, type ActionProps, type ActionRow, type Cant } from "./rows.ts";
+import { closedBit, type ActionProps, type ActionRow, type WhyNotSpend } from "./rows.ts";
 
-export function clickRows(props: ActionProps, cant: Cant): ActionRow[] {
+export function clickRows(props: ActionProps, whyNotSpend: WhyNotSpend): ActionRow[] {
   const { view, me } = props;
   const { client } = props.session;
   const pickaxe = me.upgradeCost[Upgrade.Pickaxe];
@@ -21,7 +21,7 @@ export function clickRows(props: ActionProps, cant: Cant): ActionRow[] {
       buttons: [
         {
           label: `Buy · ${gems(pickaxe)}`,
-          why: closedBit(me, OpenPickaxe) ?? cant(pickaxe),
+          why: closedBit(me, OpenPickaxe) ?? whyNotSpend(pickaxe),
           run: () => client.upgrade(view.id, Upgrade.Pickaxe),
         },
       ],
@@ -39,7 +39,7 @@ export function clickRows(props: ActionProps, cant: Cant): ActionRow[] {
       buttons: [
         {
           label: `Buy · ${gems(instinct)}`,
-          why: closedBit(me, OpenInstinct) ?? cant(instinct),
+          why: closedBit(me, OpenInstinct) ?? whyNotSpend(instinct),
           run: () => client.upgrade(view.id, Upgrade.Instinct),
         },
       ],

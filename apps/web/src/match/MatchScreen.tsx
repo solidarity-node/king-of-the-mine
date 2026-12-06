@@ -1,46 +1,40 @@
 import { useEffect, useRef, useState } from "react";
-import { Format, messageOf, stockAt, type MatchView, type PlayerProfile, type SeatView } from "@kingofthemine/core";
+import { messageOf, stockAt, type MatchView, type PlayerProfile } from "@kingofthemine/core";
 import { CaveScene } from "../ui/CaveScene.tsx";
 import { LevelResultCard } from "../story/LevelResultCard.tsx";
 import { useMatch, useNow, usePending } from "../lib/hooks.ts";
-import { gems, perSecond, playerName } from "../lib/names.ts";
 import { play, tapSound } from "../lib/sound.ts";
 import { afterMatch, countMatch } from "../lib/ads.ts";
 import type { Session } from "../lib/session.ts";
+import { useHelpFacts } from "../lib/useHelpFacts.ts";
 import { useProfile } from "../profile/useProfile.ts";
-import { ActionDock } from "./ActionDock.tsx";
 import type { Act, ActionProps } from "./actions/rows.ts";
-import { ArenaHud } from "./ArenaHud.tsx";
-import { ArenaView } from "./ArenaView.tsx";
-import { Coach, StoryGuide, storyGuide } from "./Coach.tsx";
-import { ArenaMoment } from "./Countdown.tsx";
-import { Crystal } from "./Crystal.tsx";
-import { EmoteBubbles, EmoteRow } from "./Emotes.tsx";
-import { HeroQuick } from "./HeroQuick.tsx";
-import { LeaveDialog } from "./LeaveDialog.tsx";
+import { MatchArena } from "./MatchArena.tsx";
 import { MatchLobby } from "./MatchLobby.tsx";
-import { MatchMenu } from "./MatchMenu.tsx";
-import { clockText, hurry, leadText, matchTitle, rankedMatch } from "./matchText.ts";
-import { PathPick } from "./PathPick.tsx";
+import { clockText, hurry, matchTitle, rankedMatch } from "./matchText.ts";
 import { Results } from "./Results.tsx";
-import { Score } from "./Score.tsx";
-import { StoryGoalChip } from "./StoryGoalChip.tsx";
-import { TargetPicker } from "./TargetPicker.tsx";
-import { Threats } from "./Threats.tsx";
+import { sidesOf, viewpointOf } from "./sides.ts";
 import { useClickSaving } from "./useClickSaving.ts";
-import { canSurrender, useSurrender } from "./useSurrender.ts";
 import { useMatchSounds } from "./matchSounds.ts";
 import { useUnseen } from "./useUnseen.ts";
+
+// The match screen: the lobby, the match on the
+// arena (MatchArena.tsx), then the results or the end of the story level.
+// It reads the match every second and estimates the server's time between
+// two reads.
 
 export function MatchScreen({
   session,
   id,
+  watching = null,
   onLeave,
   onOpen,
   onStory,
 }: {
   session: Session;
   id: number;
+  /** For a spectator (a friend's "Watch"): the player whose side the match is seen from. */
+  watching?: number | null;
   onLeave: () => void;
   /** Opens another match: the next story level, or this one again. */
   onOpen?: (id: number) => void;
@@ -53,36 +47,27 @@ export function MatchScreen({
   const clock = useNow(10);
   const batcher = client.clicker(id);
   const profile = useProfile(session, 15_000);
+  const facts = useHelpFacts(session.server);
   // The level when the match opened, to show what the match unlocked at the end.
-  const before = useRef(profile);
-  before.current ??= profile;
+  const profileBefore = useRef(profile);
+  profileBefore.current ??= profile;
   const unseen = useUnseen(batcher);
   const myId = session.playerId;
   const view = live.view;
-  const t = clock + live.offset; // estimated server time
+  const serverTime = clock + live.offset;
   // My seat, while I play in the match; a settled match lists its players in its summary only.
-  const me = view?.players?.find((p) => p.playerId === myId) ?? null;
-  const mySummary = view?.summary?.find((p) => p.playerId === myId) ?? null;
-  useMatchSounds(view, me?.seat ?? null, me?.team ?? mySummary?.team ?? null, t);
+  const me = view?.players?.find((seat) => seat.playerId === myId) ?? null;
+  const mySummary = view?.summary?.find((player) => player.playerId === myId) ?? null;
+  useMatchSounds(view, me?.seat ?? null, me?.team ?? mySummary?.team ?? null, serverTime);
   const [error, setError] = useState<string | null>(null);
-  const [targetSeat, setTargetSeat] = useState<number | null>(null);
-  const [menu, setMenu] = useState(false);
-  const [saying, setSaying] = useState(false);
-  /** The forks the player left for later: they wait in the Build or Click sheet. */
-  const [later, setLater] = useState<number[]>([]);
   const [starting, setStarting] = useState(false);
-  const { quitting, setQuitting, surrendering, surrender } = useSurrender({
-    client,
-    onLeave,
-    onError: setError,
-    refresh: live.refresh,
-  });
   // A read tells what the server credited for the taps in all: what was sent beyond it still shows.
   const minedInRead = me?.mined;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: each read of the match (readAt) tells the batcher again, even when the total is the same
+  const readAt = live.readAt;
   useEffect(() => {
-    if (minedInRead !== undefined) batcher.viewRead(minedInRead);
-  }, [batcher, minedInRead, live.readAt]);
+    // Each read (readAt) tells the batcher again, even when the total is the same.
+    if (minedInRead !== undefined && readAt > 0) batcher.viewRead(minedInRead);
+  }, [batcher, minedInRead, readAt]);
   // The device holds the server's limit of taps a second.
   const tapLimit = view?.maxClicksPerSecond;
   useEffect(() => {
@@ -99,10 +84,10 @@ export function MatchScreen({
   /** Leaving a finished match plays the ad break first, when one is due. */
   const leave = (then: () => void) => () => (settled && played ? afterMatch(then) : then());
 
-  const act: Act = (fn) => {
+  const act: Act = (move) => {
     setError(null);
-    fn()
-      .catch((e: unknown) => setError(messageOf(e)))
+    move()
+      .catch((failure: unknown) => setError(messageOf(failure)))
       .finally(live.refresh);
   };
 
@@ -119,149 +104,64 @@ export function MatchScreen({
   if (!view) return <p className="center">{live.error ?? "Loading the match…"}</p>;
 
   /** Starts a story level, as the race played here, and opens it. */
-  const startLevel = (n: number) => {
-    if (!n || !onOpen) return;
+  const startLevel = (level: number) => {
+    if (!level || !onOpen) return;
     setStarting(true);
     session.server
-      .playLevel(n, me?.race ?? 0)
+      .playLevel(level, me && me.race !== -1 ? me.race : 0)
       .then(onOpen)
-      .catch((e: unknown) => setError(messageOf(e)))
+      .catch((failure: unknown) => setError(messageOf(failure)))
       .finally(() => setStarting(false));
   };
 
-  const myStock = me ? stockAt(view, me, t) + unseen : 0;
-  const players = view.players ?? [];
-  const enemies = players.filter((p) => me && p.team !== me.team);
-  const mate = players.find((p) => me && p.team === me.team && p.seat !== me.seat) ?? null;
-  const target =
-    enemies.find((p) => p.seat === targetSeat) ?? enemies.find((p) => !p.surrendered) ?? enemies[0] ?? null;
-  const actions: ActionProps | null = me ? { view, me, target, t, stock: myStock, act, session } : null;
-  // In a story level, the guide says what to do now, with the stock as the screen shows it.
-  const guide = me && view.campaign ? storyGuide(view, { ...me, stock: myStock }, t) : null;
-  const playing = running || view.status === "ended" || view.status === "starting";
-  const sending = pending.length > 0 && <p className="sending">Sending: {pending.map((p) => p.label).join(", ")}…</p>;
+  const sending = pending.length > 0 && (
+    <p className="sending">Sending: {pending.map((move) => move.label).join(", ")}…</p>
+  );
   const failed = error && <p className="error banner">{error}</p>;
+  const playing = running || view.status === "ended" || view.status === "starting";
+  // The seat the match is seen from: mine, or for a spectator the player watched.
+  const viewpoint = viewpointOf(view, myId, watching);
 
-  // The match itself: the arena, then the scores, the alerts and the dock.
-  if (playing && me && actions) {
-    const stockOf = (seat: SeatView) => (seat.seat === me.seat ? myStock : stockAt(view, seat, t));
-    /** The stocks of my team, or of the other team, added up as displayed. */
-    const teamStock = (myTeam: boolean) =>
-      players.filter((seat) => (seat.team === me.team) === myTeam).reduce((sum, seat) => sum + stockOf(seat), 0);
-    const ours = teamStock(true);
-    const theirs = teamStock(false);
-    const weLead = ours >= theirs;
-    const rival = target ? playerName(target) : "Them";
-    const mineOpen = running && t < view.endAt;
+  // The match itself: the arena, then the scores, the alerts and the dock (not for a spectator).
+  if (playing && viewpoint) {
+    const spectator = me === null;
+    const sides = sidesOf(view, viewpoint, null);
+    const viewpointStock = stockAt(view, viewpoint, serverTime) + (spectator ? 0 : unseen);
+    const actions: ActionProps = {
+      view,
+      me: viewpoint,
+      target: sides.target,
+      serverTime,
+      stock: viewpointStock,
+      act,
+      session,
+    };
+    const mineOpen = running && serverTime < view.endAt;
     /** A tap on the crystal: false when above the rate limit; null while the crystal mines nothing. */
     const onTap =
-      mineOpen && me.allowed?.tap !== false
+      !spectator && mineOpen && viewpoint.allowed?.tap !== false
         ? () => {
-            const counted = batcher.click(me.clickGain);
-            if (counted) play(tapSound(me.decorations?.tap));
+            const counted = batcher.click(viewpoint.clickGain);
+            if (counted) play(tapSound(viewpoint.decorations?.tap));
             return counted;
           }
         : null;
-    const maySurrender = canSurrender(view, me);
     return (
-      <div className={`match cave arena-mode with-dock ${me.workshop ? "with-quick" : ""}`}>
-        <CaveScene />
-        <ArenaView
-          props={actions}
-          theirStock={target ? stockAt(view, target, t) : 0}
-          weLead={weLead}
-          onTap={onTap}
-          fallback={
-            <>
-              <Crystal
-                view={view}
-                t={t}
-                mySeat={me.seat}
-                stock={myStock}
-                gain={me.clickGain}
-                onMine={onTap ?? undefined}
-              />
-              <HeroQuick {...actions} />
-            </>
-          }
-        >
-          <ArenaHud
-            view={view}
-            t={t}
-            canSurrender={maySurrender}
-            saying={saying}
-            onBack={() => (maySurrender ? setQuitting("leave") : onLeave())}
-            onSay={() => setSaying((shown) => !shown)}
-            onMenu={() => setMenu(true)}
-          />
-          {saying && (
-            <EmoteRow
-              me={me}
-              onSay={(emote) => {
-                setSaying(false);
-                client.emote(id, emote).catch(() => undefined);
-              }}
-            />
-          )}
-          <EmoteBubbles view={view} me={me} t={t} />
-          <div className={`arena-lead ${weLead ? "up" : "down"}`}>
-            {leadText(ours, theirs, view.format === Format.Teams, rival)}
-          </div>
-          {view.campaign && <StoryGoalChip campaign={view.campaign} />}
-          <ArenaMoment view={view} t={t} />
-        </ArenaView>
-
-        <div className="arena-lower">
-          {view.campaign ? <StoryGuide step={guide} /> : <Coach view={view} me={me} t={t} />}
-          {sending}
-          {failed}
-          <TargetPicker enemies={enemies} target={target} onPick={setTargetSeat} />
-          <div className="arena-scores">
-            <Score seat={me} stock={myStock} name="You" mine running={running} />
-            {target ? (
-              <Score seat={target} stock={stockAt(view, target, t)} name={rival} mine={false} running={running} />
-            ) : (
-              <span />
-            )}
-          </div>
-          {mate && (
-            <p className="hint center">
-              Teammate {playerName(mate)}: {gems(stockAt(view, mate, t))} gems, {perSecond(running ? mate.rate : 0)}
-              {mate.surrendered && " (surrendered)"}
-            </p>
-          )}
-          {me.surrendered && running && <p className="hint center">You surrendered; waiting for your teammate.</p>}
-          <Threats {...actions} />
-        </div>
-        <ActionDock {...actions} glow={guide?.dock} />
-        <PathPick props={actions} later={later} onLater={(fork) => setLater([...later, fork])} />
-
-        <MatchMenu
-          view={view}
-          myId={myId}
-          open={menu}
-          onClose={() => setMenu(false)}
-          onSurrender={
-            maySurrender
-              ? () => {
-                  setMenu(false);
-                  setQuitting("surrender");
-                }
-              : null
-          }
-        />
-        {quitting && maySurrender && (
-          <LeaveDialog
-            view={view}
-            me={me}
-            mate={mate}
-            leave={quitting === "leave"}
-            busy={surrendering}
-            onStay={() => setQuitting(null)}
-            onGo={() => surrender(view.id, quitting === "leave")}
-          />
-        )}
-      </div>
+      <MatchArena
+        actions={actions}
+        sides={sides}
+        spectator={spectator}
+        onTap={onTap}
+        banners={
+          <>
+            {sending}
+            {failed}
+          </>
+        }
+        onLeave={onLeave}
+        onError={setError}
+        refresh={live.refresh}
+      />
     );
   }
 
@@ -273,10 +173,10 @@ export function MatchScreen({
           ← Home
         </button>
         <div className="match-title">
-          <b>{matchTitle(view)}</b>
+          <b>{matchTitle(view, facts?.seconds)}</b>
           {rankedMatch(view) && <span className="chip">ranked</span>}
         </div>
-        <div className={`timer ${hurry(view, t) ? "hurry" : ""}`}>{clockText(view, t)}</div>
+        <div className={`timer ${hurry(view, serverTime) ? "hurry" : ""}`}>{clockText(view, serverTime)}</div>
       </header>
       {sending}
       {failed}
@@ -285,7 +185,7 @@ export function MatchScreen({
           view={view}
           myId={myId}
           session={session}
-          before={before.current}
+          before={profileBefore.current}
           starting={starting}
           leave={leave}
           onLeave={onLeave}
@@ -321,13 +221,13 @@ function SettledMatch({
   leave: (then: () => void) => () => void;
   onLeave: () => void;
   onStory?: () => void;
-  startLevel: (n: number) => void;
+  startLevel: (level: number) => void;
 }) {
   const campaign = view.campaign;
   if (!campaign) return <Results view={view} myId={myId} onLeave={leave(onLeave)} session={session} before={before} />;
   return (
     <LevelResultCard
-      c={campaign}
+      campaign={campaign}
       busy={starting}
       onNext={leave(() => startLevel(campaign.result?.next ?? 0))}
       onReplay={leave(() => startLevel(campaign.level))}

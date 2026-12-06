@@ -10,19 +10,19 @@ import type { Challenges } from "./challenges.ts";
 export class Settlement {
   constructor(
     private readonly deps: {
-      campaign: Pick<Campaign, "settle">;
-      challenges: Pick<Challenges, "settle">;
-      profiles: Pick<Profiles, "settle">;
+      campaign: Pick<Campaign, "countLevel">;
+      challenges: Pick<Challenges, "countMatch">;
+      profiles: Pick<Profiles, "countExperience">;
     },
   ) {}
 
   /** Counts a match Games just settled. */
-  settle(m: MatchState): void {
-    if (m.level) {
-      this.deps.campaign.settle(m);
+  countSettled(match: MatchState): void {
+    if (match.level) {
+      this.deps.campaign.countLevel(match);
       return;
     }
-    this.deps.challenges.settle(m);
-    this.deps.profiles.settle(m);
+    this.deps.challenges.countMatch(match);
+    this.deps.profiles.countExperience(match);
   }
 }

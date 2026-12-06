@@ -7,35 +7,9 @@
   line-height: 1.35;
 }
 
-.shop-sub {
+/* Also a .mcard-sub (card.css), whose margin this one replaces. */
+.mcard-sub.shop-sub {
   margin: 14px 16px 8px;
-}
-
-.shop-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin: 0 14px;
-}
-
-.shop-item {
-  display: grid;
-  justify-items: center;
-  align-content: start;
-  gap: 8px;
-  padding: 14px 8px 10px;
-  border: 2px solid color-mix(in srgb, var(--primary) 30%, transparent);
-  border-radius: 18px;
-  background: var(--panel);
-  text-align: center;
-}
-
-.shop-item.locked {
-  border-style: dashed;
-}
-
-.shop-item > b {
-  font-size: 0.9rem;
 }
 
 .shop-frame {
@@ -46,52 +20,4 @@
   margin: 8px 0 4px;
   border-radius: 50%;
   background: radial-gradient(circle at 50% 35%, #4b2f7a, #241539);
-}
-
-.shop-title {
-  display: grid;
-  place-items: center;
-  min-height: 80px;
-  padding: 0 6px;
-  color: var(--success);
-  font-family: var(--font-title);
-  font-size: 1.1rem;
-}
-
-.shop-buy {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 12px;
-  border: 3px solid var(--ink);
-  border-radius: 12px;
-  background: linear-gradient(var(--primary-light), var(--primary-dark));
-  color: var(--ink);
-  font-family: var(--font-title);
-  font-size: 0.95rem;
-  box-shadow: 0 3px 0 var(--ink);
-  cursor: pointer;
-}
-
-.shop-buy small {
-  font-size: 0.75rem;
-}
-
-.shop-buy:disabled {
-  background: #6f5f86;
-  color: #d9cdee;
-  cursor: not-allowed;
-}
-
-.shop-buy.owned {
-  background: linear-gradient(#a6f3cb, var(--success));
-}
-
-.shop-lock {
-  padding: 5px 8px;
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.3);
-  color: var(--text-muted);
-  font-size: 0.74rem;
-  font-weight: 700;
 }

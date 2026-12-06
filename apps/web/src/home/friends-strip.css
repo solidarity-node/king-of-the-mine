@@ -27,7 +27,8 @@ button.home-friends {
   margin-left: -8px;
 }
 
-.home-friends-faces .race-art {
+/* `img` outranks friends.css's `.friend-face .avatar` border, not its online and in-match colors. */
+.home-friends-faces img.race-art {
   border: 2px solid var(--ink);
   border-radius: 50%;
 }

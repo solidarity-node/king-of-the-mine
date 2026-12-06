@@ -17,21 +17,21 @@ function buttonTone(button: ActionButton): string {
 export function ActionButtons({ buttons, act }: { buttons: ActionButton[]; act: Act }) {
   return (
     <span className="arow-buttons">
-      {buttons.map((b) => (
+      {buttons.map((button) => (
         <button
           type="button"
-          key={b.label}
-          className={`buy ${buttonTone(b)}`}
-          aria-disabled={b.why !== null}
-          title={b.why ? `${b.label}: ${b.why}` : undefined}
-          onClick={(e) => {
-            if (!b.run) return;
-            if (b.why) return shake(e.currentTarget);
-            act(b.run);
+          key={button.label}
+          className={`buy ${buttonTone(button)}`}
+          aria-disabled={button.why !== null}
+          title={button.why ? `${button.label}: ${button.why}` : undefined}
+          onClick={(event) => {
+            if (!button.run) return;
+            if (button.why) return shake(event.currentTarget);
+            act(button.run);
           }}
         >
-          {b.label}
-          {b.why && <small className="buy-why">({b.why})</small>}
+          {button.label}
+          {button.why && <small className="buy-why">({button.why})</small>}
         </button>
       ))}
     </span>

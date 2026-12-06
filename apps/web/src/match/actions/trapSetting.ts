@@ -3,8 +3,8 @@ const trapKey = "kingofthemine.trapSetting";
 
 export function loadTrapSetting(): number {
   try {
-    const n = Number(localStorage.getItem(trapKey));
-    return Number.isInteger(n) && n >= 0 ? n : 0;
+    const saved = Number(localStorage.getItem(trapKey));
+    return Number.isInteger(saved) && saved >= 0 ? saved : 0;
   } catch {
     return 0;
   }

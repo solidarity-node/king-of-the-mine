@@ -6,14 +6,19 @@
 // gained off chain since (results.ts). Guests and bots stay off chain.
 
 import type { KeyValueStorage, Profile } from "@kingofthemine/core";
-import { end, type MatchState, won } from "../game/match.ts";
+import { endOf, hasWon, type MatchState } from "../game/match.ts";
 import { dailyWinMinPlay, dayOf, matchXP, profileOf, rewardMinPlay } from "../game/xp.ts";
+import { isNumber, objectOf, parseJson } from "../shape.ts";
 
 interface Experience {
   xp: number;
   /** The day of the last daily win bonus (dayOf), -1 before any. */
   winDay: number;
 }
+
+const isExperience = objectOf({ xp: isNumber, winDay: isNumber });
+/** The experience of a profile read on chain, the rest unused here. */
+const isProfileRead = objectOf({ xp: isNumber });
 
 /** Each player's experience, kept by the server under their home. */
 export class Profiles {
@@ -25,14 +30,14 @@ export class Profiles {
 
   private load(home: string): Experience {
     const raw = this.store.get(`xp/${home}`);
-    if (raw) return JSON.parse(raw) as Experience;
+    if (raw) return parseJson(raw, isExperience, "experience");
     // A stored player may have no experience record, only the profile read on chain: that experience is on chain already.
     const read = this.store.get(`profile/${home}`);
-    return { xp: read ? (JSON.parse(read) as Profile).xp : 0, winDay: -1 };
+    return { xp: read ? parseJson(read, isProfileRead, "profile").xp : 0, winDay: -1 };
   }
 
-  private save(home: string, e: Experience) {
-    this.store.set(`xp/${home}`, JSON.stringify(e));
+  private save(home: string, experience: Experience) {
+    this.store.set(`xp/${home}`, JSON.stringify(experience));
   }
 
   /** The home under which the experience of key address is kept. */
@@ -49,21 +54,21 @@ export class Profiles {
    * after the challenges (their bonusXP): writes it on the seat (xp, and
    * xpBefore, what the player had) and adds it to the player's.
    */
-  settle(m: MatchState) {
-    const played = end(m) - m.startAt;
-    const today = dayOf(end(m));
-    for (const s of m.seats) {
-      if (s.bot) continue;
-      const home = this.home(s.address);
-      const e = this.load(home);
-      const win = won(m, s);
-      const firstWin = win && played >= dailyWinMinPlay && e.winDay !== today;
-      s.xpBefore = e.xp;
+  countExperience(match: MatchState) {
+    const played = endOf(match) - match.startAt;
+    const today = dayOf(endOf(match));
+    for (const seat of match.seats) {
+      if (seat.bot) continue;
+      const home = this.home(seat.address);
+      const experience = this.load(home);
+      const win = hasWon(match, seat);
+      const firstWin = win && played >= dailyWinMinPlay && experience.winDay !== today;
+      seat.xpBefore = experience.xp;
       // Under two minutes of play, a match gives nothing (rewardMinPlay).
-      s.xp = played >= rewardMinPlay ? matchXP(played, win, firstWin, s.bonusXP ?? 0) : 0;
-      e.xp += s.xp;
-      if (firstWin) e.winDay = today;
-      this.save(home, e);
+      seat.xp = played >= rewardMinPlay ? matchXP(played, win, firstWin, seat.bonusXP ?? 0) : 0;
+      experience.xp += seat.xp;
+      if (firstWin) experience.winDay = today;
+      this.save(home, experience);
     }
   }
 }

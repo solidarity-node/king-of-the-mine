@@ -1,25 +1,24 @@
-import { OpenPickaxe, Upgrade, type MatchView, type SeatView } from "@kingofthemine/core";
+import { OpenPickaxe, Upgrade, type SeatView } from "@kingofthemine/core";
 import { describe, expect, it, vi } from "vitest";
-import type { Session } from "../../../src/lib/session.ts";
 import { clickRows } from "../../../src/match/actions/clickRows.ts";
-import { makeCant, notInLevel, type ActionProps } from "../../../src/match/actions/rows.ts";
+import { notInLevel, whyNotSpendFor } from "../../../src/match/actions/rows.ts";
+import { actionProps, type ClientDouble, matchView, seatView, sessionDouble } from "../../fixtures.ts";
 
 /** A tap's gain now and after each upgrade, as the server computes them. */
 const seat = (fields: Partial<SeatView> = {}) =>
-  ({
-    seat: 0,
+  seatView({
     upgrades: [2, 0],
     upgradeCost: [4_000, 9_000],
     clickGain: 1_500,
     clickGainAfter: [2_000, 2_500],
     ...fields,
-  }) as unknown as SeatView;
+  });
 
-const view = { id: 1, status: "running", endAt: 1_000 } as unknown as MatchView;
+const view = matchView();
 
-const rows = (me: SeatView, stock = 5_000, client: object = {}) => {
-  const props = { view, me, target: null, t: 100, stock, session: { client } as Session } as unknown as ActionProps;
-  return clickRows(props, makeCant(props));
+const rows = (me: SeatView, stock = 5_000, client: ClientDouble = {}) => {
+  const props = actionProps({ view, me, target: null, stock, session: sessionDouble(client) });
+  return clickRows(props, whyNotSpendFor(props));
 };
 
 describe("clickRows", () => {

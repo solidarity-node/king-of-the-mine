@@ -13,19 +13,24 @@ export function hoursAndMinutes(seconds: number): string {
   return hours > 0 ? `${hours} h ${minutes} min` : `${minutes} min`;
 }
 
-/** The candles of this week of the streak: the number lit, and today's, the next one when today is not done yet. */
-export function streakCandles(streak: Streak): { lit: number; today: number } {
-  let lit = streak.days % 7;
-  if (streak.days === 0) lit = 0;
-  else if (streak.today) lit = ((streak.days - 1) % 7) + 1;
-  return { lit, today: streak.today ? lit - 1 : lit };
+/** The candles of a cycle of the streak, from 0; the server says how many (StreakView.cycle) and which are lit. */
+export const candlesOf = (streak: Streak): number[] => Array.from({ length: Math.max(0, streak.cycle) }, (_, i) => i);
+
+/** The word under a candle: "Today" (StreakView.candle), "Prize" for the last of the cycle, or its day. */
+export function candleLabel(candle: number, streak: Streak): string {
+  if (candle === streak.candle) return "Today";
+  if (candle === streak.cycle - 1) return "Prize";
+  return `Day ${candle + 1}`;
 }
 
-/** The word under a candle: "Today", "Prize" for the seventh, or its day. */
-export function candleLabel(candle: number, today: number): string {
-  if (candle === today) return "Today";
-  if (candle === 6) return "Prize";
-  return `Day ${candle + 1}`;
+/**
+ * What the last day of a cycle brings: "Day 7: +50 nuggets", and the first
+ * time, the first reward of the Loyal Miner when its first tier is a cycle.
+ */
+export function streakPrizeText(streak: Streak, achievements: Achievement[]): string {
+  const loyal = achievements.find((achievement) => achievement.id === "loyal-miner");
+  const first = loyal && loyal.got === 0 && loyal.tiers[0] === streak.cycle ? loyal.rewards[0] : undefined;
+  return `Day ${streak.cycle}: +${streak.prize} nuggets${first ? ` and ${first}` : ""}`;
 }
 
 /** The title of the streak: "3 days in a row", or an invitation to start one. */

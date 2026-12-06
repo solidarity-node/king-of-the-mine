@@ -57,10 +57,10 @@ export function stripLine(view: FriendsView | null, now: number): string {
 /** The boards of the ranking among friends. */
 export type Board = "1v1" | "2v2" | "level";
 
-/** A friend's score on a board: their rating, or their level. */
+/** A friend's score on a board: their rating (the server sends both, the starting one before any match), or their level. */
 export function boardScore(friend: FriendView, board: Board): number {
   if (board === "level") return friend.level;
-  return friend.ratings[board === "1v1" ? 0 : 1] ?? 1000;
+  return friend.ratings[board === "1v1" ? 0 : 1] ?? 0;
 }
 
 /** You and your friends, best first, on one board; you come first among equals. */
@@ -69,5 +69,5 @@ export function rankingOf(view: FriendsView, board: Board): Array<FriendView & {
     ...view.friends.map((friend) => ({ ...friend, you: false })),
     ...(view.me ? [{ ...view.me, you: true }] : []),
   ];
-  return all.sort((a, b) => boardScore(b, board) - boardScore(a, board) || Number(b.you) - Number(a.you));
+  return all.sort((x, y) => boardScore(y, board) - boardScore(x, board) || Number(y.you) - Number(x.you));
 }

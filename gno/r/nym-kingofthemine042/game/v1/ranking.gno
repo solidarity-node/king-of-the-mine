@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"gno.land/p/nym-kingofthemine042/codec/v1"
+	"gno.land/p/nym-kingofthemine042/glossary/v1"
 	"gno.land/p/nym-kingofthemine042/packed/v1"
 	"gno.land/r/nym-kingofthemine042/players"
 )
@@ -14,7 +15,8 @@ import (
 // experience. A player enters or moves in a ranking when the server records
 // one of their matches: the rating of a format after a ranked match of that
 // format, the level after any match. Guests and bots stay out, and a player
-// who is no longer ranked leaves every ranking at their next match.
+// who is no longer ranked leaves every ranking at their next match, or when
+// the server carries experience to them.
 //
 // Each ranking is a packed map whose keys sort the best player first, so the
 // position of a key is the rank. A player costs ~45 bytes in a ranking, where
@@ -55,58 +57,52 @@ func rankedID(key string) uint64 {
 // is their rating in the format, or their experience, which change only
 // with the matches this realm records, and move them in the rankings.
 
-// move moves player id, of profile p, from value from to value to in board
-// b, or puts them there; the caller saves p.
-func move(p *profile, id uint64, b int, from, to int64) {
-	if p.in[b] {
+// move moves player id, of profile playerProfile, from value from to value
+// to in board, or puts them there; the caller saves playerProfile.
+func move(playerProfile *profile, id uint64, board int, from, to int64) {
+	if playerProfile.in[board] {
 		if from == to {
 			return
 		}
-		boards[b].Remove(rankKey(from, id))
+		boards[board].Remove(rankKey(from, id))
 	}
-	boards[b].Set(rankKey(to, id), "")
-	p.in[b] = true
+	boards[board].Set(rankKey(to, id), "")
+	playerProfile.in[board] = true
 }
 
-// rerank updates the rankings of player id, of profile p, after a match of
-// format: xpBefore was their experience before it, and when the match was
-// ranked, rating and newRating their rating before and after it. isRanked
-// tells whether the player can be in the rankings. The caller saves p.
-func rerank(p *profile, id uint64, format int, ranked, isRanked bool, rating, newRating, xpBefore int64) {
-	if !isRanked {
-		for b := range boards {
-			if p.in[b] {
-				boards[b].Remove(rankKey(standing(id, b, xpBefore), id))
-				p.in[b] = false
-			}
+// leaveRankings takes player id, of profile playerProfile, out of every
+// ranking: a player who can no longer stand in them, as a guest or a bot,
+// or once the admin detached their wallet. xp is the experience under which
+// they stand in the level ranking. The caller saves playerProfile.
+func leaveRankings(playerProfile *profile, id uint64, xp int64) {
+	for board := range boards {
+		if playerProfile.in[board] {
+			boards[board].Remove(rankKey(standing(id, board, xp), id))
+			playerProfile.in[board] = false
 		}
-		return
 	}
-	if ranked {
-		move(p, id, format, rating, newRating)
-	}
-	move(p, id, levelBoard, xpBefore, p.xp)
 }
 
-// standing is the value under which player id stands in board b, with
+// standing is the value under which player id stands in board, with
 // experience xp.
-func standing(id uint64, b int, xp int64) int64 {
-	if b == levelBoard {
+func standing(id uint64, board int, xp int64) int64 {
+	if board == levelBoard {
 		return xp
 	}
-	return players.Elo(id, uint8(b))
+	return players.Elo(id, uint8(board))
 }
 
-// rankOf is the rank of player id, of profile p, in board b; 0 outside it.
-func rankOf(p profile, id uint64, b int) int {
-	if !p.in[b] {
+// rankOf is the rank of player id, of profile playerProfile, in board; 0
+// outside it.
+func rankOf(playerProfile profile, id uint64, board int) int {
+	if !playerProfile.in[board] {
 		return 0
 	}
-	i, ok := boards[b].IndexOf(rankKey(standing(id, b, p.xp), id))
+	index, ok := boards[board].IndexOf(rankKey(standing(id, board, playerProfile.xp), id))
 	if !ok {
 		return 0
 	}
-	return i + 1
+	return index + 1
 }
 
 // RankingJSON lists ranking board from rank offset+1: board 0 ranks the
@@ -142,10 +138,10 @@ func RankingJSON(board, offset, limit int) string {
 // "since", when the chain first saw them; then the fields of a row of
 // RankingJSON.
 func CardJSON(playerID uint64) string {
-	p := profileOf(playerID)
+	playerProfile := profileOf(playerID)
 	ranks := make([]string, numBoards)
-	for b := range boards {
-		ranks[b] = strconv.Itoa(rankOf(p, playerID, b))
+	for board := range boards {
+		ranks[board] = strconv.Itoa(rankOf(playerProfile, playerID, board))
 	}
 	info, _ := players.Player(playerID)
 	fields := []string{
@@ -161,67 +157,68 @@ func CardJSON(playerID uint64) string {
 // before they choose one), "race" (that of their last match, -1 before
 // any), "matches" and "wins".
 func playerFields(id uint64) []string {
-	p := profileOf(id)
-	level, into, next := progress(p.xp)
+	playerProfile := profileOf(id)
+	level, into, next := progress(playerProfile.xp)
 	ratings := make([]string, numFormats)
-	for f := range ratings {
-		ratings[f] = codec.Int(players.Elo(id, uint8(f)))
+	for format := range ratings {
+		ratings[format] = codec.Int(players.Elo(id, uint8(format)))
 	}
 	return []string{
 		codec.Field("playerId", codec.Uint(id)),
 		codec.Field("name", codec.Str(playerName(id))),
 		codec.Field("ratings", codec.Arr(ratings)),
-		codec.Field("xp", codec.Int(p.xp)),
+		codec.Field("xp", codec.Int(playerProfile.xp)),
 		codec.Field("level", codec.Int(level)),
 		codec.Field("levelXp", codec.Int(into)),
 		codec.Field("nextLevelXp", codec.Int(next)),
 		codec.Field("title", codec.Str(titleOf(level))),
 		codec.Field("frame", codec.Str(frameOf(level))),
-		codec.Field("avatar", strconv.Itoa(avatarOf(p))),
-		codec.Field("race", strconv.Itoa(p.race-1)),
-		codec.Field("matches", codec.Int(p.matches)),
-		codec.Field("wins", codec.Int(p.wins)),
+		codec.Field("avatar", strconv.Itoa(avatarOf(playerProfile))),
+		codec.Field("race", strconv.Itoa(playerProfile.race-1)),
+		codec.Field("matches", codec.Int(playerProfile.matches)),
+		codec.Field("wins", codec.Int(playerProfile.wins)),
 	}
 }
 
 func renderRanking() string {
-	var b strings.Builder
-	b.WriteString("# Ranking\n\n")
-	b.WriteString("Players who signed in, by email or with a wallet, are ranked; guests and bots are not. A ranked match needs level 5 for every player.\n\n")
+	var page strings.Builder
+	page.WriteString("# Ranking\n\n")
+	page.WriteString("Players who signed in, by email or with a wallet, are ranked; guests and bots are not. A ranked match needs level 5 for every player.\n\n")
 	for board := 0; board < numBoards; board++ {
-		b.WriteString("## " + boardName(board) + "\n\n")
+		page.WriteString("## " + boardName(board) + "\n\n")
 		if boards[board].Size() == 0 {
-			b.WriteString("Nobody yet.\n\n")
+			page.WriteString("Nobody yet.\n\n")
 			continue
 		}
-		b.WriteString(podium(board))
+		page.WriteString(podium(board))
 		if board == levelBoard {
-			b.WriteString("| # | Player | Level | XP |\n|---|---|---|---|\n")
+			page.WriteString("| # | Player | Level | XP |\n|---|---|---|---|\n")
 		} else {
-			b.WriteString("| # | Player | Rating | Level |\n|---|---|---|---|\n")
+			page.WriteString("| # | Player | Rating | Level |\n|---|---|---|---|\n")
 		}
-		n := 0
+		rank := 0
 		boards[board].IterateByOffset(0, rankedOnPage, func(key, _ string) bool {
-			n++
+			rank++
 			id := rankedID(key)
-			level := strconv.FormatInt(levelOf(profileOf(id).xp), 10)
-			row := "| " + strconv.Itoa(n) + " | " + playerLink(id) + " | "
+			xp := profileOf(id).xp
+			level := strconv.FormatInt(levelOf(xp), 10)
+			row := "| " + strconv.Itoa(rank) + " | " + playerLink(id) + " | "
 			if board == levelBoard {
-				row += level + " | " + strconv.FormatInt(profileOf(id).xp, 10)
+				row += level + " | " + strconv.FormatInt(xp, 10)
 			} else {
 				row += strconv.FormatInt(players.Elo(id, uint8(board)), 10) + " | " + level
 			}
-			b.WriteString(row + " |\n")
+			page.WriteString(row + " |\n")
 			return false
 		})
-		b.WriteString("\n")
+		page.WriteString("\n")
 	}
-	return b.String()
+	return page.String()
 }
 
 func boardName(board int) string {
 	if board == levelBoard {
 		return "Level"
 	}
-	return formatName(board) + " rating"
+	return glossary.FormatName(board) + " rating"
 }

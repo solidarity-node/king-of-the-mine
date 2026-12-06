@@ -9,10 +9,11 @@ export enum Format {
   Teams = 1, // 2v2
 }
 
+/** How long a match lasts: the seconds of each are the game server's (HelpFacts.seconds). */
 export enum Length {
-  Short = 0, // 3 minutes
-  Medium = 1, // 5 minutes
-  Long = 2, // 15 minutes
+  Short = 0,
+  Medium = 1,
+  Long = 2,
 }
 
 export enum Race {
@@ -28,16 +29,16 @@ export enum Building {
   MineShaft = 2,
   CrystalForge = 3,
   Strongbox = 4,
-  /** Taps the most urgent intruder in its mine once a second; 3 at most. */
+  /** Taps the most urgent intruder in its mine by itself; the rate, the tap and the most a player builds are the game server's. */
   GuardPost = 5,
-  /** The giant mine of the workshop: in matches of 5 minutes and more only. */
+  /** The giant mine of the workshop: only in the lengths that open it (HelpFacts.workshopLengths). */
   DeepDrill = 6,
 }
 
 /**
- * The workshop's one-time crafts, in matches of 5 minutes and more:
- * one kind of mine mines more, or the Strongboxes protect more. The values
- * are the game server's (rules.ts), not repeated here.
+ * The workshop's one-time crafts, in the lengths that open it: one
+ * kind of mine mines more, or the Strongboxes protect more. The values are
+ * the game server's (rules), not repeated here.
  */
 export enum Craft {
   /** Prospectors mine more. */
@@ -52,9 +53,9 @@ export enum Craft {
 
 /** The workshop's boosts: used for a few seconds, then they recharge; priced on production, like the attacks. */
 export enum Boost {
-  /** Taps mine twice as much. */
+  /** Taps mine more (SeatView.boosts[].multiplierBP). */
   GemFever = 0,
-  /** Buildings mine twice as much. */
+  /** Buildings mine more (SeatView.boosts[].multiplierBP). */
   Overdrive = 1,
   /** Attacks that land bounce off. */
   CrystalShield = 2,
@@ -66,15 +67,16 @@ export enum Upgrade {
 }
 
 /**
- * A fork at a milestone: the player picks one of two paths, for the
- * rest of the match. Path 1 or 2; 0 before the pick.
+ * A fork: once a player has enough Prospectors, or Pickaxe or
+ * Instinct levels (the game server's rules say how many), they pick one of
+ * two paths, for the rest of the match. Path 1 or 2; 0 before the pick.
  */
 export enum Fork {
-  /** At 10 Prospectors: 1 Deep Veins, 2 Cheap Picks. */
+  /** 1 Deep Veins, 2 Cheap Picks. */
   Prospectors = 0,
-  /** At Pickaxe level 3: 1 Golden Pick, 2 Steady Hand. */
+  /** 1 Golden Pick, 2 Steady Hand. */
   Pickaxe = 1,
-  /** At Instinct level 2: 1 Sharp Instinct, 2 Final Rush. */
+  /** 1 Sharp Instinct, 2 Final Rush. */
   Instinct = 2,
 }
 
@@ -87,16 +89,29 @@ export enum AttackKind {
   Intercept = 3,
   /** Gems on their way to a teammate: not an attack. */
   Convoy = 4,
-  /** A trap set in the target's mine: it cuts their mining while it stays, by its setting. */
+  /** A trap set in the target's mine: it cuts their mining while it stays, by its TrapSetting. */
   Trap = 5,
   /** The workshop's attack: tremors cut part of what the target's buildings mine while they stay. */
   Quake = 6,
 }
 
-/** The heroes of the tavern. */
+/**
+ * The settings of a trap: how much of the target's mining it cuts, for
+ * how long, and how many taps it takes are the game server's
+ * (MatchView.trapSettings, in this order).
+ */
+export enum TrapSetting {
+  /** Cuts the most, for the shortest time; quick to clear. */
+  JawTrap = 0,
+  GlueTrap = 1,
+  /** Cuts the least, for the longest time; thorny to clear. */
+  Brambles = 2,
+}
+
+/** The heroes of the tavern: what their passive and active do is the game server's (HeroView). */
 export enum Hero {
-  Foreman = 0, // buildings produce more; Overtime doubles them for a while
-  Engineer = 1, // buildings cost less; Automaton taps twice a second
+  Foreman = 0, // buildings produce more; Overtime makes them mine more for a while
+  Engineer = 1, // buildings cost less; Automaton taps for the player for a while
   RatTamer = 2, // Rats divert more; Pack sends a free wave of Rats
   Pilferer = 3, // raids steal more; Wallwalk: the next raid ignores Strongboxes
   Sentinel = 4, // thieves take longer to reach the bridge; Return to Sender reflects the next attack

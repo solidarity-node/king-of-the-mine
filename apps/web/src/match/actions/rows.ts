@@ -7,31 +7,45 @@ import { gems, playerName, seconds } from "../../lib/names.ts";
 import type { Session } from "../../lib/session.ts";
 
 /** Runs a move, shows its error, and reads the match again. */
-export type Act = (fn: () => Promise<unknown>) => void;
+export type Act = (move: () => Promise<unknown>) => void;
 
 export interface ActionProps {
   view: MatchView;
   me: SeatView;
   /** The opponent the attacks go to, when there is one to attack. */
   target: SeatView | null;
-  t: number;
+  /** The server's time as this device estimates it, in Unix seconds: the view's times compare with it. */
+  serverTime: number;
   /** My stock as displayed, including clicks not read back yet. */
   stock: number;
   act: Act;
   session: Session;
 }
 
-/** Why spending cost now is impossible, or null. */
-export type Cant = (cost: number, readyAt?: number) => string | null;
+/** Why spending `cost` now is impossible (the match not running, a recharge, too few gems), or null when it can be spent. */
+export type WhyNotSpend = (cost: number, readyAt?: number) => string | null;
 
-export function makeCant({ view, t, stock }: Pick<ActionProps, "view" | "t" | "stock">): Cant {
+/**
+ * The check every priced button makes. The match is over at its end even
+ * before the server reads "ended", as the crystal is; the gems missing are
+ * rounded up, so that a button never reads "Need 0".
+ */
+export function whyNotSpendFor({
+  view,
+  serverTime,
+  stock,
+}: Pick<ActionProps, "view" | "serverTime" | "stock">): WhyNotSpend {
   return (cost, readyAt = 0) => {
-    if (view.status !== "running") return view.status === "ended" ? "Match over" : "Wait for the start";
-    if (t < readyAt) return `Ready in ${seconds(readyAt - t)}`;
-    if (stock < cost) return `Need ${gems(cost - stock)}`;
+    if (view.status === "ended" || (view.status === "running" && serverTime >= view.endAt)) return "Match over";
+    if (view.status !== "running") return "Wait for the start";
+    if (serverTime < readyAt) return `Ready in ${seconds(readyAt - serverTime)}`;
+    if (stock < cost) return needText(cost - stock);
     return null;
   };
 }
+
+/** The gems missing to buy something, in whole gems rounded up: 0.4 gem missing reads "Need 1". */
+export const needText = (missing: number) => `Need ${gems(Math.ceil(missing / 1000) * 1000)}`;
 
 /**
  * In a story level, what the level does not open says so instead of
@@ -79,6 +93,12 @@ export interface RowSetting {
 /** A row of a sheet, or the title of a section. */
 export type SheetItem = ActionRow | { title: string };
 
+/** How many buttons of these rows can be used now: the dock's count on a sheet's button. */
+export const usableButtons = (rows: SheetItem[]) =>
+  rows
+    .filter((row): row is ActionRow => "buttons" in row)
+    .reduce((sum, row) => sum + row.buttons.filter((button) => button.why === null && button.run).length, 0);
+
 /** The trap setting the player picked, kept for the next trap. */
 export interface TrapChoice {
   chosen: number;
@@ -92,4 +112,4 @@ export function seatName(view: MatchView, seat: number): string {
 }
 
 /** A count and its noun: "1 rat", "3 rats". */
-export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+export const plural = (amount: number, one: string, many: string) => `${amount} ${amount === 1 ? one : many}`;

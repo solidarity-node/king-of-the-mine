@@ -14,8 +14,15 @@ import {
   type HeroView,
   type SeatView,
 } from "@kingofthemine/core";
-import { gems, perSecond, seconds, wholePercent } from "../../lib/names.ts";
-import { closedBit, type ActionProps, type ActionRow, type Cant, type SheetItem } from "./rows.ts";
+import { asMuchText, gems, perSecond, seconds, timesText, wholePercent } from "../../lib/names.ts";
+import {
+  closedBit,
+  usableButtons,
+  type ActionProps,
+  type ActionRow,
+  type SheetItem,
+  type WhyNotSpend,
+} from "./rows.ts";
 
 /** What a hero's passive does, at the value given in basis points. */
 function passiveText(hero: Hero, bp: number): string {
@@ -35,11 +42,11 @@ function passiveText(hero: Hero, bp: number): string {
   }
 }
 
-/** What a hero's active does, in a few words. */
-export function activeText(hero: Hero, state: HeroView): string {
+/** What a hero's active does, in a few words; `overtimeBP` is MatchView.overtimeBP. */
+export function activeText(hero: Hero, state: HeroView, overtimeBP: number): string {
   switch (hero) {
     case Hero.Foreman:
-      return `buildings ×2 for ${seconds(state.duration)}`;
+      return `buildings ${timesText(overtimeBP)} for ${seconds(state.duration)}`;
     case Hero.Engineer:
       return `+${perSecond(state.value)} for ${seconds(state.duration)}`;
     case Hero.RatTamer:
@@ -71,11 +78,11 @@ function passiveHelp(hero: Hero, bp: number): string {
   }
 }
 
-/** What a hero's active does, as a phrase for its help. */
-function activeHelp(hero: Hero, state: HeroView): string {
+/** What a hero's active does, as a phrase for its help; Overtime's gain now is HeroView.value. */
+function activeHelp(hero: Hero, state: HeroView, overtimeBP: number): string {
   switch (hero) {
     case Hero.Foreman:
-      return `your buildings mine twice as much for ${seconds(state.duration)}`;
+      return `your buildings mine ${asMuchText(overtimeBP)} for ${seconds(state.duration)}${state.value > 0 ? `, +${perSecond(state.value)} now` : ""}`;
     case Hero.Engineer:
       return `a machine taps the crystal for you, +${perSecond(state.value)} for ${seconds(state.duration)}`;
     case Hero.RatTamer:
@@ -92,19 +99,19 @@ function activeHelp(hero: Hero, state: HeroView): string {
 const styleName = { economy: "Economy", attack: "Attack", defense: "Defense" } as const;
 
 /** Why the active of `hero` cannot be fired now, or null. Actives are free. */
-export function activeWhy({ view, me, target, t }: ActionProps, hero: Hero, state: HeroView): string | null {
+export function activeWhy({ view, me, target, serverTime }: ActionProps, hero: Hero, state: HeroView): string | null {
   if (view.status !== "running") return view.status === "ended" ? "Match over" : "Wait";
-  if (state.until > t) return `On · ${seconds(state.until - t)}`;
-  if (state.readyAt > t) return seconds(state.readyAt - t);
+  if (state.until > serverTime) return `On · ${seconds(state.until - serverTime)}`;
+  if (state.readyAt > serverTime) return seconds(state.readyAt - serverTime);
   switch (hero) {
     case Hero.Foreman:
       // Overtime and the workshop's Overdrive do not add up: the server says until when the boost holds it back.
-      if (state.blockedUntil > t) return "Overdrive on";
+      if (state.blockedUntil > serverTime) return "Overdrive on";
       return state.value > 0 ? null : "Build first";
     case Hero.RatTamer:
       if (!target || target.surrendered) return "No target";
       if (me.inFlight >= view.maxInFlight) return `${view.maxInFlight} on the way`;
-      if (t + me.attackTravel[AttackKind.Rats] >= view.endAt) return "Too late";
+      if (serverTime + me.attackTravel[AttackKind.Rats] >= view.endAt) return "Too late";
       return null;
     case Hero.Pilferer:
       return me.wallwalk ? "Armed" : null;
@@ -114,35 +121,45 @@ export function activeWhy({ view, me, target, t }: ActionProps, hero: Hero, stat
   return null;
 }
 
+/** A hero of the tavern and its state in a seat's view. */
+export interface HeroOfSeat {
+  hero: Hero;
+  state: HeroView;
+}
+
+/** Every hero of the tavern with its state in the seat's view, in the order of the Hero enum. */
+export const heroesOf = (seat: SeatView): HeroOfSeat[] =>
+  heroes.flatMap((hero) => {
+    const state = seat.heroes[hero];
+    return state ? [{ hero, state }] : [];
+  });
+
 /** The heroes a seat hired, in the order of the tavern. */
-export const hiredHeroes = (me: SeatView) => heroes.filter((hero) => (me.heroes[hero]?.level ?? 0) > 0);
+export const hiredHeroes = (seat: SeatView): HeroOfSeat[] => heroesOf(seat).filter(({ state }) => state.level > 0);
 
 /** Fires a hero's active: the Rat Tamer's rats go to the opponent shown. */
 export function fireActive(props: ActionProps, hero: Hero) {
-  // biome-ignore lint/correctness/useHookAtTopLevel: GameClient.useHero is the move that fires a hero's active, not a React hook
-  return props.session.client.useHero(
+  return props.session.client.activateHero(
     props.view.id,
     hero,
     hero === Hero.RatTamer && props.target ? props.target.seat : -1,
   );
 }
 
-/** The Heroes sheet: your heroes with their active and their next level, then the tavern. */
-export function heroRows(props: ActionProps, cant: Cant): SheetItem[] {
+/** My hired heroes: their active, and their next level. */
+function hiredRows(props: ActionProps, whyNotSpend: WhyNotSpend): ActionRow[] {
   const { view, me } = props;
   const { client } = props.session;
-  const hired = hiredHeroes(me);
-  const items: SheetItem[] = hired.map((hero): ActionRow => {
-    const state = me.heroes[hero]!;
-    const max = state.levelCost <= 0;
+  return hiredHeroes(me).map(({ hero, state }): ActionRow => {
+    const atMax = state.levelCost <= 0;
     return {
       key: `hero${hero}`,
       art: heroArt[hero],
       name: `${heroName[hero]} · Lv ${state.level}`,
-      what: `${passiveText(hero, state.passive)}${max ? "" : ` (next: ${wholePercent(state.passiveNext)})`} · ${heroActive[hero]}: ${activeText(hero, state)}`,
+      what: `${passiveText(hero, state.passive)}${atMax ? "" : ` (next: ${wholePercent(state.passiveNext)})`} · ${heroActive[hero]}: ${activeText(hero, state, view.overtimeBP)}`,
       help:
-        `Always on: ${passiveHelp(hero, state.passive)}. ${heroActive[hero]}, its round button under the crystal: ${activeHelp(hero, state)}. It is free, then ready again ${seconds(state.cooldown)} later. ` +
-        `Level ${state.level} of ${view.maxHeroLevel}: ${max ? "the highest." : `the next level makes both stronger (${wholePercent(state.passiveNext)}).`}`,
+        `Always on: ${passiveHelp(hero, state.passive)}. ${heroActive[hero]}, its round button under the crystal: ${activeHelp(hero, state, view.overtimeBP)}. It is free, then ready again ${seconds(state.cooldown)} later. ` +
+        `Level ${state.level} of ${view.maxHeroLevel}: ${atMax ? "the highest." : `the next level makes both stronger (${wholePercent(state.passiveNext)}).`}`,
       buttons: [
         {
           label: heroActive[hero],
@@ -152,55 +169,57 @@ export function heroRows(props: ActionProps, cant: Cant): SheetItem[] {
         },
         {
           label: `Lv up · ${gems(state.levelCost)}`,
-          why: max ? "Max" : cant(state.levelCost),
+          why: atMax ? "Max" : whyNotSpend(state.levelCost),
           run: () => client.levelUpHero(view.id, hero),
         },
       ],
     };
   });
-  if (hired.length < view.maxHeroes) {
-    items.push({ title: `Tavern · hire up to ${view.maxHeroes} heroes` });
-    for (const hero of heroes) {
-      if (hired.includes(hero)) continue;
-      const state = me.heroes[hero]!;
-      items.push({
+}
+
+/** The tavern: the heroes not hired yet, while the seat may hire more. */
+function tavernRows(props: ActionProps, whyNotSpend: WhyNotSpend): ActionRow[] {
+  const { view, me } = props;
+  const { client } = props.session;
+  if (hiredHeroes(me).length >= view.maxHeroes) return [];
+  return heroesOf(me)
+    .filter(({ state }) => state.level === 0)
+    .map(({ hero, state }): ActionRow => {
+      const lockLevel = me.heroLocks[hero] ?? 0;
+      return {
         key: `t${hero}`,
         art: heroArt[hero],
         name: heroName[hero],
         badge: styleName[heroStyle[hero]],
-        what: `${passiveText(hero, state.passive)} · ${heroActive[hero]}: ${activeText(hero, state)}, every ${seconds(state.cooldown)}`,
+        what: `${passiveText(hero, state.passive)} · ${heroActive[hero]}: ${activeText(hero, state, view.overtimeBP)}, every ${seconds(state.cooldown)}`,
         help:
-          `${styleName[heroStyle[hero]]} hero. Always on: ${passiveHelp(hero, state.passive)}. Its button, ${heroActive[hero]}: ${activeHelp(hero, state)}, free every ${seconds(state.cooldown)}. ` +
+          `${styleName[heroStyle[hero]]} hero. Always on: ${passiveHelp(hero, state.passive)}. Its button, ${heroActive[hero]}: ${activeHelp(hero, state, view.overtimeBP)}, free every ${seconds(state.cooldown)}. ` +
           `You can hire ${view.maxHeroes} heroes for the match, each one dearer than the last, and level them up with gems.` +
-          ((me.heroLocks[hero] ?? 0) > 0
-            ? ` You unlock this hero at level ${me.heroLocks[hero]}: play matches to gain experience.`
-            : ""),
+          (lockLevel > 0 ? ` You unlock this hero at level ${lockLevel}: play matches to gain experience.` : ""),
         buttons: [
           {
             label: `Hire · ${gems(me.hireCost)}`,
-            why:
-              closedBit(me, OpenHeroes) ??
-              ((me.heroLocks[hero] ?? 0) > 0 ? `🔒 Level ${me.heroLocks[hero]}` : cant(me.hireCost)),
+            why: closedBit(me, OpenHeroes) ?? (lockLevel > 0 ? `🔒 Level ${lockLevel}` : whyNotSpend(me.hireCost)),
             run: () => client.hireHero(view.id, hero),
           },
         ],
-      });
-    }
-  }
-  return items;
+      };
+    });
 }
 
-/** How many hero actions can be done now: actives ready, levels affordable, and one hire if affordable. */
-export function heroActionsReady(props: ActionProps, cant: Cant): number {
-  const { view, me } = props;
-  const hired = hiredHeroes(me);
-  let ready = 0;
-  for (const hero of hired) {
-    const state = me.heroes[hero]!;
-    if (activeWhy(props, hero, state) === null) ready++;
-    if (state.levelCost > 0 && cant(state.levelCost) === null) ready++;
-  }
-  const hireable = heroes.some((hero) => !hired.includes(hero) && !((me.heroLocks[hero] ?? 0) > 0));
-  if (hired.length < view.maxHeroes && hireable && cant(me.hireCost) === null) ready++;
-  return ready;
+/** The Heroes sheet: your heroes with their active and their next level, then the tavern. */
+export function heroRows(props: ActionProps, whyNotSpend: WhyNotSpend): SheetItem[] {
+  const tavern = tavernRows(props, whyNotSpend);
+  const tavernTitle = { title: `Tavern · hire up to ${props.view.maxHeroes} heroes` };
+  return [...hiredRows(props, whyNotSpend), ...(tavern.length ? [tavernTitle, ...tavern] : [])];
+}
+
+/**
+ * How many hero actions can be done now: the actives ready and the levels
+ * affordable, from the rows themselves, and one hire when any Hire button
+ * can be used (a story level that does not open the heroes has none).
+ */
+export function heroActionsReady(props: ActionProps, whyNotSpend: WhyNotSpend): number {
+  const hireable = usableButtons(tavernRows(props, whyNotSpend)) > 0 ? 1 : 0;
+  return usableButtons(hiredRows(props, whyNotSpend)) + hireable;
 }

@@ -34,9 +34,9 @@ func reset() {
 	nextID = 0
 	records = packed.Map{}
 	ratings = packed.Map{}
-	keys = packed.Map{}
-	names = packed.Map{}
-	pending = packed.Map{}
+	addressBook = packed.Map{}
+	nameOwners = packed.Map{}
+	pendingKeys = packed.Map{}
 }
 
 // testing.SetRealm applies to the frame that calls it, so each test calls
@@ -174,32 +174,32 @@ func TestElo(cur realm, t *testing.T) {
 	MarkGuest(cross(cur), guest)
 
 	testing.SetRealm(testing.NewCodeRealm(testGameRealm))
-	a := PlayerOf(cross(cur), alice)
-	b := PlayerOf(cross(cur), bob)
-	g := PlayerOf(cross(cur), guest)
+	aliceID := PlayerOf(cross(cur), alice)
+	bobID := PlayerOf(cross(cur), bob)
+	guestID := PlayerOf(cross(cur), guest)
 
-	uassert.Equal(t, DefaultElo, Elo(a, 0))
-	ApplyElo(cross(cur), 0, []uint64{a, b}, []int64{16, -16})
-	uassert.Equal(t, int64(1016), Elo(a, 0))
-	uassert.Equal(t, int64(984), Elo(b, 0))
-	uassert.Equal(t, DefaultElo, Elo(a, 1), "other formats are untouched")
+	uassert.Equal(t, DefaultElo, Elo(aliceID, 0))
+	ApplyElo(cross(cur), 0, []uint64{aliceID, bobID}, []int64{16, -16})
+	uassert.Equal(t, int64(1016), Elo(aliceID, 0))
+	uassert.Equal(t, int64(984), Elo(bobID, 0))
+	uassert.Equal(t, DefaultElo, Elo(aliceID, 1), "other formats are untouched")
 
-	ApplyElo(cross(cur), 1, []uint64{a}, []int64{-5})
-	uassert.Equal(t, int64(995), Elo(a, 1))
+	ApplyElo(cross(cur), 1, []uint64{aliceID}, []int64{-5})
+	uassert.Equal(t, int64(995), Elo(aliceID, 1))
 
 	uassert.AbortsWithMessage(t, cur, "players: only ranked players have a rating", func() {
-		ApplyElo(cross(cur), 0, []uint64{g}, []int64{10})
+		ApplyElo(cross(cur), 0, []uint64{guestID}, []int64{10})
 	})
 	uassert.AbortsWithMessage(t, cur, "players: one delta per player", func() {
-		ApplyElo(cross(cur), 0, []uint64{a, b}, []int64{1})
+		ApplyElo(cross(cur), 0, []uint64{aliceID, bobID}, []int64{1})
 	})
 	uassert.AbortsWithMessage(t, cur, "players: unknown format", func() {
-		ApplyElo(cross(cur), MaxFormats, []uint64{a}, []int64{1})
+		ApplyElo(cross(cur), MaxFormats, []uint64{aliceID}, []int64{1})
 	})
 
 	testing.SetRealm(testing.NewUserRealm(alice))
 	uassert.AbortsWithMessage(t, cur, "players: only the authorized game realm can do this", func() {
-		ApplyElo(cross(cur), 0, []uint64{a}, []int64{500})
+		ApplyElo(cross(cur), 0, []uint64{aliceID}, []int64{500})
 	})
 }
 
@@ -448,9 +448,9 @@ func TestMaxAddresses(cur realm, t *testing.T) {
 
 	testing.SetRealm(testing.NewUserRealm(serverAddr))
 	device := func(name string) address {
-		a := testutils.TestAddress(name)
-		MarkGuest(cross(cur), a)
-		return a
+		wallet := testutils.TestAddress(name)
+		MarkGuest(cross(cur), wallet)
+		return wallet
 	}
 	id := BindAddress(cross(cur), 0, device("device0"))
 	for i := 1; i < MaxAddresses; i++ {
@@ -494,7 +494,8 @@ func TestRender(cur realm, t *testing.T) {
 	uassert.False(t, strings.Contains(page, "2v2"), "no rating shown in a format never played")
 	ApplyElo(cross(cur), 1, []uint64{1}, []int64{-8})
 	uassert.True(t, strings.Contains(Render("player/1"), "- Rating in 1v1: 1008\n- Rating in 2v2: 992\n"))
-	uassert.Equal(t, "format 7", formatName(7))
+	ApplyElo(cross(cur), 2, []uint64{1}, []int64{5}) // a format a later game realm adds
+	uassert.True(t, strings.Contains(Render("player/1"), "- Rating in 2v2: 992\n- Rating in format 2: 1005\n"))
 
 	uassert.True(t, strings.Contains(Render("player/42"), "Player not found"))
 	uassert.True(t, strings.Contains(Render("player/[x](y)"), "Player not found"))

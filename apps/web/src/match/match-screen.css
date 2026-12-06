@@ -1,11 +1,5 @@
 /* ── Match screen: header of the lobby and the end, log, help ── */
 
-.btn.small {
-  padding: 6px 12px;
-  font-size: 0.9rem;
-  box-shadow: 0 3px 0 var(--ink);
-}
-
 .match-head {
   display: flex;
   align-items: center;
@@ -33,10 +27,6 @@
   color: var(--ink-muted);
   font-weight: 700;
   font-size: 0.9rem;
-}
-
-.get-ready h2 {
-  font-size: 2rem;
 }
 
 .how-to ol {

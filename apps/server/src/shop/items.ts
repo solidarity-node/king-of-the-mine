@@ -52,10 +52,10 @@ const categoryWhat: Record<SkinCategory, string> = {
   burst: "What flies from the crystal when you tap it.",
   island: "The ground of your mine.",
   mascot: "Your miner, by the crystal.",
-  pickaxe: "The pickaxe in your miner's hands. Only a look: it mines no more than another.",
+  pickaxe: "The pickaxe in your miner's hands. Only a skin: it mines no more than another.",
   attacks: "Your Rats, raid sacks and Ferret: they stay rats and sacks, so everyone knows what comes.",
-  buildings: "Prospectors, Mine Shafts, the Forge and the Strongbox.",
-  heroes: "A look for the heroes you hire; everyone still knows who is who.",
+  buildings: "Prospectors, Mine Shafts, the Crystal Forge and the Strongbox.",
+  heroes: "A skin for the heroes you hire; everyone still knows who is who.",
 };
 // The prices in diamonds: 100 diamonds for $0.99.
 const skinDiamonds: Record<SkinCategory, number> = {
@@ -110,36 +110,36 @@ function decor(
 
 /** The catalogue. Premium ids and prices must match the shop realm (ensureCatalog adds them on a local chain). */
 export const shopItems: readonly ItemDef[] = [
-  ...themes.flatMap((t) => [
+  ...themes.flatMap((theme) => [
     ...skinCategories.map(
-      (c): ItemDef => ({
-        id: `${t.id}-${c}`,
-        name: `${t.name} ${categoryNames[c]}`,
+      (category): ItemDef => ({
+        id: `${theme.id}-${category}`,
+        name: `${theme.name} ${categoryNames[category]}`,
         kind: "skin",
-        category: c,
-        theme: t.id,
-        what: categoryWhat[c],
-        diamonds: skinDiamonds[c],
+        category,
+        theme: theme.id,
+        what: categoryWhat[category],
+        diamonds: skinDiamonds[category],
       }),
     ),
     {
-      id: `${t.id}-gesture`,
-      name: premiumEmotes.find((e) => e.id === `${t.id}-gesture`)!.name,
+      id: `${theme.id}-gesture`,
+      name: premiumEmotes.find((emote) => emote.id === `${theme.id}-gesture`)!.name,
       kind: "emote",
-      theme: t.id,
+      theme: theme.id,
       what: "A gesture of your mascot, on your island.",
       diamonds: 100,
     } as ItemDef,
   ]),
   ...themes.map(
-    (t): ItemDef => ({
-      id: `${t.id}-set`,
-      name: `${t.collection} collection`,
+    (theme): ItemDef => ({
+      id: `${theme.id}-set`,
+      name: `${theme.collection} collection`,
       kind: "set",
-      theme: t.id,
+      theme: theme.id,
       what: "Every item of the theme. It costs only what you are missing.",
       diamonds: 500,
-      contents: [...skinCategories.map((c) => `${t.id}-${c}`), `${t.id}-gesture`],
+      contents: [...skinCategories.map((category) => `${theme.id}-${category}`), `${theme.id}-gesture`],
     }),
   ),
   {
@@ -169,7 +169,7 @@ export const shopItems: readonly ItemDef[] = [
   ...["phrase-is-that-all", "phrase-gem-rain", "phrase-too-slow", "gesture-dance", "gesture-laugh"].map(
     (id): ItemDef => ({
       id,
-      name: premiumEmotes.find((e) => e.id === id)!.name,
+      name: premiumEmotes.find((emote) => emote.id === id)!.name,
       kind: "emote",
       what: id.startsWith("phrase")
         ? "An emote: a line you can say in a match."
@@ -178,14 +178,14 @@ export const shopItems: readonly ItemDef[] = [
     }),
   ),
   ...skinCategories.map(
-    (c): ItemDef => ({
-      id: `moss-${c}`,
-      name: `Moss ${categoryNames[c]}`,
+    (category): ItemDef => ({
+      id: `moss-${category}`,
+      name: `Moss ${categoryNames[category]}`,
       kind: "skin",
-      category: c,
+      category,
       theme: "moss",
-      what: categoryWhat[c],
-      nuggets: mossNuggets[c],
+      what: categoryWhat[category],
+      nuggets: mossNuggets[category],
     }),
   ),
   { id: "gesture-wave", name: "Wave", kind: "emote", what: "A gesture of your mascot, on your island.", nuggets: 300 },
@@ -207,7 +207,7 @@ export const shopItems: readonly ItemDef[] = [
   ).map(
     ([id, nuggets]): ItemDef => ({
       id,
-      name: premiumEmotes.find((e) => e.id === id)!.name,
+      name: premiumEmotes.find((emote) => emote.id === id)!.name,
       kind: "emote",
       what: "An emote: a line you can say in a match.",
       nuggets,

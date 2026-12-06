@@ -1,4 +1,4 @@
-import { AttackKind, type IntrusionView, type MatchView, type SeatView } from "@kingofthemine/core";
+import { AttackKind, type IntrusionView } from "@kingofthemine/core";
 import { describe, expect, it } from "vitest";
 import {
   chaseKey,
@@ -8,28 +8,24 @@ import {
   tapsInHand,
   type Chases,
 } from "../../src/match/useChaseTaps.ts";
+import { intrusionView, matchView, seatView } from "../fixtures.ts";
 
 const power = 10_000; // one tap takes a full health point
 
 /** Rats whose health is read as `health`, in basis points of a tap. */
-const rats = (id: number, health: number[]): IntrusionView => ({
-  id,
-  kind: AttackKind.Rats,
-  from: 1,
-  to: 0,
-  landedAt: 90,
-  until: 130,
-  health,
-  maxHealth: 30_000,
-  chasedAt: health.map(() => 0),
-  share: health.map(() => 500),
-  overAt: 0,
-  taken: 0,
-  potential: 0,
-  urgency: 0,
-});
+const rats = (id: number, health: number[]): IntrusionView =>
+  intrusionView({
+    id,
+    kind: AttackKind.Rats,
+    health,
+    maxHealth: 30_000,
+    chasedAt: health.map(() => 0),
+    share: health.map(() => 500),
+    taken: 0,
+    potential: 0,
+  });
 
-const read = (intrusions: IntrusionView[]) => ({ id: 1, intrusions }) as unknown as MatchView;
+const read = (intrusions: IntrusionView[]) => matchView({ intrusions });
 
 describe("the taps on intruders", () => {
   it("sends the taps not sent yet, counted from the health the read shows", () => {
@@ -39,12 +35,13 @@ describe("the taps on intruders", () => {
     expect(takeUnsent(chases, read([]), 1_100)).toEqual([]); // nothing new to send
   });
 
-  it("sends at most one move's worth of intruders at a time", () => {
+  it("names at most the view's maxMoves intruders in a request, the rest wait for the next one", () => {
     const chases: Chases = new Map(
       Array.from({ length: 20 }, (_, i) => [chaseKey(5, i), { unsent: 1, sent: 0, base: 0, since: 0 }] as const),
     );
-    expect(takeUnsent(chases, read([]))).toHaveLength(16);
-    expect(takeUnsent(chases, read([]))).toHaveLength(4);
+    const view = matchView({ maxMoves: 16 });
+    expect(takeUnsent(chases, view)).toHaveLength(16);
+    expect(takeUnsent(chases, view)).toHaveLength(4);
   });
 
   it("takes off an intruder's health the taps the read does not show yet", () => {
@@ -77,10 +74,9 @@ describe("the taps on intruders", () => {
   });
 
   it("counts the taps in hand from the mining bank, less the chases not read yet", () => {
-    const view = { startAt: 0, mineWindow: 10, maxClicksPerSecond: 6 } as unknown as MatchView;
-    const me = { minedAt: 100, mineBank: 1_000 } as unknown as SeatView;
+    const me = seatView({ mineBankTaps: 9 });
     const chases: Chases = new Map([[chaseKey(5, 0), { unsent: 1, sent: 2, base: 30_000, since: 1_000 }]]);
-    // 1.5 seconds in the bank hold 9 taps; 3 went to the rats.
-    expect(tapsInHand(view, me, 100.5, chases)).toBe(6);
+    // The bank holds 9 taps as the server counted them; 3 went to the rats since.
+    expect(tapsInHand(me, chases)).toBe(6);
   });
 });

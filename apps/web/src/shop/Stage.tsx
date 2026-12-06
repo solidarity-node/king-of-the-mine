@@ -22,13 +22,18 @@ export function Stage({
   const [flat, setFlat] = useState(false);
   useEffect(() => {
     let gone = false;
-    void import("../arena/Showcase.ts").then(({ Showcase, canShow3D }) => {
-      if (gone || !host.current) return;
-      if (!canShow3D()) return setFlat(true);
-      showcase.current = new Showcase(host.current);
-      const shown = latest.current;
-      showcase.current.show(shown.skins, shown.miner, shown.gesture, shown.decorations);
-    });
+    import("../arena/Showcase.ts")
+      .then(({ Showcase, canShow3D }) => {
+        if (gone || !host.current) return;
+        if (!canShow3D()) return setFlat(true);
+        showcase.current = new Showcase(host.current);
+        const shown = latest.current;
+        showcase.current.show(shown.skins, shown.miner, shown.gesture, shown.decorations);
+      })
+      // The 3D code did not load (offline, or a new version deployed since): the base drawing instead.
+      .catch(() => {
+        if (!gone) setFlat(true);
+      });
     return () => {
       gone = true;
       showcase.current?.dispose();
@@ -46,7 +51,7 @@ export function Stage({
     <div className="fit-3d" ref={host}>
       {flat && (
         <p className="fit-flat">
-          Looks show in 3D, and this device can't draw it: you will see the base look in matches.
+          Skins show in 3D, and this device can't draw them: in matches, you will see the base skins.
         </p>
       )}
     </div>

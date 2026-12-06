@@ -2,14 +2,17 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { THEMES, type Theme } from "./themes.ts";
 
-/** One of the specks of an outfit: its place, and where it started (angle, radius, phase, speed). */
+/** One of the specks of an outfit: the object that places it, and where it started (angle, radius, phase, speed). */
 export interface Speck {
-  o: THREE.Object3D;
-  a: number;
-  r: number;
-  p: number;
-  sp: number;
+  object: THREE.Object3D;
+  angle: number;
+  radius: number;
+  phase: number;
+  speed: number;
 }
+
+/** A geometry, a material or a texture the GPU holds, that frees itself. */
+export type GpuResource = THREE.BufferGeometry | THREE.Material | THREE.Texture;
 
 /**
  * The toolkit every builder of the kit shares: the seeded random numbers, the
@@ -18,170 +21,202 @@ export interface Speck {
  */
 export function createToolkit(seedStart: number) {
   let seed = seedStart;
-  const rand = () => {
+  const random = () => {
     seed = (seed * 16807) % 2147483647;
     return (seed - 1) / 2147483646;
   };
-  const mat = (color: THREE.ColorRepresentation, o: THREE.MeshStandardMaterialParameters = {}) =>
-    new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, flatShading: true, ...o });
-  const mesh = (geo: THREE.BufferGeometry, material: THREE.Material, { cast = true, receive = false } = {}) => {
-    const m = new THREE.Mesh(geo, material);
-    m.castShadow = cast;
-    m.receiveShadow = receive;
-    return m;
+  /**
+   * What several models use at once (the cached materials and shapes): a
+   * model's removal must not free them; the kit's owner does, once, with
+   * disposeShared.
+   */
+  const shared = new Set<GpuResource>();
+  const share = <T extends GpuResource>(resource: T): T => {
+    shared.add(resource);
+    return resource;
   };
-  const at = <T extends THREE.Object3D>(obj: T, x: number, y: number, z: number): T => {
-    obj.position.set(x, y, z);
-    return obj;
+  /** Frees every shared material and shape: when the scene that used the kit is gone. */
+  const disposeShared = () => {
+    for (const resource of shared) resource.dispose();
+    shared.clear();
+  };
+  /** Shares every geometry and material under root: a model built once, whose copies share its meshes. */
+  const shareAll = (root: THREE.Object3D) => {
+    root.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      share(object.geometry);
+      for (const material of Array.isArray(object.material) ? object.material : [object.material]) share(material);
+    });
+  };
+  const material = (color: THREE.ColorRepresentation, options: THREE.MeshStandardMaterialParameters = {}) =>
+    new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, flatShading: true, ...options });
+  const mesh = (geometry: THREE.BufferGeometry, material: THREE.Material, { cast = true, receive = false } = {}) => {
+    const made = new THREE.Mesh(geometry, material);
+    made.castShadow = cast;
+    made.receiveShadow = receive;
+    return made;
+  };
+  const at = <T extends THREE.Object3D>(object: T, x: number, y: number, z: number): T => {
+    object.position.set(x, y, z);
+    return object;
   };
   /** Moves every vertex by a noise of its position, so shared vertices stay together. */
   const roughen = (
-    geo: THREE.BufferGeometry,
+    geometry: THREE.BufferGeometry,
     amount: number,
     keep: (x: number, y: number, z: number) => boolean = () => false,
   ) => {
-    const p = geo.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i),
-        y = p.getY(i),
-        z = p.getZ(i);
+    const positions = geometry.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < positions.count; i++) {
+      const x = positions.getX(i),
+        y = positions.getY(i),
+        z = positions.getZ(i);
       if (keep(x, y, z)) continue;
-      const n = (a: number) => (Math.sin(x * 12.9898 * a + y * 78.233 + z * 37.719 * a) * 43758.5453) % 1;
-      p.setXYZ(i, x + n(1.1) * amount, y + n(1.7) * amount, z + n(2.3) * amount);
+      const noise = (scale: number) =>
+        (Math.sin(x * 12.9898 * scale + y * 78.233 + z * 37.719 * scale) * 43758.5453) % 1;
+      positions.setXYZ(i, x + noise(1.1) * amount, y + noise(1.7) * amount, z + noise(2.3) * amount);
     }
-    geo.computeVertexNormals();
-    return geo;
+    geometry.computeVertexNormals();
+    return geometry;
   };
-  const crystalMat = new THREE.MeshStandardMaterial({
-    color: "#a47bff",
-    emissive: "#6a2fd0",
-    emissiveIntensity: 1.3,
-    roughness: 0.12,
-    metalness: 0.1,
-    flatShading: true,
-  });
+  const crystalMaterial = share(
+    new THREE.MeshStandardMaterial({
+      color: "#a47bff",
+      emissive: "#6a2fd0",
+      emissiveIntensity: 1.3,
+      roughness: 0.12,
+      metalness: 0.1,
+      flatShading: true,
+    }),
+  );
   const base = THEMES.base!;
-  const crystalMats = new Map<Theme, THREE.MeshStandardMaterial>([[base, crystalMat]]);
+  const crystalMaterials = new Map<Theme, THREE.MeshStandardMaterial>([[base, crystalMaterial]]);
   /** The crystal material of a theme, shared by everything of that theme. */
-  const crystalOf = (t: Theme) => {
-    let m = crystalMats.get(t);
-    if (!m) {
-      m = new THREE.MeshStandardMaterial({
-        color: t.crystal.color,
-        emissive: t.crystal.emissive,
-        emissiveIntensity: 1.3,
-        roughness: 0.12,
-        metalness: 0.1,
-        flatShading: true,
-      });
-      crystalMats.set(t, m);
+  const crystalOf = (theme: Theme) => {
+    let crystal = crystalMaterials.get(theme);
+    if (!crystal) {
+      crystal = share(
+        new THREE.MeshStandardMaterial({
+          color: theme.crystal.color,
+          emissive: theme.crystal.emissive,
+          emissiveIntensity: 1.3,
+          roughness: 0.12,
+          metalness: 0.1,
+          flatShading: true,
+        }),
+      );
+      crystalMaterials.set(theme, crystal);
     }
-    return m;
+    return crystal;
   };
   const jellies = new Map<Theme, THREE.MeshPhysicalMaterial>();
   let plain = false;
-  /** The Gem Slime's see-through jelly in theme t: the scene shows through it, bent, and lights the loot inside. */
-  const jellyOf = (t: Theme) => {
-    let m = jellies.get(t);
-    if (!m) {
-      const c = t.folk.slime.color;
-      m = new THREE.MeshPhysicalMaterial({
-        color: c,
-        emissive: t.folk.slime.emissive,
-        emissiveIntensity: 0.4,
-        transmission: 1,
-        thickness: 0.35,
-        roughness: 0.08,
-        ior: 1.25,
-        attenuationColor: new THREE.Color(c),
-        attenuationDistance: 2.2,
-        clearcoat: 1,
-        clearcoatRoughness: 0.03,
-        sheen: 1,
-        sheenColor: new THREE.Color(c).lerp(new THREE.Color("#ffffff"), 0.5),
-        sheenRoughness: 0.3,
-      });
-      if (plain) makePlain(m);
-      jellies.set(t, m);
+  /** The Gem Slime's see-through jelly in a theme: the scene shows through it, bent, and lights the loot inside. */
+  const jellyOf = (theme: Theme) => {
+    let jelly = jellies.get(theme);
+    if (!jelly) {
+      const color = theme.folk.slime.color;
+      jelly = share(
+        new THREE.MeshPhysicalMaterial({
+          color,
+          emissive: theme.folk.slime.emissive,
+          emissiveIntensity: 0.4,
+          transmission: 1,
+          thickness: 0.35,
+          roughness: 0.08,
+          ior: 1.25,
+          attenuationColor: new THREE.Color(color),
+          attenuationDistance: 2.2,
+          clearcoat: 1,
+          clearcoatRoughness: 0.03,
+          sheen: 1,
+          sheenColor: new THREE.Color(color).lerp(new THREE.Color("#ffffff"), 0.5),
+          sheenRoughness: 0.3,
+        }),
+      );
+      if (plain) makePlain(jelly);
+      jellies.set(theme, jelly);
     }
-    return m;
+    return jelly;
   };
-  const makePlain = (m: THREE.MeshPhysicalMaterial) => {
-    m.transmission = 0;
-    m.transparent = true;
-    m.opacity = 0.82;
-    m.needsUpdate = true;
+  const makePlain = (jelly: THREE.MeshPhysicalMaterial) => {
+    jelly.transmission = 0;
+    jelly.transparent = true;
+    jelly.opacity = 0.82;
+    jelly.needsUpdate = true;
   };
   /** Small phones: the jelly stops showing the scene through it (that draws the scene a second time) and turns simply translucent. */
   const plainJelly = () => {
     plain = true;
-    for (const m of jellies.values()) makePlain(m);
+    for (const jelly of jellies.values()) makePlain(jelly);
   };
   /** An invisible volume that takes the taps, larger than the model, so a thumb finds it easily. */
   const hitArea = (radius: number, height: number) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, 10), new THREE.MeshBasicMaterial());
-    m.visible = false;
-    m.position.y = height / 2;
-    return m;
+    const area = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, 10), new THREE.MeshBasicMaterial());
+    area.visible = false;
+    area.position.y = height / 2;
+    return area;
   };
-  const gold = () => mat("#ffc94a", { metalness: 0.9, roughness: 0.28, emissive: "#6a4500", emissiveIntensity: 0.4 });
-  const steel = () => mat("#b8c4d2", { metalness: 0.85, roughness: 0.3 });
-  const glowing = (color: string, emissive: string, k = 2) => mat(color, { emissive, emissiveIntensity: k });
+  const gold = () =>
+    material("#ffc94a", { metalness: 0.9, roughness: 0.28, emissive: "#6a4500", emissiveIntensity: 0.4 });
+  const steel = () => material("#b8c4d2", { metalness: 0.85, roughness: 0.3 });
+  const glowing = (color: string, emissive: string, intensity = 2) =>
+    material(color, { emissive, emissiveIntensity: intensity });
   /** A flat ring lying around the body at height y: a collar, a brim's seam. */
-  const hoop = (r: number, tube: number, material: THREE.Material, y: number) => {
-    const m = at(mesh(new THREE.TorusGeometry(r, tube, 8, 28), material), 0, y, 0);
-    m.rotation.x = Math.PI / 2;
-    return m;
+  const hoop = (radius: number, tubeRadius: number, material: THREE.Material, y: number) => {
+    const ring = at(mesh(new THREE.TorusGeometry(radius, tubeRadius, 8, 28), material), 0, y, 0);
+    ring.rotation.x = Math.PI / 2;
+    return ring;
   };
   /** A bent cone through points, thinning along its radii: horns, icicles. */
   function tube(points: Array<[number, number, number]>, radii: number[], material: THREE.Material) {
-    const g = new THREE.Group(),
+    const group = new THREE.Group(),
       up = new THREE.Vector3(0, 1, 0);
     for (let i = 0; i < points.length - 1; i++) {
-      const a = new THREE.Vector3(...points[i]!),
-        b = new THREE.Vector3(...points[i + 1]!);
-      const d = b.clone().sub(a),
-        len = d.length();
-      const m = mesh(new THREE.CylinderGeometry(radii[i + 1]!, radii[i]!, len, 10), material);
-      m.position.copy(a).addScaledVector(d, 0.5);
-      m.quaternion.setFromUnitVectors(up, d.normalize());
-      g.add(m);
-      if (i > 0) g.add(at(mesh(new THREE.SphereGeometry(radii[i]!, 10, 8), material), ...points[i]!));
+      const from = new THREE.Vector3(...points[i]!),
+        to = new THREE.Vector3(...points[i + 1]!);
+      const direction = to.clone().sub(from),
+        length = direction.length();
+      const segment = mesh(new THREE.CylinderGeometry(radii[i + 1]!, radii[i]!, length, 10), material);
+      segment.position.copy(from).addScaledVector(direction, 0.5);
+      segment.quaternion.setFromUnitVectors(up, direction.normalize());
+      group.add(segment);
+      if (i > 0) group.add(at(mesh(new THREE.SphereGeometry(radii[i]!, 10, 8), material), ...points[i]!));
     }
-    return g;
+    return group;
   }
   const leafShape = new THREE.Shape();
   leafShape.moveTo(0, 0);
   leafShape.quadraticCurveTo(0.5, 0.45, 0, 1);
   leafShape.quadraticCurveTo(-0.5, 0.45, 0, 0);
-  const leafGeo = new THREE.ShapeGeometry(leafShape, 6);
+  const leafGeometry = share(new THREE.ShapeGeometry(leafShape, 6));
   /** A flat pointed leaf, its stem at the origin, pointing up. */
-  const leaf = (color: string, len = 0.2, wid = 0.1) => {
-    const m = mesh(leafGeo, mat(color, { roughness: 0.7, side: THREE.DoubleSide }));
-    m.scale.set(wid * 2, len, 1);
-    return m;
+  const leaf = (color: string, length = 0.2, width = 0.1) => {
+    const blade = mesh(leafGeometry, material(color, { roughness: 0.7, side: THREE.DoubleSide }));
+    blade.scale.set(width * 2, length, 1);
+    return blade;
   };
   /** Moving specks around a character in one draw: embers, snowflakes, fireflies. `place` sets each one at a time. */
   function specks(
-    n: number,
-    geo: THREE.BufferGeometry,
+    count: number,
+    geometry: THREE.BufferGeometry,
     material: THREE.Material,
-    place: (q: Speck, time: number) => void,
+    place: (speck: Speck, time: number) => void,
   ) {
-    const swarm = new THREE.InstancedMesh(geo, material, n);
+    const swarm = new THREE.InstancedMesh(geometry, material, count);
     swarm.frustumCulled = false;
-    const list: Speck[] = Array.from({ length: n }, () => ({
-      o: new THREE.Object3D(),
-      a: rand() * Math.PI * 2,
-      r: 0.22 + rand() * 0.3,
-      p: rand(),
-      sp: 0.14 + rand() * 0.1,
+    const list: Speck[] = Array.from({ length: count }, () => ({
+      object: new THREE.Object3D(),
+      angle: random() * Math.PI * 2,
+      radius: 0.22 + random() * 0.3,
+      phase: random(),
+      speed: 0.14 + random() * 0.1,
     }));
     const tick = (time: number) => {
-      list.forEach((q, i) => {
-        place(q, time);
-        q.o.updateMatrix();
-        swarm.setMatrixAt(i, q.o.matrix);
+      list.forEach((speck, i) => {
+        place(speck, time);
+        speck.object.updateMatrix();
+        swarm.setMatrixAt(i, speck.object.matrix);
       });
       swarm.instanceMatrix.needsUpdate = true;
     };
@@ -195,60 +230,64 @@ export function createToolkit(seedStart: number) {
    */
   function bake<T extends THREE.Object3D>(root: T): T {
     root.updateMatrixWorld(true);
-    const inv = root.matrixWorld.clone().invert();
-    const sets = new Map<string, { material: THREE.MeshStandardMaterial; geos: THREE.BufferGeometry[] }>();
-    root.traverse((o) => {
-      if (!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh) return;
-      const m = o.material as THREE.MeshStandardMaterial;
+    const toRoot = root.matrixWorld.clone().invert();
+    const sets = new Map<string, { material: THREE.MeshStandardMaterial; geometries: THREE.BufferGeometry[] }>();
+    root.traverse((part) => {
+      if (!(part instanceof THREE.Mesh) || part instanceof THREE.InstancedMesh) return;
+      const partMaterial = part.material as THREE.MeshStandardMaterial;
       const key = [
-        m.type,
-        m.emissive.getHex(),
-        m.emissiveIntensity,
-        m.roughness,
-        m.metalness,
-        m.side,
-        m.transparent,
-        m.opacity,
-        m.flatShading,
+        partMaterial.type,
+        partMaterial.emissive.getHex(),
+        partMaterial.emissiveIntensity,
+        partMaterial.roughness,
+        partMaterial.metalness,
+        partMaterial.side,
+        partMaterial.transparent,
+        partMaterial.opacity,
+        partMaterial.flatShading,
       ].join();
-      const src = o.geometry as THREE.BufferGeometry;
-      const geo = src.index ? src.toNonIndexed() : src.clone();
-      for (const name of Object.keys(geo.attributes))
-        if (name !== "position" && name !== "normal" && name !== "uv") geo.deleteAttribute(name);
-      geo.clearGroups();
-      geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
-      const n = geo.attributes.position!.count,
-        rgb = new Float32Array(n * 3);
-      for (let i = 0; i < n; i++) m.color.toArray(rgb, i * 3);
-      geo.setAttribute("color", new THREE.BufferAttribute(rgb, 3));
+      const source = part.geometry as THREE.BufferGeometry;
+      const geometry = source.index ? source.toNonIndexed() : source.clone();
+      for (const name of Object.keys(geometry.attributes))
+        if (name !== "position" && name !== "normal" && name !== "uv") geometry.deleteAttribute(name);
+      geometry.clearGroups();
+      geometry.applyMatrix4(new THREE.Matrix4().multiplyMatrices(toRoot, part.matrixWorld));
+      const vertices = geometry.attributes.position!.count,
+        rgb = new Float32Array(vertices * 3);
+      for (let i = 0; i < vertices; i++) partMaterial.color.toArray(rgb, i * 3);
+      geometry.setAttribute("color", new THREE.BufferAttribute(rgb, 3));
       let set = sets.get(key);
       if (!set) {
-        set = { material: m, geos: [] };
+        set = { material: partMaterial, geometries: [] };
         sets.set(key, set);
       }
-      set.geos.push(geo);
+      set.geometries.push(geometry);
     });
     const merged: THREE.Mesh[] = [];
-    for (const { material, geos } of sets.values()) {
-      const geo = mergeGeometries(geos, false);
-      if (!geo) return root;
+    for (const { material, geometries } of sets.values()) {
+      const geometry = mergeGeometries(geometries, false);
+      if (!geometry) return root;
       const painted = material.clone();
       painted.color.set("#ffffff");
       painted.vertexColors = true;
-      merged.push(mesh(geo, painted));
+      merged.push(mesh(geometry, painted));
     }
     root.clear();
-    for (const m of merged) root.add(m);
+    for (const part of merged) root.add(part);
     return root;
   }
 
   return {
-    rand,
-    mat,
+    random,
+    shared: shared as ReadonlySet<GpuResource>,
+    share,
+    shareAll,
+    disposeShared,
+    material,
     mesh,
     at,
     roughen,
-    crystalMat,
+    crystalMaterial,
     base,
     crystalOf,
     jellyOf,

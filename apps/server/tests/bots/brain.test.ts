@@ -6,6 +6,7 @@ import {
   Fork,
   Goal,
   Hero,
+  Length,
   OpenHeroes,
   Race,
   Upgrade,
@@ -36,7 +37,7 @@ function hero(over: Partial<HeroView> = {}): HeroView {
 }
 
 function heroes(over: Partial<Record<Hero, Partial<HeroView>>> = {}): HeroView[] {
-  return [0, 1, 2, 3, 4, 5].map((h) => hero(over[h as Hero]));
+  return [0, 1, 2, 3, 4, 5].map((which) => hero(over[which as Hero]));
 }
 
 function seat(over: Partial<SeatView>): SeatView {
@@ -67,6 +68,7 @@ function seat(over: Partial<SeatView>): SeatView {
     clickGainAfter: [2_000, 1_100],
     minedAt: 997,
     mineBank: 0,
+    mineBankTaps: 0,
     mined: 0,
     upgrades: [0, 0],
     upgradeCost: [9e15, 9e15],
@@ -143,6 +145,11 @@ function match(players: SeatView[], over: Partial<MatchView> = {}): MatchView {
     interceptShareBP: 5_000,
     trollLootBP: 1_500,
     craftMineBP: 15_000,
+    workshopLengths: [Length.Medium, Length.Long],
+    milestoneBP: 20_000,
+    overtimeBP: 20_000,
+    gemFeverBP: 20_000,
+    overdriveBP: 20_000,
     caveInRefundBP: 5_000,
     maxInFlight: 2,
     intruders: [6, 5, 4, 0, 0, 1, 4],
@@ -154,6 +161,9 @@ function match(players: SeatView[], over: Partial<MatchView> = {}): MatchView {
     maxHeroes: 3,
     maxHeroLevel: 5,
     maxGuardPosts: 3,
+    guardTapEvery: 1,
+    guardTapBP: 20_000,
+    maxMoves: 16,
     players,
     incoming: [],
     intrusions: [],
@@ -491,10 +501,10 @@ describe("bot brain", () => {
   });
 
   it("takes a path at a fork reached, from what each path gives and the time left", () => {
-    const fork = (f: number, gain: [number, number], over: Partial<SeatView> = {}) =>
+    const fork = (which: number, gain: [number, number], over: Partial<SeatView> = {}) =>
       seat({
-        forkOpen: [0, 1, 2].map((i) => i === f),
-        pathGain: [0, 1, 2].map((i) => (i === f ? gain : [0, 0])),
+        forkOpen: [0, 1, 2].map((i) => i === which),
+        pathGain: [0, 1, 2].map((i) => (i === which ? gain : [0, 0])),
         ...over,
       });
     // Deep Veins: +10 g/s for 290 s, against 90 gems off each of the ~10 Prospectors 20 g/s could buy.

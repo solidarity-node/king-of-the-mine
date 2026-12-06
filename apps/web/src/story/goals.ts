@@ -16,9 +16,9 @@ import {
   type LevelRules,
   type MatchCampaign,
 } from "@kingofthemine/core";
-import { gems, raceName } from "../lib/names.ts";
+import { gems, raceName, wholePercent } from "../lib/names.ts";
 
-const bit = (n: number) => 1 << n;
+const bit = (index: number) => 1 << index;
 
 /** The intruders a level's bot sends, in one word, for its goal. */
 function intruders(level: { botAttacks: number }): string {
@@ -91,32 +91,39 @@ export interface Twist {
   text: string;
 }
 
-/** A multiplier in words: ×2, ÷2, or a change in percent. */
-function times(bp: number): string {
+/** A level's multiplier in basis points, in words: "×2", "÷2", or a change in percent, "+25 %". */
+function multiplierText(bp: number): string {
   if (bp > NeutralBP && bp % NeutralBP === 0) return `×${bp / NeutralBP}`;
   if (bp < NeutralBP && NeutralBP % bp === 0) return `÷${NeutralBP / bp}`;
-  return `${bp > NeutralBP ? "+" : "−"}${Math.round(Math.abs(bp - NeutralBP) / 100)}%`;
+  return `${bp > NeutralBP ? "+" : "−"}${wholePercent(Math.abs(bp - NeutralBP))}`;
 }
 
 /** What a level's rules change from a plain duel, in chips; `stock` is the player's starting stock, to compare the bot's. */
 export function twistsOf(rules: LevelRules, stock: number): Twist[] {
   const out: Twist[] = [];
-  if (rules.you !== AnyRace) out.push({ kind: "must", text: `Play as ${raceName(rules.you, "")}` });
+  if (rules.you !== AnyRace) out.push({ kind: "must", text: `You play as ${raceName(rules.you, "")}` });
   if (rules.tapBP !== NeutralBP)
-    out.push({ kind: rules.tapBP > NeutralBP ? "bonus" : "malus", text: `Taps ${times(rules.tapBP)}` });
+    out.push({ kind: rules.tapBP > NeutralBP ? "bonus" : "malus", text: `Taps ${multiplierText(rules.tapBP)}` });
   if (rules.buildBP !== NeutralBP)
-    out.push({ kind: rules.buildBP < NeutralBP ? "bonus" : "malus", text: `Buildings ${times(rules.buildBP)}` });
+    out.push({
+      kind: rules.buildBP < NeutralBP ? "bonus" : "malus",
+      text: `Building prices ${multiplierText(rules.buildBP)}`,
+    });
   if (rules.prodBP !== NeutralBP)
-    out.push({ kind: rules.prodBP > NeutralBP ? "bonus" : "malus", text: `Production ${times(rules.prodBP)}` });
+    out.push({
+      kind: rules.prodBP > NeutralBP ? "bonus" : "malus",
+      text: `Production ${multiplierText(rules.prodBP)}`,
+    });
   if (rules.botProdBP !== NeutralBP)
     out.push({
       kind: rules.botProdBP < NeutralBP ? "bonus" : "malus",
-      text: `Their production ${times(rules.botProdBP)}`,
+      text: `Their production ${multiplierText(rules.botProdBP)}`,
     });
-  if (rules.botStock !== stock)
-    out.push({ kind: rules.botStock < stock ? "bonus" : "malus", text: `They start with ${gems(rules.botStock)}` });
+  // The bot's starting stock against the player's: whoever starts with more has a head start.
+  if (rules.botStock > stock) out.push({ kind: "malus", text: `Their head start +${gems(rules.botStock - stock)}` });
+  if (rules.botStock < stock) out.push({ kind: "bonus", text: `Your head start +${gems(stock - rules.botStock)}` });
   if (rules.flags & NoTap) out.push({ kind: "ban", text: "No tapping" });
-  if (rules.flags & NoChase) out.push({ kind: "ban", text: "No chasing by hand" });
+  if (rules.flags & NoChase) out.push({ kind: "ban", text: "No chasing" });
   return out;
 }
 

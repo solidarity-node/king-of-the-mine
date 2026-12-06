@@ -15,6 +15,7 @@ import type {
   PlayerCard,
 } from "@kingofthemine/core";
 import { DomainError } from "../errors.ts";
+import { isNumber, objectOf, oneOf, parseJson, recordOf } from "../shape.ts";
 
 /** A link between two players, as each keeps it: friends, or a request sent or received. */
 export type LinkState = "friend" | "sent" | "received";
@@ -22,6 +23,8 @@ export interface Link {
   state: LinkState;
   since: number;
 }
+
+const isLinks = recordOf(objectOf({ state: oneOf(["friend", "sent", "received"] as const), since: isNumber }));
 
 export class FriendError extends DomainError {}
 
@@ -46,7 +49,7 @@ export class Friends {
     const raw = this.store.get(`friends/${id}`);
     const out = new Map<number, Link>();
     if (!raw) return out;
-    for (const [k, v] of Object.entries(JSON.parse(raw) as Record<string, Link>)) out.set(Number(k), v);
+    for (const [friendId, link] of Object.entries(parseJson(raw, isLinks, "friends"))) out.set(Number(friendId), link);
     return out;
   }
 
@@ -55,17 +58,19 @@ export class Friends {
     else this.store.set(`friends/${id}`, JSON.stringify(Object.fromEntries(links)));
   }
 
-  private set(a: number, b: number, state: LinkState | null) {
-    const links = this.links(a);
-    if (state === null) links.delete(b);
-    else links.set(b, { state, since: links.get(b)?.state === state ? links.get(b)!.since : this.clock() });
-    this.save(a, links);
+  private set(player: number, other: number, state: LinkState | null) {
+    const links = this.links(player);
+    if (state === null) links.delete(other);
+    else links.set(other, { state, since: links.get(other)?.state === state ? links.get(other)!.since : this.clock() });
+    this.save(player, links);
   }
 
   private count(links: Map<number, Link>, state: LinkState) {
-    let n = 0;
-    for (const l of links.values()) if (l.state === state) n++;
-    return n;
+    let count = 0;
+    for (const link of links.values()) {
+      if (link.state === state) count++;
+    }
+    return count;
   }
 
   /** Asks `other` to be friends; if they had asked first, they are friends now. Returns the link as `me` keeps it. */
@@ -79,12 +84,15 @@ export class Friends {
       this.accept(me, other);
       return "friend";
     }
-    if (this.count(mine, "sent") >= maxSent)
+    if (this.count(mine, "sent") >= maxSent) {
       throw new FriendError(`wait for an answer: ${maxSent} requests are on their way`);
-    if (this.count(mine, "friend") >= maxFriends)
+    }
+    if (this.count(mine, "friend") >= maxFriends) {
       throw new FriendError(`you have ${maxFriends} friends, the most a player can have`);
-    if (this.count(this.links(other), "received") >= maxReceived)
+    }
+    if (this.count(this.links(other), "received") >= maxReceived) {
       throw new FriendError("this player has too many requests to answer");
+    }
     this.set(me, other, "sent");
     this.set(other, me, "received");
     return "sent";
@@ -93,8 +101,9 @@ export class Friends {
   /** Accepts a request `other` sent. */
   accept(me: number, other: number) {
     if (this.links(me).get(other)?.state !== "received") throw new FriendError("no request from this player");
-    if (this.count(this.links(me), "friend") >= maxFriends)
+    if (this.count(this.links(me), "friend") >= maxFriends) {
       throw new FriendError(`you have ${maxFriends} friends, the most a player can have`);
+    }
     this.set(me, other, "friend");
     this.set(other, me, "friend");
   }
@@ -106,8 +115,8 @@ export class Friends {
     this.set(other, me, null);
   }
 
-  areFriends(a: number, b: number): boolean {
-    return this.links(a).get(b)?.state === "friend";
+  areFriends(player: number, other: number): boolean {
+    return this.links(player).get(other)?.state === "friend";
   }
 }
 
@@ -155,14 +164,14 @@ export function statusOf(
 }
 
 async function viewOf(deps: FriendViewDeps, id: number, since: number): Promise<FriendView> {
-  const c = await deps.card(id).catch(() => null);
+  const card = await deps.card(id).catch(() => null);
   return {
     playerId: id,
-    name: c?.name ?? "",
-    avatar: c?.avatar ?? -1,
-    race: c?.race ?? -1,
-    level: c?.level ?? 1,
-    ratings: c?.ratings ?? [1000, 1000],
+    name: card?.name ?? "",
+    avatar: card?.avatar ?? -1,
+    race: card?.race ?? -1,
+    level: card?.level ?? 1,
+    ratings: card?.ratings ?? [1000, 1000],
     ...statusOf(deps, id),
     since,
   };
@@ -181,22 +190,24 @@ export async function friendsView(
   me: number | null,
   need: FriendsView["need"] | null = null,
 ): Promise<FriendsView> {
-  if (me === null || need)
+  if (me === null || need) {
     return { need: need ?? "signin", me: null, friends: [], received: [], sent: [], invites: [], maxFriends };
+  }
   const links = [...deps.friends.links(me)];
   const [self, ...others] = await Promise.all([
     viewOf(deps, me, 0),
-    ...links.map(([id, l]) => viewOf(deps, id, l.since)),
+    ...links.map(([id, link]) => viewOf(deps, id, link.since)),
   ]);
   const by = (state: LinkState) => others.filter((_, i) => links[i]![1].state === state);
   const friends = by("friend").sort(
-    (a, b) => order[a.status] - order[b.status] || b.seenAt - a.seenAt || a.name.localeCompare(b.name),
+    (left, right) =>
+      order[left.status] - order[right.status] || right.seenAt - left.seenAt || left.name.localeCompare(right.name),
   );
   return {
     me: self!,
     friends,
-    received: by("received").sort((a, b) => b.since - a.since),
-    sent: by("sent").sort((a, b) => b.since - a.since),
+    received: by("received").sort((left, right) => right.since - left.since),
+    sent: by("sent").sort((left, right) => right.since - left.since),
     // Only invites from friends: a former friend's lobby is not shown.
     invites: deps.invitesFor(me).filter((inv) => deps.friends.areFriends(me, inv.from)),
     maxFriends,

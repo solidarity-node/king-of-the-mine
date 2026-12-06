@@ -22,16 +22,18 @@ export type FriendLink = "friend" | "sent" | "received" | "none";
 
 export function friendLink(friends: FriendsView | null, card: PlayerCard | null | undefined): FriendLink | null {
   if (!friends || friends.need || !card) return null;
-  const is = (list: FriendsView["friends"]) => list.some((f) => f.playerId === card.playerId);
+  const is = (list: FriendsView["friends"]) => list.some((friend) => friend.playerId === card.playerId);
   if (is(friends.friends)) return "friend";
   if (is(friends.sent)) return "sent";
   if (is(friends.received)) return "received";
   return "none";
 }
 
-/** A rating on the card, by format; 1,000 before the chain knows the player. */
-export const ratingText = (card: PlayerCard | null | undefined, format: number) =>
-  card ? count(card.ratings[format] ?? 1000) : "1,000";
+/** A rating on the card, by format: the starting rating (GET /help) before the chain knows the player, "—" until it is read. */
+export function ratingText(card: PlayerCard | null | undefined, format: number, startingRating: number | null): string {
+  const rating = card?.ratings[format] ?? startingRating;
+  return rating === null ? "—" : count(rating);
+}
 
 /** A place in a ranking board, or "unranked". */
 export function rankText(card: PlayerCard | null | undefined, board: number): string {

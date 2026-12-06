@@ -121,10 +121,13 @@ export const noAdsItem = "no-ads";
 
 /**
  * The ad break for one player: which ads the server plays ("off":
- * none; "demo": a 5-second placeholder during the test, standing in for the
- * ad network's video), and whether the player owns No ads.
+ * none; "demo": a placeholder during the test, standing in for the ad
+ * network's video), whether the player owns No ads, and how often a break
+ * comes.
  */
 export interface AdsView {
   mode: "off" | "demo";
   noAds: boolean;
+  /** Matches a player finishes between two ad breaks. */
+  every: number;
 }

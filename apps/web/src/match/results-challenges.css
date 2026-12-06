@@ -48,16 +48,3 @@
   gap: 6px;
   margin: 6px 0 0;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .board-stamp,
-  .board-fly,
-  .candle.lit i::before {
-    animation: none;
-  }
-
-  .chest-lid,
-  .board-prog span {
-    transition: none;
-  }
-}

@@ -2,12 +2,16 @@
 // with the ranked results, and the rest when the player binds a key or saves
 // their card.
 
-import { readJSON, type ChainReader } from "@kingofthemine/core";
-import type { ServerKey } from "../chain/serverKey.ts";
+import { readString } from "@kingofthemine/core";
+import type { ChainReads, KeyQueue } from "../chain/serverKey.ts";
 import type { Config } from "../config/config.ts";
 import type { Games } from "../game/games.ts";
 import type { MatchState } from "../game/match.ts";
+import { isNumber, objectOf, parseJson } from "../shape.ts";
 import type { Profiles } from "./profiles.ts";
+
+/** The experience in the realm's ProfileJSON, the rest unused here. */
+const isChainProfile = objectOf({ xp: isNumber });
 
 /** CarryXP alone, about twice the gas used. */
 const carryGas = 15_000_000;
@@ -17,36 +21,40 @@ const carryGas = 15_000_000;
  * `counted`, less what the `queued` results of the same home will bring, less what the chain has.
  */
 export async function xpToCarry(
-  reader: ChainReader,
+  reader: ChainReads,
   homeOf: (address: string) => string,
   player: { address: string; counted: number; chainPlayerId: number },
   queued: MatchState[],
 ): Promise<number> {
   const home = homeOf(player.address);
   const waiting = queued
-    .flatMap((m) => m.seats)
-    .filter((s) => !s.bot && homeOf(s.address) === home)
-    .reduce((n, s) => n + (s.xp ?? 0), 0);
+    .flatMap((match) => match.seats)
+    .filter((seat) => !seat.bot && homeOf(seat.address) === home)
+    .reduce((sum, seat) => sum + (seat.xp ?? 0), 0);
   const onChain = player.chainPlayerId
-    ? (await readJSON<{ xp: number }>(reader, reader.config.gamePath, `ProfileJSON(${player.chainPlayerId})`)).xp
+    ? parseJson(
+        await readString(reader, reader.config.gamePath, `ProfileJSON(${player.chainPlayerId})`),
+        isChainProfile,
+        "ProfileJSON",
+      ).xp
     : 0;
   return player.counted - waiting - onChain;
 }
 
 export class XpCarry {
   constructor(
-    private readonly reader: ChainReader,
-    private readonly profiles: Profiles,
-    private readonly games: Games,
-    private readonly serverKey: ServerKey,
-    private readonly config: Config,
+    private readonly reader: ChainReads,
+    private readonly profiles: Pick<Profiles, "homeOf" | "get">,
+    private readonly games: Pick<Games, "toRecord">,
+    private readonly serverKey: KeyQueue,
+    private readonly config: Pick<Config, "gamePath">,
   ) {}
 
   /** The experience of a player that the chain does not have yet. */
   owed(address: string, chainPlayerId: number): Promise<number> {
     return xpToCarry(
       this.reader,
-      (a) => this.profiles.homeOf(a),
+      (playerAddress) => this.profiles.homeOf(playerAddress),
       { address, counted: this.profiles.get(address).xp, chainPlayerId },
       this.games.toRecord(),
     );

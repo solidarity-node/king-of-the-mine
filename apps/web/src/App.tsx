@@ -8,9 +8,10 @@ import { ChallengesScreen } from "./profile/Challenges.tsx";
 import { useChallenges } from "./profile/useChallenges.ts";
 import { Header } from "./profile/Header.tsx";
 import { ShopScreen } from "./shop/Shop.tsx";
-import { Lobby } from "./home/Lobby.tsx";
+import { Home } from "./home/Home.tsx";
 import { MatchScreen } from "./match/MatchScreen.tsx";
 import { StoryScreen } from "./story/Story.tsx";
+import { SupportScreen } from "./support/Support.tsx";
 import { finishEmailSignIn, openSession, welcomed, type Session } from "./lib/session.ts";
 import { Welcome } from "./home/Welcome.tsx";
 
@@ -23,14 +24,16 @@ type Phase =
  * The screen under the header, one at a time: the home page, the
  * welcome page (`signInFirst` when it opens at the sign-in), a miner's card
  * (the session's own, null, or another player's), the notice board of
- * the challenges, the shop, the story map, or a match.
+ * the challenges, the shop, the story map, the support page,
+ * or a match (`watching`: the friend whose side a spectator sees it
+ * from).
  */
 type Route =
   | { to: "home" }
   | { to: "welcome"; signInFirst: boolean }
   | { to: "card"; playerId: number | null }
-  | { to: "challenges" | "shop" | "story" }
-  | { to: "match"; id: number };
+  | { to: "challenges" | "shop" | "story" | "support" }
+  | { to: "match"; id: number; watching?: number };
 
 const home: Route = { to: "home" };
 
@@ -61,22 +64,22 @@ export function App() {
         try {
           await finishEmailSignIn(token);
           setRoute((current) => (current.to === "welcome" ? home : current));
-        } catch (e) {
-          setSignInError(messageOf(e));
+        } catch (failure) {
+          setSignInError(messageOf(failure));
           setRoute((current) => (current.to === "match" ? current : { to: "welcome", signInFirst: true }));
         }
       }
       try {
         setPhase({ kind: "ready", session: await openSession() });
-      } catch (e) {
-        setPhase({ kind: "error", message: messageOf(e) });
+      } catch (failure) {
+        setPhase({ kind: "error", message: messageOf(failure) });
       }
     })();
   }, []);
 
-  /** Opens a match, with its number in the address. */
-  const openMatch = (id: number) => {
-    setRoute({ to: "match", id });
+  /** Opens a match, with its number in the address; `watching` for a friend's match, seen from their side. */
+  const openMatch = (id: number, watching?: number) => {
+    setRoute(watching === undefined ? { to: "match", id } : { to: "match", id, watching });
     history.replaceState(null, "", `?match=${id}`);
   };
   /** Leaves the match for `then`, and its number leaves the address. */
@@ -88,15 +91,18 @@ export function App() {
 
   const session = phase.kind === "ready" ? phase.session : null;
   const matchId = route.to === "match" ? route.id : null;
-  const screen = route.to === "challenges" || route.to === "shop" || route.to === "story" ? route.to : null;
+  const screen =
+    route.to === "challenges" || route.to === "shop" || route.to === "story" || route.to === "support"
+      ? route.to
+      : null;
   const cardOpen = route.to === "card";
   const challenges = useChallenges(session);
   const reloadChallenges = challenges.reload;
-  // Read again after each match, and when a screen opens or closes.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: `screen` is not read, but a screen that opens or closes reads the challenges again
+  // Read again after each match, and when a screen opens or closes: at each change of place, out of a match.
+  const place = matchId !== null ? "match" : (screen ?? "home");
   useEffect(() => {
-    if (matchId === null) reloadChallenges();
-  }, [matchId, screen, reloadChallenges]);
+    if (place !== "match") reloadChallenges();
+  }, [place, reloadChallenges]);
 
   // The player of the header; read again after each match, which may change the race shown, and when a
   // screen closes: a save of the card or a purchase may have put a new email account on chain.
@@ -172,11 +178,14 @@ export function App() {
             onBack={() => setRoute(home)}
           />
         );
+      case "support":
+        return <SupportScreen session={current} onBack={() => setRoute(home)} />;
       case "home":
         return (
-          <Lobby
+          <Home
             session={current}
-            onOpen={openMatch}
+            onOpen={(id) => openMatch(id)}
+            onWatch={openMatch}
             onSignIn={signIn}
             onPlayer={openCard}
             challenges={challenges.view}
@@ -193,6 +202,7 @@ export function App() {
             key={route.id}
             session={current}
             id={route.id}
+            watching={route.watching ?? null}
             onLeave={() => leaveMatch(homeOrWelcome())}
             onOpen={openMatch}
             onStory={() => leaveMatch({ to: "story" })}
@@ -215,6 +225,7 @@ export function App() {
             onCard={() => setRoute({ to: "card", playerId: null })}
             onChallenges={() => setRoute({ to: "challenges" })}
             onShop={() => setRoute({ to: "shop" })}
+            onSupport={() => setRoute({ to: "support" })}
             onSignIn={signIn}
           />
         )}

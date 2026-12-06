@@ -18,6 +18,7 @@ var (
 // calls it, so each test calls it directly rather than through a helper.
 func reset() {
 	admin = adminAddr
+	pendingAdmin = ""
 	chapters = nil
 	levels = nil
 }
@@ -29,8 +30,8 @@ func settings(pairs ...string) string {
 	for _, plain := range []string{"chapter=1", "name=Plain", "seconds=120", "stars=1,2,3"} {
 		key := plain[:strings.IndexByte(plain, '=')+1]
 		replaced := false
-		for _, p := range pairs {
-			replaced = replaced || strings.HasPrefix(p, key)
+		for _, pair := range pairs {
+			replaced = replaced || strings.HasPrefix(pair, key)
 		}
 		if !replaced {
 			out = append(out, plain)
@@ -39,7 +40,7 @@ func settings(pairs ...string) string {
 	return strings.Join(append(out, pairs...), ";")
 }
 
-func itoa(v int64) string { return strconv.FormatInt(v, 10) }
+func itoa(value int64) string { return strconv.FormatInt(value, 10) }
 
 const firstSwing = "chapter=1;name=First Swing;line=The crystal hums. Give it a tap.;seconds=120;stock=100000;" +
 	"goal=1;target=120000;stars=200000,260000,320000;nuggets=10"
@@ -60,6 +61,35 @@ func TestOnlyTheAdmin(cur realm, t *testing.T) {
 		SetLevel(cross(cur), 1, firstSwing)
 	})
 	uassert.Equal(t, 0, Levels())
+}
+
+func TestAdminHandover(cur realm, t *testing.T) {
+	reset()
+	next := testutils.TestAddress("next_admin")
+	testing.SetRealm(testing.NewUserRealm(stranger))
+	uassert.AbortsWithMessage(t, cur, "campaign: only the admin can do this", func() {
+		ProposeAdmin(cross(cur), stranger)
+	})
+	testing.SetRealm(testing.NewUserRealm(adminAddr))
+	uassert.AbortsWithMessage(t, cur, "campaign: invalid address", func() {
+		ProposeAdmin(cross(cur), "nope")
+	})
+	ProposeAdmin(cross(cur), next)
+	uassert.Equal(t, adminAddr, Admin(), "the admin stays until the next one accepts")
+	uassert.Equal(t, next, PendingAdmin())
+	testing.SetRealm(testing.NewUserRealm(stranger))
+	uassert.AbortsWithMessage(t, cur, "campaign: no admin handover pending for this address", func() {
+		AcceptAdmin(cross(cur))
+	})
+	testing.SetRealm(testing.NewUserRealm(next))
+	AcceptAdmin(cross(cur))
+	uassert.Equal(t, next, Admin())
+	uassert.Equal(t, address(""), PendingAdmin())
+	AddChapter(cross(cur), "The Crystal")
+	testing.SetRealm(testing.NewUserRealm(adminAddr))
+	uassert.AbortsWithMessage(t, cur, "campaign: only the admin can do this", func() {
+		AddChapter(cross(cur), "Rats")
+	})
 }
 
 func TestChapters(cur realm, t *testing.T) {
@@ -101,11 +131,11 @@ func TestAddLevel(cur realm, t *testing.T) {
 
 	// The keys come in any order.
 	AddLevel(cross(cur), "title=crystal-keeper;nuggets=20;stars=700000,900000,1200000;goal=0;open="+itoa(openProspector|OpenHeroes)+
-		";stock=100000;seconds=180;bot=0;race=0;name=Pip the Tinkerer;chapter=1")
-	j := LevelsJSON()
-	uassert.True(t, strings.Contains(j, `{"n":2,"chapter":1,"name":"Pip the Tinkerer","line":"",`))
-	uassert.True(t, strings.Contains(j, `"open":1026,`)) // the Prospector and the heroes
-	uassert.True(t, strings.Contains(j, `"title":"crystal-keeper","you":-1,`))
+		";stock=100000;seconds=180;bot=0;race=0;name=Pip the Grower;chapter=1")
+	levelsJSON := LevelsJSON()
+	uassert.True(t, strings.Contains(levelsJSON, `{"n":2,"chapter":1,"name":"Pip the Grower","line":"",`))
+	uassert.True(t, strings.Contains(levelsJSON, `"open":1026,`)) // the Prospector and the heroes
+	uassert.True(t, strings.Contains(levelsJSON, `"title":"crystal-keeper","you":-1,`))
 	for len(levels) < MaxLevels {
 		AddLevel(cross(cur), firstSwing)
 	}
@@ -150,8 +180,8 @@ func TestLevelSettings(cur realm, t *testing.T) {
 		{settings("stars=1,2,3,4"), "campaign: stars are three thresholds, separated by commas"},
 		{settings("stars=1,2,x"), `campaign: stars is a number, not "x"`},
 	}
-	for _, c := range cases {
-		uassert.AbortsWithMessage(t, cur, c.message, func() { AddLevel(cross(cur), c.settings) }, c.settings)
+	for _, testCase := range cases {
+		uassert.AbortsWithMessage(t, cur, testCase.message, func() { AddLevel(cross(cur), testCase.settings) }, testCase.settings)
 	}
 	// A level with only what it needs: the plain settings.
 	AddLevel(cross(cur), settings())
@@ -194,8 +224,8 @@ func TestRefusedLevels(cur realm, t *testing.T) {
 		{settings("goal2=" + strconv.Itoa(NumGoals)), "campaign: the second goal is NoGoal or another goal"},
 		{settings("goal2=3", "target2=-1"), "campaign: the second goal is 0 to 1000000000 milli-gems"},
 	}
-	for _, c := range cases {
-		uassert.AbortsWithMessage(t, cur, c.message, func() { AddLevel(cross(cur), c.settings) }, c.settings)
+	for _, testCase := range cases {
+		uassert.AbortsWithMessage(t, cur, testCase.message, func() { AddLevel(cross(cur), testCase.settings) }, testCase.settings)
 	}
 	uassert.Equal(t, 0, Levels())
 }
@@ -220,7 +250,7 @@ func TestRender(cur realm, t *testing.T) {
 	testing.SetRealm(testing.NewUserRealm(adminAddr))
 	AddChapter(cross(cur), "The Crystal")
 	AddLevel(cross(cur), firstSwing)
-	AddLevel(cross(cur), "chapter=1;name=Pip the Tinkerer;seconds=180;stock=100000;open="+itoa(openProspector|OpenHeroes)+
+	AddLevel(cross(cur), "chapter=1;name=Pip the Grower;seconds=180;stock=100000;open="+itoa(openProspector|OpenHeroes)+
 		";stars=700000,900000,1200000;nuggets=20;title=crystal-keeper")
 	AddLevel(cross(cur), "chapter=1;name=Squeak;race=1;seconds=180;stock=100000;botAttacks="+itoa(attackRats)+
 		";goal=3;target=8;stars=500000,1700000,2600000;nuggets=15")
@@ -228,12 +258,12 @@ func TestRender(cur realm, t *testing.T) {
 	AddLevel(cross(cur), "chapter=1;name=Traps;seconds=180;botAttacks="+itoa(attackTrap)+";goal=3;target=6;stars=1,2,3")
 	AddLevel(cross(cur), "chapter=1;name=All of them;seconds=180;botAttacks="+itoa(attackRats|attackTrap)+";goal=3;target=40;stars=1,2,3")
 
-	r := Render("")
-	uassert.True(t, strings.Contains(r, "## Chapter 1 · The Crystal"))
-	uassert.True(t, strings.Contains(r, "| 1 | First Swing | Mine 120 gems by hand | Crystal Growers, Easy bot | 2:00 | 200 · 260 · 320 | 10 nuggets | — |"))
-	uassert.True(t, strings.Contains(r, "| 2 | Pip the Tinkerer | Win the duel | Crystal Growers, Easy bot | 3:00 | 700 · 900 · 1,200 | 20 nuggets, title crystal-keeper |"))
-	uassert.True(t, strings.Contains(r, "| 3 | Squeak | Chase 8 rats | Gem Slimes, Easy bot | 3:00 |"))
-	uassert.True(t, strings.Contains(r, "| Catch 5 thieves |"))
-	uassert.True(t, strings.Contains(r, "| Clear 6 traps |"))
-	uassert.True(t, strings.Contains(r, "| Chase 40 intruders |"))
+	page := Render("")
+	uassert.True(t, strings.Contains(page, "## Chapter 1 · The Crystal"))
+	uassert.True(t, strings.Contains(page, "| 1 | First Swing | Mine 120 gems by hand | Crystal Growers, Easy bot | 2:00 | 200 · 260 · 320 | 10 nuggets | — |"))
+	uassert.True(t, strings.Contains(page, "| 2 | Pip the Grower | Win the duel | Crystal Growers, Easy bot | 3:00 | 700 · 900 · 1,200 | 20 nuggets, title crystal-keeper |"))
+	uassert.True(t, strings.Contains(page, "| 3 | Squeak | Chase 8 rats | Gem Slimes, Easy bot | 3:00 |"))
+	uassert.True(t, strings.Contains(page, "| Catch 5 thieves |"))
+	uassert.True(t, strings.Contains(page, "| Clear 6 traps |"))
+	uassert.True(t, strings.Contains(page, "| Chase 40 intruders |"))
 }

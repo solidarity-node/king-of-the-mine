@@ -17,7 +17,7 @@ import {
 } from "@kingofthemine/core";
 import { decide, type BotAction, type BotStyle } from "../bots/brain.ts";
 import { toMoves } from "../bots/pool.ts";
-import { seedLevels } from "../progress/campaign.ts";
+import { seedLevels } from "../progress/campaignLevels.ts";
 import { Games, type GameStore } from "../game/games.ts";
 
 export interface Profile {
@@ -88,19 +88,20 @@ function prospectorsWanted(def: LevelDef): number {
  * chase (NoChase), a Guard post as soon as they can pay it; in a level about
  * Prospectors (first or second goal), the next Prospector.
  */
-function goalMove(def: LevelDef, v: MatchView, me: SeatView): BotAction | null {
-  if (v.status !== "running") return null;
+function goalMove(def: LevelDef, view: MatchView, me: SeatView): BotAction | null {
+  if (view.status !== "running") return null;
   const guardCost = me.nextCost[Building.GuardPost] ?? 0;
   if (
     me.allowed?.chase === false &&
     (me.buildings[Building.GuardPost] ?? 0) === 0 &&
     guardCost > 0 &&
     me.stock >= guardCost
-  )
+  ) {
     return { kind: "build", building: Building.GuardPost };
+  }
   if ((me.buildings[Building.Prospector] ?? 0) >= prospectorsWanted(def)) return null;
   const cost = me.nextCost[Building.Prospector] ?? 0;
-  return cost > 0 && me.stock >= cost && v.status === "running"
+  return cost > 0 && me.stock >= cost && view.status === "running"
     ? { kind: "build", building: Building.Prospector }
     : null;
 }
@@ -137,38 +138,38 @@ export function playLevel(def: LevelDef, profile: Profile, race: Race, random: (
   const end = () => games.view(id).endAt + 15;
   while (games.view(id).status !== "settled" && now < end() + 5) {
     now++;
-    for (const [i, s] of seats.entries()) {
-      if (random() > s.acts) continue;
+    for (const [i, seat] of seats.entries()) {
+      if (random() > seat.acts) continue;
       const botView = games.view(id);
-      const me = botView.players?.find((p) => p.seat === i);
+      const me = botView.players?.find((seatView) => seatView.seat === i);
       if (!me) continue;
       try {
-        const action = (i === 0 ? goalMove(def, botView, me) : null) ?? decide(botView, me, s.level, s.tweak);
-        games.play(id, s.address, toMoves(action).slice(0, 16));
+        const action = (i === 0 ? goalMove(def, botView, me) : null) ?? decide(botView, me, seat.level, seat.tweak);
+        games.play(id, seat.address, toMoves(action).slice(0, 16));
       } catch {
         // refused: it tries something else later
       }
     }
     games.sweep();
   }
-  const m = games.match(id);
-  const r = m.level?.result ?? { cleared: false, stars: 0, hoard: 0, value: 0 };
+  const match = games.match(id);
+  const result = match.level?.result ?? { cleared: false, stars: 0, hoard: 0, value: 0 };
   return {
-    cleared: r.cleared,
-    stars: r.stars,
-    hoard: r.hoard,
-    value: r.value,
-    value2: ("value2" in r ? r.value2 : 0) ?? 0,
-    won: m.winner === 0,
+    cleared: result.cleared,
+    stars: result.stars,
+    hoard: result.hoard,
+    value: result.value,
+    value2: ("value2" in result ? result.value2 : 0) ?? 0,
+    won: match.winner === 0,
   };
 }
 
 function rng(seed: number) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    let mixed = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 }
 
@@ -195,22 +196,24 @@ export interface LevelCheck {
  * seed, so that a level gives the same result alone or with the others.
  */
 export function checkLevel(def: LevelDef, runs: number, last: boolean): LevelCheck {
-  const clears = profiles.map((profile, p) =>
+  const clears = profiles.map((profile, profileIndex) =>
     racesOf(def).map((race) => {
-      const random = rng(1_000 * def.n + 10 * race + p);
-      let n = 0;
-      for (let k = 0; k < runs; k++) if (playLevel(def, profile, race, random).cleared) n++;
-      return { race, rate: n / runs };
+      const random = rng(1_000 * def.n + 10 * race + profileIndex);
+      let cleared = 0;
+      for (let run = 0; run < runs; run++) {
+        if (playLevel(def, profile, race, random).cleared) cleared++;
+      }
+      return { race, rate: cleared / runs };
     }),
   );
-  const hoards = profiles.map((profile, p) => {
-    const random = rng(7 + 1_000 * def.n + p);
-    return Array.from({ length: runs }, (_, k) => playLevel(def, profile, (k % 4) as Race, random).hoard).sort(
-      (a, b) => a - b,
+  const hoards = profiles.map((profile, profileIndex) => {
+    const random = rng(7 + 1_000 * def.n + profileIndex);
+    return Array.from({ length: runs }, (_, run) => playLevel(def, profile, (run % 4) as Race, random).hoard).sort(
+      (left, right) => left - right,
     );
   });
   const floor = [last ? floors.finalCasual : floors.casual, floors.skilled];
-  const ok = clears.every((byRace, p) => byRace.every((c) => c.rate >= floor[p]!));
+  const ok = clears.every((byRace, profileIndex) => byRace.every((cell) => cell.rate >= floor[profileIndex]!));
   return { n: def.n, name: def.name, clears, hoards, ok };
 }
 
@@ -220,7 +223,7 @@ export function checkLevel(def: LevelDef, runs: number, last: boolean): LevelChe
  * level and returns whether every level holds its floors.
  */
 export function storyCheck(runs: number, levels: LevelDef[] = seedLevels, only?: Set<number>): boolean {
-  const lastN = Math.max(...levels.map((l) => l.n));
+  const lastN = Math.max(...levels.map((level) => level.n));
   const names = ["Gno", "Gob", "Dwa", "Spr"];
   console.log(
     `Story check: ${runs} runs per race and player; floors casual ${floors.casual * 100} % (last level ${floors.finalCasual * 100} %), skilled ${floors.skilled * 100} %.`,
@@ -229,20 +232,23 @@ export function storyCheck(runs: number, levels: LevelDef[] = seedLevels, only?:
   let all = true;
   for (const def of levels) {
     if (only && !only.has(def.n)) continue;
-    const c = checkLevel(def, runs, def.n === lastN);
-    all &&= c.ok;
-    const cell = (p: number) =>
-      c.clears[p]!.map((x) => `${names[x.race]} ${String(Math.round(100 * x.rate)).padStart(3)}`).join(" ");
-    const p50 = (p: number) => Math.round(c.hoards[p]![Math.floor(c.hoards[p]!.length / 2)]! / 1000);
+    const check = checkLevel(def, runs, def.n === lastN);
+    all &&= check.ok;
+    const cell = (profileIndex: number) =>
+      check.clears[profileIndex]!.map(
+        (clear) => `${names[clear.race]} ${String(Math.round(100 * clear.rate)).padStart(3)}`,
+      ).join(" ");
+    const p50 = (profileIndex: number) =>
+      Math.round(check.hoards[profileIndex]![Math.floor(check.hoards[profileIndex]!.length / 2)]! / 1000);
     console.log(
-      `${`${def.n} ${def.name}`.slice(0, 25).padEnd(26)}${cell(0).padEnd(33)}${cell(1).padEnd(33)}${p50(0)}/${p50(1)} · ${def.stars.map((x) => x / 1000).join("/")}${c.ok ? "" : "  ← under the floor"}`,
+      `${`${def.n} ${def.name}`.slice(0, 25).padEnd(26)}${cell(0).padEnd(33)}${cell(1).padEnd(33)}${p50(0)}/${p50(1)} · ${def.stars.map((stars) => stars / 1000).join("/")}${check.ok ? "" : "  ← under the floor"}`,
     );
   }
   console.log(all ? "Every level holds its floors." : "Some levels are under their floors.");
   return all;
 }
 
-const pct = (n: number, d: number) => `${d === 0 ? "—" : Math.round((100 * n) / d)} %`.padStart(6);
+const pct = (part: number, whole: number) => `${whole === 0 ? "—" : Math.round((100 * part) / whole)} %`.padStart(6);
 
 /** Every level, `runs` times for each profile, races in turn. */
 export function storyReport(runs: number, random: () => number, levels: LevelDef[] = seedLevels) {
@@ -253,36 +259,37 @@ export function storyReport(runs: number, random: () => number, levels: LevelDef
     );
     for (const def of levels) {
       const out: LevelRun[] = [];
-      for (let k = 0; k < runs; k++) out.push(playLevel(def, profile, (k % 4) as Race, random));
-      const n = (f: (r: LevelRun) => boolean) => out.filter(f).length;
-      const avg = (f: (r: LevelRun) => number) => out.reduce((s, r) => s + f(r), 0) / runs;
+      for (let run = 0; run < runs; run++) out.push(playLevel(def, profile, (run % 4) as Race, random));
+      const count = (pick: (levelRun: LevelRun) => boolean) => out.filter(pick).length;
+      const avg = (pick: (levelRun: LevelRun) => number) =>
+        out.reduce((sum, levelRun) => sum + pick(levelRun), 0) / runs;
       const goal =
         def.goal === Goal.HandMined || def.goal === Goal.RaidLoss
-          ? Math.round(avg((r) => r.value) / 1000)
-          : Math.round(avg((r) => r.value) * 10) / 10;
-      const hoards = out.map((r) => Math.round(r.hoard / 1000)).sort((a, b) => a - b);
-      const at = (q: number) => hoards[Math.min(hoards.length - 1, Math.floor(q * hoards.length))];
+          ? Math.round(avg((levelRun) => levelRun.value) / 1000)
+          : Math.round(avg((levelRun) => levelRun.value) * 10) / 10;
+      const hoards = out.map((levelRun) => Math.round(levelRun.hoard / 1000)).sort((left, right) => left - right);
+      const at = (share: number) => hoards[Math.min(hoards.length - 1, Math.floor(share * hoards.length))];
       console.log(
         `${`${def.n} ${def.name}`.padEnd(24)}${pct(
-          n((r) => r.cleared),
+          count((levelRun) => levelRun.cleared),
           runs,
         )} ${pct(
-          n((r) => r.won),
+          count((levelRun) => levelRun.won),
           runs,
         )}` +
           [0, 1, 2, 3]
-            .map((k) =>
+            .map((stars) =>
               pct(
-                n((r) => r.stars === k),
+                count((levelRun) => levelRun.stars === stars),
                 runs,
               ),
             )
             .join("") +
-          `${avg((r) => r.stars)
+          `${avg((levelRun) => levelRun.stars)
             .toFixed(1)
             .padStart(
               7,
-            )}${String(Math.round(avg((r) => r.hoard) / 1000)).padStart(8)}${String(goal).padStart(9)}  ${def.stars.map((x) => x / 1000).join("/")}  hoard p20/50/80 ${at(0.2)}/${at(0.5)}/${at(0.8)}`,
+            )}${String(Math.round(avg((levelRun) => levelRun.hoard) / 1000)).padStart(8)}${String(goal).padStart(9)}  ${def.stars.map((stars) => stars / 1000).join("/")}  hoard p20/50/80 ${at(0.2)}/${at(0.5)}/${at(0.8)}`,
       );
     }
   }

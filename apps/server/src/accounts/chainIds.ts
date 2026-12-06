@@ -2,7 +2,8 @@
 // knows for it, or, for the key of an email account that has not acted on
 // chain yet, its account's player.
 
-import { type ChainReader, qevalValues } from "@kingofthemine/core";
+import { qevalValues } from "@kingofthemine/core";
+import type { ChainReads } from "../chain/serverKey.ts";
 import type { Config } from "../config/config.ts";
 import type { EmailAccounts } from "./accounts.ts";
 
@@ -11,9 +12,9 @@ export class ChainIds {
   private readonly found = new Map<string, number>();
 
   constructor(
-    private readonly reader: ChainReader,
-    private readonly accounts: EmailAccounts,
-    private readonly config: Config,
+    private readonly reader: Pick<ChainReads, "playerIdOf" | "qeval">,
+    private readonly accounts: Pick<EmailAccounts, "pendingOf">,
+    private readonly config: Pick<Config, "playersPath">,
   ) {}
 
   /** The player of a key; null when there is none yet. */

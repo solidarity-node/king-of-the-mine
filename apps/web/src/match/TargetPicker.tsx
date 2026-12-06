@@ -14,16 +14,16 @@ export function TargetPicker({
   if (enemies.length <= 1) return null;
   return (
     <div className="segmented target-picker" role="radiogroup" aria-label="Opponent shown and attacked">
-      {enemies.map((e) => (
+      {enemies.map((enemy) => (
         <button
           type="button"
-          key={e.seat}
+          key={enemy.seat}
           role="radio"
-          aria-checked={target?.seat === e.seat}
-          className={target?.seat === e.seat ? "on" : ""}
-          onClick={() => onPick(e.seat)}
+          aria-checked={target?.seat === enemy.seat}
+          className={target?.seat === enemy.seat ? "on" : ""}
+          onClick={() => onPick(enemy.seat)}
         >
-          {playerName(e)}
+          {playerName(enemy)}
         </button>
       ))}
     </div>

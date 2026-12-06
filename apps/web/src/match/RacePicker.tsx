@@ -14,29 +14,29 @@ export function RacePicker({
   perksOf,
 }: {
   value: Race;
-  onChange: (r: Race) => void;
-  lockOf?: (r: Race) => number;
-  perksOf: (r: Race) => string;
+  onChange: (race: Race) => void;
+  lockOf?: (race: Race) => number;
+  perksOf: (race: Race) => string;
 }) {
   return (
     <div className="races" role="radiogroup" aria-label="Race">
-      {races.map((r) => {
-        const lock = lockOf?.(r.race) ?? 0;
+      {races.map((entry) => {
+        const lock = lockOf?.(entry.race) ?? 0;
         return (
           <button
-            key={r.race}
+            key={entry.race}
             type="button"
             role="radio"
-            aria-checked={value === r.race}
+            aria-checked={value === entry.race}
             disabled={lock > 0}
-            className={`race ${value === r.race ? "selected" : ""} ${lock ? "locked" : ""}`}
-            style={{ "--race": r.color } as React.CSSProperties}
-            onClick={() => onChange(r.race)}
+            className={`race ${value === entry.race ? "selected" : ""} ${lock ? "locked" : ""}`}
+            style={{ "--race": entry.color } as React.CSSProperties}
+            onClick={() => onChange(entry.race)}
           >
-            <RaceArt race={r.race} size={56} />
-            <span className="race-name">{r.name}</span>
-            <span className="race-style">{lock ? `🔒 Level ${lock}` : r.style}</span>
-            {value === r.race && <span className="race-perks">{perksOf(r.race)}</span>}
+            <RaceArt race={entry.race} size={56} />
+            <span className="race-name">{entry.name}</span>
+            <span className="race-style">{lock ? `🔒 Level ${lock}` : entry.style}</span>
+            {value === entry.race && <span className="race-perks">{perksOf(entry.race)}</span>}
           </button>
         );
       })}

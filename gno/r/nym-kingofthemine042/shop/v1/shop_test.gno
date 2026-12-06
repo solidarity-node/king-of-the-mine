@@ -31,6 +31,7 @@ var (
 // through a helper.
 func reset() {
 	admin = adminAddr
+	pendingAdmin = ""
 	serverKey = func() address { return serverAddr }
 	rate = DefaultRate
 	owned = packed.Map{}
@@ -48,10 +49,39 @@ func reset() {
 	}
 }
 
-func ugnot(n int64) chain.Coins { return chain.Coins{{Denom: "ugnot", Amount: n}} }
+func ugnot(amount int64) chain.Coins { return chain.Coins{{Denom: "ugnot", Amount: amount}} }
 
 // keyOf is where an address without a player keeps its diamonds and items.
 func keyOf(addr address) []string { return []string{"a" + addr.String()} }
+
+func TestAdminHandover(cur realm, t *testing.T) {
+	reset()
+	testing.SetRealm(testing.NewUserRealm(stranger))
+	uassert.AbortsWithMessage(t, cur, "shop: only the admin can do this", func() {
+		ProposeAdmin(cross(cur), stranger)
+	})
+	testing.SetRealm(testing.NewUserRealm(adminAddr))
+	uassert.AbortsWithMessage(t, cur, "shop: invalid address", func() {
+		ProposeAdmin(cross(cur), "nope")
+	})
+	ProposeAdmin(cross(cur), bob)
+	uassert.Equal(t, adminAddr, Admin(), "the admin stays until the next one accepts")
+	uassert.Equal(t, bob, PendingAdmin())
+	testing.SetRealm(testing.NewUserRealm(stranger))
+	uassert.AbortsWithMessage(t, cur, "shop: no admin handover pending for this address", func() {
+		AcceptAdmin(cross(cur))
+	})
+	testing.SetRealm(testing.NewUserRealm(bob))
+	AcceptAdmin(cross(cur))
+	uassert.Equal(t, bob, Admin())
+	uassert.Equal(t, address(""), PendingAdmin())
+	SetRate(cross(cur), 20_000_000)
+	testing.SetRealm(testing.NewUserRealm(adminAddr))
+	uassert.AbortsWithMessage(t, cur, "shop: only the admin can do this", func() {
+		SetRate(cross(cur), 10_000_000)
+	})
+	uassert.Equal(t, int64(20_000_000), Rate())
+}
 
 func TestCatalogue(cur realm, t *testing.T) {
 	reset()

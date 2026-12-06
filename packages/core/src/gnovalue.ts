@@ -5,35 +5,36 @@ import { utf8 } from "./base64.ts";
 /** Splits a qeval result into its values, each as `[literal, type]`. */
 export function qevalValues(raw: string): Array<[string, string]> {
   const out: Array<[string, string]> = [];
-  let i = 0;
-  while (i < raw.length) {
-    while (i < raw.length && raw[i] !== "(") i++;
-    if (i >= raw.length) break;
-    i++; // (
+  let at = 0;
+  while (at < raw.length) {
+    while (at < raw.length && raw[at] !== "(") at++;
+    if (at >= raw.length) break;
+    at++; // (
     let literal = "";
-    if (raw[i] === '"') {
-      const end = endOfQuoted(raw, i);
-      literal = raw.slice(i, end + 1);
-      i = end + 1;
+    if (raw[at] === '"') {
+      const end = endOfQuoted(raw, at);
+      literal = raw.slice(at, end + 1);
+      at = end + 1;
     } else {
-      const space = raw.indexOf(" ", i);
-      literal = raw.slice(i, space);
-      i = space;
+      const space = raw.indexOf(" ", at);
+      literal = raw.slice(at, space);
+      at = space;
     }
-    const close = raw.indexOf(")", i);
-    out.push([literal, raw.slice(i, close).trim()]);
-    i = close + 1;
+    const close = raw.indexOf(")", at);
+    out.push([literal, raw.slice(at, close).trim()]);
+    at = close + 1;
   }
   return out;
 }
 
-function endOfQuoted(s: string, start: number): number {
-  for (let i = start + 1; i < s.length; i++) {
-    if (s[i] === "\\") {
-      i++;
+/** The index of the quote that closes the string literal opening at `start`. */
+function endOfQuoted(text: string, start: number): number {
+  for (let at = start + 1; at < text.length; at++) {
+    if (text[at] === "\\") {
+      at++;
       continue;
     }
-    if (s[i] === '"') return i;
+    if (text[at] === '"') return at;
   }
   throw new Error("unterminated string in qeval result");
 }
@@ -45,17 +46,17 @@ export function unquoteGo(literal: string): string {
   }
   const bytes: number[] = [];
   const pushText = (text: string) => {
-    for (const b of utf8.encode(text)) bytes.push(b);
+    for (const byte of utf8.encode(text)) bytes.push(byte);
   };
   const body = literal.slice(1, -1);
-  for (let i = 0; i < body.length; i++) {
-    const c = body[i]!;
-    if (c !== "\\") {
-      pushText(c);
+  for (let at = 0; at < body.length; at++) {
+    const char = body[at]!;
+    if (char !== "\\") {
+      pushText(char);
       continue;
     }
-    const e = body[++i];
-    switch (e) {
+    const escaped = body[++at];
+    switch (escaped) {
       case "a":
         bytes.push(7);
         break;
@@ -87,24 +88,24 @@ export function unquoteGo(literal: string): string {
         bytes.push(39);
         break;
       case "x":
-        bytes.push(parseInt(body.slice(i + 1, i + 3), 16));
-        i += 2;
+        bytes.push(parseInt(body.slice(at + 1, at + 3), 16));
+        at += 2;
         break;
       case "u":
-        pushText(String.fromCodePoint(parseInt(body.slice(i + 1, i + 5), 16)));
-        i += 4;
+        pushText(String.fromCodePoint(parseInt(body.slice(at + 1, at + 5), 16)));
+        at += 4;
         break;
       case "U":
-        pushText(String.fromCodePoint(parseInt(body.slice(i + 1, i + 9), 16)));
-        i += 8;
+        pushText(String.fromCodePoint(parseInt(body.slice(at + 1, at + 9), 16)));
+        at += 8;
         break;
       default:
-        if (e !== undefined && e >= "0" && e <= "7") {
-          bytes.push(parseInt(body.slice(i, i + 3), 8));
-          i += 2;
+        if (escaped !== undefined && escaped >= "0" && escaped <= "7") {
+          bytes.push(parseInt(body.slice(at, at + 3), 8));
+          at += 2;
           break;
         }
-        throw new Error(`unknown escape \\${e}`);
+        throw new Error(`unknown escape \\${escaped}`);
     }
   }
   return utf8.decode(new Uint8Array(bytes));

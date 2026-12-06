@@ -1,6 +1,7 @@
 import { Length, type KeyValueStorage } from "@kingofthemine/core";
 import { Forbidden, Invalid } from "../errors.ts";
 import { MaxClicksPerSecond, secondsOf } from "../game/rules.ts";
+import { isNumber, parseJson, recordOf } from "../shape.ts";
 
 // Click statistics: how many times each player clicked in each match. The
 // match only counts the gems the clicks mined; the app reports the count
@@ -34,7 +35,7 @@ export class ClickStats {
   /** The clicks of every player of a match who reported them, by address. */
   forMatch(matchId: number): Record<string, number> {
     const raw = this.store.get(key(matchId));
-    return raw ? (JSON.parse(raw) as Record<string, number>) : {};
+    return raw ? parseJson(raw, recordOf(isNumber), "clicks") : {};
   }
 }
 

@@ -1,10 +1,10 @@
-import { Race, type PlayerProfile } from "@kingofthemine/core";
+import { Race, type HelpFacts, type PlayerProfile } from "@kingofthemine/core";
 import { Art } from "../ui/Art.tsx";
 import { CrownIcon } from "../ui/Logo.tsx";
 import { RaceArt } from "../ui/RaceArt.tsx";
 import { races } from "../lib/names.ts";
 import { LevelChip } from "../profile/Progress.tsx";
-import { steps, titles, unlockText } from "./welcomeText.ts";
+import { steps, unlockText } from "./welcomeText.ts";
 
 // The sections of the welcome page between the face-off and the sign-in.
 
@@ -66,8 +66,8 @@ export function MatchSteps() {
   );
 }
 
-/** The player's level, the races it unlocks, and the titles it earns. */
-export function LevelsAndTitles({ profile }: { profile: PlayerProfile | null }) {
+/** The player's level, the races it unlocks, and the titles it earns (the server's; empty until they are read). */
+export function LevelsAndTitles({ profile, titles }: { profile: PlayerProfile | null; titles: HelpFacts["titles"] }) {
   const level = profile?.level ?? 1;
   return (
     <section className="vs-sec">
@@ -93,9 +93,9 @@ export function LevelsAndTitles({ profile }: { profile: PlayerProfile | null }) 
       </ul>
       <ol className="vs-titles" aria-label="Titles">
         {titles.map((title) => (
-          <li key={title.name} className={level >= title.level ? "on" : ""}>
+          <li key={title.title} className={level >= title.level ? "on" : ""}>
             <span>
-              {title.name}
+              {title.title}
               <small>Lv {title.level}</small>
             </span>
           </li>

@@ -1,5 +1,5 @@
 import type { CampaignView, LevelDef } from "@kingofthemine/core";
-import { storyLine, type StoryProgress } from "./lobbyText.ts";
+import { storyLine, type StoryProgress } from "./homeText.ts";
 
 /** A level on the chapter's little map: the next to play, cleared, or still ahead. */
 function stepClass(level: LevelDef, story: CampaignView | null, next: LevelDef | null): string {

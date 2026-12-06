@@ -3,13 +3,12 @@ import {
   Building,
   Goal,
   neutralRules,
+  NoChase,
   NoGoal,
   NoTap,
   OpenHeroes,
   Race,
-  type CampaignView,
   type LevelDef,
-  type MatchCampaign,
 } from "@kingofthemine/core";
 import { describe, expect, it } from "vitest";
 import {
@@ -21,28 +20,11 @@ import {
   secondGoal,
   twistsOf,
 } from "../../src/story/goals.ts";
+import { campaignView, levelDef, matchCampaign } from "../fixtures.ts";
 
-const level = (fields: Partial<LevelDef>): LevelDef => ({
-  n: 1,
-  chapter: 1,
-  name: "First steps",
-  line: "",
-  race: 0,
-  bot: 0,
-  seconds: 120,
-  stock: 100_000,
-  open: 1 << Building.Prospector,
-  attacks: 0,
-  botAttacks: 0,
-  trolls: 0,
-  goal: Goal.Win,
-  target: 0,
-  stars: [0, 0, 0],
-  nuggets: 10,
-  title: "",
-  ...neutralRules(100_000),
-  ...fields,
-});
+/** A level of 2 minutes from a stock of 100 gems, where only the Prospectors are open. */
+const level = (fields: Partial<LevelDef>) =>
+  levelDef({ seconds: 120, stock: 100_000, open: 1 << Building.Prospector, ...neutralRules(100_000), ...fields });
 
 describe("goals", () => {
   it("words each goal", () => {
@@ -70,11 +52,10 @@ describe("goals", () => {
   });
 
   it("says how far the player is", () => {
-    const campaign = (fields: Partial<MatchCampaign>) => ({ value: 0, target: 0, ...fields }) as MatchCampaign;
-    expect(goalProgress(campaign({ goal: Goal.HandMined, value: 12_000, target: 50_000 }))).toBe("12 / 50");
-    expect(goalProgress(campaign({ goal: Goal.Win }))).toBe("");
-    expect(goalProgress(campaign({ goal: Goal.WinWithHero, value: 1 }))).toBe("hero hired");
-    expect(goalProgress(campaign({ goal: Goal.Prospectors, value: 2, target: 6 }))).toBe("2 / 6");
+    expect(goalProgress(matchCampaign({ goal: Goal.HandMined, value: 12_000, target: 50_000 }))).toBe("12 / 50");
+    expect(goalProgress(matchCampaign({ goal: Goal.Win }))).toBe("");
+    expect(goalProgress(matchCampaign({ goal: Goal.WinWithHero, value: 1 }))).toBe("hero hired");
+    expect(goalProgress(matchCampaign({ goal: Goal.Prospectors, value: 2, target: 6 }))).toBe("2 / 6");
   });
 });
 
@@ -82,14 +63,18 @@ describe("rules", () => {
   it("puts a level's twists in chips", () => {
     const rules = { ...neutralRules(100_000), you: Race.Goblin, tapBP: 20_000, buildBP: 5000, flags: NoTap };
     expect(twistsOf(rules, 100_000)).toEqual([
-      { kind: "must", text: "Play as Gem Slimes" },
+      { kind: "must", text: "You play as Gem Slimes" },
       { kind: "bonus", text: "Taps ×2" },
-      { kind: "bonus", text: "Buildings ÷2" },
+      { kind: "bonus", text: "Building prices ÷2" },
       { kind: "ban", text: "No tapping" },
     ]);
     expect(twistsOf({ ...neutralRules(100_000), prodBP: 12_500, botStock: 50_000 }, 100_000)).toEqual([
-      { kind: "bonus", text: "Production +25%" },
-      { kind: "bonus", text: "They start with 50" },
+      { kind: "bonus", text: "Production +25 %" },
+      { kind: "bonus", text: "Your head start +50" },
+    ]);
+    expect(twistsOf({ ...neutralRules(100_000), botStock: 150_000, flags: NoChase }, 100_000)).toEqual([
+      { kind: "malus", text: "Their head start +50" },
+      { kind: "ban", text: "No chasing" },
     ]);
   });
 
@@ -109,7 +94,7 @@ describe("rules", () => {
 });
 
 describe("the map", () => {
-  const campaign = (best: number[], open: boolean[]) => ({ best, open }) as CampaignView;
+  const campaign = (best: number[], open: boolean[]) => campaignView({ best, open });
 
   it("shows a level open when the server says so, and done once it has a star", () => {
     expect(levelState(null, level({ n: 1 }))).toBe("locked");

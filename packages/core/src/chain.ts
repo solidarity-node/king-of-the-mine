@@ -1,5 +1,5 @@
 import { base64ToBytes, bytesToBase64, utf8 } from "./base64.ts";
-import { ChainError } from "./errors.ts";
+import { ChainError, cleanError } from "./errors.ts";
 import { qevalString, qevalValues } from "./gnovalue.ts";
 import { rpcRequest } from "./rpc.ts";
 
@@ -19,7 +19,7 @@ export interface ChainConfig {
 export class ChainReader {
   constructor(
     readonly config: ChainConfig,
-    private readonly fetchFn: typeof fetch = (...a) => fetch(...a),
+    private readonly fetchFn: typeof fetch = (...args) => fetch(...args),
   ) {}
 
   /** Evaluates a read-only expression in a package and returns the raw result. */
@@ -37,10 +37,14 @@ export class ChainReader {
     return base?.Data ? utf8.decode(base64ToBytes(base.Data)) : "";
   }
 
-  /** The id of the player holding an address, or null. */
+  /**
+   * The id on the chain of the player holding an address (PlayerIDOf in
+   * r/players), or null. Not the game server's number of a player
+   * (GameServer.serverPlayerIdOf).
+   */
   async playerIdOf(address: string): Promise<number | null> {
-    const values = qevalValues(await this.qeval(this.config.playersPath, `PlayerIDOf("${address}")`));
-    const [id, found] = values;
+    if (!isAddress(address)) throw new ChainError(`not an address: ${JSON.stringify(address.slice(0, 64))}`);
+    const [id, found] = qevalValues(await this.qeval(this.config.playersPath, `PlayerIDOf("${address}")`));
     return found?.[0] === "true" && id ? Number(id[0]) : null;
   }
 }
@@ -50,11 +54,6 @@ type Qeval = Pick<ChainReader, "qeval">;
 /** Evaluates an expression that returns a string. */
 export async function readString(reader: Qeval, pkgPath: string, expression: string): Promise<string> {
   return qevalString(await reader.qeval(pkgPath, expression));
-}
-
-/** Evaluates an expression that returns a JSON string, and parses it. */
-export async function readJSON<T>(reader: Qeval, pkgPath: string, expression: string): Promise<T> {
-  return JSON.parse(await readString(reader, pkgPath, expression)) as T;
 }
 
 /** Evaluates an expression that returns an address, such as Admin(): "" when there is none. */
@@ -68,13 +67,7 @@ interface QueryBase {
   Log?: string;
 }
 
-/** Extracts the realm's panic message from a node error, if any. */
-export function cleanError(message: string): string {
-  const m = message.match(/\b(game|players|shop|campaign): [^"\\\n]+/);
-  if (m) return m[0];
-  // The JS client reports a refused storage deposit only by its error type.
-  if (/insufficient coins|abci\.StringError/.test(message)) {
-    return "The chain refused the move: your GNOT probably can't cover the storage deposit it needs.";
-  }
-  return message;
+/** Whether text is a gno.land address: "g1" then 38 characters of bech32, which has no 1, b, i or o. */
+export function isAddress(text: string): boolean {
+  return /^g1[02-9ac-hj-np-z]{38}$/.test(text);
 }

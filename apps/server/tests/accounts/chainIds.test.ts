@@ -1,8 +1,6 @@
 import { describe, expect, test } from "vitest";
-import type { ChainReader } from "@kingofthemine/core";
-import type { EmailAccounts, PendingKey } from "../../src/accounts/accounts.ts";
+import type { PendingKey } from "../../src/accounts/accounts.ts";
 import { ChainIds } from "../../src/accounts/chainIds.ts";
-import type { Config } from "../../src/config/config.ts";
 import { SignIns } from "../../src/players/signIns.ts";
 
 const pendingKey = (chainPlayerId: number): PendingKey => ({
@@ -17,15 +15,15 @@ describe("the player on chain of a key", () => {
   const pending: Record<string, PendingKey> = { phone: pendingKey(5), fresh: pendingKey(0) };
   let reads = 0;
   const reader = {
-    playerIdOf: async (a: string) => {
+    playerIdOf: async (address: string) => {
       reads++;
-      return onChain[a] ?? null;
+      return onChain[address] ?? null;
     },
     qeval: async (_path: string, expr: string) =>
       expr === 'NameOwner("flint")' ? "(4 uint64)\n(true bool)" : "(0 uint64)\n(false bool)",
-  } as unknown as ChainReader;
-  const accounts = { pendingOf: (a: string) => pending[a] ?? null } as unknown as EmailAccounts;
-  const ids = new ChainIds(reader, accounts, { playersPath: "gno.land/r/test/players" } as Config);
+  };
+  const accounts = { pendingOf: (address: string) => pending[address] ?? null };
+  const ids = new ChainIds(reader, accounts, { playersPath: "gno.land/r/test/players" });
 
   test("the chain's, else its email account's; a new account has none", async () => {
     expect(await ids.of("wallet")).toBe(3);
@@ -53,7 +51,7 @@ describe("the player on chain of a key", () => {
     const signIns = new SignIns(accounts, {
       card: async (id) => {
         if (!(id in ranked)) throw new Error("fetch failed");
-        return { ranked: ranked[id] } as never;
+        return { ranked: ranked[id]! };
       },
     });
     expect(await signIns.signedIn("phone", 5)).toBe(true);

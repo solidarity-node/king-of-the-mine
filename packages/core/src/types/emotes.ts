@@ -26,15 +26,15 @@ export const premiumEmotes: ReadonlyArray<{ id: string; text?: string; gesture?:
   { id: "phrase-not-my-gems", text: "Not my gems!", name: "“Not my gems!”" },
 ];
 
-/** What a bubble says for emote number n: its phrase, or the name of its gesture. */
-export function emoteLabel(n: number): string {
-  const e = emoteOf(n);
-  if (!e) return "";
-  return e.text ?? `✦ ${premiumEmotes[n - emotes.length]?.name ?? ""}`;
+/** What a bubble says for an emote, by its number: its phrase, or the name of its gesture. */
+export function emoteLabel(emoteNumber: number): string {
+  const emote = emoteOf(emoteNumber);
+  if (!emote) return "";
+  return emote.text ?? `✦ ${premiumEmotes[emoteNumber - emotes.length]?.name ?? ""}`;
 }
 
-/** The text or gesture of emote number n: a free phrase, then the shop's. */
-export function emoteOf(n: number): { text?: string; gesture?: string } | null {
-  if (n >= 0 && n < emotes.length) return { text: emotes[n] };
-  return premiumEmotes[n - emotes.length] ?? null;
+/** The text or gesture of an emote, by its number: a free phrase, then the shop's. */
+export function emoteOf(emoteNumber: number): { text?: string; gesture?: string } | null {
+  if (emoteNumber >= 0 && emoteNumber < emotes.length) return { text: emotes[emoteNumber] };
+  return premiumEmotes[emoteNumber - emotes.length] ?? null;
 }

@@ -29,7 +29,7 @@ else
     echo "(Register failed: if the namespace is yours already, carry on)"
 fi
 
-for pkg in "p/$NS/codec/v1" "p/$NS/packed/v1" "p/$NS/elo/v1" "p/$NS/art/v1" "r/$NS/players" "r/$NS/game/v1" "r/$NS/shop/v1" "r/$NS/campaign/v1"; do
+for pkg in "p/$NS/codec/v1" "p/$NS/packed/v1" "p/$NS/elo/v1" "p/$NS/art/v1" "p/$NS/glossary/v1" "r/$NS/players" "r/$NS/game/v1" "r/$NS/shop/v1" "r/$NS/campaign/v1"; do
   if exists "$pkg"; then
     echo "$pkg: on chain already"
     continue

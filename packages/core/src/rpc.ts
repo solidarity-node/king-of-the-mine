@@ -18,7 +18,9 @@ export async function rpcRequest<T>(
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
   });
   if (!response.ok) throw new ChainError(`node answered ${response.status}`);
-  const answer = (await response.json()) as { result?: T; error?: { message?: string; data?: string } };
+  const answer = (await response.json().catch(() => {
+    throw new ChainError(`the node answered ${method} with something else than JSON`);
+  })) as { result?: T; error?: { message?: string; data?: string } };
   if (answer.error) throw new ChainError(answer.error.data || answer.error.message || `${method} failed`);
   return answer.result;
 }

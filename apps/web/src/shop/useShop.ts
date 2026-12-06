@@ -21,7 +21,7 @@ export function useShop(session: Session, onLooks: (view: ChallengesView) => voi
     session.server
       .shop()
       .then(setShop)
-      .catch((e) => setError(messageOf(e)));
+      .catch((failure) => setError(messageOf(failure)));
   }, [session]);
   // The stall's countdown; at midnight UTC, a new stall.
   useEffect(() => {
@@ -29,15 +29,15 @@ export function useShop(session: Session, onLooks: (view: ChallengesView) => voi
     return () => clearInterval(timer);
   }, []);
   const endsAt = shop?.trader.endsAt ?? 0;
-  const expired = endsAt > 0 && now >= endsAt;
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new stall time (endsAt) that is already over asks again, as the moment the countdown runs out does
+  // The stall time that ran out, 0 while it runs: a new stall that is already over asks again too.
+  const expiredAt = endsAt > 0 && now >= endsAt ? endsAt : 0;
   useEffect(() => {
-    if (expired)
+    if (expiredAt > 0)
       void session.server
         .shop()
         .then(setShop)
         .catch(() => undefined);
-  }, [expired, endsAt, session]);
+  }, [expiredAt, session]);
   // A purchase of No ads stops the ad break at once.
   useEffect(() => {
     if (shop) configureAds({ noAds: shop.items.some((item) => item.id === noAdsItem && item.owned) });
@@ -56,8 +56,8 @@ export function useShop(session: Session, onLooks: (view: ChallengesView) => voi
       apply(await fn());
       if (done) setNote(done);
       if (bought) play("buy");
-    } catch (e) {
-      setError(messageOf(e));
+    } catch (failure) {
+      setError(messageOf(failure));
       play("nope");
     } finally {
       setBusy(false);

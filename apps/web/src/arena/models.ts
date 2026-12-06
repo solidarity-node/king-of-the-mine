@@ -26,14 +26,15 @@ export { type CharacterKind, type HeroKind, raceMiner } from "./mascots.ts";
 export type { Hoard } from "./islands.ts";
 
 export function createKit(seedStart = 7) {
-  const tk = createToolkit(seedStart);
-  const skins = createSkins(tk);
-  const islands = createIslands(tk, skins);
-  const characters = createCharacters(tk, islands);
-  const outfits = createOutfits(tk, characters);
-  const buildings = createBuildings(tk, islands, characters, skins);
-  const { hat, prop, wearHat } = createDecorations(tk, characters, outfits);
-  const { rand, mat, mesh, at, roughen, crystalMat, base, plainJelly, crystalOf } = tk;
+  const toolkit = createToolkit(seedStart);
+  const skins = createSkins(toolkit);
+  const islands = createIslands(toolkit, skins);
+  const characters = createCharacters(toolkit, islands);
+  const outfits = createOutfits(toolkit, characters);
+  const buildings = createBuildings(toolkit, islands, characters, skins);
+  const { hat, prop, wearHat } = createDecorations(toolkit, characters, outfits);
+  const { random, shared, disposeShared, material, mesh, at, roughen, crystalMaterial, base, plainJelly, crystalOf } =
+    toolkit;
   const { island, crystalCluster, hoard } = islands;
   const { BUILD, dressPickaxe } = characters;
   const { outfit } = outfits;
@@ -57,38 +58,42 @@ export function createKit(seedStart = 7) {
   } = buildings;
 
   return {
-    rand,
-    mat,
+    random,
+    /** What several models share (cached materials and shapes): a model's removal leaves them (dispose.ts). */
+    shared,
+    /** Frees what the models share, once the scene that used the kit is gone. */
+    disposeShared,
+    material,
     mesh,
     at,
     roughen,
-    crystalMat,
+    crystalMaterial,
     island,
     crystalCluster,
     hoard,
     /**
-     * A character in theme t; `pick`, the theme of the pickaxe in its hands
-     * (the miner's own skin); `hatLook`, the hat of the shop a mascot wears
+     * A character in `theme`; `pickaxeTheme`, the theme of the pickaxe in its hands
+     * (the miner's own skin); `hatVariant`, the hat of the shop a mascot wears
      * on its head, none when absent.
      */
-    character: (kind: CharacterKind, t: Theme = base, pick: Theme = base, hatLook?: string) => {
-      const c = BUILD[kind](t);
-      if (!c.userData.folk) outfit(c, kind as HeroKind, t);
-      dressPickaxe(c, pick);
-      if (hatLook) wearHat(c, hatLook);
-      c.userData.idle?.(0, 0, 1);
-      return c;
+    character: (kind: CharacterKind, theme: Theme = base, pickaxeTheme: Theme = base, hatVariant?: string) => {
+      const character = BUILD[kind](theme);
+      if (!character.userData.folk) outfit(character, kind as HeroKind, theme);
+      dressPickaxe(character, pickaxeTheme);
+      if (hatVariant) wearHat(character, hatVariant);
+      character.userData.idle?.(0, 0, 1);
+      return character;
     },
     /** A thief of a raid: a small Gem Slime running off with a sack, whoever sent it; no glow inside, so a raid adds no light to the scene. */
-    thief: (t: Theme = base) => {
-      const c = BUILD.slime(t);
-      c.userData.light?.removeFromParent();
-      c.userData.idle?.(0, 0, 1);
-      const sack = raidSack(t);
+    thief: (theme: Theme = base) => {
+      const thief = BUILD.slime(theme);
+      thief.userData.light?.removeFromParent();
+      thief.userData.idle?.(0, 0, 1);
+      const sack = raidSack(theme);
       sack.position.set(0, 0.84, -0.06);
       sack.scale.setScalar(1.4);
-      c.add(sack);
-      return c;
+      thief.add(sack);
+      return thief;
     },
     plainJelly,
     crystalOf,

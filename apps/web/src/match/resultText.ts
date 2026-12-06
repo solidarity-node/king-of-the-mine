@@ -1,7 +1,7 @@
 // The words of the end of a match: who won, by how much, and the rating won
 // or lost. Everything comes from the settled match (summary, winner,
 // surrenderTeam); these only say it.
-import type { MatchView, SummaryPlayer } from "@kingofthemine/core";
+import type { MatchView, PlayerProfile, SummaryPlayer } from "@kingofthemine/core";
 import { gems, playerName } from "../lib/names.ts";
 
 /** How the match ended for the reader: won, lost, drawn, or over when they did not play it. */
@@ -10,7 +10,7 @@ export type Outcome = "victory" | "defeat" | "draw" | "over";
 export interface ResultWords {
   outcome: Outcome;
   /** The reader's line of the summary; undefined when they did not play. */
-  mine: SummaryPlayer | undefined;
+  mySummary: SummaryPlayer | undefined;
   /** The team shown on the left: the reader's, or the winners'. */
   myTeam: number;
   us: SummaryPlayer[];
@@ -25,18 +25,18 @@ export interface ResultWords {
 /** The gems of a side. */
 export const sideScore = (players: SummaryPlayer[]) => players.reduce((sum, player) => sum + player.score, 0);
 
-export function outcomeOf(winner: number | undefined, mine: SummaryPlayer | undefined): Outcome {
+export function outcomeOf(winner: number | undefined, mySummary: SummaryPlayer | undefined): Outcome {
   if (winner === -1) return "draw";
-  if (!mine) return "over";
-  return winner === mine.team ? "victory" : "defeat";
+  if (!mySummary) return "over";
+  return winner === mySummary.team ? "victory" : "defeat";
 }
 
 /** The two sides, their names, and the big title with its line. */
 export function resultWords(view: MatchView, myId: number | null): ResultWords {
   const summary = view.summary ?? [];
-  const mine = summary.find((player) => player.playerId === myId);
-  const outcome = outcomeOf(view.winner, mine);
-  const myTeam = mine?.team ?? view.winner ?? 0;
+  const mySummary = summary.find((player) => player.playerId === myId);
+  const outcome = outcomeOf(view.winner, mySummary);
+  const myTeam = mySummary?.team ?? view.winner ?? 0;
   const us = summary.filter((player) => player.team === myTeam);
   const them = summary.filter((player) => player.team !== myTeam);
   const margin = Math.abs(sideScore(us) - sideScore(them));
@@ -46,13 +46,13 @@ export function resultWords(view: MatchView, myId: number | null): ResultWords {
   // "Bob" or "the other team", inside a sentence.
   const theirs = them.length === 1 ? theirName : "the other team";
   let ourName = `Team ${myTeam + 1}`;
-  if (mine) ourName = "You";
+  if (mySummary) ourName = "You";
   else if (ourOnly) ourName = playerName(ourOnly);
   const gaveUp = view.surrenderTeam >= 0;
 
   const words = (title: string, line: string): ResultWords => ({
     outcome,
-    mine,
+    mySummary,
     myTeam,
     us,
     them,
@@ -84,4 +84,19 @@ export const signedRating = (delta: number) => (delta > 0 ? `+${delta}` : String
 export function ratingTone(delta: number): "up" | "down" | "" {
   if (delta > 0) return "up";
   return delta < 0 ? "down" : "";
+}
+
+/**
+ * Whether the player's profile shows the experience this match gave, so the
+ * end screen can stop reading it: its experience reached the level's when
+ * the match opened plus what the match gave. Nothing to wait for when either
+ * is unknown.
+ */
+export function profileShowsResult(
+  profile: Pick<PlayerProfile, "xp">,
+  before: Pick<PlayerProfile, "xp"> | null,
+  gained: number | undefined,
+): boolean {
+  if (!before || gained === undefined) return true;
+  return profile.xp >= before.xp + gained;
 }

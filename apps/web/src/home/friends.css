@@ -49,7 +49,6 @@
   background: var(--primary);
 }
 
-.friends-empty p,
 .friends-note {
   margin: 8px 0 0;
   color: #e3d6f5;

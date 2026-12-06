@@ -4,68 +4,68 @@
 // sends it back or the Crystal Shield bounces it off.
 
 import { AttackKind, Boost, Hero } from "@kingofthemine/core";
-import * as R from "../rules.ts";
+import * as Rules from "../rules.ts";
 import { intrude } from "./intrusions.ts";
-import { record } from "./log.ts";
+import { logEvent } from "./log.ts";
 import { boostOn, buildingsRateOf, craftsOf, disabled, modsOf, pathsOf, protectionOf, rateOf } from "./seat.ts";
 import type { EventState, MatchState } from "./state.ts";
 import { pace, timings } from "./time.ts";
 
 /** Resolves what arrives with `event`, at its arrival. A target whose Return to Sender is open sends an attack back, once. */
-export function resolveArrival(m: MatchState, event: EventState) {
+export function resolveArrival(match: MatchState, event: EventState) {
   if (event.kind === AttackKind.Convoy) {
-    convoyArrives(m, event);
+    convoyArrives(match, event);
     return;
   }
-  const sender = m.seats[event.from]!;
-  const target = m.seats[event.to]!;
-  const t = event.arrive;
+  const sender = match.seats[event.from]!;
+  const target = match.seats[event.to]!;
+  const at = event.arrive;
   sender.inFlight--;
   if (event.kind === AttackKind.Intercept) {
-    interceptArrives(m, event);
+    interceptArrives(match, event);
     return;
   }
-  if (t < target.heroUntil[Hero.Sentinel]!) {
+  if (at < target.heroUntil[Hero.Sentinel]!) {
     target.heroUntil[Hero.Sentinel] = 0;
-    record(m, t, "returned", event.from, event.to, 0);
-    landAttack(m, event, event.from, event.to);
+    logEvent(match, at, "returned", event.from, event.to, 0);
+    landAttack(match, event, event.from, event.to);
     return;
   }
   // The Crystal Shield: what lands while it works bounces off, and its sender's gems are lost.
-  if (boostOn(target, Boost.CrystalShield, t)) {
-    record(m, t, "shielded", event.from, event.to, 0);
+  if (boostOn(target, Boost.CrystalShield, at)) {
+    logEvent(match, at, "shielded", event.from, event.to, 0);
     return;
   }
-  landAttack(m, event, event.to, event.from);
+  landAttack(match, event, event.to, event.from);
 }
 
 /** A convoy reaches the teammate with what it carries; a fake one shows what it was at the end of its way: nothing. */
-function convoyArrives(m: MatchState, convoy: EventState) {
-  const t = convoy.arrive;
+function convoyArrives(match: MatchState, convoy: EventState) {
+  const at = convoy.arrive;
   if (convoy.decoy) {
-    record(m, t, "decoy", convoy.from, convoy.to, convoy.cost);
+    logEvent(match, at, "decoy", convoy.from, convoy.to, convoy.cost);
     return;
   }
-  m.seats[convoy.to]!.stock += convoy.cost;
-  record(m, t, "convoy", convoy.from, convoy.to, convoy.cost);
+  match.seats[convoy.to]!.stock += convoy.cost;
+  logEvent(match, at, "convoy", convoy.from, convoy.to, convoy.cost);
 }
 
 /** An interception reaches its convoy, if it is still on its way, and steals part of it; a fake one holds nothing. */
-function interceptArrives(m: MatchState, intercept: EventState) {
-  const t = intercept.arrive;
-  const convoy = m.events.find((event) => event.id === intercept.convoy && event.kind === AttackKind.Convoy);
+function interceptArrives(match: MatchState, intercept: EventState) {
+  const at = intercept.arrive;
+  const convoy = match.events.find((event) => event.id === intercept.convoy && event.kind === AttackKind.Convoy);
   if (!convoy) {
-    record(m, t, "intercept_missed", intercept.from, intercept.to, 0);
+    logEvent(match, at, "intercept_missed", intercept.from, intercept.to, 0);
     return;
   }
   if (convoy.decoy) {
-    record(m, t, "intercept_decoy", intercept.from, intercept.to, 0);
+    logEvent(match, at, "intercept_decoy", intercept.from, intercept.to, 0);
     return;
   }
-  const stolen = R.applyBP(convoy.cost, R.InterceptShareBP);
+  const stolen = Rules.applyBP(convoy.cost, Rules.InterceptShareBP);
   convoy.cost -= stolen;
-  m.seats[intercept.from]!.stock += stolen;
-  record(m, t, "intercept", intercept.from, intercept.to, stolen);
+  match.seats[intercept.from]!.stock += stolen;
+  logEvent(match, at, "intercept", intercept.from, intercept.to, stolen);
 }
 
 /**
@@ -75,114 +75,115 @@ function interceptArrives(m: MatchState, intercept: EventState) {
  * eat a share of the production, rocks that stop a building until the last
  * one is chased, thieves who each carry a share of the loot to the bridge.
  */
-function landAttack(m: MatchState, event: EventState, victimSeat: number, winnerSeat: number) {
+function landAttack(match: MatchState, event: EventState, victimSeat: number, winnerSeat: number) {
   switch (event.kind) {
     case AttackKind.Trap:
-      landTrap(m, event, victimSeat, winnerSeat);
+      landTrap(match, event, victimSeat, winnerSeat);
       break;
     case AttackKind.Quake:
-      landQuake(m, event, victimSeat, winnerSeat);
+      landQuake(match, event, victimSeat, winnerSeat);
       break;
     case AttackKind.Rats:
-      landRats(m, event, victimSeat, winnerSeat);
+      landRats(match, event, victimSeat, winnerSeat);
       break;
     case AttackKind.CaveIn:
-      landCaveIn(m, event, victimSeat, winnerSeat);
+      landCaveIn(match, event, victimSeat, winnerSeat);
       break;
     case AttackKind.Raid:
-      landRaid(m, event, victimSeat, winnerSeat);
+      landRaid(match, event, victimSeat, winnerSeat);
       break;
   }
 }
 
 /** A trap cuts the victim's mining while it stays, by its setting; it brings its sender nothing. */
-function landTrap(m: MatchState, event: EventState, victimSeat: number, winnerSeat: number) {
-  const victim = m.seats[victimSeat]!;
-  const t = event.arrive;
-  const trap = R.trapSetting(event.setting ?? 0, pace(m));
-  const cut = R.applyBP(rateOf(victim, t), trap.cutBP);
-  record(m, t, "trap", winnerSeat, victimSeat, cut);
+function landTrap(match: MatchState, event: EventState, victimSeat: number, winnerSeat: number) {
+  const victim = match.seats[victimSeat]!;
+  const at = event.arrive;
+  const trap = Rules.trapSetting(event.setting ?? 0, pace(match));
+  const cut = Rules.applyBP(rateOf(victim, at), trap.cutBP);
+  logEvent(match, at, "trap", winnerSeat, victimSeat, cut);
   if (cut <= 0) return;
-  const until = t + trap.lasts;
-  victim.effects.push({ start: t, end: until, delta: -cut, source: event.id, intruder: 0 });
-  intrude(m, event, victimSeat, winnerSeat, until, [cut], { tapsBP: trap.tapsBP });
+  const until = at + trap.lasts;
+  victim.effects.push({ start: at, end: until, delta: -cut, source: event.id, intruder: 0 });
+  intrude(match, event, victimSeat, winnerSeat, until, [cut], { tapsBP: trap.tapsBP });
 }
 
 /** Tremors cut half of what the victim's buildings mine, frozen as they land; they bring their sender nothing. */
-function landQuake(m: MatchState, event: EventState, victimSeat: number, winnerSeat: number) {
-  const victim = m.seats[victimSeat]!;
-  const t = event.arrive;
-  const cut = R.applyBP(buildingsRateOf(victim), R.QuakeCutBP);
-  record(m, t, "quake", winnerSeat, victimSeat, cut);
+function landQuake(match: MatchState, event: EventState, victimSeat: number, winnerSeat: number) {
+  const victim = match.seats[victimSeat]!;
+  const at = event.arrive;
+  const cut = Rules.applyBP(buildingsRateOf(victim), Rules.QuakeCutBP);
+  logEvent(match, at, "quake", winnerSeat, victimSeat, cut);
   if (cut <= 0) return;
-  const until = t + R.quakeLasts(pace(m));
-  const shares = R.split(cut, R.intruderSpec(event.kind).count);
-  for (const [intruder, share] of shares.entries())
-    if (share > 0) victim.effects.push({ start: t, end: until, delta: -share, source: event.id, intruder });
-  intrude(m, event, victimSeat, winnerSeat, until, shares);
+  const until = at + Rules.quakeLasts(pace(match));
+  const shares = Rules.split(cut, Rules.intruderSpec(event.kind).count);
+  for (const [intruder, share] of shares.entries()) {
+    if (share > 0) victim.effects.push({ start: at, end: until, delta: -share, source: event.id, intruder });
+  }
+  intrude(match, event, victimSeat, winnerSeat, until, shares);
 }
 
 /** Rats divert part of the victim's production to the winner while they stay, each rat its share. */
-function landRats(m: MatchState, event: EventState, victimSeat: number, winnerSeat: number) {
-  const victim = m.seats[victimSeat]!;
-  const winner = m.seats[winnerSeat]!;
-  const sender = m.seats[event.from]!;
-  const t = event.arrive;
-  const diverted = R.ratsDiversion(rateOf(victim, t), sender.heroes);
-  record(m, t, "rats", winnerSeat, victimSeat, diverted);
+function landRats(match: MatchState, event: EventState, victimSeat: number, winnerSeat: number) {
+  const victim = match.seats[victimSeat]!;
+  const winner = match.seats[winnerSeat]!;
+  const sender = match.seats[event.from]!;
+  const at = event.arrive;
+  const diverted = Rules.ratsDiversion(rateOf(victim, at), sender.heroes);
+  logEvent(match, at, "rats", winnerSeat, victimSeat, diverted);
   if (diverted <= 0) return;
-  const until = t + timings(m).ratsDuration;
-  const shares = R.split(diverted, R.intruderSpec(event.kind).count);
+  const until = at + timings(match).ratsDuration;
+  const shares = Rules.split(diverted, Rules.intruderSpec(event.kind).count);
   for (const [intruder, share] of shares.entries()) {
     if (share === 0) continue;
-    victim.effects.push({ start: t, end: until, delta: -share, source: event.id, intruder });
-    winner.effects.push({ start: t, end: until, delta: share, source: event.id, intruder });
+    victim.effects.push({ start: at, end: until, delta: -share, source: event.id, intruder });
+    winner.effects.push({ start: at, end: until, delta: share, source: event.id, intruder });
   }
-  intrude(m, event, victimSeat, winnerSeat, until, shares);
+  intrude(match, event, victimSeat, winnerSeat, until, shares);
 }
 
 /** A cave-in stops the victim's building worth the most until its rocks are chased; on a mine without one, half its cost comes back. */
-function landCaveIn(m: MatchState, event: EventState, victimSeat: number, winnerSeat: number) {
-  const victim = m.seats[victimSeat]!;
-  const winner = m.seats[winnerSeat]!;
-  const t = event.arrive;
-  const { building, loss } = R.caveIn(
+function landCaveIn(match: MatchState, event: EventState, victimSeat: number, winnerSeat: number) {
+  const victim = match.seats[victimSeat]!;
+  const winner = match.seats[winnerSeat]!;
+  const at = event.arrive;
+  const { building, loss } = Rules.caveIn(
     victim.race,
     victim.buildings,
-    disabled(victim, t),
+    disabled(victim, at),
     victim.heroes,
     pathsOf(victim),
     craftsOf(victim),
     modsOf(victim).prodBP,
   );
   if (building < 0) {
-    const refund = R.caveInRefund(event.cost);
+    const refund = Rules.caveInRefund(event.cost);
     winner.stock += refund;
-    record(m, t, "cave_in_empty", winnerSeat, victimSeat, refund);
+    logEvent(match, at, "cave_in_empty", winnerSeat, victimSeat, refund);
     return;
   }
-  const until = t + timings(m).caveInDuration;
-  victim.effects.push({ start: t, end: until, delta: -loss, source: event.id, building });
-  record(m, t, "cave_in", winnerSeat, victimSeat, loss);
-  const rocks = new Array<number>(R.intruderSpec(event.kind).count).fill(0);
-  intrude(m, event, victimSeat, winnerSeat, until, rocks, { cave: { building, loss } });
+  const until = at + timings(match).caveInDuration;
+  victim.effects.push({ start: at, end: until, delta: -loss, source: event.id, building });
+  logEvent(match, at, "cave_in", winnerSeat, victimSeat, loss);
+  const rocks = new Array<number>(Rules.intruderSpec(event.kind).count).fill(0);
+  intrude(match, event, victimSeat, winnerSeat, until, rocks, { cave: { building, loss } });
 }
 
 /** Thieves take part of the victim's unprotected hoard at once; it reaches the winner only over the bridge. */
-function landRaid(m: MatchState, event: EventState, victimSeat: number, winnerSeat: number) {
-  const victim = m.seats[victimSeat]!;
-  const sender = m.seats[event.from]!;
-  const t = event.arrive;
-  if (t < victim.raidShieldUntil) {
-    record(m, t, "raid_blocked", winnerSeat, victimSeat, 0);
+function landRaid(match: MatchState, event: EventState, victimSeat: number, winnerSeat: number) {
+  const victim = match.seats[victimSeat]!;
+  const sender = match.seats[event.from]!;
+  const at = event.arrive;
+  if (at < victim.raidShieldUntil) {
+    logEvent(match, at, "raid_blocked", winnerSeat, victimSeat, 0);
     return;
   }
   const protection = event.wallwalk ? 0 : protectionOf(victim);
-  const loot = R.raidLoot(victim.stock, protection, sender.race, sender.heroes, event.cost);
-  record(m, t, "raid", winnerSeat, victimSeat, loot);
+  const loot = Rules.raidLoot(victim.stock, protection, sender.race, sender.heroes, event.cost);
+  logEvent(match, at, "raid", winnerSeat, victimSeat, loot);
   if (loot <= 0) return;
   victim.stock -= loot;
-  victim.raidShieldUntil = t + timings(m).raidShield;
-  const until = t + R.thievesRun(pace(m), victim.heroes, sender.race);
-  intrude(m, event, victimSeat, winnerSeat, until, R.split(loot, R.intruderSpec(event.kind).count));
+  victim.raidShieldUntil = at + timings(match).raidShield;
+  const until = at + Rules.thievesRun(pace(match), victim.heroes, sender.race);
+  intrude(match, event, victimSeat, winnerSeat, until, Rules.split(loot, Rules.intruderSpec(event.kind).count));
 }

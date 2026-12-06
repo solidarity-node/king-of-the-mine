@@ -21,8 +21,8 @@ export function EndStamp({ view }: { view: MatchView }) {
 }
 
 /** The countdown before the start, and the end's stamp, in the middle of the arena. */
-export function ArenaMoment({ view, t }: { view: MatchView; t: number }) {
-  const startsIn = countdownAt(view, t);
+export function ArenaMoment({ view, serverTime }: { view: MatchView; serverTime: number }) {
+  const startsIn = countdownAt(view, serverTime);
   if (startsIn !== null) {
     return (
       <div className="arena-moment" role="timer" aria-live="assertive">

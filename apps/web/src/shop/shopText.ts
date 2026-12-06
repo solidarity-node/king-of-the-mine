@@ -11,8 +11,10 @@ export const gnot = (ugnot: number) =>
   `${(ugnot / 1_000_000).toLocaleString("en-US", { maximumFractionDigits: 2 })} test GNOT`;
 
 /** A wait in hours, minutes and seconds: "07:05:09". */
-export const countdown = (s: number) =>
-  [Math.floor(s / 3600), Math.floor((s % 3600) / 60), s % 60].map((n) => String(n).padStart(2, "0")).join(":");
+export const countdown = (secondsLeft: number) =>
+  [Math.floor(secondsLeft / 3600), Math.floor((secondsLeft % 3600) / 60), secondsLeft % 60]
+    .map((part) => String(part).padStart(2, "0"))
+    .join(":");
 
 /** The day a season ends, in words: the day before `until`, which is a midnight UTC. */
 export const lastDay = (until: number) =>

@@ -1,4 +1,4 @@
-import type { ArtName } from "@kingofthemine/core";
+import { artOr } from "../lib/artName.ts";
 import { Art } from "./Art.tsx";
 
 // The small pieces of the challenges, shared by the
@@ -131,7 +131,7 @@ export function Medal({
 }) {
   return (
     <span className={`medal ${tierName(tier)}`} style={{ width: size, height: size }}>
-      <Art name={art as ArtName} size={Math.round(size * 0.74)} />
+      <Art name={artOr(art)} size={Math.round(size * 0.74)} />
       {stars > 0 && <span className="medal-stars">{"★".repeat(stars)}</span>}
     </span>
   );

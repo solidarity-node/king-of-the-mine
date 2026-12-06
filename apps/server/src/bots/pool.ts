@@ -6,10 +6,11 @@
 
 import { randomBytes } from "node:crypto";
 import { BotLevel, KeyIdentity, type KeyValueStorage, messageOf, type Move, type Race } from "@kingofthemine/core";
-import { type Games, maxMoves } from "../game/games.ts";
-import { NumRaces, seatsOf } from "../game/rules.ts";
+import type { Games } from "../game/games.ts";
+import { MaxMoves, NumRaces, seatsOf } from "../game/rules.ts";
 import { decide, type BotAction } from "./brain.ts";
 import { DomainError } from "../errors.ts";
+import { arrayOf, isString, oneOf, parseJson, recordOf } from "../shape.ts";
 
 /** No bot free, or a match that cannot take bots now. */
 export class BotPoolError extends DomainError {}
@@ -34,6 +35,11 @@ interface Bot {
   name: string;
 }
 
+/** Where the bots' keys are kept (in the data folder, never in Postgres), and the level of the bots of each match. */
+const keysKey = "bots.keys";
+const levelsKey = "bots.levels";
+const botLevels = [BotLevel.Easy, BotLevel.Normal, BotLevel.Hard] as const;
+
 export class BotPool {
   private bots: Bot[] = [];
 
@@ -45,8 +51,17 @@ export class BotPool {
   ) {}
 
   async init(): Promise<void> {
-    const keys = JSON.parse(this.storage.get("bots.keys") ?? "[]") as string[];
-    for (const key of keys) await this.add(key);
+    for (const key of this.keys()) await this.add(key);
+  }
+
+  /** The bots' keys, in the order they were made. */
+  private keys(): string[] {
+    return parseJson(this.storage.get(keysKey) ?? "[]", arrayOf(isString), keysKey);
+  }
+
+  /** The level of the bots of each match, by match number. */
+  private levels(): Record<string, BotLevel> {
+    return parseJson(this.storage.get(levelsKey) ?? "{}", recordOf(oneOf(botLevels)), levelsKey);
   }
 
   private async add(key: string): Promise<Bot> {
@@ -60,12 +75,13 @@ export class BotPool {
 
   /** A bot that plays no match, made when all are busy. */
   private async idle(taken: Set<string>): Promise<Bot> {
-    const free = this.bots.find((b) => !taken.has(b.address) && this.games.activeMatchesOf(b.address).length === 0);
+    const free = this.bots.find(
+      (bot) => !taken.has(bot.address) && this.games.activeMatchesOf(bot.address).length === 0,
+    );
     if (free) return free;
     if (this.bots.length >= this.max) throw new BotPoolError("all the bots are playing; try again in a few minutes");
     const key = randomBytes(32).toString("hex");
-    const keys = JSON.parse(this.storage.get("bots.keys") ?? "[]") as string[];
-    this.storage.set("bots.keys", JSON.stringify([...keys, key]));
+    this.storage.set(keysKey, JSON.stringify([...this.keys(), key]));
     return this.add(key);
   }
 
@@ -74,21 +90,22 @@ export class BotPool {
   }
 
   get busy(): number {
-    return this.bots.filter((b) => this.games.activeMatchesOf(b.address).length > 0).length;
+    return this.bots.filter((bot) => this.games.activeMatchesOf(bot.address).length > 0).length;
   }
 
   /** The level of the bots of each match, kept in the store: a restart keeps it. */
   levelOf(matchId: number): BotLevel {
-    const levels = JSON.parse(this.storage.get("bots.levels") ?? "{}") as Record<string, BotLevel>;
-    return levels[matchId] ?? BotLevel.Normal;
+    return this.levels()[matchId] ?? BotLevel.Normal;
   }
 
   private setLevel(matchId: number, level: BotLevel) {
-    const levels = JSON.parse(this.storage.get("bots.levels") ?? "{}") as Record<string, BotLevel>;
+    const levels = this.levels();
     levels[matchId] = level;
     // Only the matches still going on matter.
-    for (const id of Object.keys(levels)) if (Number(id) < matchId - 500) delete levels[id];
-    this.storage.set("bots.levels", JSON.stringify(levels));
+    for (const id of Object.keys(levels)) {
+      if (Number(id) < matchId - 500) delete levels[id];
+    }
+    this.storage.set(levelsKey, JSON.stringify(levels));
   }
 
   /** Seats a bot of `level` in every free seat of an open lobby, of `race` or at random; returns how many. */
@@ -101,7 +118,7 @@ export class BotPool {
     const taken = new Set<string>();
     let added = 0;
     for (const team of [0, 1]) {
-      for (let i = seats.filter((s) => s.team === team).length; i < perTeam; i++) {
+      for (let i = seats.filter((seat) => seat.team === team).length; i < perTeam; i++) {
         const bot = await this.idle(taken);
         taken.add(bot.address);
         this.games.join(matchId, bot.address, race ?? (Math.floor(Math.random() * NumRaces) as Race), team);
@@ -117,10 +134,10 @@ export class BotPool {
       for (const id of this.games.activeMatchesOf(bot.address)) {
         try {
           const view = this.games.view(id);
-          const me = view.players?.find((p) => p.playerId === this.games.playerOf(bot.address)?.id);
+          const me = view.players?.find((player) => player.playerId === this.games.playerOf(bot.address)?.id);
           if (!me) continue;
           const moves = toMoves(decide(view, me, this.levelOf(id)));
-          if (moves.length > 0) this.games.play(id, bot.address, moves.slice(0, maxMoves));
+          if (moves.length > 0) this.games.play(id, bot.address, moves.slice(0, MaxMoves));
         } catch (err) {
           // A move the rules refuse: the bot tries something else next turn.
           console.warn(`bot ${bot.name} in match ${id}: ${messageOf(err)}`);

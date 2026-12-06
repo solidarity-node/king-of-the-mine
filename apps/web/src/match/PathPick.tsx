@@ -33,7 +33,7 @@ export function PathPick({
     <>
       <div className="pick-scrim" onClick={() => onLater(fork.fork)} />
       <section className="pick" role="dialog" aria-labelledby="pick-title">
-        <h3 id="pick-title">{fork.reached(me)}</h3>
+        <h3 id="pick-title">{fork.reached(me)}!</h3>
         <p>
           Pick a path for the rest of the match. It is free{target ? `, and ${playerName(target)} will see it` : ""}.
         </p>
@@ -68,15 +68,16 @@ export function PathPick({
 
 /** The paths a seat took, as small chips under its score: the opponent's are in sight. */
 export function PathChips({ seat }: { seat: SeatView }) {
-  const taken = forks
-    .map((fork) => ({ fork, path: fork.paths[(seat.paths?.[fork.fork] ?? 0) - 1] }))
-    .filter((chip) => chip.path);
+  const taken = forks.flatMap((fork) => {
+    const path = fork.paths[(seat.paths?.[fork.fork] ?? 0) - 1];
+    return path ? [{ fork, path }] : [];
+  });
   if (taken.length === 0) return null;
   return (
     <span className="path-chips">
       {taken.map(({ fork, path }) => (
-        <span key={fork.fork} className={`path-tag ${path!.style}`}>
-          {path!.name}
+        <span key={fork.fork} className={`path-tag ${path.style}`}>
+          {path.name}
         </span>
       ))}
     </span>

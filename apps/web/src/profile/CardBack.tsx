@@ -1,4 +1,5 @@
 import { avatarArt, type NameCheck, type PlayerProfile } from "@kingofthemine/core";
+import { nameRuleText, type NameRule } from "../lib/names.ts";
 import { Avatar } from "../ui/Avatar.tsx";
 import { nameCheckText, nameCheckTone } from "./cardText.ts";
 
@@ -11,6 +12,7 @@ export function CardBack({
   onAvatar,
   draftName,
   onName,
+  nameRule,
   nameChanged,
   check,
   ready,
@@ -25,6 +27,8 @@ export function CardBack({
   onAvatar: (avatar: number) => void;
   draftName: string;
   onName: (name: string) => void;
+  /** What a name may be, from the server; null until it is read. */
+  nameRule: NameRule | null;
   nameChanged: boolean;
   check: NameCheck | null;
   ready: boolean;
@@ -63,11 +67,11 @@ export function CardBack({
         <span>Your name</span>
         <input
           value={draftName}
-          maxLength={16}
+          maxLength={nameRule?.max}
           autoComplete="off"
           spellCheck={false}
-          placeholder="3 to 16: a-z, 0-9, _"
-          onChange={(e) => onName(e.target.value.toLowerCase())}
+          placeholder={nameRule ? nameRuleText(nameRule) : undefined}
+          onChange={(event) => onName(event.target.value.toLowerCase())}
           tabIndex={tabIndex}
         />
         <small className={`mcard-check ${nameCheckTone(nameChanged, check)}`} aria-live="polite">

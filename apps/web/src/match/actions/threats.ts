@@ -9,14 +9,15 @@ import {
   intrusionsIn,
   nextToChase,
   tapsToClear,
+  trollAt,
   type ArtName,
   type IncomingAttack,
   type IntrusionView,
   type MatchView,
   type SeatView,
 } from "@kingofthemine/core";
-import { attackNames, countWord, gems, perSecond, percent, seconds, trapNames } from "../../lib/names.ts";
-import { notInLevel, plural, seatName, type ActionButton, type ActionProps } from "./rows.ts";
+import { attackNames, countWord, gems, howOftenText, perSecond, percent, seconds, trapNames } from "../../lib/names.ts";
+import { needText, notInLevel, plural, seatName, type ActionButton, type ActionProps } from "./rows.ts";
 
 export interface Threat {
   key: string;
@@ -55,50 +56,50 @@ function resultArt(kind: AttackKind): ArtName {
   return "cave-in";
 }
 
-/** What became of a trap, for the player whose mine it was in (`mine`) or the one who set it. */
-function trapResultText(mine: boolean, chased: number, who: string, name: string): string {
-  if (mine) return chased ? `You cleared ${who}'s ${name}` : `${who}'s ${name} wore off`;
+/** What became of a trap, for the player whose mine it was in (`defended`) or the one who set it. */
+function trapResultText(defended: boolean, chased: number, who: string, name: string): string {
+  if (defended) return chased ? `You cleared ${who}'s ${name}` : `${who}'s ${name} wore off`;
   return chased ? `${who} cleared your ${name}` : `Your ${name} wore off`;
 }
 
-/** What became of the intruders, for the player whose mine they were in (`mine`) or the one who sent them. */
-function chaseResultText(mine: boolean, chased: number, count: number, who: string, kind: AttackKind): string {
+/** What became of the intruders, for the player whose mine they were in (`defended`) or the one who sent them. */
+function chaseResultText(defended: boolean, chased: number, count: number, who: string, kind: AttackKind): string {
   const [one, many] = intruderWords(kind);
-  if (!mine) return `${who} chased ${chased} of your ${plural(count, one, many)}`;
+  if (!defended) return `${who} chased ${chased} of your ${plural(count, one, many)}`;
   if (chased === count) return `You chased all ${count} ${many}`;
   if (chased === 0) return `${who}'s ${many} got through`;
   return `You chased ${chased} of ${count} ${many}`;
 }
 
-/** What an attack's intruders did, once they are gone: for the defender (`mine`), or for the attacker. */
-export function resultOf(view: MatchView, intrusion: IntrusionView, mine: boolean): Threat {
+/** What an attack's intruders did, once they are gone: for the defender (`defended`), or for the attacker. */
+export function resultOf(view: MatchView, intrusion: IntrusionView, defended: boolean): Threat {
   const count = intrusion.health.length;
   const chased = intrusion.chasedAt.filter((at) => at > 0).length;
-  const who = seatName(view, mine ? intrusion.from : intrusion.to);
-  const payer = mine ? "you" : "them";
+  const who = seatName(view, defended ? intrusion.from : intrusion.to);
+  const payer = defended ? "you" : "them";
   if (intrusion.kind === AttackKind.Trap) {
     const name = (trapNames[intrusion.setting ?? 0] ?? "trap").toLowerCase();
     // Green when it went well for the reader: cleared in their mine, or left to run in the other.
-    const wentWell = mine ? chased > 0 : chased === 0;
+    const wentWell = defended ? chased > 0 : chased === 0;
     return {
       key: `r${intrusion.id}`,
       tone: wentWell ? "safe" : "threat",
       art: "traps",
-      text: trapResultText(mine, chased, who, name),
+      text: trapResultText(defended, chased, who, name),
       detail: `It cost ${payer} ${gems(intrusion.taken)} gems; left alone, ${gems(intrusion.potential)}`,
     };
   }
   const costly = intrusion.kind === AttackKind.CaveIn || intrusion.kind === AttackKind.Quake;
   const took = costly
     ? `It cost ${payer} ${gems(intrusion.taken)} gems`
-    : `${mine ? "They took" : "You took"} ${gems(intrusion.taken)} gems`;
+    : `${defended ? "They took" : "You took"} ${gems(intrusion.taken)} gems`;
   // Green when it went well for the reader: most intruders chased from their mine, or most of theirs left in the other mine.
-  const wentWell = mine ? chased > count / 2 : chased <= count / 2;
+  const wentWell = defended ? chased > count / 2 : chased <= count / 2;
   return {
     key: `r${intrusion.id}`,
     tone: wentWell ? "safe" : "threat",
     art: resultArt(intrusion.kind),
-    text: chaseResultText(mine, chased, count, who, intrusion.kind),
+    text: chaseResultText(defended, chased, count, who, intrusion.kind),
     detail: `${took}; left alone, ${gems(intrusion.potential)}`,
   };
 }
@@ -131,10 +132,11 @@ function chaseHint(canChase: boolean, guards: number): string {
 }
 
 /** The intruders in my mine: tap them in the arena; the button taps the most urgent one, or the Hunt chases them all. */
-function intrudersThreat({ view, me, t, session }: ActionProps): Threat | null {
+function intrudersThreat({ view, me, serverTime, session }: ActionProps): Threat | null {
   const { client } = session;
-  const inMine = intrusionsIn(view, me.seat, t);
-  if (view.status !== "running" || inMine.length === 0) return null;
+  const inMine = intrusionsIn(view, me.seat, serverTime);
+  const first = inMine[0];
+  if (view.status !== "running" || !first) return null;
   const alive = (kind: AttackKind) =>
     inMine
       .filter((intrusion) => intrusion.kind === kind)
@@ -160,24 +162,24 @@ function intrudersThreat({ view, me, t, session }: ActionProps): Threat | null {
   let eat = 0;
   let onTheRun = 0;
   for (const intrusion of inMine) {
-    intrusion.health.forEach((health, i) => {
+    intrusion.health.forEach((health, intruder) => {
       if (health <= 0) return;
       const { kind } = intrusion;
       if (kind === AttackKind.Rats || kind === AttackKind.Trap || kind === AttackKind.Quake)
-        eat += intrusion.share[i] ?? 0;
-      if (kind === AttackKind.Raid) onTheRun += intrusion.share[i] ?? 0;
+        eat += intrusion.share[intruder] ?? 0;
+      if (kind === AttackKind.Raid) onTheRun += intrusion.share[intruder] ?? 0;
     });
     if (intrusion.kind === AttackKind.CaveIn) eat += intrusion.loss ?? 0;
   }
-  const urgent = nextToChase(view, me.seat, t);
+  const urgent = nextToChase(view, me.seat, serverTime);
   // At most a second of taps at once.
   const hits = urgent
     ? Math.min(view.maxClicksPerSecond, tapsToClear(urgent.intrusion.health[urgent.intruder] ?? 0, me.tapPower))
     : 0;
   const huntable = hasBreeder ? breeder.value : 0; // the intruders a Hunt would chase, as the server counts them
   let button: ActionButton | undefined;
-  if (hasBreeder && huntable > 0 && breeder.readyAt <= t) {
-    button = { label: `Hunt · ${huntable}`, why: null, run: () => client.useHero(view.id, Hero.FerretBreeder) };
+  if (hasBreeder && huntable > 0 && breeder.readyAt <= serverTime) {
+    button = { label: `Hunt · ${huntable}`, why: null, run: () => client.activateHero(view.id, Hero.FerretBreeder) };
   } else if (urgent) {
     button = {
       label: `Chase ×${hits}`,
@@ -188,7 +190,7 @@ function intrudersThreat({ view, me, t, session }: ActionProps): Threat | null {
   return {
     key: "intruders",
     tone: "threat",
-    art: intrudersArt(urgent?.intrusion.kind ?? inMine[0]!.kind),
+    art: intrudersArt(urgent?.intrusion.kind ?? first.kind),
     text: `In your mine: ${names.join(", ")}`,
     detail: [
       eat && `−${perSecond(eat)}`,
@@ -201,7 +203,7 @@ function intrudersThreat({ view, me, t, session }: ActionProps): Threat | null {
       "Tap each intruder in your mine to chase it; its dots are the taps it still takes. A rat eats part of your mining and gives it to the attacker; a thief carries gems to the bridge, and drops them when you catch it; " +
       `a trap cuts your mining while it stays; tremors cut what your buildings mine; rocks stop a building until the last one is gone. Taps on intruders come from the same ${view.maxClicksPerSecond} taps a second as the crystal: chasing costs mining, so chase what is worth it. ` +
       (guards
-        ? `Your Guard post${guards > 1 ? "s tap" : " taps"} the most urgent one once a second${guards > 1 ? " each" : ""}, without taking your taps. `
+        ? `Your Guard post${guards > 1 ? "s tap" : " taps"} the most urgent one ${howOftenText(view.guardTapEvery)}${guards > 1 ? " each" : ""}, without taking your taps. `
         : "") +
       (hasBreeder
         ? "Your Ferret Breeder's Hunt chases every rat, thief, trap and tremor at once."
@@ -211,56 +213,54 @@ function intrudersThreat({ view, me, t, session }: ActionProps): Threat | null {
 }
 
 /** What the last attacks did, to me or from me, for a few seconds once they are over. */
-function attackResults(view: MatchView, me: SeatView, t: number): Threat[] {
+function attackResults(view: MatchView, me: SeatView, serverTime: number): Threat[] {
   const results: Threat[] = [];
   for (const intrusion of view.intrusions ?? []) {
-    if (intrusion.overAt === 0 || t - intrusion.overAt > resultSeconds) continue;
+    if (intrusion.overAt === 0 || serverTime - intrusion.overAt > resultSeconds) continue;
     if (intrusion.to === me.seat) results.push(resultOf(view, intrusion, true));
     else if (intrusion.from === me.seat) results.push(resultOf(view, intrusion, false));
   }
   return results;
 }
 
-/** The tunnel troll: announced, then standing. */
-function trollThreats({ view, me, t, session }: ActionProps): Threat[] {
-  const running = view.status === "running";
-  const threats: Threat[] = [];
-  for (const troll of view.trolls ?? []) {
-    if (troll.over) continue;
-    if (troll.at > t && troll.at - t <= trollNotice) {
-      threats.push({
-        key: `troll${troll.at}`,
-        tone: "safe",
-        art: "troll",
-        text: `A troll comes out in ${seconds(troll.at - t)}`,
-        help: "A troll will block the tunnel for a while. Tap it to knock it out: its chest is shared by the hits. If it is still standing when it leaves, it robs whoever hit it least.",
-      });
-    } else if (troll.at <= t && t < troll.until && troll.hp > 0) {
-      threats.push({
-        key: `troll${troll.at}`,
-        tone: "threat",
-        art: "troll",
-        text: `A troll blocks the tunnel: ${troll.hp}/${troll.maxHp}`,
-        detail: `${seconds(troll.until - t)} left · chest ${gems(troll.chest)} · your hits ${troll.damage[me.seat] ?? 0}`,
-        help: `Tap the troll (or this button) to hit it: taps on it do not mine. When it falls, its chest of ${gems(troll.chest)} gems is shared by the hits. If it is still standing when it leaves, it takes ${percent(view.trollLootBP)} of the unprotected gems of whoever hit it least.`,
-        button: {
-          label: `Hit ×${view.maxClicksPerSecond}`,
-          why: running ? null : "Match over",
-          run: () => session.client.hitTroll(view.id, view.maxClicksPerSecond),
-        },
-      });
-    }
-  }
-  return threats;
+/** The tunnel troll: announced, then standing (core's trollAt). */
+function trollThreats({ view, me, serverTime, session }: ActionProps): Threat[] {
+  const announced: Threat[] = (view.trolls ?? [])
+    .filter((troll) => !troll.over && troll.at > serverTime && troll.at - serverTime <= trollNotice)
+    .map((troll) => ({
+      key: `troll${troll.at}`,
+      tone: "safe",
+      art: "troll",
+      text: `A troll comes out in ${seconds(troll.at - serverTime)}`,
+      help: "A troll will block the tunnel for a while. Tap it to knock it out: its chest is shared by the hits. If it is still standing when it leaves, it robs whoever hit it least.",
+    }));
+  const standing = trollAt(view, serverTime);
+  if (!standing) return announced;
+  return [
+    ...announced,
+    {
+      key: `troll${standing.at}`,
+      tone: "threat",
+      art: "troll",
+      text: `A troll blocks the tunnel: ${standing.hp}/${standing.maxHp}`,
+      detail: `${seconds(standing.until - serverTime)} left · chest ${gems(standing.chest)} · your hits ${standing.damage[me.seat] ?? 0}`,
+      help: `Tap the troll (or this button) to hit it: taps on it do not mine. When it falls, its chest of ${gems(standing.chest)} gems is shared by the hits. If it is still standing when it leaves, it takes ${percent(view.trollLootBP)} of the unprotected gems of whoever hit it least.`,
+      button: {
+        label: `Hit ×${view.maxClicksPerSecond}`,
+        why: view.status === "running" ? null : "Match over",
+        run: () => session.client.hitTroll(view.id, view.maxClicksPerSecond),
+      },
+    },
+  ];
 }
 
 /** An attack on its way to me: what it will do, and the defense that can still meet it. */
 function incomingThreat(props: ActionProps, attack: IncomingAttack): Threat {
-  const { view, me, t } = props;
+  const { view, me, serverTime } = props;
   const { client } = props.session;
   const running = view.status === "running";
   const key = `a${attack.id}`;
-  const left = seconds(attack.arriveAt - t);
+  const left = seconds(attack.arriveAt - serverTime);
   const from = seatName(view, attack.from);
   const sender = view.players?.[attack.from];
   if (attack.kind === AttackKind.Convoy) {
@@ -278,16 +278,24 @@ function incomingThreat(props: ActionProps, attack: IncomingAttack): Threat {
     };
   }
   const kind = attackNames[attack.kind];
+  // A cave-in that finds no mine to hit does nothing: no shield, no Sentinel to spend on it.
+  const caveInLoss = attack.kind === AttackKind.CaveIn ? (sender?.caveInLoss[me.seat] ?? 0) : 0;
+  if (attack.kind === AttackKind.CaveIn && caveInLoss === 0)
+    return { key, tone: "safe", art: "cave-in", text: `Cave-in in ${left}: you have no mine for it to hit` };
   // The Crystal Shield: what lands while it works bounces off.
   const shield = me.workshop ? me.boosts[Boost.CrystalShield] : undefined;
   if (shield && attack.arriveAt < shield.until) {
     return { key, tone: "safe", art: "hide", text: `${kind} in ${left}: it bounces off your Crystal Shield` };
   }
   const shieldButton =
-    shield && running && shield.readyAt <= t && shield.until <= t && attack.arriveAt - t < shield.lasts
+    shield &&
+    running &&
+    shield.readyAt <= serverTime &&
+    shield.until <= serverTime &&
+    attack.arriveAt - serverTime < shield.lasts
       ? {
           label: `Shield · ${gems(shield.cost)}`,
-          why: props.stock < shield.cost ? `Need ${gems(shield.cost - props.stock)}` : null,
+          why: props.stock < shield.cost ? needText(shield.cost - props.stock) : null,
           run: () => client.boost(view.id, Boost.CrystalShield),
         }
       : undefined;
@@ -321,7 +329,7 @@ function incomingThreat(props: ActionProps, attack: IncomingAttack): Threat {
     if (attack.arriveAt < sentinel.until) {
       return { key, tone: "safe", art: "hero-sentinel", text: `${kind} in ${left}: it bounces back to ${from}` };
     }
-    if (running && sentinel.readyAt <= t && attack.arriveAt - t < sentinel.duration) {
+    if (running && sentinel.readyAt <= serverTime && attack.arriveAt - serverTime < sentinel.duration) {
       return {
         key,
         tone: "threat",
@@ -329,7 +337,7 @@ function incomingThreat(props: ActionProps, attack: IncomingAttack): Threat {
         text: `${kind} from ${from} in ${left}`,
         detail: "Your Sentinel can send it back",
         help: `Return to Sender, your Sentinel's button: the next attack that lands on you in the next ${seconds(sentinel.duration)} hits the player who sent it instead, with all its strength. Free, then it recharges.`,
-        button: { label: "Send back", why: null, run: () => client.useHero(view.id, Hero.Sentinel) },
+        button: { label: "Send back", why: null, run: () => client.activateHero(view.id, Hero.Sentinel) },
       };
     }
   }
@@ -359,16 +367,13 @@ function incomingThreat(props: ActionProps, attack: IncomingAttack): Threat {
     };
   }
   if (attack.kind === AttackKind.CaveIn) {
-    const loss = sender?.caveInLoss[me.seat] ?? 0;
-    if (loss === 0)
-      return { key, tone: "safe", art: "cave-in", text: `Cave-in in ${left}: you have no mine for it to hit` };
     return {
       key,
       tone: "threat",
       art: "cave-in",
       text: `Cave-in from ${from} in ${left}`,
-      detail: `−${perSecond(loss)} until you clear the rocks · get ready to tap`,
-      help: `When the rocks fall, your best building stops mining: −${perSecond(loss)}, for up to ${seconds(view.caveInDuration)}. Tap the rocks: the building runs again as soon as the last one is gone.`,
+      detail: `−${perSecond(caveInLoss)} until you clear the rocks · get ready to tap`,
+      help: `When the rocks fall, your best building stops mining: −${perSecond(caveInLoss)}, for up to ${seconds(view.caveInDuration)}. Tap the rocks: the building runs again as soon as the last one is gone.`,
     };
   }
   if (attack.arriveAt < me.raidShieldUntil) {
@@ -387,10 +392,15 @@ function incomingThreat(props: ActionProps, attack: IncomingAttack): Threat {
 
 /** Everything that threatens me now, in the order the bars show: my mine, the last results, the troll, what comes. */
 export function threatsOf(props: ActionProps): Threat[] {
-  const { view, me, t } = props;
+  const { view, me, serverTime } = props;
   const intruders = intrudersThreat(props);
   const incoming = (view.incoming ?? [])
-    .filter((attack) => attack.to === me.seat && attack.arriveAt > t)
+    .filter((attack) => attack.to === me.seat && attack.arriveAt > serverTime)
     .map((attack) => incomingThreat(props, attack));
-  return [...(intruders ? [intruders] : []), ...attackResults(view, me, t), ...trollThreats(props), ...incoming];
+  return [
+    ...(intruders ? [intruders] : []),
+    ...attackResults(view, me, serverTime),
+    ...trollThreats(props),
+    ...incoming,
+  ];
 }

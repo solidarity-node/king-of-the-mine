@@ -10,10 +10,10 @@ function shape(root: THREE.Object3D): number[] {
     for (let i = 0; i < values.length; i++) out.push(values[i]!);
   };
   root.updateMatrixWorld(true);
-  root.traverse((o) => {
-    add(o.matrixWorld.elements);
-    if (o instanceof THREE.InstancedMesh) add(o.instanceMatrix.array);
-    if (o instanceof THREE.Mesh) add(o.geometry.attributes.position!.array);
+  root.traverse((part) => {
+    add(part.matrixWorld.elements);
+    if (part instanceof THREE.InstancedMesh) add(part.instanceMatrix.array);
+    if (part instanceof THREE.Mesh) add(part.geometry.attributes.position!.array);
   });
   return out;
 }
@@ -36,9 +36,9 @@ describe("createKit", () => {
   });
 
   it("builds other models from another seed", () => {
-    const a = build(7);
-    const b = build(8);
-    expect(a.map((x) => x.length)).toEqual(b.map((x) => x.length));
-    for (let i = 0; i < a.length; i++) expect(a[i]).not.toEqual(b[i]);
+    const fromSeven = build(7);
+    const fromEight = build(8);
+    expect(fromSeven.map((model) => model.length)).toEqual(fromEight.map((model) => model.length));
+    for (let i = 0; i < fromSeven.length; i++) expect(fromSeven[i]).not.toEqual(fromEight[i]);
   });
 });

@@ -369,7 +369,8 @@
   font-weight: 600;
 }
 
-.item-card {
+/* A card background tried on a small card: it is also a .mcard-face (card.css), whose padding this one replaces. */
+.mcard-face.item-card {
   width: 170px;
   height: 200px;
   margin: 10px auto;
@@ -403,13 +404,6 @@
   background: var(--secondary-dark);
   color: var(--primary);
   font-size: 1.3rem;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .result-wiggle,
-  .result-wiggle::after {
-    animation: none;
-  }
 }
 
 /* A nugget on a gold button would vanish: a darker gold there. */

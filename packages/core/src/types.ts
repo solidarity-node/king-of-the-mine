@@ -8,3 +8,4 @@ export * from "./types/campaign.ts";
 export * from "./types/players.ts";
 export * from "./types/friends.ts";
 export * from "./types/challenges.ts";
+export * from "./types/support.ts";

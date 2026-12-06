@@ -16,31 +16,31 @@ import (
 //	 "nuggets":10,"title":"","you":-1,"tapBP":10000,"buildBP":10000,"prodBP":10000,
 //	 "botProdBP":10000,"botStock":100000,"flags":0,"goal2":-1,"target2":0}]}
 func LevelsJSON() string {
-	names := make([]string, 0, len(chapters))
-	for _, c := range chapters {
-		names = append(names, codec.Str(c))
+	chapterNames := make([]string, 0, len(chapters))
+	for _, name := range chapters {
+		chapterNames = append(chapterNames, codec.Str(name))
 	}
 	rows := make([]string, 0, len(levels))
-	for i, l := range levels {
+	for i, story := range levels {
 		fields := make([]string, 0, 1+numKeys)
 		fields = append(fields, codec.Field("n", strconv.Itoa(i+1)))
-		for k := 0; k < numKeys; k++ {
-			fields = append(fields, codec.Field(keyNames[k], l.value(k)))
+		for key := 0; key < numKeys; key++ {
+			fields = append(fields, codec.Field(keyNames[key], story.value(key)))
 		}
 		rows = append(rows, codec.Obj(fields...))
 	}
-	return codec.Obj(codec.Field("chapters", codec.Arr(names)), codec.Field("levels", codec.Arr(rows)))
+	return codec.Obj(codec.Field("chapters", codec.Arr(chapterNames)), codec.Field("levels", codec.Arr(rows)))
 }
 
-// value is setting k of level l as a JSON value.
-func (l *level) value(k int) string {
-	if t := l.text(k); t != nil {
-		return codec.Str(*t)
+// value is setting key of level l as a JSON value.
+func (l *level) value(key int) string {
+	if text := l.text(key); text != nil {
+		return codec.Str(*text)
 	}
-	if k == keyStars {
+	if key == keyStars {
 		return codec.Arr([]string{codec.Int(l.stars[0]), codec.Int(l.stars[1]), codec.Int(l.stars[2])})
 	}
-	return codec.Int(*l.number(k))
+	return codec.Int(*l.number(key))
 }
 
 // Levels is how many levels the campaign has.

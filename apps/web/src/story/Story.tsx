@@ -32,18 +32,18 @@ export function StoryScreen({
     session.server
       .campaign()
       .then(setView)
-      .catch((e) => setError(messageOf(e)));
+      .catch((failure) => setError(messageOf(failure)));
   }, [session]);
 
-  const total = view ? view.best.reduce((a, b) => a + b, 0) : 0;
+  const total = view ? view.best.reduce((sum, stars) => sum + stars, 0) : 0;
 
   const play = async (level: LevelDef) => {
     setBusy(true);
     setError(null);
     try {
       onOpen(await session.server.playLevel(level.n, race));
-    } catch (e) {
-      setError(messageOf(e));
+    } catch (failure) {
+      setError(messageOf(failure));
       setBusy(false);
     }
   };
@@ -58,7 +58,7 @@ export function StoryScreen({
         <h1>Story</h1>
         {view && (
           <span className="story-pill stars-count">
-            <Stars n={1} of={1} />
+            <Stars filled={1} of={1} />
             {total}/{view.levels.length * 3}
           </span>
         )}

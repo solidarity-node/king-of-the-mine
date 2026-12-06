@@ -4,7 +4,14 @@
 // the key keeps trying to connect, and what needs the chain waits or is
 // refused until it answers.
 
-import { type CallResult, type ChainReader, KeySigner, type RealmCall, TxQueue, messageOf } from "@kingofthemine/core";
+import {
+  type CallResult,
+  type ChainReader,
+  KeySigner,
+  type RealmCall,
+  RequestQueue,
+  messageOf,
+} from "@kingofthemine/core";
 import { GnoJSONRPCProvider, GnoWallet } from "@gnolang/gno-js-client";
 import { TransactionEndpoint } from "@gnolang/tm2-js-client";
 import { type OnApplicationBootstrap, type OnModuleDestroy, ServiceUnavailableException } from "@nestjs/common";
@@ -15,11 +22,27 @@ import { type Admin, ensureServerKey } from "./setup.ts";
 const devSeed =
   "source bonus chronic canvas draft south burst lottery vacant surface solve popular case indicate oppose farm nothing bullet exhibit title speed wink action roast";
 
+/** What a part of the server reads on chain: the realms' paths, the player of a key, and a query. */
+export interface ChainReads {
+  readonly config: { gamePath: string; playersPath: string };
+  playerIdOf(address: string): Promise<number | null>;
+  qeval(pkgPath: string, expression: string): Promise<string>;
+}
+
+/** What a part of the server signs with the server key: calls to a realm. */
+export type RealmSigner = Pick<KeySigner, "callMany">;
+
+/** The server key as the parts that send through it use it: whether the chain answers, and a transaction after the others. */
+export interface KeyQueue {
+  readonly connected: boolean;
+  send<T>(label: string, work: (signer: RealmSigner) => Promise<T>): Promise<T>;
+}
+
 /** A step run once the chain answers, before the key is used for anything else: a realm set up, the results recorder made. */
 export type ConnectStep = (admin: Admin, signer: KeySigner) => Promise<void>;
 
 export class ServerKey implements OnApplicationBootstrap, OnModuleDestroy {
-  private readonly queue = new TxQueue();
+  private readonly queue = new RequestQueue();
   private readonly steps: ConnectStep[] = [];
   private provider: GnoJSONRPCProvider | null = null;
   private signer: KeySigner | null = null;
@@ -36,10 +59,11 @@ export class ServerKey implements OnApplicationBootstrap, OnModuleDestroy {
 
   /** The server key, from SERVER_MNEMONIC, or gnodev's public key with DEV=1 on a chain of this machine. */
   static async open(config: Config, reader: ChainReader): Promise<ServerKey> {
-    if (config.dev && !isLocalUrl(config.rpcUrl))
+    if (config.dev && !isLocalUrl(config.rpcUrl)) {
       throw new Error(
         `DEV=1 is for a local chain only, and RPC_URL is ${config.rpcUrl}: remove DEV and set SERVER_MNEMONIC`,
       );
+    }
     const mnemonic = process.env.SERVER_MNEMONIC ?? (config.dev ? devSeed : undefined);
     if (!mnemonic) throw new Error("SERVER_MNEMONIC is required (or DEV=1 on a local chain)");
     const wallet = await GnoWallet.fromMnemonic(mnemonic);

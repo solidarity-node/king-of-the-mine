@@ -1,7 +1,7 @@
 // The Attack tab's attacks on the opponent shown: the interceptions of their
 // convoys, rats, the raid, the trap and its setting, the cave-in, and the
 // workshop's quake.
-import { AttackKind, type ArtName, type SeatView } from "@kingofthemine/core";
+import { AttackKind, type SeatView } from "@kingofthemine/core";
 import { countWord, gems, perSecond, percent, seconds, trapNames } from "../../lib/names.ts";
 import {
   closedAttack,
@@ -9,7 +9,7 @@ import {
   type ActionButton,
   type ActionProps,
   type ActionRow,
-  type Cant,
+  type WhyNotSpend,
   type TrapChoice,
 } from "./rows.ts";
 
@@ -25,8 +25,8 @@ const capitalized = (word: string) => word.charAt(0).toUpperCase() + word.slice(
 /** What is left of an effect that lasts `lasts` seconds once it lands at `arrive`, cut by the end of the match. */
 const timeLeftFrom = (lasts: number, arrive: number, endAt: number) => Math.max(0, Math.min(lasts, endAt - arrive));
 
-export function attackRows(props: ActionProps, cant: Cant, trap: TrapChoice): ActionRow[] {
-  const { view, me, target, t } = props;
+export function attackRows(props: ActionProps, whyNotSpend: WhyNotSpend, trap: TrapChoice): ActionRow[] {
+  const { view, me, target, serverTime } = props;
   const { client } = props.session;
   if (!target || target.team === me.team || target.surrendered) return [];
   const busy = me.inFlight >= view.maxInFlight ? `${view.maxInFlight} on the way` : null;
@@ -45,19 +45,19 @@ export function attackRows(props: ActionProps, cant: Cant, trap: TrapChoice): Ac
     label: cost > 0 ? `${label} · ${gems(cost)}` : `${label} · free`,
     why:
       closedAttack(me, kind) ??
-      cant(cost, me.attackReadyAt[kind]) ??
+      whyNotSpend(cost, me.attackReadyAt[kind]) ??
       busy ??
       (arrive >= view.endAt ? "Too late" : blocked),
     run: () => client.attack(view.id, target.seat, kind),
   });
-  const ratsArrive = t + me.attackTravel[AttackKind.Rats];
+  const ratsArrive = serverTime + me.attackTravel[AttackKind.Rats];
   const ratsLasts = timeLeftFrom(view.ratsDuration, ratsArrive, view.endAt);
   const drain = me.ratsLoss[target.seat] ?? 0;
-  const raidArrive = t + me.attackTravel[AttackKind.Raid];
-  const caveArrive = t + me.attackTravel[AttackKind.CaveIn];
+  const raidArrive = serverTime + me.attackTravel[AttackKind.Raid];
+  const caveArrive = serverTime + me.attackTravel[AttackKind.CaveIn];
   const caveLasts = timeLeftFrom(view.caveInDuration, caveArrive, view.endAt);
   const shut = me.caveInLoss[target.seat] ?? 0;
-  const trapRow = trapRowOf(props, target, cant, busy, trap);
+  const trapRow = trapRowOf(props, target, whyNotSpend, busy, trap);
   const caveIn: ActionRow = {
     key: "cavein",
     art: "cave-in",
@@ -73,19 +73,19 @@ export function attackRows(props: ActionProps, cant: Cant, trap: TrapChoice): Ac
   const interceptions: ActionRow[] = (view.incoming ?? [])
     .filter((convoy) => convoy.kind === AttackKind.Convoy && view.players?.[convoy.to]?.team !== me.team)
     .map((convoy) => {
-      const arrive = t + me.interceptTravel;
+      const arrive = serverTime + me.interceptTravel;
       return {
         key: `intercept${convoy.id}`,
-        art: "raid" as ArtName,
+        art: "raid",
         name: `Intercept ${seatName(view, convoy.from)}'s convoy`,
-        what: `Steal ${percent(view.interceptShareBP)}: ${gems(convoy.interceptGems ?? 0)} gems · lands in ${seconds(me.interceptTravel)}, the convoy in ${seconds(convoy.arriveAt - t)}`,
+        what: `Steal ${percent(view.interceptShareBP)}: ${gems(convoy.interceptGems ?? 0)} gems · lands in ${seconds(me.interceptTravel)}, the convoy in ${seconds(convoy.arriveAt - serverTime)}`,
         help: `${seatName(view, convoy.from)} is sending ${gems(convoy.gems ?? 0)} gems to ${seatName(view, convoy.to)}. An interception that gets there first steals ${percent(view.interceptShareBP)} of them.`,
         buttons: [
           {
             label: `Intercept · ${gems(me.interceptCost)}`,
             why:
               closedAttack(me, AttackKind.Intercept) ??
-              cant(me.interceptCost, me.interceptReadyAt) ??
+              whyNotSpend(me.interceptCost, me.interceptReadyAt) ??
               busy ??
               (arrive >= convoy.arriveAt ? "Too late" : null),
             run: () => client.intercept(view.id, convoy.id),
@@ -125,7 +125,7 @@ export function attackRows(props: ActionProps, cant: Cant, trap: TrapChoice): Ac
     },
     ...(trapRow ? [trapRow] : []),
     caveIn,
-    ...(me.workshop ? [quakeRow(props, cant, busy)] : []),
+    ...(me.workshop ? [quakeRow(props, whyNotSpend, busy)] : []),
   ];
 }
 
@@ -133,11 +133,11 @@ export function attackRows(props: ActionProps, cant: Cant, trap: TrapChoice): Ac
 function trapRowOf(
   props: ActionProps,
   target: SeatView,
-  cant: Cant,
+  whyNotSpend: WhyNotSpend,
   busy: string | null,
   trap: TrapChoice,
 ): ActionRow | null {
-  const { view, me, t } = props;
+  const { view, me, serverTime } = props;
   const { client } = props.session;
   const settings = view.trapSettings ?? [];
   const chosen = Math.min(trap.chosen, Math.max(0, settings.length - 1));
@@ -145,9 +145,11 @@ function trapRowOf(
   if (!setting) return null;
   const taps = me.trapTaps?.[target.seat] ?? [];
   const most = Math.max(1, ...taps);
-  const arrive = t + me.trapTravel;
+  const arrive = serverTime + me.trapTravel;
   const lasts = timeLeftFrom(setting.lasts, arrive, view.endAt);
   const cut = me.trapLoss[target.seat]?.[chosen] ?? 0;
+  // Said only when the prices show it.
+  const cheaperThanRats = me.trapCost < (me.attackCost[AttackKind.Rats] ?? 0);
   const settingList = settings
     .map(
       (option, i) =>
@@ -160,7 +162,7 @@ function trapRowOf(
     name: "Set a trap",
     what: `${trapNames[chosen]}: ≈ −${perSecond(cut)} for them for ${seconds(lasts)} · lands in ${seconds(me.trapTravel)}`,
     help:
-      `A trap lands in ${seatName(view, target.seat)}'s mine in ${seconds(me.trapTravel)} and cuts their mining while it stays. It brings you nothing, but it costs less than rats. ` +
+      `A trap lands in ${seatName(view, target.seat)}'s mine in ${seconds(me.trapTravel)} and cuts their mining while it stays. It brings you nothing${cheaperThanRats ? ", but it costs less than rats" : ""}. ` +
       `Pick its setting: ${settingList}. ` +
       "Left alone, they all do about the same harm: a strong trap pays against a player who looks away, a long one against a player who leaves it. Their Guard posts tap it too.",
     buttons: [
@@ -168,7 +170,7 @@ function trapRowOf(
         label: `Set · ${gems(me.trapCost)}`,
         why:
           closedAttack(me, AttackKind.Trap) ??
-          cant(me.trapCost, me.trapReadyAt) ??
+          whyNotSpend(me.trapCost, me.trapReadyAt) ??
           busy ??
           (arrive >= view.endAt ? "Too late" : null),
         run: () => client.attack(view.id, target.seat, AttackKind.Trap, chosen),
@@ -207,10 +209,10 @@ function quakeBlocked(arrive: number, endAt: number, cut: number): string | null
 }
 
 /** The workshop's attack: tremors cut part of what the target's buildings mine while they stay. */
-function quakeRow(props: ActionProps, cant: Cant, busy: string | null): ActionRow {
-  const { view, me, target, t } = props;
+function quakeRow(props: ActionProps, whyNotSpend: WhyNotSpend, busy: string | null): ActionRow {
+  const { view, me, target, serverTime } = props;
   const { client } = props.session;
-  const arrive = t + me.quakeTravel;
+  const arrive = serverTime + me.quakeTravel;
   const lasts = timeLeftFrom(me.quakeLasts, arrive, view.endAt);
   const cut = target ? (me.quakeLoss[target.seat] ?? 0) : 0;
   return {
@@ -222,11 +224,15 @@ function quakeRow(props: ActionProps, cant: Cant, busy: string | null): ActionRo
       : "Their buildings mine nothing yet",
     help:
       `The ground shakes under ${target ? seatName(view, target.seat) : "them"}'s mine: ${countWord(view.intruders[AttackKind.Quake] ?? 0)} tremors land in ${seconds(me.quakeTravel)} and cut ${perSecond(cut)} of what their buildings mine, for up to ${seconds(me.quakeLasts)}. ` +
-      "It brings you nothing, but what they lose counts in the race for the biggest hoard. They chase the tremors by tapping. In matches of 5 minutes and more.",
+      "It brings you nothing, but what they lose counts in the race for the biggest hoard. They chase the tremors by tapping.",
     buttons: [
       {
         label: `Quake · ${gems(me.quakeCost)}`,
-        why: cant(me.quakeCost, me.quakeReadyAt) ?? busy ?? quakeBlocked(arrive, view.endAt, cut),
+        why:
+          closedAttack(me, AttackKind.Quake) ??
+          whyNotSpend(me.quakeCost, me.quakeReadyAt) ??
+          busy ??
+          quakeBlocked(arrive, view.endAt, cut),
         run: () => (target ? client.attack(view.id, target.seat, AttackKind.Quake) : Promise.resolve([])),
       },
     ],

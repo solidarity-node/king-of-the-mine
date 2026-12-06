@@ -5,10 +5,10 @@ import { SoundToggle, ViewToggle } from "../ui/SoundToggle.tsx";
 import { playerPage } from "../lib/chainLinks.ts";
 import { signOut, type Account } from "../lib/session.ts";
 import { bigScreen } from "../lib/view.ts";
-import { BoardIcon, CardIcon, ChainIcon, DoorIcon, KeyIcon } from "./HeaderIcons.tsx";
+import { BoardIcon, CardIcon, ChainIcon, DoorIcon, HelpIcon, KeyIcon } from "./HeaderIcons.tsx";
 import { accountLabel, challengesDone, signInText } from "./headerText.ts";
 
-/** The menu of the header's pill: who you are, your level, your card, the challenges, the settings and your account. */
+/** The menu of the header's pill: who you are, your level, your card, the challenges, the settings, support and your account. */
 export function HeaderMenu({
   menuRef,
   account,
@@ -25,6 +25,7 @@ export function HeaderMenu({
   go,
   onCard,
   onChallenges,
+  onSupport,
   onSignIn,
 }: {
   menuRef: React.RefObject<HTMLDivElement | null>;
@@ -47,6 +48,7 @@ export function HeaderMenu({
   go: (to: () => void) => () => void;
   onCard: () => void;
   onChallenges: () => void;
+  onSupport: () => void;
   onSignIn: () => void;
 }) {
   const how = signInText(account);
@@ -101,6 +103,14 @@ export function HeaderMenu({
               <ViewToggle />
             </li>
           )}
+          <li>
+            <button type="button" onClick={go(onSupport)}>
+              <HelpIcon />
+              <span>
+                Help & support<small>A bug, a purchase, a question: write to us</small>
+              </span>
+            </button>
+          </li>
           {account && !!card?.playerId && (
             <li>
               <a href={playerPage(card.playerId)} target="_blank" rel="noreferrer" onClick={onCloseMenu}>

@@ -14,7 +14,7 @@ export const heroLevels: number[] = [1, 2, 1, 4, 1, 5];
 /**
  * The level that unlocks each avatar, by its number (avatarArt in
  * packages/core). The chain checks it when a player saves an avatar
- * (avatarLevels in game/v1, avatars.gno): change both together.
+ * (the level column of the avatars table in game/v1, avatars.gno): change both together.
  */
 export const avatarLevels: number[] = [1, 1, 3, 5, 1, 2, 1, 4, 1, 5, 10, 25, 50, 100];
 

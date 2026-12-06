@@ -7,7 +7,7 @@ import { XpGained } from "../profile/Progress.tsx";
 import { useProfile } from "../profile/useProfile.ts";
 import { BrokenGem, Celebration, Trophy } from "./ResultArt.tsx";
 import { ChallengesDone } from "./ResultChallenges.tsx";
-import { ratingTone, resultWords, sideScore, signedRating } from "./resultText.ts";
+import { profileShowsResult, ratingTone, resultWords, sideScore, signedRating } from "./resultText.ts";
 
 // The end of a match: a big Victory or Defeat (or Draw) first, with the two
 // scores side by side and the rating won or lost, then the detail in 2v2.
@@ -30,17 +30,19 @@ export function Results({
   /** The player's level when the match opened. */
   before: PlayerProfile | null;
 }) {
-  // Read the level often until the result, and the experience it gave, are on chain.
-  const profile = useProfile(session, view.recorded ? 3_000 : 60_000);
   const summary = view.summary ?? [];
-  const { outcome, mine, us, them, ourName, theirName, title, line } = resultWords(view, myId);
+  const { outcome, mySummary, us, them, ourName, theirName, title, line } = resultWords(view, myId);
+  // The level is read once; once the result is on chain, every few seconds until it shows the experience it gave, then no more.
+  const profile = useProfile(session, view.recorded ? 3_000 : null, (fresh) =>
+    profileShowsResult(fresh, before, mySummary?.xp),
+  );
   // The winners who own the Victory wiggle of the shop: their mascots celebrate.
   const wiggles = new Set(
     (view.players ?? [])
       .filter((seat) => seat.team === view.winner && seat.decorations?.victory === "wiggle")
       .map((seat) => seat.playerId),
   );
-  const rating = mine && view.ranked ? mine.eloDelta : null;
+  const rating = mySummary && view.ranked ? mySummary.eloDelta : null;
 
   return (
     <>
@@ -52,12 +54,14 @@ export function Results({
         <h2 className="result-title">{title}</h2>
         <p className="result-line">{line}</p>
         <div className="result-scores">
-          <Side name={ourName} players={us} total={sideScore(us)} mine={!!mine} wiggles={wiggles} />
+          <Side name={ourName} players={us} total={sideScore(us)} isMine={!!mySummary} wiggles={wiggles} />
           <span className="result-vs">vs</span>
-          <Side name={theirName} players={them} total={sideScore(them)} mine={false} wiggles={wiggles} />
+          <Side name={theirName} players={them} total={sideScore(them)} isMine={false} wiggles={wiggles} />
         </div>
         {rating !== null && <p className={`result-rating ${ratingTone(rating)}`}>{signedRating(rating)} rating</p>}
-        {view.recorded && mine?.xp !== undefined && <XpGained gained={mine.xp} profile={profile} before={before} />}
+        {view.recorded && mySummary?.xp !== undefined && (
+          <XpGained gained={mySummary.xp} profile={profile} before={before} />
+        )}
         <p className="result-chain">
           <ChainNote view={view} />
         </p>
@@ -66,7 +70,7 @@ export function Results({
         </button>
       </section>
 
-      {mine && <ChallengesDone session={session} matchId={view.id} />}
+      {mySummary && <ChallengesDone session={session} matchId={view.id} />}
 
       {summary.length > 2 && <ScoresTable view={view} summary={summary} myId={myId} />}
     </>
@@ -123,17 +127,17 @@ function Side({
   name,
   players,
   total,
-  mine,
+  isMine,
   wiggles,
 }: {
   name: string;
   players: SummaryPlayer[];
   total: number;
-  mine: boolean;
+  isMine: boolean;
   wiggles: Set<number>;
 }) {
   return (
-    <div className={`result-side ${mine ? "me" : ""}`}>
+    <div className={`result-side ${isMine ? "me" : ""}`}>
       <span className="result-mascots">
         {players.map((player) =>
           wiggles.has(player.playerId) ? (

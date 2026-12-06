@@ -2,7 +2,7 @@
 // seats, the attacks on their way, the intruders, the trolls and the log,
 // with the values of the rules the app shows. Amounts are milli-gems (MG),
 // rates MG per second, times Unix seconds.
-import type { AttackKind, Building, Format, Length, Race, Status } from "./game.ts";
+import type { AttackKind, Building, Format, Length, Race, Status, TrapSetting } from "./game.ts";
 import type { Decorations, Skins } from "./shop.ts";
 import type { MatchCampaign } from "./campaign.ts";
 import type { MatchInvite } from "./friends.ts";
@@ -39,7 +39,7 @@ export interface Effect {
   /** The attack that caused it, 0 for a hero's active. */
   source: number;
   /** For a cave-in: the building it disabled one copy of. Absent for Rats and actives. */
-  building?: number;
+  building?: Building;
   /** For Rats: which rat of the wave it is; chasing that rat ends it. */
   intruder?: number;
 }
@@ -49,7 +49,8 @@ export interface SeatView {
   playerId: number;
   name: string;
   team: number;
-  race: number; // -1 while the lobby is open: races are secret until it is full
+  /** -1 while the lobby is open: races are secret until it is full. */
+  race: Race | -1;
   revealed: boolean;
   /** The skins this player wears in the match; absent for the base look. */
   skins?: Skins;
@@ -66,7 +67,7 @@ export interface SeatView {
   nextChangeAt: number;
   buildings: number[];
   nextCost: number[];
-  /** Milestone multiplier of each building: 1, 2, 4 or 8. */
+  /** By Building: what its milestones reached multiply its mining by (MatchView.milestoneBP for each one). */
   milestone: number[];
   /** Copy count of each building's next milestone, 0 when none is left. */
   nextMilestone: number[];
@@ -80,7 +81,7 @@ export interface SeatView {
   ratsLoss: number[];
   /** What a raid launched now by this player would steal from each seat, in MG (0 for teammates). */
   raidLoot: number[];
-  /** Travel time of each attack, by AttackKind, in seconds. */
+  /** Travel time of the Rats, the Raid and the Cave-in (AttackKind 0 to 2), in seconds; the others have their own fields (trapTravel, interceptTravel, quakeTravel). */
   attackTravel: [number, number, number];
   /** For each seat: the production a Cave-in from this player would disable there if it landed now; 0 for a teammate. */
   caveInLoss: number[];
@@ -104,14 +105,17 @@ export interface SeatView {
   minedAt: number;
   /** Milliseconds of clicking in hand at minedAt: the bank fills in real time, up to mineWindow seconds. */
   mineBank: number;
+  /** The whole taps the bank held at minedAt, what a chase or a hit on a troll can spend: a second of the bank holds maxClicksPerSecond taps. */
+  mineBankTaps: number;
   /** What the server credited for this player's taps in all, in milli-gems: the app compares it with what it sent (ClickBatcher). */
   mined: number;
   /** Levels of [Pickaxe, Instinct]. */
   upgrades: [number, number];
   /** Price of the next level of [Pickaxe, Instinct], in MG. */
   upgradeCost: [number, number];
-  /** By AttackKind. */
+  /** The price of the Rats, the Raid and the Cave-in (AttackKind 0 to 2), in MG; the others have their own fields (trapCost, interceptCost, quakeCost). */
   attackCost: [number, number, number];
+  /** When the Rats, the Raid and the Cave-in (AttackKind 0 to 2) can leave again. */
   attackReadyAt: [number, number, number];
   /** When the player can send gems to a teammate again. */
   sendReadyAt: number;
@@ -119,9 +123,9 @@ export interface SeatView {
   trapCost: number;
   trapReadyAt: number;
   trapTravel: number;
-  /** By target seat, then by setting: the taps a trap set now would take that player to clear (empty for teammates). */
+  /** By target seat, then by TrapSetting: the taps a trap set now would take that player to clear (empty for teammates). */
   trapTaps: number[][];
-  /** By target seat, then by setting: what a trap set now would cut from that player's mining each second, in MG (empty for teammates). */
+  /** By target seat, then by TrapSetting: what a trap set now would cut from that player's mining each second, in MG (empty for teammates). */
   trapLoss: number[][];
   /** An interception: its price, when the next can leave, and how long it travels. */
   interceptCost: number;
@@ -130,7 +134,7 @@ export interface SeatView {
   /** A fake convoy: its price, and when the next can leave. */
   decoyCost: number;
   decoyReadyAt: number;
-  /** The workshop: whether this match opens it (5 minutes and more), then its crafts, boosts and Quake. */
+  /** The workshop: whether this match opens it (MatchView.workshopLengths), then its crafts, boosts and Quake. */
   workshop: boolean;
   /** By Craft: 1 once bought, else 0. */
   crafts: number[];
@@ -164,7 +168,7 @@ export interface SeatView {
   /** For each seat: what a Quake from this player landing now would cut there each second, in MG (0 for a teammate). */
   quakeLoss: number[];
   inFlight: number;
-  /** What one tap of this player takes from an intruder's health, in BP of a tap: 10000 for most, more for the Rock Golems and with the Ferret Breeder. */
+  /** What one tap of this player takes from an intruder's health, in BP of a tap: more for some races and heroes; 0 for another player's seat while races are secret. */
   tapPower: number;
   /** How long thieves take to reach the bridge from this player's mine, in seconds. */
   thievesRun: number;
@@ -183,8 +187,8 @@ export interface SeatView {
 export interface IncomingAttack {
   id: number;
   kind: AttackKind;
-  /** For a trap, its setting: 0 Jaw trap, 1 Glue trap, 2 Brambles. */
-  setting?: number;
+  /** For a trap, its setting. */
+  setting?: TrapSetting;
   /** For a convoy, the gems it carries; for an interception, the convoy it goes for. */
   gems?: number;
   /** For a convoy, what an interception landing on it would steal, in MG. */
@@ -222,10 +226,10 @@ export interface IntrusionView {
   /** What each takes: a rat, MG per second; a thief, the MG it carries; a rock, 0. */
   share: number[];
   /** A cave-in: the building its rocks stop, and the production it takes while they stand. */
-  building?: number;
+  building?: Building;
   loss?: number;
   /** A trap: its setting. */
-  setting?: number;
+  setting?: TrapSetting;
   /** When every intruder was chased or gone; 0 before. */
   overAt: number;
   /** What it took from the mine so far, in MG, and what it would have taken left alone. */
@@ -294,7 +298,7 @@ export interface SummaryPlayer {
   playerId: number;
   name: string;
   team: number;
-  race: number;
+  race: Race | -1;
   score: number;
   produced: number;
   eloDelta: number;
@@ -326,7 +330,7 @@ export interface MatchView {
   campaign?: MatchCampaign;
   /** What chasing a whole attack costs its target, as a share of the attack's price, in basis points: the taps go to intruders, not to the crystal. */
   chaseShareBP: number;
-  /** The settings of a trap in this match: how much of the target's mining it cuts, in basis points, for how long, and its taps against the base, in basis points. */
+  /** By TrapSetting, the settings of a trap in this match: how much of the target's mining it cuts, in basis points, for how long, and its taps against the base, in basis points. */
   trapSettings: Array<{ cutBP: number; lasts: number; tapsBP: number }>;
   raidShieldDuration: number;
   /** How long a cave-in disables a building, in seconds. */
@@ -341,6 +345,16 @@ export interface MatchView {
   trollLootBP: number;
   /** What a craft of the workshop makes its mines mine, in basis points of what they mined. */
   craftMineBP: number;
+  /** The lengths whose matches open the workshop. */
+  workshopLengths: Length[];
+  /** What each milestone reached multiplies a building's mining by, in basis points. */
+  milestoneBP: number;
+  /** What Overtime makes of the buildings' mining while it works, in basis points; HeroView.value says what it would add now, in MG per second. */
+  overtimeBP: number;
+  /** What Gem Fever makes of a tap while it works, in basis points; SeatView.boostGain says what it would add now. */
+  gemFeverBP: number;
+  /** What Overdrive makes of the buildings' mining while it works, in basis points; SeatView.boostGain says what it would add now. */
+  overdriveBP: number;
   /** What a cave-in that finds no building to hit gives back to its sender, in basis points of its price. */
   caveInRefundBP: number;
   /** How many attacks a player can have on their way at once. */
@@ -366,6 +380,12 @@ export interface MatchView {
   maxHeroes: number;
   /** How many Guard posts a player can build. */
   maxGuardPosts: number;
+  /** Seconds between two taps of a Guard post while an intruder is in its mine. */
+  guardTapEvery: number;
+  /** What a Guard post's tap takes from an intruder's health, in BP of a tap. */
+  guardTapBP: number;
+  /** The most moves a player sends together (POST /matches/{id}/moves): a batch of chases names each intruder tapped. */
+  maxMoves: number;
   maxHeroLevel: number;
   // Before settlement:
   players?: SeatView[];
@@ -404,10 +424,14 @@ export interface PlayerMatch {
 export interface HelpFacts {
   /** The lengths a new match may have, in seconds. */
   lengths: number[];
+  /** By Length, how long a match of each lasts, in seconds, offered or not. */
+  seconds: number[];
   tapsPerSecond: number;
   maxHeroes: number;
-  /** The counts of a building at which it mines twice as much. */
+  /** The counts of a building at which a milestone multiplies its mining. */
   milestones: number[];
+  /** What a milestone multiplies a building's mining by, in basis points. */
+  milestoneBP: number;
   /**
    * The Burrow, the Prospector, the Mine Shaft and the Crystal Forge: the first one's price at the
    * reference (5 minutes), its price in each length of `lengths`, and what one mines a second,
@@ -417,6 +441,16 @@ export interface HelpFacts {
   trollsPerMatch: number;
   /** The lengths a new match may have, as Length, in the order of `lengths`. */
   offered: Length[];
+  /** The lengths whose matches open the workshop. */
+  workshopLengths: Length[];
   /** What each race does differently, as the race cards say it. */
   races: Array<{ race: Race; perks: string }>;
+  /** The level a signed-in player needs to play ranked matches. */
+  rankedLevel: number;
+  /** The titles and frames levels earn, from the lowest level. */
+  titles: Array<{ level: number; title: string; frame: string }>;
+  /** The rating of a player before their first ranked match in a format. */
+  startingRating: number;
+  /** What a player name may be: its shortest and longest length, and every character it may use. */
+  names: { min: number; max: number; allowed: string };
 }

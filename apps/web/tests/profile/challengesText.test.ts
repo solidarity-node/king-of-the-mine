@@ -1,4 +1,3 @@
-import type { Achievement } from "@kingofthemine/core";
 import { describe, expect, it } from "vitest";
 import {
   candleLabel,
@@ -7,12 +6,11 @@ import {
   medalTier,
   nextThreshold,
   shelvesOf,
-  streakCandles,
+  candlesOf,
+  streakPrizeText,
   streakTitle,
 } from "../../src/profile/challengesText.ts";
-
-const achievement = (fields: Partial<Achievement>) =>
-  ({ id: "a", got: 0, n: 0, tiers: [10, 50, 100], medals: [1, 2, 3], ...fields }) as Achievement;
+import { achievement } from "../fixtures.ts";
 
 describe("the notice board's words", () => {
   it("counts down in hours and minutes", () => {
@@ -21,18 +19,25 @@ describe("the notice board's words", () => {
     expect(hoursAndMinutes(-5)).toBe("0 min");
   });
 
-  it("lights the candles of this week of the streak", () => {
-    expect(streakCandles({ days: 0, today: false, prize: 0 })).toEqual({ lit: 0, today: 0 });
-    expect(streakCandles({ days: 3, today: true, prize: 0 })).toEqual({ lit: 3, today: 2 });
-    expect(streakCandles({ days: 3, today: false, prize: 0 })).toEqual({ lit: 3, today: 3 });
-    expect(streakCandles({ days: 7, today: true, prize: 0 })).toEqual({ lit: 7, today: 6 });
-    expect(streakCandles({ days: 8, today: false, prize: 0 })).toEqual({ lit: 1, today: 1 });
+  it("lays out the server's cycle of candles, today's among them", () => {
+    const streak = { days: 3, today: true, prize: 50, cycle: 7, lit: 3, candle: 2 };
+    expect(candlesOf(streak)).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(candlesOf({ ...streak, cycle: 5 })).toHaveLength(5);
+    expect(candleLabel(2, streak)).toBe("Today");
+    expect(candleLabel(6, streak)).toBe("Prize");
+    expect(candleLabel(4, { ...streak, cycle: 5 })).toBe("Prize");
+    expect(candleLabel(0, streak)).toBe("Day 1");
   });
 
-  it("words the candles and the streak", () => {
-    expect(candleLabel(2, 2)).toBe("Today");
-    expect(candleLabel(6, 2)).toBe("Prize");
-    expect(candleLabel(0, 2)).toBe("Day 1");
+  it("says the cycle's prize, with the Loyal Miner's first reward until it is earned", () => {
+    const streak = { days: 3, today: true, prize: 50, cycle: 7, lit: 3, candle: 2 };
+    const loyal = achievement({ id: "loyal-miner", tiers: [7, 30], got: 0, rewards: ["the Lantern", "300 nuggets"] });
+    expect(streakPrizeText(streak, [loyal])).toBe("Day 7: +50 nuggets and the Lantern");
+    expect(streakPrizeText(streak, [{ ...loyal, got: 1 }])).toBe("Day 7: +50 nuggets");
+    expect(streakPrizeText({ ...streak, cycle: 5 }, [loyal])).toBe("Day 5: +50 nuggets");
+  });
+
+  it("words the streak", () => {
     expect(streakTitle(0)).toBe("Start a streak today");
     expect(streakTitle(1)).toBe("1 day in a row");
     expect(streakTitle(4)).toBe("4 days in a row");

@@ -15,7 +15,7 @@ import {
   type HeroView,
   type SeatView,
 } from "@kingofthemine/core";
-import * as R from "../rules.ts";
+import * as Rules from "../rules.ts";
 import { huntable, nextGuardTick } from "./intrusions.ts";
 import { Stat } from "./log.ts";
 import { producedBy } from "./production.ts";
@@ -36,332 +36,372 @@ import {
   reinforced,
   tapOf,
 } from "./seat.ts";
-import { CooldownSlot, zeros, type MatchState, type SeatState } from "./state.ts";
+import { CooldownSlot, type MatchState, type SeatState } from "./state.ts";
 import { closedByLevel } from "./story.ts";
-import { end, pace, racePublic, seatIndex } from "./time.ts";
+import { endOf, pace, racePublic, indexOfSeat } from "./time.ts";
 
-/** Seat s, number `seat`, as the view shows it at t. */
-export function seatView(m: MatchState, seat: number, s: SeatState, t: number, running: boolean): SeatView {
-  const revealed = racePublic(m);
-  const race = s.race;
-  const current = rateOf(s, t);
-  const buildings: number[] = [];
-  const costs: number[] = [];
-  const milestones: number[] = [];
-  const nextMilestones: number[] = [];
-  const gains: number[] = [];
-  for (let b = Building.Burrow; b < R.NumBuildings; b++) {
-    const n = b === Building.Burrow ? 1 : (s.buildings[b] ?? 0);
-    buildings.push(n);
-    milestones.push(R.milestone(b, n));
-    nextMilestones.push(R.nextMilestone(b, n));
-    // The Deep Drill only where the workshop opens: elsewhere, no price and no gain.
-    if (b === Building.Burrow || !revealed || (b === Building.DeepDrill && (m.level || !R.workshopOpen(m.length)))) {
-      costs.push(0);
-      gains.push(0);
-    } else {
-      costs.push(buildingPriceOf(m, s, b, n, t));
-      const more = [...s.buildings];
-      more[b] = n + 1;
-      gains.push(baseRateOf(s, more) - baseRateOf(s));
-    }
-  }
-  let ratsCost = 0;
-  let raidCost = 0;
-  let caveInCost = 0;
-  let protection = 0;
-  let protectionNext = 0;
-  let ratsTravel = 0;
-  let raidTravel = 0;
-  let caveInTravel = 0;
-  let gain = 0;
-  let pickaxeNext = 0;
-  let instinctNext = 0;
-  if (revealed) {
-    protection = protectionOf(s);
-    protectionNext = R.strongboxProtection(race, s.buildings[Building.Strongbox]! + 1, reinforced(s));
-    ratsTravel = R.travel(AttackKind.Rats, race, pace(m));
-    raidTravel = R.travel(AttackKind.Raid, race, pace(m));
-    caveInTravel = R.travel(AttackKind.CaveIn, race, pace(m));
-    gain = clickGain(m, s, t);
-    const rush = t >= end(m) - R.FinalRushSeconds;
-    const tap = { ...tapOf(s, t), rush, fever: inFever(s, t) };
-    pickaxeNext = R.clickGain(race, { ...tap, pickaxe: tap.pickaxe + 1 });
-    instinctNext = R.clickGain(race, { ...tap, instinct: tap.instinct + 1 });
-    ratsCost = R.attackCost(AttackKind.Rats, race, current);
-    // With Wallwalk armed, the next raid is free.
-    raidCost = s.wallwalk ? 0 : R.attackCost(AttackKind.Raid, race, current);
-    caveInCost = R.attackCost(AttackKind.CaveIn, race, current);
-  }
-  const hired = R.heroCount(s.heroes);
+/** The seat, number `seatIndex`, as the view shows it at `now`. */
+export function seatView(
+  match: MatchState,
+  seatIndex: number,
+  seat: SeatState,
+  now: number,
+  running: boolean,
+): SeatView {
+  const revealed = racePublic(match);
+  const race = seat.race;
+  const current = rateOf(seat, now);
+  const hired = Rules.heroCount(seat.heroes);
   return {
-    seat,
-    playerId: s.playerId,
-    name: s.name,
-    team: s.team,
+    seat: seatIndex,
+    playerId: seat.playerId,
+    name: seat.name,
+    team: seat.team,
     race: revealed ? race : -1,
     revealed,
-    ...(s.skins ? { skins: { ...s.skins } } : {}),
-    ...(s.decorations ? { decorations: { ...s.decorations } } : {}),
-    ...(s.emotesOwned ? { emotesOwned: [...s.emotesOwned] } : {}),
-    ...(s.bot ? { bot: true } : {}),
-    surrendered: s.surrendered,
-    stock: s.stock,
-    produced: s.produced,
+    ...(seat.skins ? { skins: { ...seat.skins } } : {}),
+    ...(seat.decorations ? { decorations: { ...seat.decorations } } : {}),
+    ...(seat.emotesOwned ? { emotesOwned: [...seat.emotesOwned] } : {}),
+    ...(seat.bot ? { bot: true } : {}),
+    surrendered: seat.surrendered,
+    stock: seat.stock,
+    produced: seat.produced,
     rate: running ? current : 0,
-    nextChangeAt: nextChange(m, s, t),
-    buildings,
-    nextCost: costs,
-    milestone: milestones,
-    nextMilestone: nextMilestones,
-    buildingGain: gains,
-    protection,
-    protectionNext,
-    ratsLoss: m.seats.map((target) => ratsEstimate(m, s, target, t)),
-    raidLoot: m.seats.map((target) => raidEstimate(m, s, target, t)),
-    attackTravel: [ratsTravel, raidTravel, caveInTravel],
-    caveInLoss: m.seats.map((target) => caveInEstimate(m, s, target, t)),
-    clickGain: gain,
-    clickGainAfter: [pickaxeNext, instinctNext],
-    paths: [...pathsOf(s)],
+    nextChangeAt: nextChange(match, seat, now),
+    ...buildingsView(match, seat, now, revealed),
+    ...(revealed ? racedView(match, seat, now, current) : secretRaceView),
+    ratsLoss: match.seats.map((target) => ratsEstimate(match, seat, target, now)),
+    raidLoot: match.seats.map((target) => raidEstimate(match, seat, target, now)),
+    caveInLoss: match.seats.map((target) => caveInEstimate(match, seat, target, now)),
+    paths: [...pathsOf(seat)],
     forkOpen: Array.from(
-      { length: R.NumForks },
-      (_, f) => running && pathsOf(s)[f] === 0 && R.forkReached(f, s.buildings, s.upgrades),
+      { length: Rules.NumForks },
+      (_, fork) => running && pathsOf(seat)[fork] === 0 && Rules.forkReached(fork, seat.buildings, seat.upgrades),
     ),
-    pathGain: revealed ? pathGains(m, s, t) : Array.from({ length: R.NumForks }, () => [0, 0]),
-    minedAt: s.minedAt,
-    mineBank: s.mineBank,
-    mined: s.tally?.[Stat.HandMined] ?? 0,
-    upgrades: [s.upgrades[0]!, s.upgrades[1]!],
+    pathGain: revealed ? pathGains(match, seat, now) : Array.from({ length: Rules.NumForks }, () => [0, 0]),
+    minedAt: seat.minedAt,
+    mineBank: seat.mineBank,
+    mineBankTaps: Rules.mulDiv(seat.mineBank, Rules.MaxClicksPerSecond, 1000),
+    mined: seat.tally[Stat.HandMined]!,
+    upgrades: [seat.upgrades[0]!, seat.upgrades[1]!],
     upgradeCost: [
-      R.lengthPrice(pace(m), R.upgradeCost(Upgrade.Pickaxe, s.upgrades[0]!)),
-      R.lengthPrice(pace(m), R.upgradeCost(Upgrade.Instinct, s.upgrades[1]!)),
+      Rules.lengthPrice(pace(match), Rules.upgradeCost(Upgrade.Pickaxe, seat.upgrades[0]!)),
+      Rules.lengthPrice(pace(match), Rules.upgradeCost(Upgrade.Instinct, seat.upgrades[1]!)),
     ],
-    attackCost: [ratsCost, raidCost, caveInCost],
     attackReadyAt: [
-      s.cooldowns[CooldownSlot.Rats] ?? 0,
-      s.cooldowns[CooldownSlot.Raid] ?? 0,
-      s.cooldowns[CooldownSlot.CaveIn] ?? 0,
+      seat.cooldowns[CooldownSlot.Rats]!,
+      seat.cooldowns[CooldownSlot.Raid]!,
+      seat.cooldowns[CooldownSlot.CaveIn]!,
     ],
-    sendReadyAt: s.cooldowns[CooldownSlot.Send] ?? 0,
-    trapCost: revealed ? R.attackCost(AttackKind.Trap, race, current) : 0,
-    trapReadyAt: s.cooldowns[CooldownSlot.Trap] ?? 0,
-    trapTravel: revealed ? R.travel(AttackKind.Trap, race, pace(m)) : 0,
-    trapTaps: m.seats.map((target) => trapEstimate(m, s, target, t)),
-    trapLoss: m.seats.map((target) => trapLossEstimate(m, s, target, t)),
-    interceptCost: revealed ? R.attackCost(AttackKind.Intercept, race, current) : 0,
-    interceptReadyAt: s.cooldowns[CooldownSlot.Intercept] ?? 0,
-    interceptTravel: revealed ? R.travel(AttackKind.Intercept, race, pace(m)) : 0,
-    decoyCost: revealed ? R.decoyCost(current) : 0,
-    decoyReadyAt: s.cooldowns[CooldownSlot.Decoy] ?? 0,
-    ...workshopView(m, s, t, revealed, current),
-    inFlight: s.inFlight,
-    tapPower: R.tapPower(race, s.heroes),
-    thievesRun: R.thievesRun(pace(m), s.heroes),
-    raidShieldUntil: s.raidShieldUntil,
-    effects: s.effects.map((effect) => ({ ...effect })),
-    hireCost: revealed && hired < R.MaxHeroes ? R.lengthPrice(pace(m), R.hireCost(hired)) : 0,
-    wallwalk: s.wallwalk,
-    heroes: Array.from({ length: R.NumHeroes }, (_, hero) => heroView(m, s, hero as Hero, revealed, t)),
-    heroLocks: s.heroLocks ? [...s.heroLocks] : zeros(R.NumHeroes),
-    ...(m.level
+    sendReadyAt: seat.cooldowns[CooldownSlot.Send]!,
+    trapCost: revealed ? Rules.attackCost(AttackKind.Trap, race, current) : 0,
+    trapReadyAt: seat.cooldowns[CooldownSlot.Trap]!,
+    trapTravel: revealed ? Rules.travel(AttackKind.Trap, race, pace(match)) : 0,
+    trapTaps: match.seats.map((target) => trapEstimate(match, seat, target, now)),
+    trapLoss: match.seats.map((target) => trapLossEstimate(match, seat, target, now)),
+    interceptCost: revealed ? Rules.attackCost(AttackKind.Intercept, race, current) : 0,
+    interceptReadyAt: seat.cooldowns[CooldownSlot.Intercept]!,
+    interceptTravel: revealed ? Rules.travel(AttackKind.Intercept, race, pace(match)) : 0,
+    decoyCost: revealed ? Rules.decoyCost(current) : 0,
+    decoyReadyAt: seat.cooldowns[CooldownSlot.Decoy]!,
+    ...workshopView(match, seat, now, revealed, current),
+    inFlight: seat.inFlight,
+    // A Rock Golem's taps count more: secret, as the race, until the lobby is full.
+    tapPower: revealed ? Rules.tapPower(race, seat.heroes) : 0,
+    thievesRun: Rules.thievesRun(pace(match), seat.heroes),
+    raidShieldUntil: seat.raidShieldUntil,
+    effects: seat.effects.map((effect) => ({ ...effect })),
+    hireCost: revealed && hired < Rules.MaxHeroes ? Rules.lengthPrice(pace(match), Rules.hireCost(hired)) : 0,
+    wallwalk: seat.wallwalk,
+    heroes: Array.from({ length: Rules.NumHeroes }, (_, hero) => heroView(match, seat, hero as Hero, revealed, now)),
+    heroLocks: [...seat.heroLocks],
+    ...(match.level
       ? {
           allowed: {
-            open: m.level.open,
-            attacks: s.bot ? m.level.botAttacks : m.level.attacks,
-            tap: !closedByLevel(m, s, NoTap),
-            chase: !closedByLevel(m, s, NoChase),
+            open: match.level.open,
+            attacks: seat.bot ? match.level.botAttacks : match.level.attacks,
+            tap: !closedByLevel(match, seat, NoTap),
+            chase: !closedByLevel(match, seat, NoChase),
           },
         }
       : {}),
   };
 }
 
-/** What each path would give seat s at t: see SeatView.pathGain. */
-function pathGains(m: MatchState, s: SeatState, t: number): number[][] {
-  const paths = pathsOf(s);
-  const race = s.race;
-  const prospectors = s.buildings[Building.Prospector] ?? 0;
-  const now = tapOf(s, t);
-  /** Seat s's paths with `path` at fork `fork`. */
-  const at = (fork: Fork, path: number) => paths.map((taken, f) => (f === fork ? path : taken));
-  const tap = (choice: R.Paths, rush = false) => R.clickGain(race, { ...now, paths: choice, rush });
-  const mines = (choice: R.Paths) => baseRateOf(s, s.buildings, choice);
-  const prospector = (choice: R.Paths) =>
-    R.modded(
-      R.lengthPrice(pace(m), R.buildingCost(Building.Prospector, prospectors, race, s.heroes, choice)),
-      modsOf(s).buildBP,
+/** The seat's buildings (the Burrow counts 1), the price and the production of one more, and the milestones. */
+function buildingsView(
+  match: MatchState,
+  seat: SeatState,
+  now: number,
+  revealed: boolean,
+): Pick<SeatView, "buildings" | "nextCost" | "milestone" | "nextMilestone" | "buildingGain"> {
+  const counts = Array.from({ length: Rules.NumBuildings }, (_, building) =>
+    building === Building.Burrow ? 1 : (seat.buildings[building] ?? 0),
+  );
+  // Nothing to buy while races are secret, nor the Deep Drill where the workshop is closed.
+  const forSale = (building: number) =>
+    revealed &&
+    building !== Building.Burrow &&
+    !(building === Building.DeepDrill && (match.level || !Rules.workshopOpen(match.length)));
+  const oneMore = (building: number, count: number) => {
+    const more = [...seat.buildings];
+    more[building] = count + 1;
+    return baseRateOf(seat, more) - baseRateOf(seat);
+  };
+  return {
+    buildings: counts,
+    nextCost: counts.map((count, building) =>
+      forSale(building) ? buildingPriceOf(match, seat, building, count, now) : 0,
+    ),
+    milestone: counts.map((count, building) => Rules.milestone(building, count)),
+    nextMilestone: counts.map((count, building) => Rules.nextMilestone(building, count)),
+    buildingGain: counts.map((count, building) => (forSale(building) ? oneMore(building, count) : 0)),
+  };
+}
+
+/** What follows from the seat's race: its taps, its Strongboxes, the price and the travel of its attacks. */
+type RacedView = Pick<
+  SeatView,
+  "protection" | "protectionNext" | "clickGain" | "clickGainAfter" | "attackCost" | "attackTravel"
+>;
+
+/** All 0 while races are secret. */
+const secretRaceView: RacedView = {
+  protection: 0,
+  protectionNext: 0,
+  clickGain: 0,
+  clickGainAfter: [0, 0],
+  attackCost: [0, 0, 0],
+  attackTravel: [0, 0, 0],
+};
+
+function racedView(match: MatchState, seat: SeatState, now: number, current: number): RacedView {
+  const race = seat.race;
+  const rush = now >= endOf(match) - Rules.FinalRushSeconds;
+  const tap = { ...tapOf(seat, now), rush, fever: inFever(seat, now) };
+  const travel = (kind: AttackKind) => Rules.travel(kind, race, pace(match));
+  return {
+    protection: protectionOf(seat),
+    protectionNext: Rules.strongboxProtection(race, seat.buildings[Building.Strongbox]! + 1, reinforced(seat)),
+    clickGain: clickGain(match, seat, now),
+    clickGainAfter: [
+      Rules.clickGain(race, { ...tap, pickaxe: tap.pickaxe + 1 }),
+      Rules.clickGain(race, { ...tap, instinct: tap.instinct + 1 }),
+    ],
+    attackCost: [
+      Rules.attackCost(AttackKind.Rats, race, current),
+      // With Wallwalk armed, the next raid is free.
+      seat.wallwalk ? 0 : Rules.attackCost(AttackKind.Raid, race, current),
+      Rules.attackCost(AttackKind.CaveIn, race, current),
+    ],
+    attackTravel: [travel(AttackKind.Rats), travel(AttackKind.Raid), travel(AttackKind.CaveIn)],
+  };
+}
+
+/** What each path would give the seat at `now`: see SeatView.pathGain. */
+function pathGains(match: MatchState, seat: SeatState, now: number): number[][] {
+  const paths = pathsOf(seat);
+  const race = seat.race;
+  const prospectors = seat.buildings[Building.Prospector] ?? 0;
+  const current = tapOf(seat, now);
+  /** The seat's paths with `path` at fork `fork`. */
+  const withPath = (fork: Fork, path: number) => paths.map((taken, index) => (index === fork ? path : taken));
+  const tap = (choice: Rules.Paths, rush = false) => Rules.clickGain(race, { ...current, paths: choice, rush });
+  const mines = (choice: Rules.Paths) => baseRateOf(seat, seat.buildings, choice);
+  const prospector = (choice: Rules.Paths) =>
+    Rules.modded(
+      Rules.lengthPrice(pace(match), Rules.buildingCost(Building.Prospector, prospectors, race, seat.heroes, choice)),
+      modsOf(seat).buildBP,
     );
   return [
     [
-      mines(at(Fork.Prospectors, 1)) - mines(at(Fork.Prospectors, 0)),
-      prospector(at(Fork.Prospectors, 0)) - prospector(at(Fork.Prospectors, 2)),
+      mines(withPath(Fork.Prospectors, 1)) - mines(withPath(Fork.Prospectors, 0)),
+      prospector(withPath(Fork.Prospectors, 0)) - prospector(withPath(Fork.Prospectors, 2)),
     ],
-    [tap(at(Fork.Pickaxe, 1)) - tap(at(Fork.Pickaxe, 0)), tap(at(Fork.Pickaxe, 2)) - tap(at(Fork.Pickaxe, 0))],
     [
-      tap(at(Fork.Instinct, 1)) - tap(at(Fork.Instinct, 0)),
-      tap(at(Fork.Instinct, 2), true) - tap(at(Fork.Instinct, 0)),
+      tap(withPath(Fork.Pickaxe, 1)) - tap(withPath(Fork.Pickaxe, 0)),
+      tap(withPath(Fork.Pickaxe, 2)) - tap(withPath(Fork.Pickaxe, 0)),
+    ],
+    [
+      tap(withPath(Fork.Instinct, 1)) - tap(withPath(Fork.Instinct, 0)),
+      tap(withPath(Fork.Instinct, 2), true) - tap(withPath(Fork.Instinct, 0)),
     ],
   ];
 }
 
-/** A hero of seat s: its level and timers, and its passive and active at its level (level 1 before it is hired), then at the next. */
-function heroView(m: MatchState, s: SeatState, hero: Hero, revealed: boolean, t: number): HeroView {
-  const level = s.heroes[hero]!;
+/** A hero of the seat: its level and timers, and its passive and active at its level (level 1 before it is hired), then at the next. */
+function heroView(match: MatchState, seat: SeatState, hero: Hero, revealed: boolean, now: number): HeroView {
+  const level = seat.heroes[hero]!;
   const shown = level === 0 ? 1 : level;
-  const next = Math.min(shown + 1, R.MaxHeroLevel);
+  const next = Math.min(shown + 1, Rules.MaxHeroLevel);
   return {
     level,
-    readyAt: s.heroReadyAt[hero]!,
-    until: s.heroUntil[hero]!,
+    readyAt: seat.heroReadyAt[hero]!,
+    until: seat.heroUntil[hero]!,
     // Overtime and the workshop's Overdrive do not add up: one waits for the other to end.
-    blockedUntil: hero === Hero.Foreman && boostOn(s, Boost.Overdrive, t) ? boostUntil(s, Boost.Overdrive) : 0,
-    levelCost: level > 0 && level < R.MaxHeroLevel ? R.lengthPrice(pace(m), R.heroLevelCost(level, hero)) : 0,
-    passive: R.heroPassive(hero, shown),
-    passiveNext: R.heroPassive(hero, next),
-    duration: R.heroDuration(hero, shown, pace(m)),
-    durationNext: R.heroDuration(hero, next, pace(m)),
-    cooldown: R.heroCooldown(hero, shown, pace(m)),
-    cooldownNext: R.heroCooldown(hero, next, pace(m)),
-    value: revealed ? activeValue(m, s, hero, shown, t) : 0,
+    blockedUntil: hero === Hero.Foreman && boostOn(seat, Boost.Overdrive, now) ? boostUntil(seat, Boost.Overdrive) : 0,
+    levelCost:
+      level > 0 && level < Rules.MaxHeroLevel ? Rules.lengthPrice(pace(match), Rules.heroLevelCost(level, hero)) : 0,
+    passive: Rules.heroPassive(hero, shown),
+    passiveNext: Rules.heroPassive(hero, next),
+    duration: Rules.heroDuration(hero, shown, pace(match)),
+    durationNext: Rules.heroDuration(hero, next, pace(match)),
+    cooldown: Rules.heroCooldown(hero, shown, pace(match)),
+    cooldownNext: Rules.heroCooldown(hero, next, pace(match)),
+    value: revealed ? activeValue(match, seat, hero, shown, now) : 0,
   };
 }
 
 /**
- * What a hero's active would give seat s now, at level `shown`: what
+ * What a hero's active would give the seat now, at level `shown`: what
  * Overtime adds each second, what the Automaton mines each second, or the
  * intruders a Hunt would chase; 0 for the others.
  */
-function activeValue(m: MatchState, s: SeatState, hero: Hero, shown: number, t: number): number {
+function activeValue(match: MatchState, seat: SeatState, hero: Hero, shown: number, now: number): number {
   switch (hero) {
     case Hero.Foreman: {
-      // Nothing while Overdrive doubles the buildings: the two do not add up.
-      if (boostOn(s, Boost.Overdrive, t)) return 0;
-      const heroes = [...s.heroes];
+      // Nothing while Overdrive works on the buildings: the two do not add up.
+      if (boostOn(seat, Boost.Overdrive, now)) return 0;
+      const heroes = [...seat.heroes];
       heroes[hero] = shown;
-      return buildingsRateOf(s, heroes);
+      return Rules.extraFrom(buildingsRateOf(seat, heroes), Rules.OvertimeBP);
     }
     case Hero.Engineer:
-      return R.AutomatonClicksPerSecond * clickGain(m, s, t);
+      return Rules.AutomatonClicksPerSecond * clickGain(match, seat, now);
     case Hero.FerretBreeder:
-      return huntable(m, s, t).length;
+      return huntable(match, seat, now).length;
     default:
       return 0;
   }
 }
 
-/** What a raid launched at t by `from` would steal from `to`: its stock projected to the arrival, defenses at their current state. */
-function raidEstimate(m: MatchState, from: SeatState, to: SeatState, t: number): number {
-  if (from.team === to.team || !racePublic(m)) return 0;
-  const more = producedBy(m, to, t + R.travel(AttackKind.Raid, from.race, pace(m))).amount;
-  const cost = R.attackCost(AttackKind.Raid, from.race, rateOf(from, t));
+/** What a raid launched at `now` by `from` would steal from `to`: its stock projected to the arrival, defenses at their current state. */
+function raidEstimate(match: MatchState, from: SeatState, to: SeatState, now: number): number {
+  if (from.team === to.team || !racePublic(match)) return 0;
+  const more = producedBy(match, to, now + Rules.travel(AttackKind.Raid, from.race, pace(match))).amount;
+  const cost = Rules.attackCost(AttackKind.Raid, from.race, rateOf(from, now));
   const protection = from.wallwalk ? 0 : protectionOf(to);
-  return R.raidLoot(to.stock + more, protection, from.race, from.heroes, cost);
+  return Rules.raidLoot(to.stock + more, protection, from.race, from.heroes, cost);
 }
 
 /** The taps `to` would need to clear a trap from `from` set now, for each setting: as its health is set when it lands. */
-function trapEstimate(m: MatchState, from: SeatState, to: SeatState, t: number): number[] {
-  if (from.team === to.team || !racePublic(m)) return [];
-  const cost = R.attackCost(AttackKind.Trap, from.race, rateOf(from, t));
-  const power = R.tapPower(to.race, to.heroes);
-  const targetTap = clickGain(m, to, t, { rush: false, onCrystal: false });
-  return Array.from({ length: R.NumTrapSettings }, (_, setting) => {
-    const health = R.intruderTaps(AttackKind.Trap, cost, targetTap, R.trapSetting(setting, pace(m)).tapsBP) * R.BP;
-    return Math.ceil(health / power);
+function trapEstimate(match: MatchState, from: SeatState, to: SeatState, now: number): number[] {
+  if (from.team === to.team || !racePublic(match)) return [];
+  const cost = Rules.attackCost(AttackKind.Trap, from.race, rateOf(from, now));
+  const power = Rules.tapPower(to.race, to.heroes);
+  const targetTap = clickGain(match, to, now, { rush: false, onCrystal: false });
+  return Array.from({ length: Rules.NumTrapSettings }, (_, setting) => {
+    const health =
+      Rules.intruderTaps(AttackKind.Trap, cost, targetTap, Rules.trapSetting(setting, pace(match)).tapsBP) * Rules.BP;
+    return Rules.divUp(health, power);
   });
 }
 
 /** What a trap from `from` would cut each second from `to` if it landed now, for each setting. */
-function trapLossEstimate(m: MatchState, from: SeatState, to: SeatState, t: number): number[] {
-  if (from.team === to.team || !racePublic(m)) return [];
-  const rate = rateOf(to, t);
-  return Array.from({ length: R.NumTrapSettings }, (_, setting) =>
-    R.applyBP(rate, R.trapSetting(setting, pace(m)).cutBP),
+function trapLossEstimate(match: MatchState, from: SeatState, to: SeatState, now: number): number[] {
+  if (from.team === to.team || !racePublic(match)) return [];
+  const rate = rateOf(to, now);
+  return Array.from({ length: Rules.NumTrapSettings }, (_, setting) =>
+    Rules.applyBP(rate, Rules.trapSetting(setting, pace(match)).cutBP),
   );
 }
 
 /** The production a cave-in from `from` would disable in `to`'s mine if it landed now. */
-function caveInEstimate(m: MatchState, from: SeatState, to: SeatState, t: number): number {
-  if (from.team === to.team || !racePublic(m)) return 0;
-  return R.caveIn(to.race, to.buildings, disabled(to, t), to.heroes, pathsOf(to), craftsOf(to), modsOf(to).prodBP).loss;
+function caveInEstimate(match: MatchState, from: SeatState, to: SeatState, now: number): number {
+  if (from.team === to.team || !racePublic(match)) return 0;
+  return Rules.caveIn(to.race, to.buildings, disabled(to, now), to.heroes, pathsOf(to), craftsOf(to), modsOf(to).prodBP)
+    .loss;
 }
 
 /** What a Quake from `from` would cut each second from `to` if it landed now. */
-function quakeEstimate(m: MatchState, from: SeatState, to: SeatState): number {
-  if (from.team === to.team || !racePublic(m)) return 0;
-  return R.applyBP(buildingsRateOf(to), R.QuakeCutBP);
+function quakeEstimate(match: MatchState, from: SeatState, to: SeatState): number {
+  if (from.team === to.team || !racePublic(match)) return 0;
+  return Rules.applyBP(buildingsRateOf(to), Rules.QuakeCutBP);
 }
 
 /** The production a wave of Rats from `from` would divert from `to` if it landed now. */
-function ratsEstimate(m: MatchState, from: SeatState, to: SeatState, t: number): number {
-  if (from.team === to.team || !racePublic(m)) return 0;
-  return R.ratsDiversion(rateOf(to, t), from.heroes);
+function ratsEstimate(match: MatchState, from: SeatState, to: SeatState, now: number): number {
+  if (from.team === to.team || !racePublic(match)) return 0;
+  return Rules.ratsDiversion(rateOf(to, now), from.heroes);
 }
 
 /**
- * What boost b would bring seat s if used now: Gem Fever the extra
+ * What `boost` would bring the seat if used now: Gem Fever the extra
  * of its taps at the full rate while it works, Overdrive the buildings'
  * extra mining (nothing while Overtime runs); 0 for the Crystal Shield.
  */
-function boostGain(m: MatchState, s: SeatState, b: Boost, t: number): number {
-  switch (b) {
+function boostGain(match: MatchState, seat: SeatState, boost: Boost, now: number): number {
+  switch (boost) {
     case Boost.GemFever: {
-      const feverTap = R.clickGain(s.race, { ...tapOf(s, t), fever: true });
-      return R.boostLasts(b) * R.MaxClicksPerSecond * Math.max(0, feverTap - clickGain(m, s, t, { rush: false }));
+      const feverTap = Rules.clickGain(seat.race, { ...tapOf(seat, now), fever: true });
+      return (
+        Rules.boostLasts(boost) *
+        Rules.MaxClicksPerSecond *
+        Math.max(0, feverTap - clickGain(match, seat, now, { rush: false }))
+      );
     }
     case Boost.Overdrive:
-      return t < s.heroUntil[Hero.Foreman]! ? 0 : R.boostLasts(b) * buildingsRateOf(s);
+      return now < seat.heroUntil[Hero.Foreman]!
+        ? 0
+        : Rules.boostLasts(boost) * Rules.extraFrom(buildingsRateOf(seat), Rules.OverdriveBP);
     default:
       return 0;
   }
 }
 
-/** The workshop's part of seat s's view: closed in 3 minutes and in a story level, where every price is 0. */
-function workshopView(m: MatchState, s: SeatState, t: number, revealed: boolean, current: number) {
-  const open = revealed && !m.level && R.workshopOpen(m.length);
-  const crafts = [...craftsOf(s)];
+/** The workshop's part of the seat's view: closed in 3 minutes and in a story level, where every price is 0. */
+function workshopView(match: MatchState, seat: SeatState, now: number, revealed: boolean, current: number) {
+  const open = revealed && !match.level && Rules.workshopOpen(match.length);
+  const crafts = [...craftsOf(seat)];
   const boosts = [Boost.GemFever, Boost.Overdrive, Boost.CrystalShield];
   return {
     workshop: open,
     crafts,
-    craftCost: crafts.map((done, c) => (open && done === 0 ? R.lengthPrice(pace(m), R.craftCost(c)) : 0)),
-    craftGain: crafts.map((_, c) =>
-      open ? R.craftGain(c, s.race, s.buildings, s.heroes, pathsOf(s), craftsOf(s)) : 0,
+    craftCost: crafts.map((done, craft) =>
+      open && done === 0 ? Rules.lengthPrice(pace(match), Rules.craftCost(craft)) : 0,
     ),
-    protectionReinforced: revealed ? R.strongboxProtection(s.race, s.buildings[Building.Strongbox] ?? 0, true) : 0,
-    boosts: boosts.map((b) => ({
-      cost: open ? R.boostCost(b, current) : 0,
-      readyAt: s.boostReadyAt?.[b] ?? 0,
-      until: boostOn(s, b, t) ? boostUntil(s, b) : 0,
-      blockedUntil: b === Boost.Overdrive && s.heroUntil[Hero.Foreman]! > t ? s.heroUntil[Hero.Foreman]! : 0,
-      lasts: R.boostLasts(b),
-      cooldown: R.boostCooldown(b),
+    craftGain: crafts.map((_, craft) =>
+      open ? Rules.craftGain(craft, seat.race, seat.buildings, seat.heroes, pathsOf(seat), craftsOf(seat)) : 0,
+    ),
+    protectionReinforced: revealed
+      ? Rules.strongboxProtection(seat.race, seat.buildings[Building.Strongbox] ?? 0, true)
+      : 0,
+    boosts: boosts.map((boost) => ({
+      cost: open ? Rules.boostCost(boost, current) : 0,
+      readyAt: seat.boostReadyAt[boost]!,
+      until: boostOn(seat, boost, now) ? boostUntil(seat, boost) : 0,
+      blockedUntil:
+        boost === Boost.Overdrive && seat.heroUntil[Hero.Foreman]! > now ? seat.heroUntil[Hero.Foreman]! : 0,
+      lasts: Rules.boostLasts(boost),
+      cooldown: Rules.boostCooldown(boost),
     })),
-    boostGain: boosts.map((b) => (open ? boostGain(m, s, b, t) : 0)),
-    quakeCost: open ? R.attackCost(AttackKind.Quake, s.race, current) : 0,
-    quakeReadyAt: s.cooldowns[CooldownSlot.Quake] ?? 0,
-    quakeTravel: open ? R.travel(AttackKind.Quake, s.race, pace(m)) : 0,
-    quakeLasts: R.quakeLasts(pace(m)),
-    quakeLoss: m.seats.map((target) => (open ? quakeEstimate(m, s, target) : 0)),
+    boostGain: boosts.map((boost) => (open ? boostGain(match, seat, boost, now) : 0)),
+    quakeCost: open ? Rules.attackCost(AttackKind.Quake, seat.race, current) : 0,
+    quakeReadyAt: seat.cooldowns[CooldownSlot.Quake]!,
+    quakeTravel: open ? Rules.travel(AttackKind.Quake, seat.race, pace(match)) : 0,
+    quakeLasts: Rules.quakeLasts(pace(match)),
+    quakeLoss: match.seats.map((target) => (open ? quakeEstimate(match, seat, target) : 0)),
   };
 }
 
-/** The next time the stock or production of seat s changes other than by its rate. */
-function nextChange(m: MatchState, s: SeatState, t: number): number {
-  let next = end(m);
+/** The next time the stock or production of the seat changes other than by its rate. */
+function nextChange(match: MatchState, seat: SeatState, now: number): number {
+  let next = endOf(match);
   const consider = (at: number) => {
-    if (at > t && (next === 0 || at < next)) next = at;
+    if (at > now && (next === 0 || at < next)) next = at;
   };
-  for (const effect of s.effects) {
+  for (const effect of seat.effects) {
     consider(effect.start);
     consider(effect.end);
   }
-  if (m.events.length > 0) consider(m.events[0]!.arrive);
+  if (match.events.length > 0) consider(match.events[0]!.arrive);
   // Guard posts chase rats and traps; thieves reaching the bridge bring their attacker gems.
-  consider(nextGuardTick(m));
-  const seat = seatIndex(m, s);
-  for (const intrusion of m.intrusions ?? [])
-    if (intrusion.overAt === 0 && intrusion.kind === AttackKind.Raid && intrusion.from === seat)
+  consider(nextGuardTick(match));
+  const seatIndex = indexOfSeat(match, seat);
+  for (const intrusion of match.intrusions) {
+    if (intrusion.overAt === 0 && intrusion.kind === AttackKind.Raid && intrusion.from === seatIndex) {
       consider(intrusion.until);
+    }
+  }
   return next;
 }

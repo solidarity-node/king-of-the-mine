@@ -24,7 +24,7 @@ import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { AppModule } from "../src/app.module.ts";
-import { ServerKey } from "../src/chain/serverKey.ts";
+import { type ChainReads, ServerKey } from "../src/chain/serverKey.ts";
 import { Config } from "../src/config/config.ts";
 import { GAME_STORE, STORE } from "../src/db/db.module.ts";
 import { MemoryGameStore } from "../src/db/games.ts";
@@ -42,7 +42,7 @@ const reader = {
   qeval: async () => {
     throw new Error("fetch failed");
   },
-} as unknown as ChainReader;
+} satisfies ChainReads;
 /** The server key of a chain that does not answer: never connected. */
 const serverKey = {
   address: "g1server",
@@ -61,7 +61,10 @@ const serverKey = {
   transfer: async () => {
     throw chainDown();
   },
-} as unknown as ServerKey;
+} satisfies Pick<
+  ServerKey,
+  "address" | "connected" | "whenConnected" | "mustBeConnected" | "send" | "call" | "balance" | "transfer"
+>;
 
 /** What the server runs on, in memory: what ConfigModule, DbModule and ChainModule give. */
 @Global()
@@ -121,7 +124,23 @@ async function signIn(fill: number): Promise<{ token: string; address: string }>
 describe("the server, through HTTP", () => {
   test("open routes answer anyone; the others need a session", async () => {
     expect(await call("GET", "/health")).toMatchObject({ status: 200, body: { ok: true, chain: false } });
-    expect((await call("GET", "/help")).status).toBe(200);
+    // How to play: the rules' numbers, and those of the accounts.
+    expect(await call("GET", "/help")).toMatchObject({
+      status: 200,
+      body: {
+        seconds: [180, 300, 900],
+        workshopLengths: [Length.Medium, Length.Long],
+        rankedLevel: 5,
+        titles: [
+          { level: 10, title: "Tunneler", frame: "bronze" },
+          { level: 25, title: "Gem Hunter", frame: "silver" },
+          { level: 50, title: "Gem Baron", frame: "gold" },
+          { level: 100, title: "Mountain King", frame: "crystal" },
+        ],
+        startingRating: 1000,
+        names: { min: 3, max: 16, allowed: "abcdefghijklmnopqrstuvwxyz0123456789_" },
+      },
+    });
     expect(await call("GET", "/nowhere")).toEqual({ status: 404, body: { error: "not found" } });
     expect(await call("GET", "/me")).toEqual({ status: 401, body: { error: "open a session first" } });
     expect(await call("GET", "/me", { token: "not-a-session-token" })).toMatchObject({ status: 401 });
@@ -136,6 +155,11 @@ describe("the server, through HTTP", () => {
     expect(await call("GET", "/me", { token: ana.token })).toMatchObject({
       status: 200,
       body: { address: ana.address, level: 1 },
+    });
+    // The ad break comes every second match, as the server says.
+    expect(await call("GET", "/ads", { token: ana.token })).toEqual({
+      status: 200,
+      body: { mode: config.ads, noAds: false, every: 2 },
     });
 
     // The pipes refuse what the server cannot use, before the route runs.
@@ -164,10 +188,24 @@ describe("the server, through HTTP", () => {
       body: { moves: [{ kind: "build", building: Building.Prospector }] },
     });
     expect(early.status).toBe(409);
-    expect(await call("POST", `/matches/${id}/moves`, { token: ana.token, body: { moves: [] } })).toEqual({
-      status: 409,
-      body: { error: "send 1 to 16 moves" },
+    // The moves are checked by their kind before the referee sees them (400); the referee checks their values (409).
+    const play = (moves: unknown) => call("POST", `/matches/${id}/moves`, { token: ana.token, body: { moves } });
+    expect(await play([])).toEqual({ status: 400, body: { error: "send 1 to 16 moves" } });
+    expect(await play("build")).toEqual({ status: 400, body: { error: "send 1 to 16 moves" } });
+    expect(await play([{ kind: "build", building: "1" }])).toEqual({
+      status: 400,
+      body: { error: "move 1: building must be a whole number" },
     });
+    expect(await play([{ kind: "build", building: 1 }, { kind: "dance" }])).toEqual({
+      status: 400,
+      body: { error: "move 2: unknown kind of move" },
+    });
+    expect(await play([{ kind: "send", to: 1, gems: 5_000, convoy: true, decoy: true }])).toEqual({
+      status: 400,
+      body: { error: "move 1: a send is a convoy or a fake convoy, not both" },
+    });
+    expect(await play([{ kind: "chase", attack: 1, intruder: 0, hits: Number.NaN }])).toMatchObject({ status: 400 });
+    expect(await play([{ kind: "build", building: 99 }])).toMatchObject({ status: 409 });
     expect(await call("GET", `/matches/${id}/journal`)).toMatchObject({ status: 409 });
 
     // Click statistics: only for a player of the match, and a count that can be.
@@ -230,6 +268,20 @@ describe("the server, through HTTP", () => {
       status: 503,
       body: { error: "sign-in by email is not set up on this server yet" },
     });
+    // Support: a guest's ticket is kept, numbered, even without the chain or an email service.
+    expect(await call("GET", "/support", { token: dan.token })).toEqual({
+      status: 200,
+      body: { replyTo: null, purchases: [], matches: [], tickets: [] },
+    });
+    expect(await call("POST", "/support", { token: dan.token, body: { topic: "bug", message: "short" } })).toEqual({
+      status: 400,
+      body: { error: "write at least 10 characters" },
+    });
+    const ticket = await call("POST", "/support", {
+      token: dan.token,
+      body: { topic: "bug", message: "The crystal stopped mining.", email: "dan@example.com" },
+    });
+    expect(ticket).toMatchObject({ status: 200, body: { n: 1, view: { tickets: [{ n: 1, topic: "bug" }] } } });
     expect(await call("GET", "/players/of/g1nope")).toEqual({ status: 404, body: { error: "not found" } });
     expect(await call("GET", `/players/of/${dan.address}`)).toMatchObject({ status: 200 });
   });

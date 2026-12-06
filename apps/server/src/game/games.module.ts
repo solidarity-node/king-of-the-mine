@@ -27,12 +27,12 @@ export class GamesModule implements OnModuleInit, BeforeApplicationShutdown {
     // key: a loser who detaches the key during the match (RevokeKey) cannot
     // move the result away. A chain that does not answer leaves the
     // seats as they are.
-    this.games.onFull = (m) =>
+    this.games.onFull = (match) =>
       void (async () => {
-        for (const s of m.seats) {
-          if (s.bot || s.chainId !== undefined) continue;
-          const id = await this.reader.playerIdOf(s.address).catch(() => null);
-          if (id !== null) this.games.freezeChainId(m.id, s.address, id);
+        for (const seat of match.seats) {
+          if (seat.bot || seat.chainId !== undefined) continue;
+          const id = await this.reader.playerIdOf(seat.address).catch(() => null);
+          if (id !== null) this.games.freezeChainId(match.id, seat.address, id);
         }
       })();
   }

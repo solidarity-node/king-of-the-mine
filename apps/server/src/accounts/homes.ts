@@ -29,7 +29,7 @@ export class Homes {
   }
 
   /** Finds the home of a key and remembers it, at each session and sign-in. Returns it. */
-  async settle(address: string): Promise<string> {
+  async findHome(address: string): Promise<string> {
     const { store } = this.deps;
     let home = this.of(address);
     if (home === address) {

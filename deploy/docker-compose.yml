@@ -47,6 +47,7 @@ services:
       TOPUP_UGNOT_PER_DAY: ${TOPUP_UGNOT_PER_DAY:-5000000}
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
       SHOP_DEMO: ${SHOP_DEMO:-1}
       ADS: ${ADS:-demo}
       BOTS: ${BOTS:-24}

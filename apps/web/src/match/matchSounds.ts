@@ -25,56 +25,80 @@ function endSound(winner: number, myTeam: number): Sound {
   return winner < 0 ? "end" : "lose";
 }
 
-export function useMatchSounds(view: MatchView | null, mySeat: number | null, myTeam: number | null, t: number) {
+/** The seconds of the countdown that tick: the last three, once each. */
+export const ticks = (left: number | null, ticked: number | null) =>
+  left !== null && left !== ticked && left >= 1 && left <= 3;
+
+/**
+ * The sounds of what changed from the read `before` to the read `after` of
+ * the same match, in the order they play. Without a seat (a spectator), only
+ * the start and the end; without a team, no win or loss.
+ */
+export function soundsBetween(
+  before: MatchView,
+  after: MatchView,
+  mySeat: number | null,
+  myTeam: number | null,
+): Sound[] {
+  if (before.id !== after.id) return [];
+  const sounds: Sound[] = [];
+  if (before.status === "starting" && after.status === "running") sounds.push("go");
+  if (before.status === "running" && after.status === "ended") sounds.push("end");
+  if (before.status !== "settled" && after.status === "settled" && myTeam !== null && after.winner !== undefined) {
+    sounds.push(endSound(after.winner, myTeam));
+  }
+  if (mySeat === null) return sounds;
+
+  const flying = new Set((before.incoming ?? []).map((attack) => attack.id));
+  for (const attack of after.incoming ?? []) {
+    if (flying.has(attack.id)) continue;
+    if (attack.from === mySeat) sounds.push("launch");
+    else if (attack.to === mySeat) sounds.push("incoming");
+  }
+
+  const logged = new Set((before.log ?? []).map(logKey));
+  for (const entry of after.log ?? []) {
+    if (logged.has(logKey(entry))) continue;
+    if (entry.what === "troll_up") sounds.push("trollUp");
+    else if (entry.what === "troll_down") sounds.push("trollDown");
+    else if (
+      (entry.what === "raid_blocked" || entry.what === "intercept") &&
+      (entry.from === mySeat || entry.to === mySeat)
+    )
+      sounds.push("blocked");
+    else if (entry.to === mySeat) {
+      const sound = landing[entry.what];
+      if (sound) sounds.push(sound);
+    }
+  }
+
+  const was = before.players?.find((seat) => seat.seat === mySeat);
+  const now = after.players?.find((seat) => seat.seat === mySeat);
+  if (was && now) {
+    if (sum(now.buildings) > sum(was.buildings)) sounds.push("build");
+    if (sum(now.heroes.map((hero) => hero.level)) > sum(was.heroes.map((hero) => hero.level))) sounds.push("hero");
+  }
+  return sounds;
+}
+
+export function useMatchSounds(
+  view: MatchView | null,
+  mySeat: number | null,
+  myTeam: number | null,
+  serverTime: number,
+) {
   // The last three seconds of the countdown, one tick each.
-  const left = view?.status === "starting" ? Math.ceil(view.startAt - t) : null;
-  const counted = useRef<number | null>(null);
+  const left = view?.status === "starting" ? Math.ceil(view.startAt - serverTime) : null;
+  const ticked = useRef<number | null>(null);
   useEffect(() => {
-    if (left !== null && left !== counted.current && left >= 1 && left <= 3) play("tick");
-    counted.current = left;
+    if (ticks(left, ticked.current)) play("tick");
+    ticked.current = left;
   }, [left]);
 
-  const before = useRef<MatchView | null>(null);
+  const lastRead = useRef<MatchView | null>(null);
   useEffect(() => {
-    const prev = before.current;
-    before.current = view;
-    if (!view || !prev || prev.id !== view.id) return;
-
-    if (prev.status === "starting" && view.status === "running") play("go");
-    if (prev.status === "running" && view.status === "ended") play("end");
-    if (prev.status !== "settled" && view.status === "settled" && myTeam !== null && view.winner !== undefined) {
-      play(endSound(view.winner, myTeam));
-    }
-    if (mySeat === null) return;
-
-    const flying = new Set((prev.incoming ?? []).map((attack) => attack.id));
-    for (const attack of view.incoming ?? []) {
-      if (flying.has(attack.id)) continue;
-      if (attack.from === mySeat) play("launch");
-      else if (attack.to === mySeat) play("incoming");
-    }
-
-    const logged = new Set((prev.log ?? []).map(logKey));
-    for (const entry of view.log ?? []) {
-      if (logged.has(logKey(entry))) continue;
-      if (entry.what === "troll_up") play("trollUp");
-      else if (entry.what === "troll_down") play("trollDown");
-      else if (
-        (entry.what === "raid_blocked" || entry.what === "intercept") &&
-        (entry.from === mySeat || entry.to === mySeat)
-      )
-        play("blocked");
-      else if (entry.to === mySeat) {
-        const sound = landing[entry.what];
-        if (sound) play(sound);
-      }
-    }
-
-    const was = prev.players?.find((seat) => seat.seat === mySeat);
-    const now = view.players?.find((seat) => seat.seat === mySeat);
-    if (was && now) {
-      if (sum(now.buildings) > sum(was.buildings)) play("build");
-      if (sum(now.heroes.map((hero) => hero.level)) > sum(was.heroes.map((hero) => hero.level))) play("hero");
-    }
+    const before = lastRead.current;
+    lastRead.current = view;
+    if (view && before) for (const sound of soundsBetween(before, view, mySeat, myTeam)) play(sound);
   }, [view, mySeat, myTeam]);
 }

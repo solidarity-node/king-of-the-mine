@@ -27,10 +27,14 @@ import type {
   RankingBoard,
   ShopView,
   AdsView,
+  NewTicket,
+  SupportView,
+  TicketSent,
   SkinCategory,
   DecorSlot,
   HelpFacts,
 } from "./types.ts";
+import { ServerError } from "./errors.ts";
 
 /**
  * The text a device signs with its key to open a session on the game server.
@@ -48,6 +52,16 @@ export interface Identity {
   signText(text: string): Promise<{ pubKey: string; signature: string }>;
 }
 
+/**
+ * Gems sent to a teammate's seat: at once, by convoy, or as a fake
+ * convoy that carries nothing. A send is one of the three: never a
+ * convoy and a fake convoy together.
+ */
+export type SendMove =
+  | { kind: "send"; to: number; gems: number; convoy?: false; decoy?: false }
+  | { kind: "send"; to: number; gems: number; convoy: true; decoy?: false }
+  | { kind: "send"; to: number; gems: number; convoy?: false; decoy: true };
+
 /** One move of a player: what the server applies, all or none when several go together. */
 export type Move =
   | { kind: "mine"; gems: number }
@@ -57,7 +71,7 @@ export type Move =
   | { kind: "boost"; boost: Boost }
   | { kind: "attack"; target: number; attack: AttackKind; setting?: number }
   | { kind: "chase"; attack: number; intruder: number; hits: number }
-  | { kind: "send"; to: number; gems: number; convoy?: boolean; decoy?: boolean }
+  | SendMove
   | { kind: "intercept"; convoy: number }
   | { kind: "troll"; hits: number }
   | { kind: "emote"; emote: number }
@@ -67,23 +81,17 @@ export type Move =
   | { kind: "useHero"; hero: Hero; target: number }
   | { kind: "surrender" };
 
-/** A refusal from the game server: a move the rules refuse, or a bad request. Its message is for the player. */
-export class ServerError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
-    super(message);
-  }
-}
-
 /** The reads the app and the bots need, whoever serves them. */
 export interface MatchReader {
   match(id: number): Promise<MatchView>;
   openMatches(): Promise<OpenMatch[]>;
   playerMatches(playerId: number): Promise<PlayerMatch[]>;
-  playerIdOf(address: string): Promise<number | null>;
+  /** The game server's number of the player holding an address, or null (not their id on the chain). */
+  serverPlayerIdOf(address: string): Promise<number | null>;
 }
+
+/** The message of an answer the app cannot read: a page of a proxy, a cut connection. */
+const unreadableAnswer = "The game server sent an answer the app cannot read. Try again in a moment.";
 
 /**
  * The game server, which referees the matches: it
@@ -96,7 +104,7 @@ export class GameServer implements MatchReader {
 
   constructor(
     readonly baseUrl: string,
-    private readonly fetchFn: typeof fetch = (...a) => fetch(...a),
+    private readonly fetchFn: typeof fetch = (...args) => fetch(...args),
   ) {}
 
   /** Opens a session for the key: signs the session text, and keeps the token. */
@@ -115,8 +123,8 @@ export class GameServer implements MatchReader {
     return { playerId: out.playerId, address };
   }
 
-  /** The player of the open session. */
-  get me(): number | null {
+  /** The game server's number of the session's player, null before openSession. */
+  get sessionPlayerId(): number | null {
     return this.playerId;
   }
 
@@ -226,6 +234,16 @@ export class GameServer implements MatchReader {
     return this.request("GET", "/ads");
   }
 
+  /** The support page: where the team answers, the matches and purchases a ticket may name, and the tickets sent. */
+  support(): Promise<SupportView> {
+    return this.request("GET", "/support");
+  }
+
+  /** Sends a ticket to the team; the server keeps it and emails it. */
+  sendTicket(ticket: NewTicket): Promise<TicketSent> {
+    return this.request("POST", "/support", ticket);
+  }
+
   /** Wears an item in its category, or a decoration in its slot; "" goes back to the base look. */
   wearSkin(category: SkinCategory | DecorSlot, item: string): Promise<ShopView> {
     return this.request("POST", "/shop/wear", { category, item });
@@ -302,7 +320,8 @@ export class GameServer implements MatchReader {
     return this.request("GET", `/players/${playerId}/matches`);
   }
 
-  async playerIdOf(address: string): Promise<number | null> {
+  /** The game server's number of the player holding an address, or null; their id on the chain is ChainReader.playerIdOf. */
+  async serverPlayerIdOf(address: string): Promise<number | null> {
     const out = await this.request<{ playerId: number | null }>("GET", `/players/of/${encodeURIComponent(address)}`);
     return out.playerId;
   }
@@ -326,8 +345,12 @@ export class GameServer implements MatchReader {
 
   /** Sends moves, applied in order, all or none; returns what each gave (the gems credited for a "mine"). */
   async play(id: number, moves: Move[]): Promise<number[]> {
-    const out = await this.request<{ results: number[] }>("POST", `/matches/${id}/moves`, { moves });
-    return out.results;
+    const out = await this.request<{ results?: unknown }>("POST", `/matches/${id}/moves`, { moves });
+    const results = out?.results;
+    if (!Array.isArray(results) || results.length !== moves.length || !results.every(Number.isFinite)) {
+      throw new ServerError(unreadableAnswer, 200);
+    }
+    return results as number[];
   }
 
   /** Seats bots in every free seat of an open lobby; returns how many. */
@@ -341,13 +364,18 @@ export class GameServer implements MatchReader {
     return this.request("POST", "/stats/clicks", { matchId: id, clicks });
   }
 
+  /**
+   * Sends a request and returns the JSON of its answer. A refusal throws a
+   * ServerError with the server's message, and so does an answer that is not
+   * JSON: the caller never reads a made-up value.
+   */
   private async request<T>(method: "GET" | "POST", path: string, body?: unknown): Promise<T> {
     const headers: Record<string, string> = {};
     if (body !== undefined) headers["content-type"] = "application/json";
     if (this.token) headers.authorization = `Bearer ${this.token}`;
-    let res: Response;
+    let response: Response;
     try {
-      res = await this.fetchFn(`${this.baseUrl}${path}`, {
+      response = await this.fetchFn(`${this.baseUrl}${path}`, {
         method,
         headers,
         body: body === undefined ? undefined : JSON.stringify(body),
@@ -355,8 +383,16 @@ export class GameServer implements MatchReader {
     } catch {
       throw new ServerError("The game server cannot be reached. Check your connection.", 0);
     }
-    const json = (await res.json().catch(() => ({}))) as T & { error?: string };
-    if (!res.ok) throw new ServerError(json.error ?? `the server answered ${res.status}`, res.status);
-    return json;
+    const unreadable = Symbol("unreadable");
+    const json: unknown = await response.json().catch(() => unreadable);
+    if (!response.ok) {
+      const refusal = typeof json === "object" && json !== null ? (json as { error?: unknown }).error : undefined;
+      throw new ServerError(
+        typeof refusal === "string" ? refusal : `the server answered ${response.status}`,
+        response.status,
+      );
+    }
+    if (json === unreadable) throw new ServerError(unreadableAnswer, response.status);
+    return json as T;
   }
 }

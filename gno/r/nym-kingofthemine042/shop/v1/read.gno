@@ -20,27 +20,27 @@ func CatalogJSON(addr address) string {
 		bits, have = ownedBits(keys), balanceOf(keys)
 	}
 	packRows := make([]string, 0, len(packs))
-	for _, p := range packs {
+	for _, offer := range packs {
 		packRows = append(packRows, codec.Obj(
-			codec.Field("id", codec.Str(p.id)),
-			codec.Field("diamonds", codec.Int(p.diamonds)),
-			codec.Field("cents", codec.Int(p.cents)),
-			codec.Field("ugnot", codec.Int(ugnotOf(p.cents))),
-			codec.Field("forSale", codec.Bool(p.cents > 0)),
+			codec.Field("id", codec.Str(offer.id)),
+			codec.Field("diamonds", codec.Int(offer.diamonds)),
+			codec.Field("cents", codec.Int(offer.cents)),
+			codec.Field("ugnot", codec.Int(ugnotOf(offer.cents))),
+			codec.Field("forSale", codec.Bool(offer.cents > 0)),
 		))
 	}
 	rows := make([]string, 0, len(items))
-	for i, it := range items {
+	for i, entry := range items {
 		price, why := quote(bits, i)
 		if why != canBuy {
-			price = it.diamonds
+			price = entry.diamonds
 		}
 		rows = append(rows, codec.Obj(
-			codec.Field("id", codec.Str(it.id)),
+			codec.Field("id", codec.Str(entry.id)),
 			codec.Field("diamonds", codec.Int(price)),
-			codec.Field("forSale", codec.Bool(it.diamonds > 0)),
+			codec.Field("forSale", codec.Bool(entry.diamonds > 0)),
 			codec.Field("owned", codec.Bool(why == ownedAlready)),
-			codec.Field("contents", codec.Arr(idsOf(it.contents, codec.Str))),
+			codec.Field("contents", codec.Arr(idsOf(entry.contents, codec.Str))),
 		))
 	}
 	return codec.Obj(
@@ -57,9 +57,9 @@ func CatalogJSON(addr address) string {
 func OwnedJSON(addr address) string {
 	bits := ownedBits(ownersOf(addr))
 	var ids []string
-	for i, it := range items {
-		if it.contents == 0 && bits&bitOf(i) != 0 {
-			ids = append(ids, codec.Str(it.id))
+	for i, entry := range items {
+		if entry.contents == 0 && bits&bitOf(i) != 0 {
+			ids = append(ids, codec.Str(entry.id))
 		}
 	}
 	return codec.Arr(ids)
@@ -68,12 +68,12 @@ func OwnedJSON(addr address) string {
 // DiamondsOf is what addr has, its player's diamonds included.
 func DiamondsOf(addr address) int64 { return balanceOf(ownersOf(addr)) }
 
-// idsOf lists the items whose bits are in mask, each written by f.
-func idsOf(mask uint64, f func(string) string) []string {
+// idsOf lists the items whose bits are in mask, each written by write.
+func idsOf(mask uint64, write func(string) string) []string {
 	var out []string
-	for i, it := range items {
+	for i, entry := range items {
 		if mask&bitOf(i) != 0 {
-			out = append(out, f(it.id))
+			out = append(out, write(entry.id))
 		}
 	}
 	return out
@@ -84,3 +84,6 @@ func Rate() int64 { return rate }
 
 // Admin is the address that manages the catalogue and the treasury.
 func Admin() address { return admin }
+
+// PendingAdmin is the address ProposeAdmin named, "" when none waits.
+func PendingAdmin() address { return pendingAdmin }

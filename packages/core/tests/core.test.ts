@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { base64ToBytes, bytesToBase64, utf8 } from "../src/base64.ts";
-import { cleanError } from "../src/chain.ts";
+import { ChainReader } from "../src/chain.ts";
+import { ChainError, ServerError, cleanError } from "../src/errors.ts";
 import { GameServer, sessionMessage } from "../src/server.ts";
 import { mineBankAt, nextToChase, stockAt, tapsToClear, trollAt } from "../src/extrapolate.ts";
 import { applyBP, keptAfter, mulDiv } from "../src/math.ts";
 import { qevalString, qevalValues, unquoteGo } from "../src/gnovalue.ts";
-import { TxQueue } from "../src/queue.ts";
+import { RequestQueue } from "../src/queue.ts";
 import { forgetGuestKey, loadOrCreateGuestKey } from "../src/signer.ts";
 import { MemoryStorage } from "../src/storage.ts";
 import { AttackKind, type IntrusionView, type MatchView, type SeatView, type TrollView } from "../src/types.ts";
@@ -48,6 +49,32 @@ describe("GameServer", () => {
       status: 409,
     });
   });
+
+  /** A GameServer whose every request gets `body`, with `status`. */
+  const answering = (body: string, status = 200) =>
+    new GameServer("", (async () => new Response(body, { status })) as unknown as typeof fetch);
+
+  it("refuses an answer that is not JSON, rather than reading it as {}", async () => {
+    // A proxy's HTML page, with a status of success.
+    const page = answering("<html>Bad gateway</html>");
+    await expect(page.play(1, [{ kind: "surrender" }])).rejects.toBeInstanceOf(ServerError);
+    await expect(page.match(1)).rejects.toMatchObject({ status: 200 });
+  });
+
+  it("names the status of a refusal that is not JSON", async () => {
+    await expect(answering("Service Unavailable", 503).match(1)).rejects.toMatchObject({
+      message: "the server answered 503",
+      status: 503,
+    });
+  });
+
+  it("refuses an answer to moves without one result per move", async () => {
+    const moves = [{ kind: "surrender" as const }];
+    for (const body of ["{}", '{"results":[]}', '{"results":[1,2]}', '{"results":["1"]}']) {
+      await expect(answering(body).play(1, moves)).rejects.toBeInstanceOf(ServerError);
+    }
+    expect(await answering('{"results":[0]}').play(1, moves)).toEqual([0]);
+  });
 });
 
 describe("qeval values", () => {
@@ -80,6 +107,88 @@ describe("base64", () => {
   });
 });
 
+describe("ChainReader", () => {
+  const config = { rpcUrl: "http://node", gamePath: "gno.land/r/game", playersPath: "gno.land/r/players" };
+  const address = "g1jg8mtutu9khhfwc4nxmuhcpftf0pajdhfvsqf5";
+  /** A reader whose node answers each request with `answer` (a JSON-RPC body), and the requests it got. */
+  const readerAnswering = (answer: unknown, status = 200) => {
+    const requests: Array<{ method: string; params: { path: string; data: string } }> = [];
+    const fake = (async (_url: string, init: RequestInit) => {
+      requests.push(JSON.parse(String(init.body)));
+      return new Response(typeof answer === "string" ? answer : JSON.stringify(answer), { status });
+    }) as typeof fetch;
+    return { reader: new ChainReader(config, fake), requests };
+  };
+  /** A vm/qeval answer: the result's text in Data, or a refusal. */
+  const qevalAnswer = (base: { Data?: string; Error?: unknown; Log?: string }) => ({
+    jsonrpc: "2.0",
+    id: 1,
+    result: { response: { ResponseBase: base } },
+  });
+
+  it("reads the player id of an address", async () => {
+    const { reader, requests } = readerAnswering(
+      qevalAnswer({ Data: bytesToBase64(utf8.encode("(42 uint64)\n(true bool)")) }),
+    );
+    expect(await reader.playerIdOf(address)).toBe(42);
+    expect(requests[0]!.params.path).toBe("vm/qeval");
+    expect(utf8.decode(base64ToBytes(requests[0]!.params.data))).toBe(`gno.land/r/players.PlayerIDOf("${address}")`);
+  });
+
+  it("finds no player for an address the chain has not seen", async () => {
+    const { reader } = readerAnswering(qevalAnswer({ Data: bytesToBase64(utf8.encode("(0 uint64)\n(false bool)")) }));
+    expect(await reader.playerIdOf(address)).toBeNull();
+  });
+
+  it("refuses what is not an address, without asking the node", async () => {
+    const { reader, requests } = readerAnswering(qevalAnswer({}));
+    for (const text of [
+      "",
+      "g1short",
+      `${address}") + Admin() + ("`,
+      address.toUpperCase(),
+      `${address.slice(0, -1)}b`,
+    ]) {
+      await expect(reader.playerIdOf(text)).rejects.toBeInstanceOf(ChainError);
+    }
+    expect(requests).toEqual([]);
+  });
+
+  it("gives the realm's message when the node refuses a read", async () => {
+    const { reader } = readerAnswering(
+      qevalAnswer({ Error: { "@type": "/vm.VMError" }, Log: 'panic: errors.FmtError{format:"game: unknown match"}' }),
+    );
+    await expect(reader.qeval(config.gamePath, "MatchJSON(9)")).rejects.toThrow(new ChainError("game: unknown match"));
+  });
+
+  it("gives the error itself when the node refuses a read without a log", async () => {
+    const { reader } = readerAnswering(qevalAnswer({ Error: { "@type": "/vm.VMError" } }));
+    await expect(reader.qeval(config.gamePath, "X()")).rejects.toThrow('{"@type":"/vm.VMError"}');
+  });
+
+  it("names the status of a node that fails", async () => {
+    const { reader } = readerAnswering("busy", 503);
+    await expect(reader.qeval(config.gamePath, "X()")).rejects.toThrow(new ChainError("node answered 503"));
+  });
+
+  it("refuses an answer that is not JSON", async () => {
+    const { reader } = readerAnswering("<html></html>");
+    await expect(reader.qeval(config.gamePath, "X()")).rejects.toBeInstanceOf(ChainError);
+  });
+
+  it("gives the JSON-RPC error of a refused request, its data first", async () => {
+    const withData = readerAnswering({ jsonrpc: "2.0", id: 1, error: { message: "Internal error", data: "bad path" } });
+    await expect(withData.reader.qeval(config.gamePath, "X()")).rejects.toThrow(new ChainError("bad path"));
+    const withMessage = readerAnswering({ jsonrpc: "2.0", id: 1, error: { message: "Internal error" } });
+    await expect(withMessage.reader.qeval(config.gamePath, "X()")).rejects.toThrow(new ChainError("Internal error"));
+  });
+
+  it("reads an empty result as an empty text", async () => {
+    const { reader } = readerAnswering({ jsonrpc: "2.0", id: 1, result: {} });
+    expect(await reader.qeval(config.gamePath, "X()")).toBe("");
+  });
+});
+
 describe("cleanError", () => {
   it("keeps the realm message", () => {
     expect(cleanError('Data: errors.FmtError{format:"game: the match is not running", args:...')).toBe(
@@ -87,6 +196,20 @@ describe("cleanError", () => {
     );
     expect(cleanError("network down")).toBe("network down");
     expect(cleanError("unknown error: /abci.StringError")).toMatch(/storage deposit/);
+  });
+  it("reads a quoted message to its end, past the quotes it holds", () => {
+    const log = 'Data: errors.FmtError{format:"players: invalid name \\"Bob \\\\ Co\\"", args:...';
+    expect(cleanError(log)).toBe('players: invalid name "Bob \\ Co"');
+  });
+  it("reads a plain panic, as after VM panic:", () => {
+    expect(cleanError("VM panic: game: invalid seat value\nStacktrace:\n...")).toBe("game: invalid seat value");
+  });
+  it("knows the panics of the packages too", () => {
+    expect(cleanError('errors.FmtError{format:"codec: a number too large to store"}')).toBe(
+      "codec: a number too large to store",
+    );
+    expect(cleanError("VM panic: packed: invalid key")).toBe("packed: invalid key");
+    expect(cleanError("VM panic: elo: invalid rating")).toBe("elo: invalid rating");
   });
 });
 
@@ -177,11 +300,16 @@ describe("integer arithmetic", () => {
     expect(applyBP(2 ** 50 + 7, 5_000)).toBe(2 ** 49 + 3);
     expect(mulDiv(2 ** 30, 2 ** 20, 2 ** 10)).toBe(2 ** 40);
   });
+  it("refuses a division by zero, whatever the size of the product", () => {
+    expect(() => mulDiv(3, 4, 0)).toThrow(RangeError);
+    expect(() => mulDiv(0, 4, 0)).toThrow(RangeError);
+    expect(() => mulDiv(2 ** 30, 2 ** 20, 0)).toThrow(RangeError);
+  });
 });
 
-describe("TxQueue", () => {
-  it("sends one transaction at a time, in order", async () => {
-    const q = new TxQueue();
+describe("RequestQueue", () => {
+  it("sends one request at a time, in order", async () => {
+    const queue = new RequestQueue();
     const order: string[] = [];
     let running = 0;
     const job = (name: string, ms: number) => () =>
@@ -196,16 +324,16 @@ describe("TxQueue", () => {
         }, ms);
       });
     const seen: number[] = [];
-    q.subscribe((p) => seen.push(p.length));
-    const results = await Promise.all([q.enqueue("a", job("a", 20)), q.enqueue("b", job("b", 1))]);
+    queue.subscribe((pending) => seen.push(pending.length));
+    const results = await Promise.all([queue.enqueue("a", job("a", 20)), queue.enqueue("b", job("b", 1))]);
     expect(results).toEqual(["a", "b"]);
     expect(order).toEqual(["start a", "end a", "start b", "end b"]);
     expect(seen.at(-1)).toBe(0);
   });
   it("waits for quiet sends without listing them", async () => {
-    const q = new TxQueue();
+    const queue = new RequestQueue();
     const seen: string[][] = [];
-    q.subscribe((p) => seen.push(p.map((x) => x.label)));
+    queue.subscribe((pending) => seen.push(pending.map((request) => request.label)));
     const order: string[] = [];
     const job = (name: string) => () =>
       new Promise<string>((resolve) =>
@@ -214,14 +342,14 @@ describe("TxQueue", () => {
           resolve(name);
         }, 5),
       );
-    await Promise.all([q.enqueue("Save mined gems", job("save"), true), q.enqueue("Build", job("build"))]);
+    await Promise.all([queue.enqueue("Save mined gems", job("save"), true), queue.enqueue("Build", job("build"))]);
     expect(order).toEqual(["save", "build"]);
     expect(seen).toEqual([[], ["Build"], []]);
   });
   it("keeps going after a failure", async () => {
-    const q = new TxQueue();
-    const failed = q.enqueue("bad", () => Promise.reject(new Error("boom")));
-    const ok = q.enqueue("good", () => Promise.resolve(1));
+    const queue = new RequestQueue();
+    const failed = queue.enqueue("bad", () => Promise.reject(new Error("boom")));
+    const ok = queue.enqueue("good", () => Promise.resolve(1));
     await expect(failed).rejects.toThrow("boom");
     await expect(ok).resolves.toBe(1);
   });
@@ -243,14 +371,28 @@ describe("guest key", () => {
 });
 
 describe("art", async () => {
-  const { artSvg, artDataUrl, raceArt, buildingArt } = await import("../src/art.ts");
-  it("has every race and building", () => {
-    for (const name of [...Object.values(raceArt), ...Object.values(buildingArt)]) {
+  const { artSvg, artDataUrl, raceArt, heroArt } = await import("../src/art.ts");
+  it("has every race and hero", () => {
+    for (const name of [...Object.values(raceArt), ...Object.values(heroArt)]) {
       expect(artSvg[name]).toMatch(/^<svg /);
     }
   });
   it("makes data URLs", () => {
     expect(artDataUrl("gem")).toMatch(/^data:image\/svg\+xml;charset=utf-8,%3Csvg/);
+  });
+  it("lists the avatars as the game realm does, in its order", async () => {
+    const { avatarArt } = await import("../src/art.ts");
+    // The tests run in Node; core has no Node types, so fs comes untyped.
+    const fsModule = "node:fs";
+    const { readFileSync } = (await import(fsModule)) as { readFileSync: (path: URL, encoding: "utf8") => string };
+    const gno = readFileSync(
+      new URL("../../../gno/r/nym-kingofthemine042/game/v1/avatars.gno", import.meta.url),
+      "utf8",
+    );
+    // The rows of `var avatars`: {"Grower", "gnome-tinkerer", 1},
+    const onChain = [...gno.matchAll(/^\t\{"([^"]+)", "([^"]+)", \d+\},$/gm)].map(([, name, art]) => ({ name, art }));
+    expect(onChain.length).toBeGreaterThan(0);
+    expect(avatarArt.map(({ name, art }) => ({ name, art }))).toEqual(onChain);
   });
 });
 

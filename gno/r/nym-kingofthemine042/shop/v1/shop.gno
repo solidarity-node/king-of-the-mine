@@ -64,8 +64,9 @@ type pack struct {
 }
 
 var (
-	admin address // the deployer
-	rate  = DefaultRate
+	admin        address // the deployer, until they hand the shop over
+	pendingAdmin address // the admin ProposeAdmin named, until they accept
+	rate         = DefaultRate
 
 	items       []item     // the catalogue, in the order the admin added it; an item's bit is its place
 	packs       []pack     // the packs of diamonds, in the order the admin added them
@@ -88,11 +89,11 @@ func BuyDiamonds(cur realm, id string) {
 		panic("shop: BuyDiamonds must be called directly by a wallet")
 	}
 	buyer := prev.Address()
-	p := mustPack(id)
-	if p.cents == 0 {
+	offer := mustPack(id)
+	if offer.cents == 0 {
 		panic("shop: this pack is not for sale")
 	}
-	price := ugnotOf(p.cents)
+	price := ugnotOf(offer.cents)
 	// In Gno v1.8.0 OriginSend lives only in chain/runtime/unsafe, which
 	// tlin's rule, aimed at unsafe.PreviousRealm, flags as a whole.
 	//nolint:unsafe-previous-realm
@@ -100,12 +101,12 @@ func BuyDiamonds(cur realm, id string) {
 	if len(sent) != 1 || sent.AmountOf("ugnot") != price {
 		panic("shop: send exactly " + strconv.FormatInt(price, 10) + "ugnot")
 	}
-	credit(ownersOf(buyer), p.diamonds)
+	credit(ownersOf(buyer), offer.diamonds)
 	chain.Emit(
 		"DiamondsBought",
 		"pack", id,
 		"buyer", buyer.String(),
-		"diamonds", strconv.FormatInt(p.diamonds, 10),
+		"diamonds", strconv.FormatInt(offer.diamonds, 10),
 		"ugnot", strconv.FormatInt(price, 10),
 	)
 }
@@ -133,17 +134,17 @@ func GrantDiamonds(cur realm, addr address, id string, payment int64) {
 	if payment <= lastPayment {
 		panic("shop: this payment was already used")
 	}
-	p := mustPack(id)
-	if p.cents == 0 {
+	offer := mustPack(id)
+	if offer.cents == 0 {
 		panic("shop: this pack is not for sale")
 	}
 	lastPayment = payment
-	credit(ownersOf(addr), p.diamonds)
+	credit(ownersOf(addr), offer.diamonds)
 	chain.Emit(
 		"DiamondsGranted",
 		"pack", id,
 		"to", addr.String(),
-		"diamonds", strconv.FormatInt(p.diamonds, 10),
+		"diamonds", strconv.FormatInt(offer.diamonds, 10),
 		"payment", strconv.FormatInt(payment, 10),
 	)
 }
@@ -167,15 +168,15 @@ func BuyFor(cur realm, addr address, id string) {
 
 // spend buys item id for buyer with their diamonds.
 func spend(buyer address, id string) {
-	i := mustItem(id)
+	index := mustItem(id)
 	keys := ownersOf(buyer)
-	price := mustQuote(ownedBits(keys), i)
+	price := mustQuote(ownedBits(keys), index)
 	have := balanceOf(keys)
 	if have < price {
 		panic("shop: it costs " + strconv.FormatInt(price, 10) + " diamonds; you have " + strconv.FormatInt(have, 10))
 	}
 	debit(keys, price)
-	give(keys, i)
+	give(keys, index)
 	chain.Emit(
 		"Bought",
 		"item", id,
@@ -185,7 +186,7 @@ func spend(buyer address, id string) {
 }
 
 func assertServer(cur realm) {
-	if s := serverKey(); s == "" || cur.Previous().Address() != s {
+	if server := serverKey(); server == "" || cur.Previous().Address() != server {
 		panic("shop: only the game server can do this")
 	}
 }
@@ -204,24 +205,24 @@ const (
 	ownedAlready
 )
 
-// quote is what an owner of the items in bits pays for item i, in diamonds,
-// or what stops the purchase. A collection costs its price in proportion to
-// the items still missing, never less than MinDiamonds: nobody pays twice
-// for what they own.
-func quote(bits uint64, i int) (int64, saleStatus) {
-	it := items[i]
-	if it.diamonds == 0 {
+// quote is what an owner of the items in bits pays for the item at index
+// in the catalogue, in diamonds, or what stops the purchase. A collection
+// costs its price in proportion to the items still missing, never less than
+// MinDiamonds: nobody pays twice for what they own.
+func quote(bits uint64, index int) (int64, saleStatus) {
+	wanted := items[index]
+	if wanted.diamonds == 0 {
 		return 0, notForSale
 	}
-	if it.contents == 0 {
-		if bits&bitOf(i) != 0 {
+	if wanted.contents == 0 {
+		if bits&bitOf(index) != 0 {
 			return 0, ownedAlready
 		}
-		return it.diamonds, canBuy
+		return wanted.diamonds, canBuy
 	}
 	full, missing := int64(0), int64(0)
 	for j := range items {
-		if it.contents&bitOf(j) == 0 {
+		if wanted.contents&bitOf(j) == 0 {
 			continue
 		}
 		full += items[j].diamonds
@@ -229,24 +230,24 @@ func quote(bits uint64, i int) (int64, saleStatus) {
 			missing += items[j].diamonds
 		}
 	}
-	if it.contents&^bits == 0 {
+	if wanted.contents&^bits == 0 {
 		return 0, ownedAlready
 	}
-	price := it.diamonds
+	price := wanted.diamonds
 	if missing < full {
-		price = it.diamonds * missing / full
+		price = wanted.diamonds * missing / full
 	}
 	if price < MinDiamonds {
 		price = MinDiamonds
 	}
-	if price > it.diamonds {
-		price = it.diamonds
+	if price > wanted.diamonds {
+		price = wanted.diamonds
 	}
 	return price, canBuy
 }
 
-func mustQuote(bits uint64, i int) int64 {
-	price, why := quote(bits, i)
+func mustQuote(bits uint64, index int) int64 {
+	price, why := quote(bits, index)
 	switch why {
 	case notForSale:
 		panic("shop: this item is not for sale")
@@ -258,15 +259,17 @@ func mustQuote(bits uint64, i int) int64 {
 
 func ugnotOf(cents int64) int64 { return cents * rate / 100 }
 
-func bitOf(i int) uint64 { return uint64(1) << uint(i) }
+// bitOf is the bit of the item at index in the catalogue.
+func bitOf(index int) uint64 { return uint64(1) << uint(index) }
 
-// give records item i, or every item of a collection, under the last of the
-// keys: the player when there is one (see ownersOf). An owner's entry is one
-// number, so a purchase after the first adds nothing to the state.
-func give(keys []string, i int) {
-	add := items[i].contents
+// give records the item at index, or every item of a collection, under the
+// last of the keys: the player when there is one (see ownersOf). An owner's
+// entry is one number, so a purchase after the first adds nothing to the
+// state.
+func give(keys []string, index int) {
+	add := items[index].contents
 	if add == 0 {
-		add = bitOf(i)
+		add = bitOf(index)
 	}
 	owner := keys[len(keys)-1]
 	owned.Set(owner, strconv.FormatUint(bitsOf(owner)|add, 10))
@@ -282,8 +285,8 @@ func credit(keys []string, diamonds int64) {
 // the player's, then those an address had before it joined the player. A
 // key left with none is removed.
 func debit(keys []string, diamonds int64) {
-	for k := len(keys) - 1; k >= 0 && diamonds > 0; k-- {
-		have := balanceAt(keys[k])
+	for i := len(keys) - 1; i >= 0 && diamonds > 0; i-- {
+		have := balanceAt(keys[i])
 		take := diamonds
 		if take > have {
 			take = have
@@ -292,9 +295,9 @@ func debit(keys []string, diamonds int64) {
 			continue
 		}
 		if have == take {
-			balances.Remove(keys[k])
+			balances.Remove(keys[i])
 		} else {
-			balances.Set(keys[k], strconv.FormatInt(have-take, 10))
+			balances.Set(keys[i], strconv.FormatInt(have-take, 10))
 		}
 		diamonds -= take
 	}
@@ -302,11 +305,11 @@ func debit(keys []string, diamonds int64) {
 
 // balanceOf is what the owner with these keys has, under all of them.
 func balanceOf(keys []string) int64 {
-	var n int64
-	for _, k := range keys {
-		n += balanceAt(k)
+	var total int64
+	for _, key := range keys {
+		total += balanceAt(key)
 	}
-	return n
+	return total
 }
 
 // ownersOf lists where addr's purchases are kept: its address, then its
@@ -322,27 +325,27 @@ func ownersOf(addr address) []string {
 }
 
 func bitsOf(key string) uint64 {
-	s, ok := owned.Get(key)
+	stored, ok := owned.Get(key)
 	if !ok {
 		return 0
 	}
-	return codec.Atou(s)
+	return codec.Atou(stored)
 }
 
 // balanceAt is the diamonds kept under one key, 0 when there are none.
 func balanceAt(key string) int64 {
-	s, ok := balances.Get(key)
+	stored, ok := balances.Get(key)
 	if !ok {
 		return 0
 	}
-	return int64(codec.Atou(s))
+	return int64(codec.Atou(stored))
 }
 
 // ownedBits is what the owner with these keys has, under any of them.
 func ownedBits(keys []string) uint64 {
 	var bits uint64
-	for _, k := range keys {
-		bits |= bitsOf(k)
+	for _, key := range keys {
+		bits |= bitsOf(key)
 	}
 	return bits
 }
@@ -358,11 +361,11 @@ func lookupItem(id string) (int, bool) {
 }
 
 func mustItem(id string) int {
-	i, ok := lookupItem(id)
+	index, ok := lookupItem(id)
 	if !ok {
 		panic("shop: unknown item")
 	}
-	return i
+	return index
 }
 
 // lookupPack is the place of a pack in the list.
@@ -376,9 +379,9 @@ func lookupPack(id string) (int, bool) {
 }
 
 func mustPack(id string) pack {
-	i, ok := lookupPack(id)
+	index, ok := lookupPack(id)
 	if !ok {
 		panic("shop: unknown pack")
 	}
-	return packs[i]
+	return packs[index]
 }

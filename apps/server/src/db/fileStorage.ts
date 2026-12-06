@@ -1,6 +1,7 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { KeyValueStorage } from "@kingofthemine/core";
+import { isString, parseJson, recordOf } from "../shape.ts";
 
 /** A key-value store kept in one JSON file of the server's data folder,
  * written atomically and readable by the server's user only. It holds the
@@ -9,11 +10,8 @@ export class FileStorage implements KeyValueStorage {
   private values: Record<string, string> = {};
 
   constructor(private readonly path: string) {
-    try {
-      this.values = JSON.parse(readFileSync(path, "utf8")) as Record<string, string>;
-    } catch {
-      this.values = {};
-    }
+    // No file yet: an empty store. A file of another shape stops the server, rather than being written over.
+    if (existsSync(path)) this.values = parseJson(readFileSync(path, "utf8"), recordOf(isString), path);
   }
 
   get(key: string): string | null {

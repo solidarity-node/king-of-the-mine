@@ -17,7 +17,7 @@ export function AdBreak() {
 function Placeholder({ end }: { end: () => void }) {
   const [left, setLeft] = useState(demoSeconds);
   useEffect(() => {
-    const timer = setInterval(() => setLeft((s) => s - 1), 1000);
+    const timer = setInterval(() => setLeft((secondsLeft) => secondsLeft - 1), 1000);
     return () => clearInterval(timer);
   }, []);
   useEffect(() => {

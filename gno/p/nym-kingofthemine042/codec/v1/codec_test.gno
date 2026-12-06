@@ -38,10 +38,10 @@ func TestParseInt(t *testing.T) {
 	}{
 		{"0", 0}, {"7", 7}, {"-1", -1}, {"0012", 12}, {"999999999999999999", 999_999_999_999_999_999}, {"-999999999999999999", -999_999_999_999_999_999},
 	}
-	for _, c := range good {
-		v, ok := ParseInt(c.in)
-		uassert.True(t, ok, c.in)
-		uassert.Equal(t, c.want, v, c.in)
+	for _, testCase := range good {
+		parsed, ok := ParseInt(testCase.in)
+		uassert.True(t, ok, testCase.in)
+		uassert.Equal(t, testCase.want, parsed, testCase.in)
 	}
 	for _, in := range []string{"", "-", "+1", "1-", "1 ", " 1", "1.5", "x", "--1", "1000000000000000000"} {
 		_, ok := ParseInt(in)
@@ -53,8 +53,8 @@ func TestIsID(t *testing.T) {
 	uassert.True(t, IsID("lava-crystal"))
 	uassert.True(t, IsID("a"))
 	uassert.True(t, IsID(strings.Repeat("z", MaxIDLen)))
-	for _, s := range []string{"", strings.Repeat("z", MaxIDLen+1), "Lava", "lava crystal", "lava_crystal", `lava"`, "é"} {
-		uassert.False(t, IsID(s), s)
+	for _, id := range []string{"", strings.Repeat("z", MaxIDLen+1), "Lava", "lava crystal", "lava_crystal", `lava"`, "é"} {
+		uassert.False(t, IsID(id), id)
 	}
 }
 

@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>King of the Mine · Support: three ways to send a ticket</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  /* The app's variables (:root of apps/web/src/styles/base.css). */
+  :root {
+    --primary: #ffd86b; --primary-light: #ffe38f; --primary-dark: #f2c14e;
+    --secondary: #8f5bd6; --secondary-light: #c3a3f2; --secondary-dark: #5b2fa0;
+    --ink: #160f24; --ink-muted: #6b6273; --panel: rgba(20, 12, 34, 0.82);
+    --text: #f4ecff; --text-muted: #c9b7e6;
+    --success: #5be0a0; --danger: #e05a4f; --danger-light: #ff8a7d; --info: #4aa3df;
+    --paper: #fffaf2;
+    --font-title: "Lilita One", "Fredoka", sans-serif;
+    --font-body: "Fredoka", ui-rounded, system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: var(--font-body); }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+  img { display: block; }
+
+  .page { max-width: 1400px; margin: 0 auto; padding: 28px 20px 64px; }
+  .page-head h1 { margin: 0 0 6px; font-family: var(--font-title); font-weight: 400; font-size: 2rem; color: var(--primary); }
+  .page-head p { margin: 0 0 6px; max-width: 100ch; color: var(--text-muted); line-height: 1.45; }
+  .page-head b { color: var(--text); }
+  .who { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; padding: 4px; border-radius: 22px; background: rgba(0, 0, 0, 0.35); }
+  .who button { padding: 6px 16px; border: 0; border-radius: 999px; background: none; font-weight: 700; color: var(--text-muted); }
+  .who button.on { background: var(--primary-dark); color: var(--ink); }
+  .views { display: flex; flex-wrap: wrap; gap: 36px; margin-top: 26px; align-items: flex-start; }
+  .view { display: grid; gap: 12px; justify-items: center; margin: 0; }
+  .view figcaption { max-width: 375px; color: var(--text-muted); font-weight: 600; font-size: 0.9rem; line-height: 1.38; }
+  .view figcaption b { display: block; margin-bottom: 2px; font-family: var(--font-title); font-weight: 400; font-size: 1.3rem; color: var(--primary); }
+
+  /* A phone at 375 px, the width the app is checked at. */
+  .phone { position: relative; box-sizing: content-box; width: 375px; height: 812px; border: 10px solid #0b0712; border-radius: 50px; overflow: clip; transform: translateZ(0);
+    box-shadow: 0 0 0 2px #4a3668, 0 0 0 5px #0b0712, 0 26px 70px rgba(0, 0, 0, 0.55);
+    background: radial-gradient(ellipse at 50% 0%, #3b2759, #1a0f26 70%); }
+  .screen { position: absolute; inset: 0; padding: 48px 16px 20px; display: grid; align-content: start; gap: 12px; overflow: hidden; }
+
+  /* Shared bits. */
+  .bar { display: grid; grid-template-columns: 40px 1fr 40px; align-items: center; }
+  .bar h2 { margin: 0; text-align: center; font-family: var(--font-title); font-weight: 400; font-size: 1.35rem; color: var(--primary); }
+  .round { width: 40px; height: 40px; display: grid; place-items: center; border: 2px solid color-mix(in srgb, var(--primary-dark) 75%, transparent); border-radius: 50%;
+    background: color-mix(in srgb, var(--ink) 60%, transparent); color: var(--primary); font-family: var(--font-title); font-size: 1.25rem; }
+  .lede { margin: 0; color: var(--text-muted); font-size: 0.88rem; line-height: 1.35; }
+  .label { margin: 4px 0 -4px; font-weight: 700; font-size: 0.82rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .field { width: 100%; padding: 10px 12px; border: 2px solid color-mix(in srgb, var(--primary-dark) 45%, transparent); border-radius: 14px; background: rgba(0, 0, 0, 0.28); color: var(--text); }
+  textarea.field { height: 128px; resize: none; line-height: 1.35; }
+  .field::placeholder { color: color-mix(in srgb, var(--text-muted) 70%, transparent); }
+  .count { justify-self: end; margin-top: -8px; font-size: 0.72rem; color: var(--text-muted); }
+  .reply { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); font-size: 0.82rem; color: var(--text-muted); }
+  .reply b { color: var(--text); }
+  .adds { margin: 0; font-size: 0.74rem; color: var(--text-muted); line-height: 1.35; }
+  .send { width: 100%; padding: 12px 14px; border: 3px solid var(--ink); border-radius: 14px; font-family: var(--font-title); font-size: 1.2rem; box-shadow: 0 4px 0 var(--ink);
+    background: linear-gradient(var(--primary-light), var(--primary-dark)); color: var(--ink); }
+  .send[disabled] { filter: grayscale(0.8) brightness(0.7); cursor: default; }
+  .guest-only { display: none; }
+  [data-state="guest"] .guest-only { display: revert; }
+  [data-state="guest"] .account-only { display: none; }
+
+  /* The done state: a big tick, the ticket's number and what happens next. */
+  .done { display: grid; justify-items: center; gap: 10px; text-align: center; padding-top: 18px; }
+  .done .tick { width: 96px; height: 96px; display: grid; place-items: center; border: 4px solid var(--ink); border-radius: 50%; background: var(--success); color: var(--ink); font-size: 3rem; box-shadow: 0 5px 0 var(--ink); }
+  .done h3 { margin: 6px 0 0; font-family: var(--font-title); font-weight: 400; font-size: 1.8rem; color: var(--primary); }
+  .done p { margin: 0; max-width: 30ch; line-height: 1.4; }
+  .done .num { padding: 4px 14px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); font-weight: 700; letter-spacing: 0.04em; }
+  .mine { width: 100%; display: grid; gap: 6px; margin-top: 10px; text-align: left; }
+  .mine li { list-style: none; display: grid; grid-template-columns: 30px 1fr auto; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 12px; background: rgba(255, 255, 255, 0.06); font-size: 0.85rem; }
+  .mine small { display: block; color: var(--text-muted); font-size: 0.72rem; }
+  .mine .state { padding: 2px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; background: color-mix(in srgb, var(--info) 30%, transparent); }
+  .mine .state.answered { background: color-mix(in srgb, var(--success) 30%, transparent); }
+  .mine ul { margin: 0; padding: 0; display: grid; gap: 6px; }
+  .ghost { width: 100%; padding: 10px; border: 2px solid color-mix(in srgb, var(--primary-dark) 60%, transparent); border-radius: 14px; background: none; font-weight: 700; color: var(--primary); }
+
+  /* A · a full page, opened from the menu of the header: six tiles. */
+  .a .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .a .tile { display: grid; justify-items: center; gap: 2px; padding: 10px 4px 8px; border: 2px solid color-mix(in srgb, var(--primary-dark) 40%, transparent); border-radius: 16px;
+    background: rgba(255, 255, 255, 0.06); font-weight: 700; font-size: 0.82rem; text-align: center; }
+  .a .tile i { font-style: normal; font-size: 1.6rem; }
+  .a .tile small { font-weight: 600; font-size: 0.66rem; color: var(--text-muted); line-height: 1.15; }
+  .a .tile.on { border-color: var(--primary); background: color-mix(in srgb, var(--primary-dark) 24%, transparent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 30%, transparent); }
+  .a .from { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); padding: 2px 10px; border-radius: 999px; background: rgba(0, 0, 0, 0.45); font-size: 0.68rem; color: var(--text-muted); white-space: nowrap; }
+
+  /* B · a sheet over the home page, from its list. */
+  .b .home { position: absolute; inset: 0; padding: 48px 14px 0; display: grid; align-content: start; gap: 10px; filter: brightness(0.55); }
+  .b .pills { display: flex; justify-content: space-between; }
+  .b .pill { padding: 8px 14px; border-radius: 999px; background: var(--panel); border: 2px solid color-mix(in srgb, var(--primary-dark) 50%, transparent); font-weight: 700; font-size: 0.8rem; }
+  .b .pill.gold { background: var(--primary-dark); color: var(--ink); }
+  .b .hero { height: 150px; border-radius: 18px; background: url(/art/home-race.webp) center / cover; }
+  .b .rows { display: grid; gap: 6px; }
+  .b .row { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; padding: 9px 12px; border-radius: 14px; background: var(--panel); font-weight: 700; font-size: 0.9rem; }
+  .b .row img { width: 28px; height: 28px; }
+  .b .row small { color: var(--text-muted); font-weight: 600; font-size: 0.75rem; }
+  .b .row.hit { outline: 3px solid var(--primary); }
+  .b .sheet { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; padding: 14px 14px 22px; display: grid; gap: 10px; border: 2px solid var(--primary-dark); border-bottom: 0;
+    border-radius: 24px 24px 0 0; background: #241833; box-shadow: 0 -18px 50px rgba(0, 0, 0, 0.5); }
+  .b .grip { justify-self: center; width: 44px; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, 0.25); }
+  .b .head { display: flex; justify-content: space-between; align-items: center; }
+  .b .head h2 { margin: 0; font-family: var(--font-title); font-weight: 400; font-size: 1.35rem; color: var(--primary); }
+  .b .x { width: 34px; height: 34px; border: 2px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); font-weight: 700; }
+  .b .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .b .chip { padding: 6px 11px; border: 2px solid color-mix(in srgb, var(--primary-dark) 40%, transparent); border-radius: 999px; background: rgba(255, 255, 255, 0.06); font-weight: 700; font-size: 0.8rem; }
+  .b .chip.on { border-color: var(--primary); background: var(--primary-dark); color: var(--ink); }
+  .b textarea.field { height: 104px; }
+
+  /* C · two steps: pick the topic in a list, then write, with what the topic needs. */
+  .c .topics { display: grid; gap: 8px; margin: 0; padding: 0; }
+  .c .topic { list-style: none; display: grid; grid-template-columns: 44px 1fr 18px; gap: 10px; align-items: center; padding: 10px 12px; border: 2px solid color-mix(in srgb, var(--primary-dark) 40%, transparent);
+    border-radius: 16px; background: rgba(255, 255, 255, 0.06); }
+  .c .topic i { font-style: normal; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: color-mix(in srgb, var(--ink) 70%, transparent); font-size: 1.4rem; }
+  .c .topic b { display: block; }
+  .c .topic small { color: var(--text-muted); font-size: 0.78rem; }
+  .c .topic .go { color: var(--primary); font-family: var(--font-title); }
+  .c .faq { padding: 10px 12px; border-radius: 14px; border: 2px dashed color-mix(in srgb, var(--info) 60%, transparent); font-size: 0.82rem; color: var(--text-muted); }
+  .c .faq b { color: var(--text); }
+  .c .crumb { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 14px; background: color-mix(in srgb, var(--primary-dark) 20%, transparent); border: 2px solid var(--primary-dark); font-weight: 700; }
+  .c .crumb i { font-style: normal; font-size: 1.3rem; }
+  .c .crumb small { margin-left: auto; color: var(--primary); font-weight: 700; }
+  .c select.field { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--primary) 50%), linear-gradient(135deg, var(--primary) 50%, transparent 50%);
+    background-position: right 18px center, right 12px center; background-size: 6px 6px; background-repeat: no-repeat; }
+</style>
+</head>
+<body>
+<div class="page" data-state="pick">
+  <header class="page-head">
+    <h1>Support: send a ticket</h1>
+    <p>A player picks <b>what it is about</b> (six topics), writes <b>a message</b>, and sends it. The server keeps the ticket with <b>its number</b>, the player's number on chain and their last match, so the team finds them fast. <b>Nothing of it goes on chain.</b></p>
+    <p>An <b>email account</b> is answered at its email. A <b>guest</b> or a <b>wallet</b> may leave an email to get an answer; without one, the team reads the ticket but cannot answer. Switch the state here:</p>
+    <div class="who" role="radiogroup" aria-label="State">
+      <button role="radio" aria-checked="true" class="on" data-state="pick">1 · Pick a topic</button>
+      <button role="radio" aria-checked="false" data-state="write">2 · Write (email account)</button>
+      <button role="radio" aria-checked="false" data-state="guest">2 · Write (guest)</button>
+      <button role="radio" aria-checked="false" data-state="sent">3 · Sent</button>
+    </div>
+  </header>
+
+  <div class="views">
+    <figure class="view a">
+      <div class="phone"></div>
+      <figcaption><b>A · A page from your menu</b>"Help & support" in the menu of your pill opens a page like Challenges. Six tiles, the message under them, Send. After sending, your tickets and whether they were answered.</figcaption>
+    </figure>
+    <figure class="view b">
+      <div class="phone"></div>
+      <figcaption><b>B · A sheet from the home list</b>A "Support" row under How to play opens a sheet over the home page: topics as chips, the message, Send. The smallest: one screen, nothing to learn.</figcaption>
+    </figure>
+    <figure class="view c">
+      <div class="phone"></div>
+      <figcaption><b>C · Two steps</b>First a list of topics, each with a line on what it covers. Then the message, with what that topic needs: for Purchases, pick the payment; for a match, pick the match. Clearer tickets, one more tap.</figcaption>
+    </figure>
+  </div>
+</div>
+
+<script>
+  const topics = [
+    { key: "bug", icon: "🐞", name: "Bug", note: "Something broke", hint: "What happened, and what did you expect?" },
+    { key: "account", icon: "🔑", name: "Account", note: "Sign-in, email, wallet, progress", hint: "Which email or wallet? What went wrong?" },
+    { key: "purchase", icon: "💎", name: "Purchases", note: "Diamonds, skins, No ads", hint: "Which purchase? What is missing?" },
+    { key: "match", icon: "⚔️", name: "Match", note: "A result, a rating, a player", hint: "Which match? To report a player, say who." },
+    { key: "idea", icon: "💡", name: "Idea", note: "Make the game better", hint: "What would you change?" },
+    { key: "other", icon: "✉️", name: "Other", note: "Anything else", hint: "Tell us." },
+  ];
+  const message = "I bought 500 diamonds yesterday but my balance still shows 120.";
+  const picked = "purchase";
+
+  const reply = () => `
+    <div class="reply account-only">📧 <span>We answer at <b>m•••@gmail.com</b></span></div>
+    <input class="field guest-only" placeholder="Your email, to get an answer (optional)">`;
+  const adds = `<p class="adds">Sent with it: your player #42 and your last match #318, to find them fast. Kept by the game server, never on chain.</p>`;
+  const done = (extra = "") => `
+    <div class="done">
+      <span class="tick">✓</span>
+      <h3>Ticket sent!</h3>
+      <span class="num">#1042 · Purchases</span>
+      <p class="account-only">We answer at m•••@gmail.com, most often within two days.</p>
+      ${extra}
+    </div>`;
+  const myTickets = `
+    <div class="mine"><span class="label">Your tickets</span>
+      <ul>
+        <li><span>💎</span><span>#1042 Purchases<small>Today</small></span><span class="state">Open</span></li>
+        <li><span>🐞</span><span>#987 Bug<small>Dec 3</small></span><span class="state answered">Answered</span></li>
+      </ul>
+    </div>`;
+
+  const screens = {
+    a: (state) => {
+      const top = `<span class="from">Menu › Help & support</span><div class="bar"><span class="round">‹</span><h2>Help & support</h2><span></span></div>`;
+      if (state === "sent") return `<div class="screen">${top}${done(myTickets)}<button class="ghost">Back home</button></div>`;
+      const filled = state !== "pick";
+      return `<div class="screen">${top}
+        <p class="lede">Stuck, lost something, or found a bug? Tell us: a real person reads every ticket.</p>
+        <span class="label">What is it about?</span>
+        <div class="tiles">${topics.map((t) => `<button class="tile ${filled && t.key === picked ? "on" : ""}"><i>${t.icon}</i>${t.name}<small>${t.note}</small></button>`).join("")}</div>
+        <span class="label">Your message</span>
+        <textarea class="field" placeholder="${filled ? topics[2].hint : "Pick a topic first"}">${filled ? message : ""}</textarea>
+        <span class="count">${filled ? message.length : 0} / 2000</span>
+        ${reply()}${adds}
+        <button class="send" ${filled ? "" : "disabled"}>Send to support</button>
+      </div>`;
+    },
+    b: (state) => {
+      const home = `<div class="home">
+        <div class="pills"><span class="pill">🙂 Guest · Lv 4</span><span class="pill gold">Shop · 120 💎</span></div>
+        <div class="hero"></div>
+        <div class="rows">
+          <span class="row"><img src="/art/crystal-forge.svg" alt=""><span>Ranking</span><small>The three boards</small></span>
+          <span class="row"><img src="/art/strongbox.svg" alt=""><span>My matches</span><small>12 played</small></span>
+          <span class="row"><img src="/art/gem.svg" alt=""><span>How to play</span><small>In one minute</small></span>
+          <span class="row hit"><img src="/art/hide.svg" alt=""><span>Support</span><small>Ask us anything</small></span>
+        </div></div>`;
+      if (state === "sent") return `${home}<div class="sheet"><span class="grip"></span>${done()}<button class="send">Done</button></div>`;
+      const filled = state !== "pick";
+      return `${home}<div class="sheet"><span class="grip"></span>
+        <div class="head"><h2>Contact support</h2><button class="x" aria-label="Close">✕</button></div>
+        <div class="chips">${topics.map((t) => `<button class="chip ${filled && t.key === picked ? "on" : ""}">${t.icon} ${t.name}</button>`).join("")}</div>
+        <textarea class="field" placeholder="${filled ? topics[2].hint : "Pick a topic, then tell us"}">${filled ? message : ""}</textarea>
+        ${reply()}${adds}
+        <button class="send" ${filled ? "" : "disabled"}>Send</button>
+      </div>`;
+    },
+    c: (state) => {
+      const top = (title) => `<div class="bar"><span class="round">‹</span><h2>${title}</h2><span></span></div>`;
+      if (state === "pick")
+        return `<div class="screen">${top("Support")}
+          <p class="lede">What is it about? A real person reads every ticket.</p>
+          <ul class="topics">${topics.map((t) => `<li class="topic"><i>${t.icon}</i><span><b>${t.name}</b><small>${t.note}</small></span><span class="go">›</span></li>`).join("")}</ul>
+          <div class="faq"><b>New to the game?</b> How to play explains a match in one minute.</div>
+        </div>`;
+      if (state === "sent")
+        return `<div class="screen">${top("Support")}${done(myTickets)}<button class="ghost">Back home</button></div>`;
+      return `<div class="screen">${top("Purchases")}
+        <div class="crumb"><i>💎</i>Purchases<small>Change</small></div>
+        <span class="label">Which purchase?</span>
+        <select class="field"><option>500 diamonds · Dec 6, 18:42</option></select>
+        <span class="label">What went wrong?</span>
+        <textarea class="field">${message}</textarea>
+        <span class="count">${message.length} / 2000</span>
+        ${reply()}${adds}
+        <button class="send">Send to support</button>
+      </div>`;
+    },
+  };
+
+  const page = document.querySelector(".page");
+  const draw = () => {
+    const state = page.dataset.state;
+    for (const k of ["a", "b", "c"]) document.querySelector(`.${k} .phone`).innerHTML = screens[k](state);
+  };
+  for (const b of document.querySelectorAll(".who button")) {
+    b.addEventListener("click", () => {
+      page.dataset.state = b.dataset.state;
+      for (const o of document.querySelectorAll(".who button")) {
+        o.classList.toggle("on", o === b);
+        o.setAttribute("aria-checked", String(o === b));
+      }
+      draw();
+    });
+  }
+  draw();
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 import { BotLevel, Format, type Length, type PlayerProfile } from "@kingofthemine/core";
 import { botLevelNames, lengthName, seconds } from "../lib/names.ts";
-import { botHints, formatHint, lengthHints, playLabel, playersName, rankedBadge } from "./lobbyText.ts";
+import { botHints, formatHint, lengthHints, playLabel, playersName, rankedBadge } from "./homeText.ts";
 import type { Waiting } from "./useFindPlayer.ts";
 
 /** A row of choices, one of them picked, with its hint under it. */
@@ -60,6 +60,7 @@ export function MatchPanel({
   picks,
   onPick,
   lengths,
+  lengthSeconds,
   finding,
   now,
   busy,
@@ -77,6 +78,8 @@ export function MatchPanel({
   onPick: (change: Partial<MatchPicks>) => void;
   /** The lengths a new match may have now, from the server. */
   lengths: Length[];
+  /** How long a match of each length lasts (HelpFacts.seconds); undefined until it is read. */
+  lengthSeconds: readonly number[] | undefined;
   finding: Waiting | null;
   now: number;
   busy: boolean;
@@ -115,7 +118,7 @@ export function MatchPanel({
           aria="Length"
           options={lengths}
           value={picks.length}
-          name={lengthName}
+          name={(option) => lengthName(option, lengthSeconds)}
           onPick={(length) => onPick({ length })}
           hint={lengthHints[picks.length]}
         />

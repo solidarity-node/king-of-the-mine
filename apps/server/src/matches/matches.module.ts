@@ -54,7 +54,7 @@ import { ClickStats } from "./stats.ts";
       useFactory: (store: KeyValueStorage, games: Games) =>
         new ClickStats(store, (id, address) => {
           try {
-            return games.match(id).seats.some((s) => s.address === address);
+            return games.match(id).seats.some((seat) => seat.address === address);
           } catch {
             return false;
           }
@@ -78,7 +78,7 @@ import { ClickStats } from "./stats.ts";
           games,
           reader,
           serverKey,
-          gasWanted: (m) => (m.format === Format.Teams ? config.recordGas2v2 : config.recordGas),
+          gasWanted: (match) => (match.format === Format.Teams ? config.recordGas2v2 : config.recordGas),
           accounts,
           carry: profiles,
           onRecorded: (addresses, chainPlayerIds) => {

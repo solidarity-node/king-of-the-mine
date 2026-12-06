@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import pg from "pg";
 
 // bigint columns hold gem counts and times in seconds: all within JavaScript's safe integers.
-pg.types.setTypeParser(pg.types.builtins.INT8, (v) => Number(v));
+pg.types.setTypeParser(pg.types.builtins.INT8, (text) => Number(text));
 
 export type Db = pg.Pool;
 export type Sql = pg.PoolClient | pg.Pool;
@@ -41,11 +41,11 @@ export async function migrate(db: Db): Promise<string[]> {
       "CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())",
     );
     const done = new Set(
-      (await client.query<{ name: string }>("SELECT name FROM schema_migrations")).rows.map((r) => r.name),
+      (await client.query<{ name: string }>("SELECT name FROM schema_migrations")).rows.map((row) => row.name),
     );
     const applied: string[] = [];
     for (const name of readdirSync(migrationsDir)
-      .filter((f) => f.endsWith(".sql"))
+      .filter((file) => file.endsWith(".sql"))
       .sort()) {
       if (done.has(name)) continue;
       await client.query("BEGIN");
@@ -142,9 +142,12 @@ export class Writer {
   /** Puts a failed batch back, behind nothing newer, and tries again later. */
   private retry(batch: Map<string, Write>, err: Error) {
     this.failures++;
-    if (this.failures === 1 || this.failures % 50 === 0)
+    if (this.failures === 1 || this.failures % 50 === 0) {
       console.warn(`postgres: ${batch.size} changes wait (${err.message})`);
-    for (const [k, w] of batch) if (!this.waiting.has(k)) this.waiting.set(k, w);
+    }
+    for (const [key, write] of batch) {
+      if (!this.waiting.has(key)) this.waiting.set(key, write);
+    }
     if (!this.timer) {
       this.timer = setTimeout(
         () => void this.flush().catch(() => undefined),

@@ -44,10 +44,10 @@ const (
 	Key                  // a game key a wallet authorized, on a device
 )
 
-// player is a player as this realm reads it; the state keeps it encoded
-// (encodePlayer), and save writes it back after a change. Its ratings are
+// playerRecord is a player as this realm reads it; the state keeps it
+// encoded (encodePlayer), and save writes it back after a change. Its ratings are
 // kept apart (ratings), as they change at every ranked match.
-type player struct {
+type playerRecord struct {
 	id        uint64
 	name      string
 	addresses []address
@@ -66,12 +66,12 @@ var (
 	// A ranked match reads and writes only what it
 	// needs, with no loop over the characters of an entry: on chain, each
 	// character such a loop reads costs ~4,400 gas.
-	nextID  uint64
-	records packed.Map // idKey(id) → the player (encodePlayer)
-	ratings packed.Map // idKey(id) → the ratings by format (encodeRating)
-	keys    packed.Map // address → its mark and player (encodeKey)
-	names   packed.Map // name → player id
-	pending packed.Map // pendingKey(key, id) → ""
+	nextID      uint64
+	records     packed.Map // idKey(id) → the player (encodePlayer)
+	ratings     packed.Map // idKey(id) → the ratings by format (encodeRating)
+	addressBook packed.Map // address → its mark and its player (encodeAddressEntry)
+	nameOwners  packed.Map // name → the id of the player using it
+	pendingKeys packed.Map // pendingKey(key, id) → "": the game keys waiting for AcceptKey
 )
 
 // InitialGameRealm is the game realm authorized at deployment. The admin can
@@ -97,66 +97,66 @@ func pendingKey(key address, id uint64) string {
 // "rv|createdAt|name|address,…", r 1 when the player is ranked (isRanked),
 // v 1 when verified, each 0 otherwise. IsRanked reads the first character
 // alone.
-func encodePlayer(p player) string {
+func encodePlayer(player playerRecord) string {
 	flags := "0"
-	if isRanked(p) {
+	if isRanked(player) {
 		flags = "1"
 	}
-	if p.verified {
+	if player.verified {
 		flags += "1"
 	} else {
 		flags += "0"
 	}
-	addrs := ""
-	for i, a := range p.addresses {
+	addresses := ""
+	for i, addr := range player.addresses {
 		if i > 0 {
-			addrs += ","
+			addresses += ","
 		}
-		addrs += a.String()
+		addresses += addr.String()
 	}
-	return flags + "|" + strconv.FormatInt(p.createdAt, 10) + "|" + p.name + "|" + addrs
+	return flags + "|" + strconv.FormatInt(player.createdAt, 10) + "|" + player.name + "|" + addresses
 }
 
 // decodePlayer reads a line of encodePlayer; this realm wrote it.
-func decodePlayer(id uint64, s string) player {
-	f := strings.Split(s, "|")
-	p := player{id: id, name: f[2], verified: f[0][1] == '1'}
-	p.createdAt, _ = strconv.ParseInt(f[1], 10, 64)
-	if f[3] != "" {
-		for _, a := range strings.Split(f[3], ",") {
-			p.addresses = append(p.addresses, address(a))
+func decodePlayer(id uint64, encoded string) playerRecord {
+	parts := strings.Split(encoded, "|")
+	player := playerRecord{id: id, name: parts[2], verified: parts[0][1] == '1'}
+	player.createdAt, _ = strconv.ParseInt(parts[1], 10, 64)
+	if parts[3] != "" {
+		for _, addr := range strings.Split(parts[3], ",") {
+			player.addresses = append(player.addresses, address(addr))
 		}
 	}
-	return p
+	return player
 }
 
-func lookupPlayer(id uint64) (player, bool) {
-	s, ok := records.Get(idKey(id))
+func lookupPlayer(id uint64) (playerRecord, bool) {
+	encoded, ok := records.Get(idKey(id))
 	if !ok {
-		return player{}, false
+		return playerRecord{}, false
 	}
-	return decodePlayer(id, s), true
+	return decodePlayer(id, encoded), true
 }
 
-func mustPlayer(id uint64) player {
-	p, ok := lookupPlayer(id)
+func mustPlayer(id uint64) playerRecord {
+	player, ok := lookupPlayer(id)
 	if !ok {
 		panic("players: unknown player")
 	}
-	return p
+	return player
 }
 
 // save writes back a player read with lookupPlayer, mustPlayer or
-// getOrCreate, after a change of their name, addresses or marks.
-func save(p player) {
-	records.Set(idKey(p.id), encodePlayer(p))
+// loadOrCreatePlayer, after a change of their name, addresses or marks.
+func save(player playerRecord) {
+	records.Set(idKey(player.id), encodePlayer(player))
 }
 
 // rankedFlag reads whether player id is ranked, from the first character
 // of their record.
 func rankedFlag(id uint64) bool {
-	s, ok := records.Get(idKey(id))
-	return ok && s[0] == '1'
+	encoded, ok := records.Get(idKey(id))
+	return ok && encoded[0] == '1'
 }
 
 // ratingWidth is the width of a rating in encodeRating, and ratingBase what
@@ -168,12 +168,12 @@ const (
 
 // eloOf is the rating of player id in format.
 func eloOf(id uint64, format uint8) int64 {
-	s, ok := ratings.Get(idKey(id))
+	encoded, ok := ratings.Get(idKey(id))
 	at := int(format) * ratingWidth
-	if !ok || at+ratingWidth > len(s) {
+	if !ok || at+ratingWidth > len(encoded) {
 		return DefaultElo
 	}
-	return int64(codec.Atou(s[at:at+ratingWidth])) - ratingBase
+	return int64(codec.Atou(encoded[at:at+ratingWidth])) - ratingBase
 }
 
 // setElo sets the rating of player id in format; the ratings of the formats
@@ -185,48 +185,51 @@ func setElo(id uint64, format uint8, value int64) {
 	if value <= -ratingBase || value >= 9*ratingBase {
 		panic("players: rating out of range")
 	}
-	s, _ := ratings.Get(idKey(id))
-	for len(s) < (int(format)+1)*ratingWidth {
-		s += encodeRating(DefaultElo)
+	encoded, _ := ratings.Get(idKey(id))
+	for len(encoded) < (int(format)+1)*ratingWidth {
+		encoded += encodeRating(DefaultElo)
 	}
 	at := int(format) * ratingWidth
-	ratings.Set(idKey(id), s[:at]+encodeRating(value)+s[at+ratingWidth:])
+	ratings.Set(idKey(id), encoded[:at]+encodeRating(value)+encoded[at+ratingWidth:])
 }
 
 func encodeRating(value int64) string {
 	return codec.Pad(value+ratingBase, ratingWidth)
 }
 
-// encodeKey writes what the realm knows of an address: its mark as one
-// digit, then the id of its player, 0 before it belongs to one.
-func encodeKey(id uint64, m Mark) string {
-	return strconv.Itoa(int(m)) + strconv.FormatUint(id, 10)
+// encodeAddressEntry writes what the realm knows of an address: its mark
+// as one digit, then the id of its player, 0 before it belongs to one.
+func encodeAddressEntry(id uint64, mark Mark) string {
+	return strconv.Itoa(int(mark)) + strconv.FormatUint(id, 10)
 }
 
-func keyOf(addr address) (id uint64, m Mark) {
-	s, ok := keys.Get(addr.String())
+// addressEntry is the player of addr, 0 for none, and its mark.
+func addressEntry(addr address) (id uint64, mark Mark) {
+	encoded, ok := addressBook.Get(addr.String())
 	if !ok {
 		return 0, Unmarked
 	}
-	return codec.Atou(s[1:]), Mark(s[0] - '0')
+	return codec.Atou(encoded[1:]), Mark(encoded[0] - '0')
 }
 
-func setKey(addr address, id uint64, m Mark) {
-	if id == 0 && m == Unmarked {
-		keys.Remove(addr.String())
+// setAddressEntry notes the player and the mark of addr; an address with
+// neither leaves the address book.
+func setAddressEntry(addr address, id uint64, mark Mark) {
+	if id == 0 && mark == Unmarked {
+		addressBook.Remove(addr.String())
 		return
 	}
-	keys.Set(addr.String(), encodeKey(id, m))
+	addressBook.Set(addr.String(), encodeAddressEntry(id, mark))
 }
 
 func playerIDOf(addr address) (uint64, bool) {
-	id, _ := keyOf(addr)
+	id, _ := addressEntry(addr)
 	return id, id != 0
 }
 
 func markOf(addr address) Mark {
-	_, m := keyOf(addr)
-	return m
+	_, mark := addressEntry(addr)
+	return mark
 }
 
 func assertValid(addr address) {
@@ -237,64 +240,66 @@ func assertValid(addr address) {
 
 // createPlayer makes and saves a new player holding addr. The address must
 // be free.
-func createPlayer(addr address) player {
+func createPlayer(addr address) playerRecord {
 	assertValid(addr)
 	if _, owned := playerIDOf(addr); owned {
 		panic("players: address already belongs to a player")
 	}
 	nextID++
-	p := player{id: nextID, createdAt: time.Now().Unix()}
-	chain.Emit("PlayerCreated", "id", strconv.FormatUint(p.id, 10))
-	bindAddress(&p, addr)
-	save(p)
-	return p
+	player := playerRecord{id: nextID, createdAt: time.Now().Unix()}
+	chain.Emit("PlayerCreated", "id", strconv.FormatUint(player.id, 10))
+	bindAddress(&player, addr)
+	save(player)
+	return player
 }
 
-// idOrCreate returns the id of the player holding addr, creating the player
-// if needed; it reads no record when the player exists.
-func idOrCreate(addr address) uint64 {
+// playerIDOrCreate returns the id of the player holding addr, creating the
+// player if needed; it reads no record when the player exists.
+func playerIDOrCreate(addr address) uint64 {
 	if id, ok := playerIDOf(addr); ok {
 		return id
 	}
 	return createPlayer(addr).id
 }
 
-// getOrCreate returns the player holding addr, creating one if needed.
-func getOrCreate(addr address) player {
+// loadOrCreatePlayer returns the player holding addr, creating one if
+// needed.
+func loadOrCreatePlayer(addr address) playerRecord {
 	if id, ok := playerIDOf(addr); ok {
 		return mustPlayer(id)
 	}
 	return createPlayer(addr)
 }
 
-// bindAddress gives addr to player p; the caller saves p.
-func bindAddress(p *player, addr address) {
+// bindAddress gives addr to player; the caller saves player.
+func bindAddress(player *playerRecord, addr address) {
 	assertValid(addr)
-	id, m := keyOf(addr)
+	id, mark := addressEntry(addr)
 	if id != 0 {
 		panic("players: address already belongs to a player")
 	}
-	if len(p.addresses) >= MaxAddresses {
+	if len(player.addresses) >= MaxAddresses {
 		panic("players: too many addresses for one player")
 	}
-	p.addresses = append(p.addresses, addr)
-	setKey(addr, p.id, m)
+	player.addresses = append(player.addresses, addr)
+	setAddressEntry(addr, player.id, mark)
 	chain.Emit(
 		"AddressBound",
-		"id", strconv.FormatUint(p.id, 10),
+		"id", strconv.FormatUint(player.id, 10),
 		"address", addr.String(),
 	)
 }
 
-// unbindAddress takes addr from player p, keeping its mark; the caller saves p.
-func unbindAddress(p *player, addr address) {
-	for i, a := range p.addresses {
-		if a == addr {
-			p.addresses = append(p.addresses[:i], p.addresses[i+1:]...)
-			setKey(addr, 0, markOf(addr))
+// unbindAddress takes addr from player, keeping its mark; the caller saves
+// player.
+func unbindAddress(player *playerRecord, addr address) {
+	for i, held := range player.addresses {
+		if held == addr {
+			player.addresses = append(player.addresses[:i], player.addresses[i+1:]...)
+			setAddressEntry(addr, 0, markOf(addr))
 			chain.Emit(
 				"AddressUnbound",
-				"id", strconv.FormatUint(p.id, 10),
+				"id", strconv.FormatUint(player.id, 10),
 				"address", addr.String(),
 			)
 			return
@@ -305,25 +310,25 @@ func unbindAddress(p *player, addr address) {
 
 // isRanked: a player is ranked if it was verified by email, or holds a
 // wallet.
-func isRanked(p player) bool {
-	return p.verified || hasWallet(p)
+func isRanked(player playerRecord) bool {
+	return player.verified || hasWallet(player)
 }
 
-// hasWallet tells whether player p holds a wallet: an unmarked address.
-func hasWallet(p player) bool {
-	for _, a := range p.addresses {
-		if markOf(a) == Unmarked {
+// hasWallet tells whether player holds a wallet: an unmarked address.
+func hasWallet(player playerRecord) bool {
+	for _, addr := range player.addresses {
+		if markOf(addr) == Unmarked {
 			return true
 		}
 	}
 	return false
 }
 
-// clearName frees the name of p; the caller saves p.
-func clearName(p *player) {
-	if p.name != "" {
-		names.Remove(p.name)
-		p.name = ""
+// clearName frees the name of player; the caller saves player.
+func clearName(player *playerRecord) {
+	if player.name != "" {
+		nameOwners.Remove(player.name)
+		player.name = ""
 	}
 }
 
@@ -335,8 +340,8 @@ func ValidateName(name string) string {
 		return "players: a name has " + strconv.Itoa(MinNameLen) + " to " + strconv.Itoa(MaxNameLen) + " characters"
 	}
 	for i := 0; i < len(name); i++ {
-		c := name[i]
-		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '_') {
+		char := name[i]
+		if !(char >= 'a' && char <= 'z' || char >= '0' && char <= '9' || char == '_') {
 			return "players: a name only uses a-z, 0-9 and _"
 		}
 	}

@@ -4,6 +4,7 @@ import { avatarIndex } from "../ui/Avatar.tsx";
 import { useCaveColors } from "../ui/CaveScene.tsx";
 import { playerPage } from "../lib/chainLinks.ts";
 import type { Session } from "../lib/session.ts";
+import { useHelpFacts } from "../lib/useHelpFacts.ts";
 import { CardBack } from "./CardBack.tsx";
 import { CardFriendActions } from "./CardFriendActions.tsx";
 import { CardFront } from "./CardFront.tsx";
@@ -43,6 +44,7 @@ export function CardScreen({
   useCaveColors();
   const mine = playerId === null;
   const profile = useProfile(session);
+  const facts = useHelpFacts(session.server);
   const [card, setCard] = useState<PlayerCard | null | undefined>(undefined);
   // What the player wears, kept by the game server: a frame, a title, the best medals.
   const [look, setLook] = useState<PlayerLook | null>(null);
@@ -67,7 +69,7 @@ export function CardScreen({
         setCard(both.card);
         setLook(both.look);
       })
-      .catch((e: unknown) => alive && setFailed(messageOf(e)));
+      .catch((failure: unknown) => alive && setFailed(messageOf(failure)));
     return () => {
       alive = false;
     };
@@ -97,8 +99,8 @@ export function CardScreen({
       const out = await request();
       if (typeof out === "number") onOpen?.(out);
       else setFriends(out);
-    } catch (e) {
-      setFailed(messageOf(e));
+    } catch (failure) {
+      setFailed(messageOf(failure));
     } finally {
       setFriendBusy(false);
     }
@@ -117,7 +119,15 @@ export function CardScreen({
       {card !== undefined && (
         <div className="mcard-wrap">
           <div className={`mcard-flip ${flipped ? "flipped" : ""}`}>
-            <CardFront card={card} look={look} name={name} level={level} avatar={shown} hidden={flipped} />
+            <CardFront
+              card={card}
+              look={look}
+              name={name}
+              level={level}
+              avatar={shown}
+              hidden={flipped}
+              startingRating={facts?.startingRating ?? null}
+            />
             {canEdit && (
               <CardBack
                 flipped={flipped}
@@ -127,6 +137,7 @@ export function CardScreen({
                 onAvatar={editor.setDraftAvatar}
                 draftName={editor.draftName}
                 onName={editor.setDraftName}
+                nameRule={facts?.names ?? null}
                 nameChanged={editor.nameChanged}
                 check={editor.check}
                 ready={editor.ready}

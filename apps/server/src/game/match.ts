@@ -4,9 +4,10 @@
 // match goes to the chain (results.ts).
 //
 // The engine lives in game/match/, one file per part; this file gathers its
-// public API, for `import * as M from "./match.ts"`.
+// public API, for `import * as MatchEngine from "./match.ts"`.
 //
 //   state.ts       the data of a match (MatchState, SeatState…), GameError
+//   stored.ts      a match read back from a save, filled in to the current engine
 //   log.ts         the log and each player's tally for the challenges (Stat)
 //   time.ts        pace, start, end and status; finding a seat
 //   seat.ts        what a seat's state gives at a time: production, taps, prices
@@ -42,7 +43,7 @@ export { hireHero, levelUpHero, useHero } from "./match/heroes.ts";
 export { changeRace, declineInvite, invitesPending, join, leave, newLevelMatch, newMatch } from "./match/lobby.ts";
 export { NumStats, Stat } from "./match/log.ts";
 export { resolveUntil, trollsKnockedOut } from "./match/resolution.ts";
-export { settle, won } from "./match/settlement.ts";
+export { settleMatch, hasWon } from "./match/settlement.ts";
 export {
   GameError,
   StartingStock,
@@ -55,5 +56,6 @@ export {
   type SeatState,
   type TrollState,
 } from "./match/state.ts";
-export { end, full, seatOf, settleableAt, start, status } from "./match/time.ts";
+export { fromStored, type StoredMatch, type StoredSeat } from "./match/stored.ts";
+export { endOf, isFull, seatOf, settleableAt, startOf, status } from "./match/time.ts";
 export { openMatchView, view } from "./match/view.ts";

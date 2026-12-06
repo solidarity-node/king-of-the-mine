@@ -1,23 +1,25 @@
-import type { MatchView, SummaryPlayer } from "@kingofthemine/core";
+import type { MatchView } from "@kingofthemine/core";
 import { describe, expect, it } from "vitest";
-import { outcomeOf, ratingTone, resultWords, sideScore, signedRating } from "../../src/match/resultText.ts";
+import {
+  outcomeOf,
+  profileShowsResult,
+  ratingTone,
+  resultWords,
+  sideScore,
+  signedRating,
+} from "../../src/match/resultText.ts";
+import { matchView, playerProfile, summaryPlayer } from "../fixtures.ts";
 
-const player = (playerId: number, team: number, score: number, name = ""): SummaryPlayer => ({
-  playerId,
-  name,
-  team,
-  race: 0,
-  score,
-  produced: score,
-  eloDelta: 0,
-});
+const player = (playerId: number, team: number, score: number, name = "") =>
+  summaryPlayer({ playerId, name, team, score, produced: score });
+/** A duel settled, won by team 0: 30 gems against bob's 18. */
 const settled = (fields: Partial<MatchView>) =>
-  ({
+  matchView({
+    status: "settled",
     winner: 0,
-    surrenderTeam: -1,
     summary: [player(1, 0, 30_000), player(2, 1, 18_000, "bob")],
     ...fields,
-  }) as MatchView;
+  });
 
 describe("resultWords", () => {
   it("tells a victory by the gems", () => {
@@ -76,5 +78,18 @@ describe("the outcome and the rating", () => {
     expect(ratingTone(12)).toBe("up");
     expect(ratingTone(-8)).toBe("down");
     expect(ratingTone(0)).toBe("");
+  });
+});
+
+describe("profileShowsResult", () => {
+  it("waits for the experience of the match to reach the profile, then stops the reads", () => {
+    const before = playerProfile({ xp: 100 });
+    expect(profileShowsResult(playerProfile({ xp: 100 }), before, 30)).toBe(false);
+    expect(profileShowsResult(playerProfile({ xp: 130 }), before, 30)).toBe(true);
+  });
+
+  it("reads once when there is nothing to wait for", () => {
+    expect(profileShowsResult(playerProfile(), null, 30)).toBe(true);
+    expect(profileShowsResult(playerProfile(), playerProfile(), undefined)).toBe(true);
   });
 });

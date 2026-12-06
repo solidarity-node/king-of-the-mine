@@ -1,15 +1,13 @@
-// The ad break: a video ad after every second
-// match the player finishes, when they leave its result. Never during a
-// match, and never for a player who owns No ads, a premium item of the shop.
-// The server says which ads play (its ADS setting): none, or during the test
-// a 5-second placeholder standing in for the ad network's video. The count
-// lives in this browser.
+// The ad break: a video ad once the player has
+// finished as many matches as the server says (AdsView.every), when they
+// leave the result. Never during a match, and never for a player who owns
+// No ads, a premium item of the shop. The server says which ads play (its
+// ADS setting): none, or during the test a short placeholder standing in for
+// the ad network's video. The count lives in this browser.
 
 import { useSyncExternalStore } from "react";
 import type { AdsView } from "@kingofthemine/core";
 
-/** Matches finished between two ads. */
-export const adEvery = 2;
 const key = "kingofthemine.ads";
 
 interface Count {
@@ -19,7 +17,8 @@ interface Count {
   seen: number[];
 }
 
-let config: AdsView = { mode: "off", noAds: false };
+// No ad until the server says which ads play and how often (GET /ads).
+let config: AdsView = { mode: "off", noAds: false, every: 0 };
 /** What runs when the ad on screen ends; null when none plays. */
 let onEnd: (() => void) | null = null;
 const listeners = new Set<() => void>();
@@ -59,7 +58,7 @@ export function countMatch(id: number) {
 /** Runs `then` after the ad when one is due, or at once. */
 export function afterMatch(then: () => void) {
   if (onEnd) return;
-  if (config.mode === "off" || config.noAds || load().since < adEvery) return then();
+  if (config.mode === "off" || config.noAds || load().since < config.every) return then();
   onEnd = () => {
     onEnd = null;
     save({ ...load(), since: 0 });
@@ -69,13 +68,15 @@ export function afterMatch(then: () => void) {
   emit();
 }
 
+/** Calls `listener` when an ad starts or ends; returns what stops it. One function for every render, so React subscribes once. */
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+const adEnd = () => onEnd;
+
 /** The end of the ad on screen, or null when none plays. */
 export function useAdBreak(): (() => void) | null {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => onEnd,
-  );
+  return useSyncExternalStore(subscribe, adEnd);
 }

@@ -1,79 +1,37 @@
 import { AttackKind, type IncomingAttack, type MatchView, type SeatView } from "@kingofthemine/core";
 import { describe, expect, it, vi } from "vitest";
-import type { Session } from "../../../src/lib/session.ts";
 import { attackRows } from "../../../src/match/actions/attackRows.ts";
-import { makeCant, notInLevel, type ActionProps } from "../../../src/match/actions/rows.ts";
+import { notInLevel, whyNotSpendFor } from "../../../src/match/actions/rows.ts";
+import { actionProps, type ClientDouble, matchView, seatView, sessionDouble } from "../../fixtures.ts";
 
-/** A seat whose attacks the server priced and timed: travel and cost by AttackKind, what each takes by target seat. */
-const seat = (n: number, team: number, fields: Partial<SeatView> = {}) =>
-  ({
-    seat: n,
-    playerId: n + 10,
-    name: `p${n}`,
+/** A seat whose attacks the server priced and timed (the travel and costs of seatView), with what each takes by target seat. */
+const seat = (seatNumber: number, team: number, fields: Partial<SeatView> = {}) =>
+  seatView({
+    seat: seatNumber,
     team,
-    surrendered: false,
-    inFlight: 0,
-    attackTravel: [10, 12, 8, 0, 0, 0, 0],
-    attackCost: [5_000, 8_000, 6_000, 0, 0, 0, 0],
-    attackReadyAt: [0, 0, 0, 0, 0, 0, 0],
     ratsLoss: [0, 2_000, 0, 2_000],
     caveInLoss: [0, 3_000, 0, 3_000],
     raidLoot: [0, 40_000, 0, 40_000],
-    wallwalk: false,
-    raidShieldUntil: 0,
-    thievesRun: 20,
-    trapTravel: 9,
-    trapCost: 3_000,
-    trapReadyAt: 0,
     trapTaps: [[], [3, 5, 8]],
     trapLoss: [[], [1_000, 600, 300]],
-    interceptTravel: 6,
-    interceptCost: 4_000,
-    interceptReadyAt: 0,
-    workshop: false,
-    quakeTravel: 7,
-    quakeLasts: 40,
     quakeLoss: [0, 1_200],
-    quakeCost: 9_000,
-    quakeReadyAt: 0,
     ...fields,
-  }) as unknown as SeatView;
+  });
 
-const view = (fields: Partial<MatchView> = {}) =>
-  ({
-    id: 1,
-    status: "running",
-    endAt: 1_000,
-    players: [seat(0, 0), seat(1, 1)],
-    maxInFlight: 2,
-    intruders: [6, 5, 4, 0, 0, 1, 4],
-    caveInRefundBP: 5_000,
-    ratsDuration: 30,
-    caveInDuration: 25,
-    raidShieldDuration: 60,
-    interceptShareBP: 5_000,
-    trapSettings: [
-      { cutBP: 3_000, lasts: 20 },
-      { cutBP: 2_000, lasts: 30 },
-      { cutBP: 1_000, lasts: 60 },
-    ],
-    incoming: [],
-    ...fields,
-  }) as unknown as MatchView;
+const view = (fields: Partial<MatchView> = {}) => matchView({ players: [seat(0, 0), seat(1, 1)], ...fields });
 
 const rowsOf = (
-  matchView: MatchView,
-  { me = matchView.players![0]!, target = matchView.players![1] ?? null, t = 100, chosen = 0, client = {} } = {},
+  match: MatchView,
+  {
+    me = match.players?.[0] ?? seat(0, 0),
+    target = match.players?.[1] ?? null,
+    serverTime = 100,
+    chosen = 0,
+    client = {} as ClientDouble,
+  } = {},
 ) => {
-  const props = {
-    view: matchView,
-    me,
-    target,
-    t,
-    stock: 100_000,
-    session: { client } as Session,
-  } as unknown as ActionProps;
-  return attackRows(props, makeCant(props), { chosen, pick: () => undefined });
+  const props = actionProps({ view: match, me, target, serverTime, session: sessionDouble(client) });
+  return attackRows(props, whyNotSpendFor(props), { chosen, pick: () => undefined });
 };
 
 const row = (rows: ReturnType<typeof rowsOf>, key: string) => rows.find((candidate) => candidate.key === key);
@@ -98,7 +56,9 @@ describe("attackRows", () => {
   });
 
   it("cuts what an effect takes by the end of the match", () => {
-    expect(row(rowsOf(view(), { t: 980 }), "rats")?.what).toBe("−2.00 / s for them, ≈ 20 for you · lands in 10 s");
+    expect(row(rowsOf(view(), { serverTime: 980 }), "rats")?.what).toBe(
+      "−2.00 / s for them, ≈ 20 for you · lands in 10 s",
+    );
   });
 
   it("holds every attack back once the view's limit is on the way", () => {
@@ -108,9 +68,9 @@ describe("attackRows", () => {
   });
 
   it("refuses an attack that would land after the end", () => {
-    expect(row(rowsOf(view(), { t: 995 }), "rats")?.buttons[0]?.why).toBe("Too late");
+    expect(row(rowsOf(view(), { serverTime: 995 }), "rats")?.buttons[0]?.why).toBe("Too late");
     // The thieves land in time, but cannot cross back before the end.
-    expect(row(rowsOf(view(), { t: 970 }), "raid")?.buttons[0]?.why).toBe("Too late");
+    expect(row(rowsOf(view(), { serverTime: 970 }), "raid")?.buttons[0]?.why).toBe("Too late");
   });
 
   it("stops a raid at the target's raid shield, and tells when Wallwalk is armed", () => {
@@ -137,6 +97,12 @@ describe("attackRows", () => {
       ],
     });
     expect(row(rowsOf(view({ trapSettings: [] })), "trap")).toBeUndefined();
+  });
+
+  it("says the trap costs less than rats only when the prices show it", () => {
+    expect(row(rowsOf(view()), "trap")?.help).toContain("It brings you nothing, but it costs less than rats.");
+    const dear = seat(0, 0, { trapCost: 9_000 });
+    expect(row(rowsOf(view(), { me: dear }), "trap")?.help).toContain("It brings you nothing. Pick its setting");
   });
 
   it("closes the attacks a story level does not open", () => {

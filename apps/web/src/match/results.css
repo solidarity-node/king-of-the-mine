@@ -265,6 +265,13 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .result-wiggle,
+  .result-wiggle::after {
+    animation: none;
+  }
+}
+
 .result-hero.defeat .result-side.me .result-mascots {
   filter: grayscale(0.7);
 }

@@ -77,6 +77,29 @@ export function ChainIcon() {
   );
 }
 
+/** A speech bubble with a question mark: Help & support. */
+export function HelpIcon() {
+  return (
+    <svg viewBox="0 0 28 28" width="26" height="26" aria-hidden="true">
+      <path
+        d="M5 5.5h18a2.5 2.5 0 0 1 2.5 2.5v10a2.5 2.5 0 0 1-2.5 2.5H13l-5.5 4.5V20.5H5A2.5 2.5 0 0 1 2.5 18V8A2.5 2.5 0 0 1 5 5.5z"
+        fill="#4aa3df"
+        stroke="#160f24"
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M11.2 10.6a2.9 2.9 0 1 1 4 2.7c-.8.4-1.2.9-1.2 1.8"
+        fill="none"
+        stroke="#fffaf2"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+      />
+      <circle cx="14" cy="17.6" r="1.3" fill="#fffaf2" />
+    </svg>
+  );
+}
+
 export function KeyIcon() {
   return (
     <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">

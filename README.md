@@ -95,6 +95,8 @@ Races are chosen blind. The server keeps each choice secret until the lobby is f
 
 **Progress:** experience and levels, unlockable races and avatars, daily challenges, medals, and nuggets that you earn by playing and spend on cosmetics. **Diamonds**, the premium currency, also buy only cosmetics. During the test, diamond packs come from a demo payment page that charges nothing.
 
+**Help & support**, in the player's menu: pick what a ticket is about (bug, account, purchase, match, idea, other), write the message, and the game server keeps it and emails it to the team (`SUPPORT_EMAIL`), who answer by email. Nothing of it goes on the chain.
+
 ---
 
 ## How it uses Gno
@@ -111,10 +113,11 @@ Races are chosen blind. The server keeps each choice secret until the lobby is f
 | `p/nym-kingofthemine042/packed/v1` | A sorted table stored in compact pages, which keeps the storage deposit of the rankings low |
 | `p/nym-kingofthemine042/art/v1` | The game's SVG art, shown on the realms' pages |
 | `p/nym-kingofthemine042/codec/v1` | Helpers the realms share: id keys, numbers, and a JSON writer that escapes every string |
+| `p/nym-kingofthemine042/glossary/v1` | The names of the formats and races, as the realms' pages show them |
 
 What to look at:
 
-- **Proof of each match.** The server logs every move it applies. When the match is settled, it publishes the log's SHA-256 with the result, in the `MatchRecorded` event and in `ResultJSON`. Anyone can download the log (`GET /matches/{id}/journal`), hash it, compare the hash with the chain, and replay the match with the referee, whose code is in this repository.
+- **Proof of each match.** The server keeps a journal of every move it applies. When the match is settled, it publishes the journal's SHA-256 with the result, in the `MatchRecorded` event and in `ResultJSON`. Anyone can download the journal (`GET /matches/{id}/journal`), hash it, compare the hash with the chain, and replay the match with the referee, whose code is in this repository.
 - **`Render()` is a full interface.** The pages are a home page, `match/{id}`, `player/{id}` and `ranking`. They show podiums, player cards and SVG art stored on the chain, and use gnoweb's columns, buttons and alerts. Every name a player types goes through `p/nt/markdown/sanitize/v0`.
 - **A game key for wallets.** Adena signs one transaction, `AuthorizeKey`, then a key on the device plays and opens sessions on the wallet's behalf. The wallet can revoke the key with `RevokeKey`.
 - **Gas is measured, not guessed.** The server has the node simulate each transaction (free), then asks for the gas used plus a margin.

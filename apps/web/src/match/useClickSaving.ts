@@ -11,8 +11,8 @@ const reportEvery = 15_000;
  * Saves the gems mined by hand while the match runs. They leave with the next
  * move (GameClient); when no move comes, they are saved on their own every
  * second or two, so that the opponent sees them, and a last time once time is
- * up: the server takes them for 10 more seconds, so the clicks of the last
- * seconds count. The number of clicks goes to the server's statistics now and then.
+ * up: the server takes them for a few more seconds (MatchView.mineGrace),
+ * so the clicks of the last seconds count. The number of clicks goes to the server's statistics now and then.
  */
 export function useClickSaving({
   session,

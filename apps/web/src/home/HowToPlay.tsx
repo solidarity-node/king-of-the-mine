@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Race, type ArtName, type HelpFacts } from "@kingofthemine/core";
+import { Building, Race, type ArtName, type HelpFacts } from "@kingofthemine/core";
 import { Art } from "../ui/Art.tsx";
 import { racePortrait } from "../ui/RaceArt.tsx";
-import { count } from "../lib/names.ts";
+import { asMuchText, count } from "../lib/names.ts";
 import type { Session } from "../lib/session.ts";
 import { useHelpFacts } from "../lib/useHelpFacts.ts";
 
@@ -25,26 +25,37 @@ interface Card {
 const gems = (mg: number) => count(Math.floor(mg / 1000));
 const minutes = (facts: HelpFacts | null) =>
   facts ? `${facts.lengths.map((length) => length / 60).join(" or ")} minutes` : "a few minutes";
-function times(n: number): string {
-  if (n === 1) return "Once";
-  if (n === 2) return "Twice";
-  return `${n} times`;
+/** How many times something comes: "Once", "Twice", "3 times". */
+function howOften(occurrences: number): string {
+  if (occurrences === 1) return "Once";
+  if (occurrences === 2) return "Twice";
+  return `${occurrences} times`;
 }
-const list = (xs: Array<number | string>) =>
-  xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : String(xs[0] ?? "");
+/** Items in a sentence: "1, 2 and 3". */
+const listText = (items: Array<number | string>) =>
+  items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : String(items[0] ?? "");
+/** The three buildings that mine, in the order of the cards. */
+const miningBuildings = [Building.Prospector, Building.MineShaft, Building.CrystalForge];
+/** What the server says of a building, when it said it. */
+const buildingFacts = (facts: HelpFacts | null, building: Building) =>
+  facts?.buildings.find((entry) => entry.building === building);
 /** The buildings' prices in each length: "In a 3-minute match they cost 24, 160 and 1,200 gems; in 5 minutes, 60, 400 and 3,000". */
 const prices = (facts: HelpFacts) =>
   facts.lengths
-    .map((length, li) => {
-      const costs = list([1, 2, 3].map((i) => gems(facts.buildings[i]?.costs[li] ?? 0)));
-      return li === 0
+    .map((length, lengthIndex) => {
+      const costs = listText(
+        miningBuildings.map((building) => gems(buildingFacts(facts, building)?.costs[lengthIndex] ?? 0)),
+      );
+      return lengthIndex === 0
         ? `In a ${length / 60}-minute match they cost ${costs} gems`
         : `in ${length / 60} minutes, ${costs}`;
     })
     .join("; ");
 
 function cardsOf(facts: HelpFacts | null): Card[] {
-  const building = (i: number) => facts?.buildings[i];
+  const prospector = buildingFacts(facts, Building.Prospector);
+  const shaft = buildingFacts(facts, Building.MineShaft);
+  const forge = buildingFacts(facts, Building.CrystalForge);
   return [
     {
       title: "Race to riches",
@@ -79,11 +90,12 @@ function cardsOf(facts: HelpFacts | null): Card[] {
       title: "Build, and let them dig",
       art: ["prospector", "mine-shaft", "crystal-forge"],
       text:
-        facts && building(1) && building(2) && building(3) ? (
+        facts && prospector && shaft && forge ? (
           <>
-            Buildings <b>mine every second</b>, even when you don't tap: a Prospector mines {gems(building(1)!.rate)} a
-            second, a Mine Shaft {gems(building(2)!.rate)}, a Crystal Forge {gems(building(3)!.rate)}. {prices(facts)}.
-            At <b>{list(facts.milestones)}</b> of a kind, they mine twice as much.
+            Buildings <b>mine every second</b>, even when you don't tap: a Prospector mines {gems(prospector.rate)} a
+            second, a Mine Shaft {gems(shaft.rate)}, a Crystal Forge {gems(forge.rate)}. {prices(facts)}. At{" "}
+            <b>{listText(facts.milestones)}</b> of a kind, a milestone makes them all mine{" "}
+            {asMuchText(facts.milestoneBP)}.
           </>
         ) : (
           <>
@@ -127,7 +139,7 @@ function cardsOf(facts: HelpFacts | null): Card[] {
       art: ["troll"],
       text: (
         <>
-          {facts ? times(facts.trollsPerMatch) : "Now and then"} a match, <b>a troll blocks the tunnel</b>. Everyone
+          {facts ? howOften(facts.trollsPerMatch) : "Now and then"} a match, <b>a troll blocks the tunnel</b>. Everyone
           hits it: knocked out, it drops a chest shared by hits; if it survives, it takes gems from whoever hit it
           least.
         </>
@@ -170,16 +182,17 @@ export function HowToPlay({
   const track = useRef<HTMLDivElement>(null);
   const cards = cardsOf(facts);
   const last = cards.length - 1;
-  const go = (k: number) => {
-    const t = track.current;
-    if (t) t.scrollTo({ left: Math.max(0, Math.min(last, k)) * t.clientWidth, behavior: "smooth" });
+  const go = (cardIndex: number) => {
+    const scroller = track.current;
+    if (scroller)
+      scroller.scrollTo({ left: Math.max(0, Math.min(last, cardIndex)) * scroller.clientWidth, behavior: "smooth" });
   };
   // The keyboard: arrows to move, Escape to leave.
   useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "ArrowRight") go(at + 1);
-      else if (e.key === "ArrowLeft") go(at - 1);
-      else if (e.key === "Escape") onClose();
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "ArrowRight") go(at + 1);
+      else if (event.key === "ArrowLeft") go(at - 1);
+      else if (event.key === "Escape") onClose();
     };
     addEventListener("keydown", key);
     return () => removeEventListener("keydown", key);
@@ -201,7 +214,7 @@ export function HowToPlay({
       <div
         className="howto-track"
         ref={track}
-        onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
+        onScroll={(event) => setAt(Math.round(event.currentTarget.scrollLeft / event.currentTarget.clientWidth))}
       >
         {cards.map((card, i) => (
           <section
@@ -226,8 +239,8 @@ export function HowToPlay({
               )}
               {card.art && (
                 <span className={`howto-art ${card.art.length === 1 ? "solo" : ""}`}>
-                  {card.art.map((name) => (
-                    <Art key={name} name={name} size={card.art!.length === 1 ? 180 : 96} />
+                  {card.art.map((name, _, pictures) => (
+                    <Art key={name} name={name} size={pictures.length === 1 ? 180 : 96} />
                   ))}
                 </span>
               )}

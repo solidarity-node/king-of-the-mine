@@ -1,9 +1,5 @@
 /* ── Match screen: alerts, the 2D crystal and heroes (used without 3D), dock ── */
 
-.match.with-dock {
-  padding-bottom: calc(84px + env(safe-area-inset-bottom));
-}
-
 /* The alerts keep the dock's width. */
 .threats {
   max-width: 760px;

@@ -15,6 +15,7 @@ import type { Profiles } from "../players/profiles.ts";
 import type { Rankings } from "../players/ranking.ts";
 import type { XpCarry } from "../players/xpCarry.ts";
 import type { Challenges } from "../progress/challenges.ts";
+import { isString, parseJson } from "../shape.ts";
 import type { Shop } from "../shop/shop.ts";
 
 /** The longest name the server asks the chain about; names have 16 characters at most. */
@@ -32,14 +33,15 @@ export async function checkName(
 ): Promise<NameCheck> {
   const quoted = JSON.stringify(name.slice(0, longest)); // a JSON string is a valid Go string literal
   const [reason] = await read(`ValidateName(${quoted})`);
-  const why = reason ? (JSON.parse(reason[0]) as string) : "";
+  // The reason comes as a Go string literal, which reads as JSON.
+  const why = reason ? parseJson(reason[0], isString, "ValidateName") : "";
   if (why) return { ok: false, reason: sentence(why.replace(/^players: /, "")) };
   const [owner, held] = await read(`NameOwner(${quoted})`);
   if (held?.[0] === "true" && Number(owner?.[0]) !== me) return { ok: false, reason: "Another player has this name" };
   return { ok: true, reason: "" };
 }
 
-const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export interface TopUpDeps {
   /** The ugnot an address holds. */
@@ -90,25 +92,26 @@ export class TopUps {
 
   /** Brings the key of address up to needs ugnot. */
   topUp(address: string, needs: number): Promise<{ sent: number; balance: number }> {
-    let p = this.running.get(address);
-    if (!p) {
-      p = this.run(address, needs).finally(() => this.running.delete(address));
-      this.running.set(address, p);
+    let topping = this.running.get(address);
+    if (!topping) {
+      topping = this.run(address, needs).finally(() => this.running.delete(address));
+      this.running.set(address, topping);
     }
-    return p;
+    return topping;
   }
 
   private async run(address: string, needs: number): Promise<{ sent: number; balance: number }> {
     const balance = await this.deps.balance(address).catch(() => 0);
     if (balance >= needs) return { sent: 0, balance };
     const now = this.deps.clock?.() ?? Math.floor(Date.now() / 1000);
-    const recent = (this.sent.get(address) ?? []).filter((t) => now - t < day);
-    if (recent.length >= this.perDay)
+    const recent = (this.sent.get(address) ?? []).filter((sentAt) => now - sentAt < day);
+    if (recent.length >= this.perDay) {
       throw new TopUpRefused("you saved your card many times today; try again tomorrow");
+    }
     const amount = needs - balance;
     // The day's budget is taken before the send, so that requests at the same time cannot all pass.
-    this.given = this.given.filter((g) => now - g.at < day);
-    if (this.given.reduce((n, g) => n + g.ugnot, 0) + amount > this.budgetPerDay) {
+    this.given = this.given.filter((given) => now - given.at < day);
+    if (this.given.reduce((sum, given) => sum + given.ugnot, 0) + amount > this.budgetPerDay) {
       throw new TopUpRefused("the game has sent all the GNOT it gives for cards today; try again tomorrow");
     }
     const gift = { at: now, ugnot: amount };
@@ -116,7 +119,7 @@ export class TopUps {
     try {
       await this.deps.send(address, amount);
     } catch (err) {
-      this.given = this.given.filter((g) => g !== gift);
+      this.given = this.given.filter((given) => given !== gift);
       throw err;
     }
     this.sent.set(address, [...recent, now]);
@@ -201,8 +204,9 @@ export class Cards {
   async readySave(me: string, ip: string): Promise<{ sent: number; balance: number }> {
     const { accounts, rankings, savesByNetwork, serverKey, topUps, xpCarry } = this.deps;
     if (!serverKey.connected) throw new Unavailable("the chain cannot be reached right now");
-    if (!savesByNetwork.take(ip))
+    if (!savesByNetwork.take(ip)) {
       throw new LimitReached("many cards were saved from this network today; try again tomorrow");
+    }
     let spent = false;
     try {
       if (accounts.pendingOf(me)) {

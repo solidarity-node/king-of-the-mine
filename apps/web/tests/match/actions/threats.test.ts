@@ -1,50 +1,16 @@
-import { AttackKind, type IntrusionView, type MatchView, type SeatView, type TrollView } from "@kingofthemine/core";
+import { AttackKind, type MatchView, type SeatView } from "@kingofthemine/core";
 import { describe, expect, it } from "vitest";
-import type { Session } from "../../../src/lib/session.ts";
 import type { ActionProps } from "../../../src/match/actions/rows.ts";
 import { resultOf, threatsOf } from "../../../src/match/actions/threats.ts";
+import { actionProps, incomingAttack, intrusionView, matchView, seatView, trollView } from "../../fixtures.ts";
 
-const seat = (n: number, name: string) =>
-  ({ seat: n, playerId: n + 10, name, team: n, tapPower: 10_000, buildings: [], heroes: [] }) as unknown as SeatView;
-
-const intrusion = (fields: Partial<IntrusionView>): IntrusionView => ({
-  id: 5,
-  kind: AttackKind.Rats,
-  from: 1,
-  to: 0,
-  landedAt: 90,
-  until: 130,
-  health: [10_000, 10_000, 0],
-  maxHealth: 10_000,
-  chasedAt: [0, 0, 95],
-  share: [500, 500, 500],
-  overAt: 0,
-  taken: 3000,
-  potential: 9000,
-  urgency: 0,
-  ...fields,
-});
+const intrusion = intrusionView;
 
 const view = (fields: Partial<MatchView>) =>
-  ({
-    id: 1,
-    status: "running",
-    players: [seat(0, "ann"), seat(1, "bob")],
-    maxClicksPerSecond: 6,
-    intruders: [6, 5, 4, 0, 0, 1, 4],
-    ...fields,
-  }) as MatchView;
+  matchView({ players: [seatView({ seat: 0, name: "ann" }), seatView({ seat: 1, name: "bob" })], ...fields });
 
-const props = (matchView: MatchView, t = 100): ActionProps =>
-  ({
-    view: matchView,
-    me: matchView.players?.[0],
-    target: matchView.players?.[1] ?? null,
-    t,
-    stock: 0,
-    act: () => undefined,
-    session: { client: {} } as Session,
-  }) as ActionProps;
+const props = (match: MatchView, serverTime = 100, fields: Partial<ActionProps> = {}): ActionProps =>
+  actionProps({ view: match, serverTime, stock: 0, ...fields });
 
 describe("resultOf", () => {
   it("tells the defender what became of the rats", () => {
@@ -97,35 +63,69 @@ describe("threatsOf", () => {
   });
 
   it("tells what an interception would steal of a convoy, as the server computed it", () => {
-    const convoy = {
+    const convoy = incomingAttack({
       id: 8,
       kind: AttackKind.Convoy,
-      from: 1,
-      to: 0,
-      launchedAt: 95,
       arriveAt: 115,
       gems: 460_000,
       interceptGems: 230_000,
-    };
-    const interception = {
+    });
+    const interception = incomingAttack({
       id: 9,
       kind: AttackKind.Intercept,
-      from: 1,
-      to: 0,
       launchedAt: 98,
       arriveAt: 105,
       convoy: 8,
-    };
+    });
     const threats = threatsOf(props(view({ incoming: [convoy, interception], interceptShareBP: 5_000 })));
     expect(threats.find((threat) => threat.key === "a9")?.detail).toBe("They would steal 50 %: 230 gems");
   });
 
   it("announces the troll, then shows it standing", () => {
-    const troll: TrollView = { at: 110, until: 140, hp: -1, maxHp: 30, chest: 12_000, damage: [0, 0], over: false };
+    const troll = trollView();
     expect(threatsOf(props(view({ trolls: [troll] })))[0]?.text).toBe("A troll comes out in 10 s");
     const standing = { ...troll, hp: 20 };
     const [threat] = threatsOf(props(view({ trolls: [standing] }), 120));
     expect(threat?.text).toBe("A troll blocks the tunnel: 20/30");
     expect(threat?.button?.label).toBe("Hit ×6");
+  });
+});
+
+describe("the threats of an attack on its way", () => {
+  /** A seat with the workshop's Crystal Shield ready: 5 gems, 10 seconds of shield. */
+  const shielded = (fields: Partial<SeatView> = {}) =>
+    seatView({
+      seat: 0,
+      name: "ann",
+      workshop: true,
+      boosts: [
+        { cost: 1_000, readyAt: 0, until: 0, blockedUntil: 0, lasts: 10, cooldown: 60 },
+        { cost: 1_000, readyAt: 0, until: 0, blockedUntil: 0, lasts: 10, cooldown: 60 },
+        { cost: 5_000, readyAt: 0, until: 0, blockedUntil: 0, lasts: 10, cooldown: 60 },
+      ],
+      ...fields,
+    });
+  const caveIn = incomingAttack({ kind: AttackKind.CaveIn, arriveAt: 105 });
+  const threatOf = (me: SeatView, sender: SeatView, stock = 100_000) =>
+    threatsOf(props(view({ players: [me, sender], incoming: [caveIn] }), 100, { me, target: sender, stock })).find(
+      (threat) => threat.key === `a${caveIn.id}`,
+    );
+
+  it("offers no Crystal Shield against a cave-in with no mine to hit (bug)", () => {
+    const harmless = threatOf(shielded(), seatView({ seat: 1, caveInLoss: [0, 0] }));
+    expect(harmless?.text).toBe("Cave-in in 5 s: you have no mine for it to hit");
+    expect(harmless?.tone).toBe("safe");
+    expect(harmless?.button).toBeUndefined();
+  });
+
+  it("offers the Crystal Shield against a cave-in that hits a mine", () => {
+    const harmful = threatOf(shielded(), seatView({ seat: 1, caveInLoss: [2_000, 0] }));
+    expect(harmful?.button?.label).toBe(`Shield · 5`);
+    expect(harmful?.detail).toBe("Your Crystal Shield can make it bounce off");
+  });
+
+  it('rounds the gems missing for the shield up: never "Need 0"', () => {
+    const harmful = threatOf(shielded(), seatView({ seat: 1, caveInLoss: [2_000, 0] }), 4_600);
+    expect(harmful?.button?.why).toBe("Need 1");
   });
 });

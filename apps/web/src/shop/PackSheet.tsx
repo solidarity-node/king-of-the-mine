@@ -19,7 +19,7 @@ export function PackSheet({
   onPay: (how: "wallet" | "demo") => void;
 }) {
   return (
-    <div className="fit-veil" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fit-veil" onClick={(event) => event.target === event.currentTarget && onClose()}>
       <div className="fit-sheet" role="dialog" aria-label={`Buy the ${pack.name} of diamonds`}>
         <div className="fit-what">
           <span

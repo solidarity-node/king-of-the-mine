@@ -3,13 +3,14 @@
 // email account the chain does not know yet. Only they play ranked matches
 // and have friends.
 
+import type { PlayerCard } from "@kingofthemine/core";
 import type { EmailAccounts } from "../accounts/accounts.ts";
-import type { Rankings } from "./ranking.ts";
 
 export class SignIns {
   constructor(
     private readonly accounts: Pick<EmailAccounts, "pendingOf">,
-    private readonly rankings: Pick<Rankings, "card">,
+    /** The cards of the chain (Rankings): only whether a player is ranked counts here. */
+    private readonly rankings: { card(chainPlayerId: number): Promise<Pick<PlayerCard, "ranked">> },
   ) {}
 
   /**

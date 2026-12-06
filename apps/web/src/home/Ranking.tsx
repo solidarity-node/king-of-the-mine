@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { RankingBoard, type PlayerCard, type Ranking, type RankedPlayer } from "@kingofthemine/core";
+import { RankingBoard, type HelpFacts, type PlayerCard, type Ranking, type RankedPlayer } from "@kingofthemine/core";
 import { Avatar, avatarIndex } from "../ui/Avatar.tsx";
 import { rankingPage } from "../lib/chainLinks.ts";
 import { count, playerName } from "../lib/names.ts";
 import type { Session } from "../lib/session.ts";
+import { useHelpFacts } from "../lib/useHelpFacts.ts";
 
 // The rankings of the chain: the rating in 1v1, in
 // 2v2, and the level. Only players who signed in are ranked. The server
@@ -16,13 +17,22 @@ const tabs = [
   { board: RankingBoard.Level, label: "Level" },
 ];
 
-/** The level a player needs for a ranked match. */
-const rankedLevel = 5;
+/** The ranking's rules, from the server (GET /help): the level of a ranked match, the rating before the first one. */
+type RankingFacts = Pick<HelpFacts, "rankedLevel" | "startingRating"> | null;
+
+/** A rating in a format: the player's, or the starting one before their first ranked match there; null until known. */
+const ratingOf = (player: RankedPlayer | null, board: RankingBoard, facts: RankingFacts) =>
+  player?.ratings[board] ?? facts?.startingRating ?? null;
 
 /** What a ranking sorts by: the rating of its format, or the experience. */
-function score(p: RankedPlayer | null, board: RankingBoard): { value: string; label: string } {
-  if (board === RankingBoard.Level) return { value: count(p?.xp ?? 0), label: "XP" };
-  return { value: count(p?.ratings[board] ?? 1000), label: "rating" };
+function score(
+  player: RankedPlayer | null,
+  board: RankingBoard,
+  facts: RankingFacts,
+): { value: string; label: string } {
+  if (board === RankingBoard.Level) return { value: count(player?.xp ?? 0), label: "XP" };
+  const rating = ratingOf(player, board, facts);
+  return { value: rating === null ? "—" : count(rating), label: "rating" };
 }
 
 export const rankingOnChainUrl = rankingPage();
@@ -39,6 +49,7 @@ export function RankingBoardView({
   const [board, setBoard] = useState(RankingBoard.Duel);
   const [ranking, setRanking] = useState<Ranking | null>(null);
   const [failed, setFailed] = useState(false);
+  const facts = useHelpFacts(session.server);
 
   useEffect(() => {
     let alive = true;
@@ -62,21 +73,21 @@ export function RankingBoardView({
 
   const shown = ranking?.board === board ? ranking : null;
   const you = shown?.you ?? null;
-  const youInTop = !!you && !!shown?.players.some((p) => p.playerId === you.playerId);
+  const youInTop = !!you && !!shown?.players.some((row) => row.playerId === you.playerId);
 
   return (
     <div className="ranking">
       <div className="ranking-tabs" role="tablist" aria-label="Rankings">
-        {tabs.map((t) => (
+        {tabs.map((tab) => (
           <button
             type="button"
-            key={t.board}
+            key={tab.board}
             role="tab"
-            aria-selected={t.board === board}
-            className={t.board === board ? "on" : ""}
-            onClick={() => setBoard(t.board)}
+            aria-selected={tab.board === board}
+            className={tab.board === board ? "on" : ""}
+            onClick={() => setBoard(tab.board)}
           >
-            {t.label}
+            {tab.label}
           </button>
         ))}
       </div>
@@ -85,17 +96,18 @@ export function RankingBoardView({
           <li className="ranking-note">{failed ? "The ranking cannot be read right now." : "Reading the ranking…"}</li>
         )}
         {shown && shown.players.length === 0 && <li className="ranking-note">Nobody yet: be the first.</li>}
-        {shown?.players.map((p) => (
+        {shown?.players.map((row) => (
           <Row
-            key={p.playerId}
-            rank={String(p.rank)}
-            player={p}
+            key={row.playerId}
+            rank={String(row.rank)}
+            player={row}
             board={board}
-            you={p.playerId === you?.playerId}
+            facts={facts}
+            you={row.playerId === you?.playerId}
             onOpen={onPlayer}
           />
         ))}
-        {shown && !youInTop && <YouRow you={you} board={board} onSignIn={onSignIn} onOpen={onPlayer} />}
+        {shown && !youInTop && <YouRow you={you} board={board} facts={facts} onSignIn={onSignIn} onOpen={onPlayer} />}
       </ol>
       <p className="ranking-foot">
         {shown && shown.total > 0 && `${count(shown.total)} ranked. `}
@@ -112,16 +124,18 @@ function Row({
   rank,
   player,
   board,
+  facts,
   you,
   onOpen,
 }: {
   rank: string;
   player: RankedPlayer;
   board: RankingBoard;
+  facts: RankingFacts;
   you?: boolean;
   onOpen?: (playerId: number) => void;
 }) {
-  const shown = score(player, board);
+  const shown = score(player, board, facts);
   const cells = (
     <>
       <span className={`ranking-rank r${rank}`}>{rank}</span>
@@ -162,16 +176,18 @@ function Row({
 function YouRow({
   you,
   board,
+  facts,
   onSignIn,
   onOpen,
 }: {
   you: PlayerCard | null;
   board: RankingBoard;
+  facts: RankingFacts;
   onSignIn?: () => void;
   onOpen?: (playerId: number) => void;
 }) {
   const rank = you?.ranks[board] ?? 0;
-  if (you && rank > 0) return <Row rank={`#${rank}`} player={you} board={board} you onOpen={onOpen} />;
+  if (you && rank > 0) return <Row rank={`#${rank}`} player={you} board={board} facts={facts} you onOpen={onOpen} />;
 
   let how: ReactNode;
   if (!you?.ranked) {
@@ -183,10 +199,12 @@ function YouRow({
       "Sign in to enter"
     );
   } else if (board === RankingBoard.Level) how = "Finish a match to enter";
-  else if (you.level < rankedLevel) how = `Reach level ${rankedLevel} to play ranked`;
+  else if (facts && you.level < facts.rankedLevel) how = `Reach level ${facts.rankedLevel} to play ranked`;
   else how = "Play a ranked match to enter";
 
-  const yours = score(you, board);
+  const yours = score(you, board, facts);
+  // Before their first ranked match in the format, the player has the starting rating: theirs "to start".
+  const unplayed = board !== RankingBoard.Level && !!facts && ratingOf(you, board, facts) === facts.startingRating;
   return (
     <li className="you">
       <span className="ranking-rank">You</span>
@@ -197,9 +215,7 @@ function YouRow({
       </span>
       <span className="ranking-score">
         {yours.value}
-        <small>
-          {board !== RankingBoard.Level && (you?.ratings[board] ?? 1000) === 1000 ? "to start" : yours.label}
-        </small>
+        <small>{unplayed ? "to start" : yours.label}</small>
       </span>
     </li>
   );

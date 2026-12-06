@@ -45,6 +45,25 @@ export interface Look {
   owned: boolean;
 }
 
+/**
+ * The daily streak: days in a row with a challenge done, counted in
+ * cycles of `cycle` days, the last day of each bringing `prize` nuggets.
+ */
+export interface StreakView {
+  /** Days in a row with a challenge done. */
+  days: number;
+  /** Whether a challenge was done today. */
+  today: boolean;
+  /** The nuggets the last day of each cycle brings. */
+  prize: number;
+  /** The days of a cycle: the candles shown. */
+  cycle: number;
+  /** The candles lit in the current cycle, today's included once it counts. */
+  lit: number;
+  /** Today's candle, from 0: the one lit today, or the next one while today does not count yet. */
+  candle: number;
+}
+
 export interface ChallengesView {
   /** The UTC day of today's challenges, and when the next ones come, in Unix seconds. */
   day: number;
@@ -52,8 +71,7 @@ export interface ChallengesView {
   daily: DailyChallenge[];
   /** The chest of the day: open once the three are done. */
   chest: { nuggets: number; ready: boolean; opened: boolean };
-  /** Days in a row with a challenge done; whether today counts yet; the nuggets of every 7th day. */
-  streak: { days: number; today: boolean; prize: number };
+  streak: StreakView;
   achievements: Achievement[];
   nuggets: number;
   looks: Look[];

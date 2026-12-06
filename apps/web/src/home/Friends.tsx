@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Format, type FriendInvite, type FriendView, type FriendsView } from "@kingofthemine/core";
 import { Avatar, avatarIndex } from "../ui/Avatar.tsx";
 import { RaceArt } from "../ui/RaceArt.tsx";
+import { pollEvery } from "../lib/hooks.ts";
 import { formatName, lengthName, seconds } from "../lib/names.ts";
 import type { Session } from "../lib/session.ts";
 import { stripLine, stripTitle } from "./friendsText.ts";
@@ -16,23 +17,13 @@ import { stripLine, stripTitle } from "./friendsText.ts";
 
 export type FriendsTab = "friends" | "requests" | "ranking";
 
+/** How often the home page reads the friends, in milliseconds. */
+const friendsReadEvery = 5_000;
+
 /** The friends of the session's player, read every few seconds while the home page is open; asking tells the server they are in the app. */
-export function useFriends(session: Session): { view: FriendsView | null; setView: (v: FriendsView) => void } {
+export function useFriends(session: Session): { view: FriendsView | null; setView: (view: FriendsView) => void } {
   const [view, setView] = useState<FriendsView | null>(null);
-  useEffect(() => {
-    let alive = true;
-    const run = () =>
-      session.server
-        .friends()
-        .then((fresh) => alive && setView(fresh))
-        .catch(() => undefined);
-    run();
-    const timer = setInterval(run, 5000);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, [session]);
+  useEffect(() => pollEvery(() => session.server.friends(), friendsReadEvery, setView), [session]);
   return { view, setView };
 }
 
@@ -87,7 +78,7 @@ export function FriendsStrip({
     );
   // The faces: who is online first.
   const faces = [...(view?.friends ?? [])]
-    .sort((a, b) => Number(b.status !== "offline") - Number(a.status !== "offline"))
+    .sort((x, y) => Number(y.status !== "offline") - Number(x.status !== "offline"))
     .slice(0, 3);
   const requests = view?.received.length ?? 0;
   return (
@@ -115,12 +106,15 @@ export function FriendsStrip({
 /** An invite to a match only for friends, at the top of the home page. */
 export function InviteBanner({
   invite,
+  lengthSeconds,
   now,
   busy,
   onJoin,
   onDecline,
 }: {
   invite: FriendInvite;
+  /** How long a match of each length lasts (HelpFacts.seconds); undefined until it is read. */
+  lengthSeconds: readonly number[] | undefined;
   now: number;
   busy: boolean;
   onJoin: () => void;
@@ -131,7 +125,7 @@ export function InviteBanner({
       <span className="friends-invite-text">
         <b>{invite.fromName} invites you</b>
         <small>
-          {formatName(invite.format)}, {lengthName(invite.length)} ·{" "}
+          {formatName(invite.format)}, {lengthName(invite.length, lengthSeconds)} ·{" "}
           {invite.format === Format.Teams ? "on their team" : "only for you two"} · closes in{" "}
           {seconds(Math.max(0, invite.lobbyDeadline - now))}
         </small>

@@ -46,8 +46,8 @@ export function LeaveDialog({
   close.current = busy ? () => undefined : onStay;
   useEffect(() => {
     stay.current?.focus();
-    const key = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close.current();
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close.current();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -101,4 +101,5 @@ export function LeaveDialog({
 }
 
 /** "5 min", or "45 s" under a minute. */
-const duration = (s: number) => (s >= 60 ? `${Math.ceil(s / 60)} min` : `${s} s`);
+const duration = (secondsLeft: number) =>
+  secondsLeft >= 60 ? `${Math.ceil(secondsLeft / 60)} min` : `${secondsLeft} s`;

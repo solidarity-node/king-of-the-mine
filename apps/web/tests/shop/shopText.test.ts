@@ -1,4 +1,4 @@
-import type { Look, ShopItem, ShopView } from "@kingofthemine/core";
+import type { ShopItem } from "@kingofthemine/core";
 import { describe, expect, it } from "vitest";
 import {
   countdown,
@@ -11,16 +11,10 @@ import {
   ownedNote,
   tapSampleHint,
 } from "../../src/shop/shopText.ts";
+import { look, shopItem, shopView } from "../fixtures.ts";
 
-const item = (fields: Partial<ShopItem>): ShopItem => ({
-  id: "moss-hat",
-  name: "Moss hat",
-  kind: "decor",
-  what: "",
-  owned: false,
-  forSale: true,
-  ...fields,
-});
+/** The moss hat, not owned yet. */
+const item = (fields: Partial<ShopItem>) => shopItem({ id: "moss-hat", name: "Moss hat", owned: false, ...fields });
 
 describe("the shop's words", () => {
   it("writes prices and the stall's countdown", () => {
@@ -43,7 +37,11 @@ describe("the shop's words", () => {
   });
 
   it("knows what is worn", () => {
-    const shop = { decorations: { hat: "moss-hat" }, wearing: { crystal: "lava-crystal" } } as unknown as ShopView;
+    const empty = shopView();
+    const shop = shopView({
+      decorations: { ...empty.decorations, hat: "moss-hat" },
+      wearing: { ...empty.wearing, crystal: "lava-crystal" },
+    });
     expect(isWorn(shop, item({ slot: "hat" }))).toBe(true);
     expect(isWorn(shop, item({ id: "lava-crystal", kind: "skin", category: "crystal" }))).toBe(true);
     expect(isWorn(shop, item({ kind: "emote" }))).toBe(false);
@@ -51,7 +49,6 @@ describe("the shop's words", () => {
   });
 
   it("colours a look's price", () => {
-    const look = (fields: Partial<Look>) => ({ owned: false, price: 0, ...fields }) as Look;
     expect(lookPriceTone(look({ owned: true }), 0)).toBe("yours");
     expect(lookPriceTone(look({ price: 50 }), 80)).toBe("nug");
     expect(lookPriceTone(look({ price: 50 }), 20)).toBe("need");

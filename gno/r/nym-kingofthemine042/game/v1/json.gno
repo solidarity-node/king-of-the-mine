@@ -13,7 +13,7 @@ import (
 // "surrenderTeam" is the team that surrendered, -1 if none. An older result
 // is in the MatchRecorded event of its transaction.
 func ResultJSON(id uint64) string {
-	r, ok := getResult(id)
+	match, ok := getResult(id)
 	if !ok {
 		if isRecorded(id) {
 			panic("game: only the last " + strconv.Itoa(recentKept) + " results are kept; see the MatchRecorded event of this match")
@@ -21,30 +21,30 @@ func ResultJSON(id uint64) string {
 		panic("game: unknown match")
 	}
 	var rows []string
-	for _, p := range r.players {
+	for _, seat := range match.players {
 		rows = append(rows, codec.Obj(
-			codec.Field("playerId", codec.Uint(p.playerID)),
-			codec.Field("kind", codec.Str(p.kind.String())),
-			codec.Field("name", codec.Str(playerName(p.playerID))),
-			codec.Field("team", strconv.Itoa(p.team)),
-			codec.Field("race", strconv.Itoa(p.race)),
-			codec.Field("score", codec.Int(p.score)),
-			codec.Field("produced", codec.Int(p.produced)),
-			codec.Field("eloDelta", codec.Int(p.eloDelta)),
-			codec.Field("xp", codec.Int(p.xp)),
+			codec.Field("playerId", codec.Uint(seat.playerID)),
+			codec.Field("kind", codec.Str(seat.kind.String())),
+			codec.Field("name", codec.Str(playerName(seat.playerID))),
+			codec.Field("team", strconv.Itoa(seat.team)),
+			codec.Field("race", strconv.Itoa(seat.race)),
+			codec.Field("score", codec.Int(seat.score)),
+			codec.Field("produced", codec.Int(seat.produced)),
+			codec.Field("eloDelta", codec.Int(seat.eloDelta)),
+			codec.Field("xp", codec.Int(seat.xp)),
 		))
 	}
 	return codec.Obj(
-		codec.Field("id", codec.Uint(r.id)),
-		codec.Field("format", strconv.Itoa(r.format)),
-		codec.Field("length", strconv.Itoa(r.length)),
-		codec.Field("startAt", codec.Int(r.startAt)),
-		codec.Field("endedAt", codec.Int(r.endedAt)),
-		codec.Field("recordedAt", codec.Int(r.recordedAt)),
-		codec.Field("winner", strconv.Itoa(r.winner)),
-		codec.Field("surrenderTeam", strconv.Itoa(r.surrenderTeam)),
-		codec.Field("ranked", codec.Bool(r.ranked)),
-		codec.Field("proof", codec.Str(r.proof)),
+		codec.Field("id", codec.Uint(match.id)),
+		codec.Field("format", strconv.Itoa(match.format)),
+		codec.Field("length", strconv.Itoa(match.length)),
+		codec.Field("startAt", codec.Int(match.startAt)),
+		codec.Field("endedAt", codec.Int(match.endedAt)),
+		codec.Field("recordedAt", codec.Int(match.recordedAt)),
+		codec.Field("winner", strconv.Itoa(match.winner)),
+		codec.Field("surrenderTeam", strconv.Itoa(match.surrenderTeam)),
+		codec.Field("ranked", codec.Bool(match.ranked)),
+		codec.Field("proof", codec.Str(match.proof)),
 		codec.Field("players", codec.Arr(rows)),
 	)
 }
@@ -53,16 +53,16 @@ func ResultJSON(id uint64) string {
 // their profile remembers them (lastKept at most).
 func PlayerResultsJSON(playerID uint64) string {
 	var rows []string
-	for _, m := range profileOf(playerID).lastMatches() {
+	for _, entry := range profileOf(playerID).lastMatches() {
 		rows = append(rows, codec.Obj(
-			codec.Field("id", codec.Uint(m.id)),
-			codec.Field("format", strconv.Itoa(m.format)),
-			codec.Field("length", strconv.Itoa(m.length)),
-			codec.Field("won", codec.Bool(m.outcome == 1)),
-			codec.Field("draw", codec.Bool(m.outcome == 0)),
-			codec.Field("ranked", codec.Bool(m.ranked)),
-			codec.Field("eloDelta", codec.Int(m.eloDelta)),
-			codec.Field("xp", codec.Int(m.xp)),
+			codec.Field("id", codec.Uint(entry.id)),
+			codec.Field("format", strconv.Itoa(entry.format)),
+			codec.Field("length", strconv.Itoa(entry.length)),
+			codec.Field("won", codec.Bool(entry.outcome == 1)),
+			codec.Field("draw", codec.Bool(entry.outcome == 0)),
+			codec.Field("ranked", codec.Bool(entry.ranked)),
+			codec.Field("eloDelta", codec.Int(entry.eloDelta)),
+			codec.Field("xp", codec.Int(entry.xp)),
 		))
 	}
 	return codec.Arr(rows)
@@ -77,8 +77,8 @@ func playerName(id uint64) string {
 	if id == 0 {
 		return ""
 	}
-	if p, ok := players.Player(id); ok {
-		return p.Name
+	if info, ok := players.Player(id); ok {
+		return info.Name
 	}
 	return ""
 }

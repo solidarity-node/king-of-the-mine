@@ -19,8 +19,8 @@ export function SettingPicker({ setting }: { setting: RowSetting }) {
               {line.text}
               {line.meter > 0 && (
                 <span className={`meter ${line.tone}`} aria-hidden="true">
-                  {[1, 2, 3, 4, 5].map((n) => (
-                    <i key={n} className={n <= line.meter ? "on" : ""} />
+                  {[1, 2, 3, 4, 5].map((pip) => (
+                    <i key={pip} className={pip <= line.meter ? "on" : ""} />
                   ))}
                 </span>
               )}

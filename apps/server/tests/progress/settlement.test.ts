@@ -6,12 +6,12 @@ describe("settlement", () => {
   test("a match counts for the challenges, then the experience; a story level for the story only", () => {
     const calls: string[] = [];
     const settlement = new Settlement({
-      campaign: { settle: (m) => void calls.push(`campaign ${m.id}`) },
-      challenges: { settle: (m) => void calls.push(`challenges ${m.id}`) },
-      profiles: { settle: (m) => void calls.push(`profiles ${m.id}`) },
+      campaign: { countLevel: (match) => void calls.push(`campaign ${match.id}`) },
+      challenges: { countMatch: (match) => void calls.push(`challenges ${match.id}`) },
+      profiles: { countExperience: (match) => void calls.push(`profiles ${match.id}`) },
     });
-    settlement.settle({ id: 1 } as MatchState);
-    settlement.settle({ id: 2, level: {} } as MatchState);
+    settlement.countSettled({ id: 1 } as MatchState);
+    settlement.countSettled({ id: 2, level: {} } as MatchState);
     expect(calls).toEqual(["challenges 1", "profiles 1", "campaign 2"]);
   });
 });

@@ -1,4 +1,4 @@
-import { Format, Length, type MatchInvite, type MatchView } from "@kingofthemine/core";
+import type { MatchInvite, MatchView } from "@kingofthemine/core";
 import { describe, expect, it } from "vitest";
 import {
   clockText,
@@ -10,10 +10,12 @@ import {
   matchTitle,
   rankedMatch,
   timeLeft,
+  watchedLeadText,
 } from "../../src/match/matchText.ts";
+import { matchCampaign, matchView } from "../fixtures.ts";
 
-const match = (fields: Partial<MatchView>) =>
-  ({ id: 4, format: Format.Duel, length: Length.Short, status: "running", surrenderTeam: -1, ...fields }) as MatchView;
+/** Match 4, a short duel. */
+const match = (fields: Partial<MatchView>) => matchView({ id: 4, ...fields });
 
 describe("leadText", () => {
   it("says who leads and by how many gems", () => {
@@ -27,12 +29,26 @@ describe("leadText", () => {
     expect(leadText(5000, 5000, false, "Bob")).toBe("Tied");
     expect(leadText(5000.5, 5000, false, "Bob")).toBe("Tied");
   });
+
+  it("compares the gems the scores show, so that it never reads +0", () => {
+    // 5.4 and 4.6 gems both show as 5.
+    expect(leadText(5_400, 4_600, false, "Bob")).toBe("Tied");
+    expect(leadText(5_600, 4_400, false, "Bob")).toBe("You lead +2");
+    expect(leadText(4_400, 5_600, true, "Bob")).toBe("They lead +2");
+  });
+
+  it("names both sides for a spectator", () => {
+    expect(watchedLeadText(12_000, 0, "Ann", "Bob")).toBe("Ann leads +12");
+    expect(watchedLeadText(0, 3_000, "Team 1", "Team 2")).toBe("Team 2 leads +3");
+    expect(watchedLeadText(5_400, 4_600, "Ann", "Bob")).toBe("Tied");
+  });
 });
 
 describe("the match's title and clock", () => {
   it("titles a story level, or a match by its number, format and length", () => {
-    expect(matchTitle(match({}))).toBe("Match #4 · 1v1 · 3 min");
-    expect(matchTitle(match({ campaign: { level: 3 } as MatchView["campaign"] }))).toBe("Story · level 3");
+    expect(matchTitle(match({}), [180, 300, 900])).toBe("Match #4 · 1v1 · 3 min");
+    expect(matchTitle(match({}), undefined)).toBe("Match #4 · 1v1 · Short");
+    expect(matchTitle(match({ campaign: matchCampaign({ level: 3 }) }), undefined)).toBe("Story · level 3");
   });
 
   it("counts until the end, until the start, or shows nothing left", () => {

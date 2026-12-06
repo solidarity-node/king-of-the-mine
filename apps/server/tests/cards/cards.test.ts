@@ -47,10 +47,10 @@ describe("cards", () => {
     const balances: Record<string, number> = { low: 10_000, rich: 300_000 };
     const sends: string[] = [];
     const topUps = new TopUps({
-      balance: async (a) => balances[a] ?? 0,
-      send: async (a, ugnot) => {
-        sends.push(a);
-        balances[a] = (balances[a] ?? 0) + ugnot;
+      balance: async (address) => balances[address] ?? 0,
+      send: async (address, ugnot) => {
+        sends.push(address);
+        balances[address] = (balances[address] ?? 0) + ugnot;
       },
       clock: () => now,
     });
@@ -73,9 +73,9 @@ describe("cards", () => {
     const topUps = new TopUps(
       {
         balance: async () => 0,
-        send: async (a) => {
+        send: async (address) => {
           await Promise.resolve(); // the transaction takes a while
-          sends.push(a);
+          sends.push(address);
         },
         clock: () => now,
       },
@@ -83,9 +83,9 @@ describe("cards", () => {
       100_000, // the day's budget: three saves of 30,000, not four
     );
     // Many email aliases, one key each, all at once.
-    const asked = await Promise.allSettled(["a", "b", "c", "d", "e"].map((k) => topUps.topUp(k, 30_000)));
-    expect(asked.filter((r) => r.status === "fulfilled")).toHaveLength(3);
-    const refused = asked.find((r) => r.status === "rejected") as PromiseRejectedResult;
+    const asked = await Promise.allSettled(["a", "b", "c", "d", "e"].map((address) => topUps.topUp(address, 30_000)));
+    expect(asked.filter((result) => result.status === "fulfilled")).toHaveLength(3);
+    const refused = asked.find((result) => result.status === "rejected") as PromiseRejectedResult;
     expect(refused.reason).toBeInstanceOf(TopUpRefused);
     expect(sends).toHaveLength(3);
     // A send that fails gives its share back.
@@ -106,7 +106,7 @@ describe("the card service", () => {
   function setup(over: Partial<CardDeps> = {}) {
     const uses: string[] = [];
     const deps: CardDeps = {
-      chainIds: { of: async (a) => (a === "wallet" ? 3 : null) },
+      chainIds: { of: async (address) => (address === "wallet" ? 3 : null) },
       rankings: {
         card: async (id) => {
           if (id === 9) throw new Error("fetch failed");
@@ -128,7 +128,7 @@ describe("the card service", () => {
         take: () => uses.push("take") > 0,
         giveBack: () => void uses.push("giveBack"),
       },
-      playerIdOnChain: async (a) => (a === "wallet" ? 3 : null),
+      playerIdOnChain: async (address) => (address === "wallet" ? 3 : null),
       readPlayers: async () => [],
       ...over,
     };

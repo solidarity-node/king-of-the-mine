@@ -1,5 +1,5 @@
 import { artSvg } from "./art.generated.ts";
-import { Building, Hero, Race } from "./types.ts";
+import { Hero, Race } from "./types.ts";
 
 export { artSvg };
 export type ArtName = keyof typeof artSvg;
@@ -14,7 +14,9 @@ export function artDataUrl(name: ArtName): string {
  * The avatars a player can choose, by the number
  * the chain keeps: the race mascots, the heroes, then the level avatars,
  * the same drawings tinted for the titles. The level each needs comes from
- * the server (PlayerProfile.avatarLevels).
+ * the server (PlayerProfile.avatarLevels). The game realm keeps the same
+ * list, in the same order (`avatars` in avatars.gno): a test of core checks
+ * the names and drawings match.
  */
 export const avatarArt: Array<{ art: ArtName; name: string; tint?: "bronze" | "silver" | "gold" | "crystal" }> = [
   { art: "gnome-tinkerer", name: "Grower" },
@@ -38,16 +40,6 @@ export const raceArt: Record<Race, ArtName> = {
   [Race.Goblin]: "goblin-raider",
   [Race.Dwarf]: "dwarf-warden",
   [Race.Sprite]: "sprite-swarm",
-};
-
-export const buildingArt: Record<Building, ArtName> = {
-  [Building.Burrow]: "burrow",
-  [Building.Prospector]: "prospector",
-  [Building.MineShaft]: "mine-shaft",
-  [Building.CrystalForge]: "crystal-forge",
-  [Building.Strongbox]: "strongbox",
-  [Building.GuardPost]: "hero-sentinel",
-  [Building.DeepDrill]: "mine-shaft", // its own drawing is still to be made
 };
 
 export const heroArt: Record<Hero, ArtName> = {

@@ -4,61 +4,61 @@
 // price paid.
 
 import { Boost, Building, Craft, Upgrade } from "@kingofthemine/core";
-import * as R from "../rules.ts";
+import * as Rules from "../rules.ts";
 import type { MatchState, SeatState } from "./state.ts";
-import { end, pace } from "./time.ts";
+import { endOf, pace } from "./time.ts";
 
-/** The paths seat s took. */
-export const pathsOf = (s: SeatState): R.Paths => s.paths ?? R.noPaths;
+/** The paths the seat took. */
+export const pathsOf = (seat: SeatState): Rules.Paths => seat.paths;
 
-/** The workshop's crafts seat s bought. */
-export const craftsOf = (s: SeatState): R.Crafts => s.crafts ?? R.noCrafts;
-export const reinforced = (s: SeatState) => (craftsOf(s)[Craft.ReinforcedStrongboxes] ?? 0) > 0;
+/** The workshop's crafts the seat bought. */
+export const craftsOf = (seat: SeatState): Rules.Crafts => seat.crafts;
+export const reinforced = (seat: SeatState) => seat.crafts[Craft.ReinforcedStrongboxes]! > 0;
 
-/** The share of seat s's hoard its Strongboxes keep from raids and the troll. */
-export const protectionOf = (s: SeatState) =>
-  R.strongboxProtection(s.race, s.buildings[Building.Strongbox] ?? 0, reinforced(s));
+/** The share of the seat's hoard its Strongboxes keep from raids and the troll. */
+export const protectionOf = (seat: SeatState) =>
+  Rules.strongboxProtection(seat.race, seat.buildings[Building.Strongbox] ?? 0, reinforced(seat));
 
-/** Until when boost b of seat s works; 0 when it was never used. */
-export const boostUntil = (s: SeatState, b: Boost) => s.boostUntil?.[b] ?? 0;
-/** Whether boost b of seat s works at t: from when it was used (boostUntil less its length) to boostUntil. */
-export const boostOn = (s: SeatState, b: Boost, t: number) =>
-  t < boostUntil(s, b) && t >= boostUntil(s, b) - R.boostLasts(b);
-/** Whether Gem Fever doubles seat s's taps at t. */
-export const inFever = (s: SeatState, t: number) => boostOn(s, Boost.GemFever, t);
+/** Until when the seat's boost works; 0 when it was never used. */
+export const boostUntil = (seat: SeatState, boost: Boost) => seat.boostUntil[boost]!;
+/** Whether the seat's boost works at `at`: from when it was used (boostUntil less its length) to boostUntil. */
+export const boostOn = (seat: SeatState, boost: Boost, at: number) =>
+  at < boostUntil(seat, boost) && at >= boostUntil(seat, boost) - Rules.boostLasts(boost);
+/** Whether Gem Fever doubles the seat's taps at `at`. */
+export const inFever = (seat: SeatState, at: number) => boostOn(seat, Boost.GemFever, at);
 
-/** Seat s's production at t, its effects included. */
-export function rateOf(s: SeatState, t: number): number {
-  return R.rateAt(baseRateOf(s), s.effects, t);
+/** The seat's production at `at`, its effects included. */
+export function rateOf(seat: SeatState, at: number): number {
+  return Rules.rateAt(baseRateOf(seat), seat.effects, at);
 }
 
-/** Seat s's level multipliers, neutral outside a story level. */
-export const modsOf = (s: SeatState): R.SeatMods => s.mods ?? R.noMods;
+/** The seat's level multipliers, neutral outside a story level. */
+export const modsOf = (seat: SeatState): Rules.SeatMods => seat.mods ?? Rules.noMods;
 
-/** Seat s's production before effects, its level's multiplier included; with other buildings or paths, to compare. */
-export function baseRateOf(s: SeatState, buildings = s.buildings, paths = pathsOf(s)): number {
-  return R.baseRate(s.race, buildings, s.heroes, paths, craftsOf(s), modsOf(s).prodBP);
+/** The seat's production before effects, its level's multiplier included; with other buildings or paths, to compare. */
+export function baseRateOf(seat: SeatState, buildings = seat.buildings, paths = pathsOf(seat)): number {
+  return Rules.baseRate(seat.race, buildings, seat.heroes, paths, craftsOf(seat), modsOf(seat).prodBP);
 }
 
-/** What seat s's buildings produce, the Burrow excluded, its level's multiplier included (with other heroes, to compare). */
-export function buildingsRateOf(s: SeatState, heroes = s.heroes): number {
-  return R.buildingsRate(s.race, s.buildings, heroes, pathsOf(s), craftsOf(s), modsOf(s).prodBP);
+/** What the seat's buildings produce, the Burrow excluded, its level's multiplier included (with other heroes, to compare). */
+export function buildingsRateOf(seat: SeatState, heroes = seat.heroes): number {
+  return Rules.buildingsRate(seat.race, seat.buildings, heroes, pathsOf(seat), craftsOf(seat), modsOf(seat).prodBP);
 }
 
-/** What seat s pays for building b with `owned` of it already, its level's multiplier included: the price shown is the price paid. */
+/** What the seat pays for `building` with `owned` of it already, its level's multiplier included: the price shown is the price paid. */
 export function buildingPriceOf(
-  m: MatchState,
-  s: SeatState,
-  b: number,
+  match: MatchState,
+  seat: SeatState,
+  building: number,
   owned: number,
-  t: number,
-  paths = pathsOf(s),
+  at: number,
+  paths = pathsOf(seat),
 ): number {
   const cost =
-    b === Building.GuardPost
-      ? R.guardPostCost(owned, rateOf(s, t))
-      : R.lengthPrice(pace(m), R.buildingCost(b, owned, s.race, s.heroes, paths));
-  return R.modded(cost, modsOf(s).buildBP);
+    building === Building.GuardPost
+      ? Rules.guardPostCost(owned, rateOf(seat, at))
+      : Rules.lengthPrice(pace(match), Rules.buildingCost(building, owned, seat.race, seat.heroes, paths));
+  return Rules.modded(cost, modsOf(seat).buildBP);
 }
 
 /**
@@ -66,51 +66,54 @@ export function buildingPriceOf(
  * what attacks take from them now (rats, traps, cave-ins). The boosts of the
  * player's own heroes (Overtime, Automaton) and the Burrow do not count.
  */
-export function instinctBase(s: SeatState, t: number): number {
-  let rate = buildingsRateOf(s);
-  for (const effect of s.effects) if (effect.start <= t && t < effect.end && effect.delta < 0) rate += effect.delta;
+export function instinctBase(seat: SeatState, at: number): number {
+  let rate = buildingsRateOf(seat);
+  for (const effect of seat.effects) {
+    if (effect.start <= at && at < effect.end && effect.delta < 0) rate += effect.delta;
+  }
   return Math.max(0, rate);
 }
 
-/** What a tap of seat s depends on at t (R.Tap): its upgrades, the mining its Instinct shares, its paths and its level's multiplier on the crystal; neither the Final Rush nor Gem Fever. */
-export function tapOf(s: SeatState, t: number): R.Tap {
+/** What a tap of the seat depends on at `at` (Rules.Tap): its upgrades, the mining its Instinct shares, its paths and its level's multiplier on the crystal; neither the Final Rush nor Gem Fever. */
+export function tapOf(seat: SeatState, at: number): Rules.Tap {
   return {
-    pickaxe: s.upgrades[Upgrade.Pickaxe]!,
-    instinct: s.upgrades[Upgrade.Instinct]!,
-    rate: instinctBase(s, t),
-    paths: pathsOf(s),
-    tapBP: modsOf(s).tapBP,
+    pickaxe: seat.upgrades[Upgrade.Pickaxe]!,
+    instinct: seat.upgrades[Upgrade.Instinct]!,
+    rate: instinctBase(seat, at),
+    paths: pathsOf(seat),
+    tapBP: modsOf(seat).tapBP,
   };
 }
 
 /**
- * What a tap of seat s mines at t. With `rush` (the default), what lasts a
+ * What a tap of the seat mines at `at`. With `rush` (the default), what lasts a
  * few seconds counts: the Final Rush in the last seconds, Gem Fever
  * while it works. With `onCrystal` (the default), a story level's
  * multiplier on the crystal counts. Intruders' health leaves both
  * out: a chase takes the same taps.
  */
 export function clickGain(
-  m: MatchState,
-  s: SeatState,
-  t: number,
+  match: MatchState,
+  seat: SeatState,
+  at: number,
   { rush = true, onCrystal = true }: { rush?: boolean; onCrystal?: boolean } = {},
 ): number {
-  return R.clickGain(s.race, {
-    ...tapOf(s, t),
-    rush: rush && t >= end(m) - R.FinalRushSeconds,
-    fever: rush && inFever(s, t),
-    tapBP: onCrystal ? modsOf(s).tapBP : R.BP,
+  return Rules.clickGain(seat.race, {
+    ...tapOf(seat, at),
+    rush: rush && at >= endOf(match) - Rules.FinalRushSeconds,
+    fever: rush && inFever(seat, at),
+    tapBP: onCrystal ? modsOf(seat).tapBP : Rules.BP,
   });
 }
 
-/** The copies of each building that cave-ins disable in seat s's mine at t. */
-export function disabled(s: SeatState, t: number): number[] {
-  const out = new Array<number>(R.NumBuildings).fill(0);
-  for (const effect of s.effects)
-    if (effect.building !== undefined && effect.start <= t && t < effect.end) out[effect.building]!++;
+/** The copies of each building that cave-ins disable in the seat's mine at `at`. */
+export function disabled(seat: SeatState, at: number): number[] {
+  const out = new Array<number>(Rules.NumBuildings).fill(0);
+  for (const effect of seat.effects) {
+    if (effect.building !== undefined && effect.start <= at && at < effect.end) out[effect.building]!++;
+  }
   return out;
 }
 
 /** Whether an effect is what Rats bring their owner: a gain from an attack (Overtime, the Automaton and Overdrive have no source). */
-export const isRatsGain = (effect: R.Effect) => effect.delta > 0 && effect.source !== 0;
+export const isRatsGain = (effect: Rules.Effect) => effect.delta > 0 && effect.source !== 0;

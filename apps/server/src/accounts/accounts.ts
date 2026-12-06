@@ -16,6 +16,8 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { KeyValueStorage } from "@kingofthemine/core";
 import { DomainError, Invalid, LimitReached } from "../errors.ts";
+import { sendWithBrevo } from "../mail.ts";
+import { isNumber, isString, objectOf, optional, parseJson } from "../shape.ts";
 
 /** What the accounts need from the chain. */
 export interface AccountsChain {
@@ -52,6 +54,14 @@ interface Account {
   home?: string;
   createdAt: number;
 }
+
+const isPending = objectOf({ email: isString, from: isString, expires: isNumber });
+const isAccount = objectOf({
+  chainPlayerId: isNumber,
+  chainAddress: optional(isString),
+  home: optional(isString),
+  createdAt: isNumber,
+});
 
 /** A key of an account that the chain does not know yet: its first action binds it. */
 export interface PendingKey {
@@ -99,16 +109,17 @@ export class EmailAccounts {
   async start(from: string, rawEmail: unknown): Promise<{ link: string }> {
     const email = normalizeEmail(rawEmail);
     if (!email) throw new Invalid("this is not an email address");
-    const t = this.now();
-    const recent = (this.sentAt.get(email) ?? []).filter((x) => x > t - linkLife);
-    if (recent.length >= linksPerEmail)
+    const now = this.now();
+    const recent = (this.sentAt.get(email) ?? []).filter((sentAt) => sentAt > now - linkLife);
+    if (recent.length >= linksPerEmail) {
       throw new LimitReached("too many links for this email; try again in a few minutes");
+    }
     const token = randomBytes(24).toString("base64url");
-    const pending: Pending = { email, from, expires: t + linkLife };
+    const pending: Pending = { email, from, expires: now + linkLife };
     this.deps.store.set(`signin/${hash(token)}`, JSON.stringify(pending));
     const link = `${this.deps.appUrl}/?signin=${token}`;
     await this.deps.send(email, link);
-    this.sentAt.set(email, [...recent, t]);
+    this.sentAt.set(email, [...recent, now]);
     return { link };
   }
 
@@ -120,7 +131,7 @@ export class EmailAccounts {
   async finish(address: string, token: unknown): Promise<{ email: string }> {
     const key = `signin/${hash(String(token ?? ""))}`;
     const raw = this.deps.store.get(key);
-    const pending = raw ? (JSON.parse(raw) as Pending) : null;
+    const pending: Pending | null = raw ? parseJson(raw, isPending, "sign-in link") : null;
     if (!pending || pending.expires < this.now()) {
       if (raw) this.deps.store.remove(key);
       throw new Invalid("this link has expired or was already used; ask for a new one");
@@ -164,6 +175,17 @@ export class EmailAccounts {
     };
   }
 
+  /**
+   * The email of the account a key belongs to, or null for a guest or a
+   * wallet: a key not bound yet names it, a bound one through its player on
+   * chain. For the support page, where the team answers.
+   */
+  emailOf(address: string, chainPlayerId: number | null): string | null {
+    const pending = this.deps.store.get(`key/${address}`);
+    if (pending) return pending;
+    return chainPlayerId ? this.deps.store.get(`player-email/${chainPlayerId}`) : null;
+  }
+
   /** Notes that the chain bound `address` to its player `chainPlayerId`: the key is no longer pending. */
   bound(address: string, chainPlayerId: number) {
     const email = this.deps.store.get(`key/${address}`);
@@ -194,9 +216,9 @@ export class EmailAccounts {
     const run = before
       .catch(() => undefined)
       .then(async () => {
-        const p = this.pendingOf(address);
-        if (!p) return (await this.deps.chain.playerIdOf(address)) ?? null;
-        const id = await this.deps.chain.bind(p.chainPlayerId, address);
+        const pending = this.pendingOf(address);
+        if (!pending) return (await this.deps.chain.playerIdOf(address)) ?? null;
+        const id = await this.deps.chain.bind(pending.chainPlayerId, address);
         this.bound(address, id);
         return id;
       });
@@ -210,7 +232,7 @@ export class EmailAccounts {
 
   private account(email: string): Account | null {
     const raw = this.deps.store.get(`account/${email}`);
-    return raw ? (JSON.parse(raw) as Account) : null;
+    return raw ? parseJson(raw, isAccount, "account") : null;
   }
 }
 
@@ -224,17 +246,11 @@ export function mailer(cfg: { apiKey?: string; from?: string }): (email: string,
       console.log(`sign-in link for ${maskEmail(email)}: ${link}`);
       return;
     }
-    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
-      method: "POST",
-      headers: { "content-type": "application/json", accept: "application/json", "api-key": cfg.apiKey },
-      body: JSON.stringify({
-        sender: { name: "King of the Mine", email: cfg.from },
-        to: [{ email }],
-        subject: "Your King of the Mine sign-in link",
-        textContent: `Open this link to sign in to King of the Mine. It works for 15 minutes, once.\n\n${link}\n\nIf you did not ask for it, ignore this email.`,
-        htmlContent: `<p>Open this link to sign in to King of the Mine. It works for 15 minutes, once.</p><p><a href="${link}">Sign in to King of the Mine</a></p><p>If you did not ask for it, ignore this email.</p>`,
-      }),
+    await sendWithBrevo(cfg.apiKey, cfg.from, {
+      to: email,
+      subject: "Your King of the Mine sign-in link",
+      text: `Open this link to sign in to King of the Mine. It works for 15 minutes, once.\n\n${link}\n\nIf you did not ask for it, ignore this email.`,
+      html: `<p>Open this link to sign in to King of the Mine. It works for 15 minutes, once.</p><p><a href="${link}">Sign in to King of the Mine</a></p><p>If you did not ask for it, ignore this email.</p>`,
     });
-    if (!res.ok) throw new Error(`the email could not be sent (Brevo answered ${res.status})`);
   };
 }

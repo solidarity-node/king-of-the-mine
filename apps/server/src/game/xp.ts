@@ -29,7 +29,7 @@ export const xpStepLevels = 10;
 export const secondsPerDay = 86_400;
 
 /** The day of a time in seconds, as the daily win bonus counts it. */
-export const dayOf = (t: number) => Math.floor(t / secondsPerDay);
+export const dayOf = (at: number) => Math.floor(at / secondsPerDay);
 
 /**
  * The experience of a match for one player: played is the seconds of play,
@@ -60,26 +60,29 @@ export function progress(xp: number): { level: number; levelXp: number; nextLeve
   return { level: level + Math.trunc(rest / need), levelXp: rest % need, nextLevelXp: need };
 }
 
-/** The title a level earns: none before level 10. */
+/** The titles and frames levels earn, from the lowest level. */
+export const titleLevels: ReadonlyArray<{ level: number; title: string; frame: string }> = [
+  { level: 10, title: "Tunneler", frame: "bronze" },
+  { level: 25, title: "Gem Hunter", frame: "silver" },
+  { level: 50, title: "Gem Baron", frame: "gold" },
+  { level: 100, title: "Mountain King", frame: "crystal" },
+];
+
+/** The highest title a level reached, or none. */
+const reachedAt = (level: number) => titleLevels.filter((title) => level >= title.level).at(-1);
+
+/** The title a level earns: none before the first. */
 export function titleOf(level: number): string {
-  if (level >= 100) return "Mountain King";
-  if (level >= 50) return "Gem Baron";
-  if (level >= 25) return "Gem Hunter";
-  if (level >= 10) return "Tunneler";
-  return "";
+  return reachedAt(level)?.title ?? "";
 }
 
-/** The frame around the level: bronze from level 10, silver from 25, gold from 50, crystal from 100. */
+/** The frame around the level: none before the first title. */
 export function frameOf(level: number): string {
-  if (level >= 100) return "crystal";
-  if (level >= 50) return "gold";
-  if (level >= 25) return "silver";
-  if (level >= 10) return "bronze";
-  return "";
+  return reachedAt(level)?.frame ?? "";
 }
 
 /** A player's profile with xp experience. */
 export function profileOf(xp: number): Profile {
-  const p = progress(xp);
-  return { xp: Math.max(0, xp), ...p, title: titleOf(p.level), frame: frameOf(p.level) };
+  const reached = progress(xp);
+  return { xp: Math.max(0, xp), ...reached, title: titleOf(reached.level), frame: frameOf(reached.level) };
 }

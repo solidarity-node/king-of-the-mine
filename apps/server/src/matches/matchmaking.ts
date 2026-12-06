@@ -82,8 +82,9 @@ export class Matchmaking {
     if (locked) throw new GameError(locked);
     if (this.maker.busy(address)) throw new GameError("you are playing a match already: finish it first");
     const wait = this.maker.queueWait(address);
-    if (wait > 0)
+    if (wait > 0) {
       throw new GameError(`you left a ranked match: Find a player opens again in ${Math.ceil(wait / 60)} min`);
+    }
     const canPlayRanked = level >= rankedLevel && (await this.maker.signedIn(address));
     return this.join(address, format, length, race, canPlayRanked);
   }
@@ -91,51 +92,53 @@ export class Matchmaking {
   /** Puts a player in the queue, or keeps them there with their new choice. */
   join(address: string, format: Format, length: Length, race: Race, canPlayRanked: boolean): QueueStatus {
     this.found.delete(address);
-    const t = this.clock();
-    const old = this.waiting.find((w) => w.address === address);
-    this.waiting = this.waiting.filter((w) => w.address !== address);
+    const now = this.clock();
+    const old = this.waiting.find((waiter) => waiter.address === address);
+    this.waiting = this.waiting.filter((waiter) => waiter.address !== address);
     this.waiting.push({
       address,
       format,
       length,
       race,
       canPlayRanked,
-      since: old && old.format === format && old.length === length ? old.since : t,
+      since: old && old.format === format && old.length === length ? old.since : now,
     });
     this.pair();
     return this.status(address);
   }
 
   leave(address: string): void {
-    this.waiting = this.waiting.filter((w) => w.address !== address);
+    this.waiting = this.waiting.filter((waiter) => waiter.address !== address);
   }
 
   status(address: string): QueueStatus {
-    const f = this.found.get(address);
-    if (f) return { status: "found", matchId: f.matchId };
-    const w = this.waiting.find((x) => x.address === address);
-    if (!w) return { status: "none" };
+    const found = this.found.get(address);
+    if (found) return { status: "found", matchId: found.matchId };
+    const waiter = this.waiting.find((entry) => entry.address === address);
+    if (!waiter) return { status: "none" };
     return {
       status: "waiting",
-      since: w.since,
-      botsAt: w.since + this.rules.botsAfter,
-      format: w.format,
-      length: w.length,
+      since: waiter.since,
+      botsAt: waiter.since + this.rules.botsAfter,
+      format: waiter.format,
+      length: waiter.length,
     };
   }
 
   /** Pairs the players who can play together, and fills with bots the seats of those who waited long enough. */
   async tick(): Promise<void> {
     // A player who started a match elsewhere leaves the queue: one match at a time.
-    this.waiting = this.waiting.filter((w) => !this.maker.busy(w.address));
+    this.waiting = this.waiting.filter((waiter) => !this.maker.busy(waiter.address));
     this.pair();
-    const t = this.clock();
-    for (const [address, f] of this.found) if (t - f.at > this.rules.keepFound) this.found.delete(address);
-    const due = this.waiting.filter((w) => t - w.since >= this.rules.botsAfter);
+    const now = this.clock();
+    for (const [address, found] of this.found) {
+      if (now - found.at > this.rules.keepFound) this.found.delete(address);
+    }
+    const due = this.waiting.filter((waiter) => now - waiter.since >= this.rules.botsAfter);
     const groups = new Map<string, Waiting[]>();
-    for (const w of due) {
-      const key = `${w.format}/${w.length}`;
-      groups.set(key, [...(groups.get(key) ?? []), w]);
+    for (const waiter of due) {
+      const key = `${waiter.format}/${waiter.length}`;
+      groups.set(key, [...(groups.get(key) ?? []), waiter]);
     }
     for (const group of groups.values()) {
       const size = seatsOf(group[0]!.format);
@@ -145,18 +148,18 @@ export class Matchmaking {
 
   /** Makes a match for every set of players who can play together now. */
   private pair() {
-    const t = this.clock();
+    const now = this.clock();
     let paired = true;
     while (paired) {
       paired = false;
-      for (const w of this.waiting) {
-        const size = seatsOf(w.format);
-        const late = t - w.since >= this.rules.rankedOnlyFor;
+      for (const waiter of this.waiting) {
+        const size = seatsOf(waiter.format);
+        const late = now - waiter.since >= this.rules.rankedOnlyFor;
         const mates = this.waiting.filter(
-          (o) =>
-            o.format === w.format &&
-            o.length === w.length &&
-            (o.canPlayRanked === w.canPlayRanked || (late && t - o.since >= this.rules.rankedOnlyFor)),
+          (other) =>
+            other.format === waiter.format &&
+            other.length === waiter.length &&
+            (other.canPlayRanked === waiter.canPlayRanked || (late && now - other.since >= this.rules.rankedOnlyFor)),
         );
         if (mates.length >= size) {
           void this.start(mates.slice(0, size), false);
@@ -169,19 +172,20 @@ export class Matchmaking {
 
   /** Seats a set of waiting players in a new match: half in each team; bots fill what is left. */
   private async start(players: Waiting[], withBots: boolean) {
-    this.waiting = this.waiting.filter((w) => !players.includes(w));
+    this.waiting = this.waiting.filter((waiter) => !players.includes(waiter));
     const [first, ...others] = players;
     if (!first) return;
     try {
       const id = this.maker.create(first.address, first.format, first.length, first.race);
       const perTeam = seatsOf(first.format) / 2;
-      for (const [i, player] of others.entries())
+      for (const [i, player] of others.entries()) {
         this.maker.join(id, player.address, player.race, i + 1 < perTeam ? 0 : 1);
+      }
       const full = players.length === seatsOf(first.format);
       // Only a match of ranked players, without a bot, counts for the ratings and goes on chain.
-      if (full && players.every((p) => p.canPlayRanked)) this.maker.markOnChain(id);
-      const t = this.clock();
-      for (const p of players) this.found.set(p.address, { matchId: id, at: t });
+      if (full && players.every((player) => player.canPlayRanked)) this.maker.markOnChain(id);
+      const now = this.clock();
+      for (const player of players) this.found.set(player.address, { matchId: id, at: now });
       if (withBots && !full) await this.maker.fillWithBots(id);
     } catch (err) {
       // A seat the rules refused (a race locked since): the app asks again.

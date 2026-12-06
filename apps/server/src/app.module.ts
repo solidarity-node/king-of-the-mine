@@ -14,6 +14,7 @@
 //   CardsModule     the miner's card                             cards/
 //   FriendsModule   friends, and who is in the app               friends/
 //   MatchesModule   Find a player, moves, results on chain       matches/
+//   SupportModule   tickets to the team                          support/
 //
 // The first four are global: every module gets them without importing them.
 // The first three are what the server runs on; AppModule.on() takes others,
@@ -39,6 +40,7 @@ import { MatchesModule } from "./matches/matches.module.ts";
 import { PlayersModule } from "./players/players.module.ts";
 import { ProgressModule } from "./progress/progress.module.ts";
 import { ShopModule } from "./shop/shop.module.ts";
+import { SupportModule } from "./support/support.module.ts";
 
 /** The settings, Postgres and the chain of the environment. */
 const infrastructure: Array<Type | DynamicModule> = [ConfigModule, DbModule, ChainModule];
@@ -65,6 +67,7 @@ export class AppModule implements NestModule {
         CardsModule,
         FriendsModule,
         MatchesModule,
+        SupportModule,
       ],
       controllers: [AppController],
       providers: [{ provide: APP_FILTER, useClass: ErrorFilter }],

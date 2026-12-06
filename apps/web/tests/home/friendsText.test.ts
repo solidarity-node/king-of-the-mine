@@ -1,4 +1,4 @@
-import type { FriendView, FriendsView } from "@kingofthemine/core";
+import type { FriendView } from "@kingofthemine/core";
 import { describe, expect, it } from "vitest";
 import {
   ago,
@@ -9,18 +9,10 @@ import {
   stripTitle,
   whereText,
 } from "../../src/home/friendsText.ts";
+import { friendView, friendsView } from "../fixtures.ts";
 
-const friend = (fields: Partial<FriendView>) =>
-  ({
-    playerId: 1,
-    name: "ann",
-    status: "offline",
-    seenAt: 0,
-    level: 3,
-    ratings: [1000, 1000],
-    ...fields,
-  }) as FriendView;
-const friends = (list: FriendView[], me?: FriendView) => ({ friends: list, me }) as FriendsView;
+const friend = (fields: Partial<FriendView>) => friendView({ playerId: 1, name: "ann", level: 3, ...fields });
+const friends = (list: FriendView[], me: FriendView | null = null) => friendsView({ friends: list, me });
 
 describe("friends' words", () => {
   it("turns the server's refusal into a sentence", () => {
@@ -71,7 +63,7 @@ describe("the ranking among friends", () => {
     expect(boardScore(ann, "1v1")).toBe(1100);
     expect(boardScore(ann, "2v2")).toBe(950);
     expect(boardScore(ann, "level")).toBe(7);
-    expect(boardScore(friend({ ratings: [] }), "2v2")).toBe(1000);
+    expect(boardScore(friend({ ratings: [] }), "2v2")).toBe(0);
   });
 
   it("ranks you among your friends, first among equals", () => {

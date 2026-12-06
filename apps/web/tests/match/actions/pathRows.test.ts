@@ -1,13 +1,11 @@
 import { Fork, type MatchView, type SeatView } from "@kingofthemine/core";
 import { describe, expect, it, vi } from "vitest";
-import type { Session } from "../../../src/lib/session.ts";
 import { pathName, pathRows } from "../../../src/match/actions/pathRows.ts";
-import type { ActionProps } from "../../../src/match/actions/rows.ts";
+import { actionProps, type ClientDouble, matchView, seatView, sessionDouble } from "../../fixtures.ts";
 
 /** A seat at two milestones, the Prospectors' and the Instinct's; what each path would give, as the server computed it. */
 const seat = (fields: Partial<SeatView> = {}) =>
-  ({
-    seat: 0,
+  seatView({
     buildings: [0, 10, 0, 0, 0, 0, 0],
     upgrades: [1, 2],
     forkOpen: [true, false, true],
@@ -18,12 +16,12 @@ const seat = (fields: Partial<SeatView> = {}) =>
     ],
     paths: [0, 0, 0],
     ...fields,
-  }) as unknown as SeatView;
+  });
 
-const view = (status = "running") => ({ id: 1, status, finalRushSeconds: 20 }) as unknown as MatchView;
+const view = (status: MatchView["status"] = "running") => matchView({ status, finalRushSeconds: 20 });
 
-const props = (me: SeatView, matchView = view(), client: object = {}) =>
-  ({ view: matchView, me, target: null, t: 100, stock: 0, session: { client } as Session }) as unknown as ActionProps;
+const props = (me: SeatView, match = view(), client: ClientDouble = {}) =>
+  actionProps({ view: match, me, target: null, stock: 0, session: sessionDouble(client) });
 
 describe("pathRows", () => {
   it("puts each open fork in its sheet, with what each path gives now", () => {

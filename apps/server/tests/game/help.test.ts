@@ -4,31 +4,32 @@ import { buildingCost, helpFacts } from "../../src/game/rules.ts";
 
 describe("the numbers of How to play", () => {
   test("come from the rules", () => {
-    const f = helpFacts();
+    const facts = helpFacts();
     // The values of, written out: matches of 3 and 5 minutes, 6 taps a second, 3 heroes at most.
-    expect(f.lengths).toEqual([180, 300]);
-    expect(f.tapsPerSecond).toBe(6);
-    expect(f.maxHeroes).toBe(3);
-    expect(f.milestones).toEqual([10, 25, 50]);
-    expect(f.trollsPerMatch).toBe(2);
-    expect(f.buildings.map((b) => b.building)).toEqual([
+    expect(facts.lengths).toEqual([180, 300]);
+    expect(facts.tapsPerSecond).toBe(6);
+    expect(facts.maxHeroes).toBe(3);
+    expect(facts.milestones).toEqual([10, 25, 50]);
+    expect(facts.milestoneBP).toBe(20_000);
+    expect(facts.trollsPerMatch).toBe(2);
+    expect(facts.buildings.map((building) => building.building)).toEqual([
       Building.Burrow,
       Building.Prospector,
       Building.MineShaft,
       Building.CrystalForge,
     ]);
     // The price of a first Prospector for a race without a price change, and no hero.
-    expect(f.buildings[1]!.cost).toBe(60 * MG);
+    expect(facts.buildings[1]!.cost).toBe(60 * MG);
     expect(buildingCost(Building.Prospector, 0, Race.Gnome, [0, 0, 0, 0, 0, 0])).toBe(60 * MG);
     // And in each length offered: 40 % in 3 minutes, 80 % in 5.
-    expect(f.buildings.map((b) => b.costs)).toEqual([
+    expect(facts.buildings.map((building) => building.costs)).toEqual([
       [0, 0],
       [24_000, 48_000],
       [160_000, 320_000],
       [1_200_000, 2_400_000],
     ]);
     // The long length stays closed while there are few players.
-    expect(f.offered).toEqual([Length.Short, Length.Medium]);
+    expect(facts.offered).toEqual([Length.Short, Length.Medium]);
   });
 
   test("the races' perks are worded from the values the rules apply", () => {

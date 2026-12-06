@@ -4,7 +4,7 @@ import { Format, type Length, type OpenMatch, type PlayerMatch, type Race } from
 import { Art } from "../ui/Art.tsx";
 import { RaceArt } from "../ui/RaceArt.tsx";
 import { formatName, lengthName, seconds } from "../lib/names.ts";
-import { playersName, statusText, unfinished } from "./lobbyText.ts";
+import { playersName, statusText, unfinished } from "./homeText.ts";
 
 /** A match anyone can join: what it will be, and the button that creates it. */
 export function CreateMatchSheet({
@@ -12,6 +12,7 @@ export function CreateMatchSheet({
   raceName,
   format,
   length,
+  lengthSeconds,
   disabled,
   onCreate,
 }: {
@@ -19,6 +20,8 @@ export function CreateMatchSheet({
   raceName: string;
   format: Format;
   length: Length;
+  /** How long a match of each length lasts (HelpFacts.seconds); undefined until it is read. */
+  lengthSeconds: readonly number[] | undefined;
   disabled: boolean;
   onCreate: () => void;
 }) {
@@ -32,7 +35,7 @@ export function CreateMatchSheet({
         <RaceArt race={race} size={40} />
         <span className="arow-text">
           <b>
-            {playersName(format)}, {lengthName(length)}
+            {playersName(format)}, {lengthName(length, lengthSeconds)}
           </b>
           <small>As {raceName}, as picked on this page. Nobody sees your race before the match is full.</small>
         </span>
@@ -47,6 +50,7 @@ export function CreateMatchSheet({
 /** The matches waiting for players, each with its Join button. */
 export function OpenMatchesSheet({
   matches,
+  lengthSeconds,
   now,
   disabled,
   joinLabel,
@@ -54,6 +58,8 @@ export function OpenMatchesSheet({
 }: {
   /** Null while they load. */
   matches: OpenMatch[] | null;
+  /** How long a match of each length lasts (HelpFacts.seconds); undefined until it is read. */
+  lengthSeconds: readonly number[] | undefined;
   now: number;
   disabled: boolean;
   joinLabel: string;
@@ -71,8 +77,8 @@ export function OpenMatchesSheet({
             <span className="arow-text">
               <b>Match #{match.id}</b>
               <small>
-                {formatName(match.format)}, {lengthName(match.length)}, {free} {free === 1 ? "seat" : "seats"} left,
-                closes in {seconds(match.lobbyDeadline - now)}
+                {formatName(match.format)}, {lengthName(match.length, lengthSeconds)}, {free}{" "}
+                {free === 1 ? "seat" : "seats"} left, closes in {seconds(match.lobbyDeadline - now)}
               </small>
             </span>
             <span className="arow-buttons">
@@ -88,19 +94,28 @@ export function OpenMatchesSheet({
 }
 
 /** The player's matches, newest first, each with its Open button. */
-export function MyMatchesSheet({ matches, onOpen }: { matches: PlayerMatch[] | null; onOpen: (id: number) => void }) {
+export function MyMatchesSheet({
+  matches,
+  lengthSeconds,
+  onOpen,
+}: {
+  matches: PlayerMatch[] | null;
+  /** How long a match of each length lasts (HelpFacts.seconds); undefined until it is read. */
+  lengthSeconds: readonly number[] | undefined;
+  onOpen: (id: number) => void;
+}) {
   return (
     <div className="arows">
       {matches?.length === 0 && <p className="hint">No match yet: play vs bots for your first.</p>}
       {[...(matches ?? [])]
-        .sort((a, b) => b.id - a.id)
+        .sort((x, y) => y.id - x.id)
         .map((match) => (
           <div key={match.id} className="arow">
             <Art name={unfinished(match) ? "raid" : "gem"} size={40} />
             <span className="arow-text">
               <b>Match #{match.id}</b>
               <small>
-                {formatName(match.format)}, {lengthName(match.length)}, {statusText[match.status]}
+                {formatName(match.format)}, {lengthName(match.length, lengthSeconds)}, {statusText[match.status]}
               </small>
             </span>
             <span className="arow-buttons">

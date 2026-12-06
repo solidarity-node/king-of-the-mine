@@ -14,36 +14,35 @@ function quickState(running: boolean, why: string | null): "running" | "waiting"
 
 /** Your hired heroes as round buttons under the crystal: tap one to fire its active. */
 export function HeroQuick(props: ActionProps) {
-  const { me, t, act } = props;
+  const { view, me, serverTime, act } = props;
   const refs = useRef<Record<number, HTMLButtonElement | null>>({});
   const hired = hiredHeroes(me);
   if (hired.length === 0) return null;
   return (
     <div className="hero-quick">
-      {hired.map((hero) => {
-        const state = me.heroes[hero]!;
+      {hired.map(({ hero, state }) => {
         const why = activeWhy(props, hero, state);
-        const running = state.until > t;
-        const wait = Math.max(0, state.readyAt - t);
-        const share = state.cooldown > 0 ? 1 - Math.min(1, wait / state.cooldown) : 1;
+        const running = state.until > serverTime;
+        const waitLeft = Math.max(0, state.readyAt - serverTime);
+        const share = state.cooldown > 0 ? 1 - Math.min(1, waitLeft / state.cooldown) : 1;
         return (
           <button
             type="button"
             key={hero}
-            ref={(el) => {
-              refs.current[hero] = el;
+            ref={(button) => {
+              refs.current[hero] = button;
             }}
             className={`hero-quick-btn ${quickState(running, why)}`}
             style={{ ["--share" as string]: `${Math.round(share * 100)}%` }}
             aria-disabled={why !== null}
-            title={`${heroName[hero]}, level ${state.level}: ${heroActive[hero]}, ${activeText(hero, state)}`}
+            title={`${heroName[hero]}, level ${state.level}: ${heroActive[hero]}, ${activeText(hero, state, view.overtimeBP)}`}
             onClick={() => {
-              const el = refs.current[hero];
+              const button = refs.current[hero];
               if (why) {
-                if (el) {
-                  el.classList.remove("shake");
-                  void el.offsetWidth;
-                  el.classList.add("shake");
+                if (button) {
+                  button.classList.remove("shake");
+                  void button.offsetWidth;
+                  button.classList.add("shake");
                 }
                 return;
               }

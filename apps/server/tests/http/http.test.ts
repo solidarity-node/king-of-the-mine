@@ -1,13 +1,11 @@
 import { describe, expect, test } from "vitest";
-import type { Request } from "express";
 import { isLocalUrl } from "../../src/config/config.ts";
-import { ipOf } from "../../src/http/clientIp.ts";
+import { type AddressedRequest, ipOf } from "../../src/http/clientIp.ts";
 
-const request = (remote: string, forwarded?: string) =>
-  ({
-    socket: { remoteAddress: remote },
-    headers: forwarded === undefined ? {} : { "x-forwarded-for": forwarded },
-  }) as unknown as Request;
+const request = (remote: string, forwarded?: string): AddressedRequest => ({
+  socket: { remoteAddress: remote },
+  headers: forwarded === undefined ? {} : { "x-forwarded-for": forwarded },
+});
 
 describe("who is asking", () => {
   test("without a proxy, the client's own X-Forwarded-For is ignored", () => {

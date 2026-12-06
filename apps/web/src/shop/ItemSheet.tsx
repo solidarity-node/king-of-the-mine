@@ -41,7 +41,7 @@ export function ItemSheet({
 } & ItemHandlers) {
   const [race, setRace] = useState(0);
   return (
-    <div className="fit-veil" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fit-veil" onClick={(event) => event.target === event.currentTarget && onClose()}>
       <div className="fit-sheet item-sheet" role="dialog" aria-label={item.name}>
         <div className="item-preview">
           <ItemPreview item={item} shop={shop} race={race} onRace={setRace} />
@@ -93,21 +93,21 @@ function ItemPreview({
 }) {
   const { skins, decorations } = triedOn(shop, item);
   if (showsIn3D(item)) {
-    const emote = item.kind === "emote" ? premiumEmotes.find((e) => e.id === item.id) : undefined;
+    const emote = item.kind === "emote" ? premiumEmotes.find((candidate) => candidate.id === item.id) : undefined;
     return (
       <>
         <Stage skins={skins} decorations={decorations} gesture={emote?.gesture ?? null} miner={minerOf(race)} />
         <div className="fit-races" role="radiogroup" aria-label="Race shown">
-          {raceMiner.map((miner, r) => (
+          {raceMiner.map((miner, raceOption) => (
             <button
               type="button"
               key={miner}
               role="radio"
-              aria-checked={race === r}
-              className={race === r ? "on" : ""}
-              onClick={() => onRace(r)}
+              aria-checked={race === raceOption}
+              className={race === raceOption ? "on" : ""}
+              onClick={() => onRace(raceOption)}
             >
-              <RaceArt race={r} size={30} />
+              <RaceArt race={raceOption} size={30} />
             </button>
           ))}
         </div>

@@ -42,9 +42,9 @@ export function ShopGrid({
             role="tab"
             aria-selected={category.id === current.id}
             className={category.id === current.id ? "on" : ""}
-            onClick={(e) => {
+            onClick={(event) => {
               onCategory(category.id);
-              e.currentTarget.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
+              event.currentTarget.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "smooth" });
             }}
           >
             {category.name}

@@ -15,6 +15,28 @@ func assertAdmin(cur realm) {
 	}
 }
 
+// ProposeAdmin starts handing the admin role, and with it the treasury, to
+// addr. The handover completes only when addr calls AcceptAdmin, so a typo
+// cannot lock the shop.
+func ProposeAdmin(cur realm, addr address) {
+	assertAdmin(cur)
+	if !addr.IsValid() {
+		panic("shop: invalid address")
+	}
+	pendingAdmin = addr
+}
+
+// AcceptAdmin completes a handover started by ProposeAdmin.
+func AcceptAdmin(cur realm) {
+	caller := cur.Previous().Address()
+	if pendingAdmin == "" || caller != pendingAdmin {
+		panic("shop: no admin handover pending for this address")
+	}
+	admin = caller
+	pendingAdmin = ""
+	chain.Emit("AdminChanged", "admin", caller.String())
+}
+
 // AddItem adds an item at a price in diamonds (0: not for sale yet). For a
 // collection, contents lists the items it gives, separated by commas; a
 // collection cannot hold another collection. The catalogue holds at most
@@ -38,18 +60,18 @@ func AddItem(cur realm, id string, diamonds int64, contents string) {
 		if len(list) > MaxContents {
 			panic("shop: a collection holds at most " + strconv.Itoa(MaxContents) + " items")
 		}
-		for _, c := range list {
-			j, ok := lookupItem(c)
+		for _, itemID := range list {
+			index, ok := lookupItem(itemID)
 			if !ok {
-				panic("shop: unknown item in the collection: " + c)
+				panic("shop: unknown item in the collection: " + itemID)
 			}
-			if items[j].contents != 0 {
+			if items[index].contents != 0 {
 				panic("shop: a collection cannot hold a collection")
 			}
-			if mask&bitOf(j) != 0 {
+			if mask&bitOf(index) != 0 {
 				panic("shop: an item appears twice in the collection")
 			}
-			mask |= bitOf(j)
+			mask |= bitOf(index)
 		}
 	}
 	items = append(items, item{id: id, diamonds: diamonds, contents: mask})
@@ -101,11 +123,11 @@ func AddPack(cur realm, id string, diamonds, cents int64) {
 func SetPack(cur realm, id string, diamonds, cents int64) {
 	assertAdmin(cur)
 	assertPack(diamonds, cents)
-	i, ok := lookupPack(id)
+	index, ok := lookupPack(id)
 	if !ok {
 		panic("shop: unknown pack")
 	}
-	packs[i].diamonds, packs[i].cents = diamonds, cents
+	packs[index].diamonds, packs[index].cents = diamonds, cents
 	chain.Emit(
 		"PackSet",
 		"pack", id,
@@ -135,11 +157,11 @@ func Withdraw(cur realm, to address, ugnot int64) {
 	if ugnot <= 0 {
 		panic("shop: withdraw a positive amount")
 	}
-	b := banker.NewBanker(banker.BankerTypeRealmSend, cur)
-	if b.GetCoin(cur.Address(), "ugnot") < ugnot {
+	treasury := banker.NewBanker(banker.BankerTypeRealmSend, cur)
+	if treasury.GetCoin(cur.Address(), "ugnot") < ugnot {
 		panic("shop: the treasury holds less than that")
 	}
-	b.SendCoins(cur.Address(), to, chain.Coins{{Denom: "ugnot", Amount: ugnot}})
+	treasury.SendCoins(cur.Address(), to, chain.Coins{{Denom: "ugnot", Amount: ugnot}})
 	chain.Emit(
 		"Withdrawn",
 		"to", to.String(),

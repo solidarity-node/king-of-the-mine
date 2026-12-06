@@ -3,12 +3,12 @@
 // that tap them, and how they leave, chased or on their own.
 
 import { AttackKind, Building } from "@kingofthemine/core";
-import * as R from "../rules.ts";
-import { addToTally, record, Stat } from "./log.ts";
+import * as Rules from "../rules.ts";
+import { addToTally, logEvent, Stat } from "./log.ts";
 import { catchUpSeat } from "./production.ts";
 import { clickGain } from "./seat.ts";
 import type { EventState, IntrusionState, MatchState, SeatState } from "./state.ts";
-import { seatIndex } from "./time.ts";
+import { indexOfSeat } from "./time.ts";
 
 /** One intruder: its intrusion, and its number in it. */
 export interface Intruder {
@@ -23,7 +23,7 @@ export interface Intruder {
  * (`tapsBP`). A cave-in's rocks keep the building they stop (`cave`).
  */
 export function intrude(
-  m: MatchState,
+  match: MatchState,
   event: EventState,
   victimSeat: number,
   winnerSeat: number,
@@ -31,10 +31,9 @@ export function intrude(
   share: number[],
   { cave, tapsBP }: { cave?: { building: number; loss: number }; tapsBP?: number } = {},
 ) {
-  const victimTap = clickGain(m, m.seats[victimSeat]!, event.arrive, { rush: false, onCrystal: false });
-  const health = R.intruderTaps(event.kind, event.cost, victimTap, tapsBP) * R.BP;
-  m.intrusions ??= [];
-  m.intrusions.push({
+  const victimTap = clickGain(match, match.seats[victimSeat]!, event.arrive, { rush: false, onCrystal: false });
+  const health = Rules.intruderTaps(event.kind, event.cost, victimTap, tapsBP) * Rules.BP;
+  match.intrusions.push({
     id: event.id,
     kind: event.kind,
     from: winnerSeat,
@@ -52,50 +51,64 @@ export function intrude(
 }
 
 /**
- * Intruder `intruder` of `intrusion` leaves at t, chased: a rat stops eating,
+ * Intruder `intruder` of `intrusion` leaves at `at`, chased: a rat stops eating,
  * a trap or a tremor stops cutting, a thief drops its sack in the mine, and
  * the last rock frees the building.
  */
-export function chaseOut(m: MatchState, intrusion: IntrusionState, intruder: number, t: number) {
-  const victim = m.seats[intrusion.to]!;
+export function chaseOut(match: MatchState, intrusion: IntrusionState, intruder: number, at: number) {
+  const victim = match.seats[intrusion.to]!;
   intrusion.health[intruder] = 0;
-  intrusion.chasedAt[intruder] = t;
+  intrusion.chasedAt[intruder] = at;
   addToTally(victim, Stat.Chased, 1);
   const last = intrusion.health.every((health) => health === 0);
   switch (intrusion.kind) {
     case AttackKind.Rats:
     case AttackKind.Trap:
     case AttackKind.Quake:
-      for (const s of m.seats)
-        for (const effect of s.effects)
-          if (effect.source === intrusion.id && effect.intruder === intruder && effect.end > t) effect.end = t;
+      for (const seat of match.seats) {
+        for (const effect of seat.effects) {
+          if (effect.source === intrusion.id && effect.intruder === intruder && effect.end > at) effect.end = at;
+        }
+      }
       break;
     case AttackKind.Raid:
       victim.stock += intrusion.share[intruder]!;
       break;
     default:
-      if (last)
-        for (const effect of victim.effects)
-          if (effect.source === intrusion.id && effect.building !== undefined && effect.end > t) effect.end = t;
+      if (last) {
+        for (const effect of victim.effects) {
+          if (effect.source === intrusion.id && effect.building !== undefined && effect.end > at) effect.end = at;
+        }
+      }
   }
-  if (last) intrusion.overAt = t;
+  if (last) intrusion.overAt = at;
 }
 
 /** What the thieves of a raid still in the mine carry: their sacks. */
 export function sacksLeft(intrusion: IntrusionState): number {
   let sacks = 0;
-  for (const [intruder, health] of intrusion.health.entries()) if (health > 0) sacks += intrusion.share[intruder]!;
+  for (const [intruder, health] of intrusion.health.entries()) {
+    if (health > 0) sacks += intrusion.share[intruder]!;
+  }
   return sacks;
 }
 
-/** The rats, thieves, traps and tremors in seat s's mine at t (not the rocks): what a Hunt would chase. */
-export function huntable(m: MatchState, s: SeatState, t: number): Intruder[] {
-  const seat = seatIndex(m, s);
+/** The rats, thieves, traps and tremors in the seat's mine at `at` (not the rocks): what a Hunt would chase. */
+export function huntable(match: MatchState, seat: SeatState, at: number): Intruder[] {
+  const seatIndex = indexOfSeat(match, seat);
   const out: Intruder[] = [];
-  for (const intrusion of m.intrusions ?? []) {
-    if (intrusion.to !== seat || intrusion.overAt !== 0 || intrusion.kind === AttackKind.CaveIn || t >= intrusion.until)
+  for (const intrusion of match.intrusions) {
+    if (
+      intrusion.to !== seatIndex ||
+      intrusion.overAt !== 0 ||
+      intrusion.kind === AttackKind.CaveIn ||
+      at >= intrusion.until
+    ) {
       continue;
-    for (const [intruder, health] of intrusion.health.entries()) if (health > 0) out.push({ intrusion, intruder });
+    }
+    for (const [intruder, health] of intrusion.health.entries()) {
+      if (health > 0) out.push({ intrusion, intruder });
+    }
   }
   return out;
 }
@@ -121,16 +134,16 @@ function chasePriority(kind: AttackKind): number {
  * the intruders that leave first. It reads only what never changes once an
  * intrusion lands, so the app can keep the order the view gives (urgency).
  */
-export function chaseOrder(a: IntrusionState, b: IntrusionState): number {
-  const byPriority = chasePriority(a.kind) - chasePriority(b.kind);
+export function chaseOrder(first: IntrusionState, second: IntrusionState): number {
+  const byPriority = chasePriority(first.kind) - chasePriority(second.kind);
   if (byPriority !== 0) return byPriority;
-  return a.kind === AttackKind.Trap ? b.share[0]! - a.share[0]! : a.until - b.until;
+  return first.kind === AttackKind.Trap ? second.share[0]! - first.share[0]! : first.until - second.until;
 }
 
 /** The intruder to chase first in seat `seat`'s mine: the thief nearest the bridge, the strongest trap, a rat, then a rock. */
-function mostUrgent(m: MatchState, seat: number, t: number): Intruder | null {
-  const list = (m.intrusions ?? [])
-    .filter((intrusion) => intrusion.to === seat && intrusion.overAt === 0 && t < intrusion.until)
+function mostUrgent(match: MatchState, seatIndex: number, at: number): Intruder | null {
+  const list = match.intrusions
+    .filter((intrusion) => intrusion.to === seatIndex && intrusion.overAt === 0 && at < intrusion.until)
     .sort(chaseOrder);
   for (const intrusion of list) {
     const intruder = intrusion.health.findIndex((health) => health > 0);
@@ -140,50 +153,51 @@ function mostUrgent(m: MatchState, seat: number, t: number): Intruder | null {
 }
 
 /** The intrusion whose intruders leave first, if any is still on. */
-export function nextLeave(m: MatchState): IntrusionState | null {
+export function nextLeave(match: MatchState): IntrusionState | null {
   let best: IntrusionState | null = null;
-  for (const intrusion of m.intrusions ?? [])
+  for (const intrusion of match.intrusions) {
     if (intrusion.overAt === 0 && (!best || intrusion.until < best.until)) best = intrusion;
+  }
   return best;
 }
 
 /** The intruders still in a mine leave on their own: the thieves' sacks go over the bridge to the attacker. */
-export function intrudersLeave(m: MatchState, intrusion: IntrusionState) {
-  const t = intrusion.until;
-  for (const s of m.seats) catchUpSeat(m, s, t);
-  intrusion.overAt = t;
+export function intrudersLeave(match: MatchState, intrusion: IntrusionState) {
+  const at = intrusion.until;
+  for (const seat of match.seats) catchUpSeat(match, seat, at);
+  intrusion.overAt = at;
   if (intrusion.kind !== AttackKind.Raid) return;
   const away = sacksLeft(intrusion);
   intrusion.escaped = away;
   if (away === 0) return;
-  addToTally(m.seats[intrusion.to], Stat.RaidLost, away);
-  m.seats[intrusion.from]!.stock += away;
-  record(m, t, "raid_escaped", intrusion.from, intrusion.to, away);
+  addToTally(match.seats[intrusion.to], Stat.RaidLost, away);
+  match.seats[intrusion.from]!.stock += away;
+  logEvent(match, at, "raid_escaped", intrusion.from, intrusion.to, away);
 }
 
-/** The next second Guard posts tap: one after their last tap, or after an intrusion lands in a guarded mine. */
-export function nextGuardTick(m: MatchState): number {
+/** The next second Guard posts tap: GuardTapEvery after their last tap, or after an intrusion lands in a guarded mine. */
+export function nextGuardTick(match: MatchState): number {
   let best = Infinity;
-  for (const intrusion of m.intrusions ?? []) {
-    const guarded = (m.seats[intrusion.to]!.buildings[Building.GuardPost] ?? 0) !== 0;
+  for (const intrusion of match.intrusions) {
+    const guarded = (match.seats[intrusion.to]!.buildings[Building.GuardPost] ?? 0) !== 0;
     if (intrusion.overAt !== 0 || !guarded || !intrusion.health.some((health) => health > 0)) continue;
-    const at = Math.max(m.guardTick ?? 0, intrusion.landed) + 1;
+    const at = Math.max(match.guardTick, intrusion.landed) + Rules.GuardTapEvery;
     if (at < intrusion.until && at < best) best = at;
   }
   return best;
 }
 
 /** Each Guard post taps the most urgent intruder in its mine once. */
-export function guardPostsTap(m: MatchState, t: number) {
-  for (const s of m.seats) catchUpSeat(m, s, t);
-  m.guardTick = t;
-  for (const [seat, s] of m.seats.entries()) {
-    for (let posts = s.buildings[Building.GuardPost] ?? 0; posts > 0; posts--) {
-      const prey = mostUrgent(m, seat, t);
+export function guardPostsTap(match: MatchState, at: number) {
+  for (const seat of match.seats) catchUpSeat(match, seat, at);
+  match.guardTick = at;
+  for (const [seatIndex, seat] of match.seats.entries()) {
+    for (let posts = seat.buildings[Building.GuardPost] ?? 0; posts > 0; posts--) {
+      const prey = mostUrgent(match, seatIndex, at);
       if (!prey) break;
       const { intrusion, intruder } = prey;
-      intrusion.health[intruder] = Math.max(0, intrusion.health[intruder]! - R.GuardTapBP);
-      if (intrusion.health[intruder] === 0) chaseOut(m, intrusion, intruder, t);
+      intrusion.health[intruder] = Math.max(0, intrusion.health[intruder]! - Rules.GuardTapBP);
+      if (intrusion.health[intruder] === 0) chaseOut(match, intrusion, intruder, at);
     }
   }
 }

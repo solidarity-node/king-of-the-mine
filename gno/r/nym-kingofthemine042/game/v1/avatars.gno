@@ -13,18 +13,38 @@ import (
 // they choose their name with SetName in r/players. An avatar unlocks at a
 // level, like the races and the heroes: the four race mascots, the six
 // heroes, then the level avatars, tinted for the titles of levels 10, 25,
-// 50 and 100. The app draws them (avatarArt in packages/core); the chain
-// keeps only the number.
+// 50 and 100. The app draws them; the chain keeps only the number.
 
 const numAvatars = 14
 
-// avatarLevels is the level each avatar needs. The game server gives the
-// same list to the app (progression.ts): change both together.
-var avatarLevels = [numAvatars]int64{1, 1, 3, 5, 1, 2, 1, 4, 1, 5, 10, 25, 50, 100}
+// avatarInfo is an avatar: its name, its drawing in the art package, and
+// the level it needs.
+type avatarInfo struct {
+	name    string
+	drawing string
+	level   int64
+}
 
-var avatarNames = [numAvatars]string{
-	"Grower", "Slime", "Golem", "Wisps", "Foreman", "Engineer", "Rat Tamer", "Pilferer", "Sentinel", "Ferret Breeder",
-	"Bronze Grower", "Silver Golem", "Gold Slime", "Crystal Wisps",
+// avatars lists the avatars by the number the chain keeps; the level
+// avatars reuse the drawing of their race, tinted in the app. The app keeps
+// the names and drawings in avatarArt (packages/core/src/art.ts), whose
+// test reads this list; the game server gives the levels to the app
+// (avatarLevels in apps/server/src/game/unlocks.ts): change them together.
+var avatars = [numAvatars]avatarInfo{
+	{"Grower", "gnome-tinkerer", 1},
+	{"Slime", "goblin-raider", 1},
+	{"Golem", "dwarf-warden", 3},
+	{"Wisps", "sprite-swarm", 5},
+	{"Foreman", "hero-foreman", 1},
+	{"Engineer", "hero-engineer", 2},
+	{"Rat Tamer", "hero-rat-tamer", 1},
+	{"Pilferer", "hero-pilferer", 4},
+	{"Sentinel", "hero-sentinel", 1},
+	{"Ferret Breeder", "hero-ferret-breeder", 5},
+	{"Bronze Grower", "gnome-tinkerer", 10},
+	{"Silver Golem", "dwarf-warden", 25},
+	{"Gold Slime", "goblin-raider", 50},
+	{"Crystal Wisps", "sprite-swarm", 100},
 }
 
 // SetAvatar sets the avatar of the caller's player: a ranked player, at the
@@ -37,12 +57,12 @@ func SetAvatar(cur realm, avatar int) {
 	if !ok || !players.IsRanked(id) {
 		panic("game: sign in to choose an avatar")
 	}
-	if need := avatarLevels[avatar]; levelOf(profileOf(id).xp) < need {
+	playerProfile := profileOf(id)
+	if need := avatars[avatar].level; levelOf(playerProfile.xp) < need {
 		panic("game: reach level " + strconv.FormatInt(need, 10) + " for this avatar")
 	}
-	p := profileOf(id)
-	p.avatar = avatar + 1
-	saveProfile(id, p)
+	playerProfile.avatar = avatar + 1
+	saveProfile(id, playerProfile)
 	chain.Emit(
 		"AvatarChanged",
 		"id", strconv.FormatUint(id, 10),
@@ -51,6 +71,6 @@ func SetAvatar(cur realm, avatar int) {
 }
 
 // avatarOf is the avatar a player chose, -1 before any.
-func avatarOf(p profile) int {
-	return p.avatar - 1
+func avatarOf(playerProfile profile) int {
+	return playerProfile.avatar - 1
 }

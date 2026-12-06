@@ -26,7 +26,7 @@ function setup() {
     signedIn: async (address) => players.get(address)?.signedIn ?? false,
   };
   const queue = new Matchmaking(maker, () => now);
-  return { queue, seats, filled, ranked, players, wait: (s: number) => (now += s) };
+  return { queue, seats, filled, ranked, players, wait: (seconds: number) => (now += seconds) };
 }
 
 describe("find a player", () => {

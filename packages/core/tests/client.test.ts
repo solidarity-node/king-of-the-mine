@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GameClient } from "../src/client.ts";
-import type { GameServer, Move } from "../src/server.ts";
+import { ServerError } from "../src/errors.ts";
+import { GameServer, type Move } from "../src/server.ts";
 import { MemoryStorage } from "../src/storage.ts";
 import { Building, Fork, Format, Length, Race } from "../src/types.ts";
 
@@ -70,5 +71,40 @@ describe("GameClient", () => {
     clicker.click(500);
     // A new page on the same device starts from the clicks already counted.
     expect(new GameClient(server, storage).clicker(1).clicks).toBe(2);
+  });
+
+  it("forgets a race the device kept that is not one", () => {
+    const storage = new MemoryStorage();
+    const client = new GameClient(fakeServer(() => [0]).server, storage);
+    for (const stored of ["9", "-1", "1.5", "Sprite", "", "NaN"]) {
+      storage.set("kingofthemine.race.3", stored);
+      expect(client.chosenRace(3)).toBeNull();
+    }
+    storage.set("kingofthemine.race.3", String(Race.Dwarf));
+    expect(client.chosenRace(3)).toBe(Race.Dwarf);
+  });
+
+  it("sends a convoy and a fake convoy as moves of kind send", async () => {
+    const { server, played } = fakeServer(() => [0]);
+    const client = new GameClient(server, new MemoryStorage());
+    await client.send(1, 2, 5_000);
+    await client.send(1, 2, 5_000, true);
+    await client.decoy(1, 2, 5_000);
+    expect(played).toEqual([
+      [{ kind: "send", to: 2, gems: 5_000, convoy: false }],
+      [{ kind: "send", to: 2, gems: 5_000, convoy: true }],
+      [{ kind: "send", to: 2, gems: 5_000, decoy: true }],
+    ]);
+  });
+
+  it("rejects a save of mined gems with a ServerError when the answer cannot be read", async () => {
+    // A real GameServer, behind a proxy that answers with a page.
+    const fake = (async () => new Response("<html></html>", { status: 200 })) as unknown as typeof fetch;
+    const client = new GameClient(new GameServer("", fake), new MemoryStorage());
+    await expect(client.mine(1, 1_000)).rejects.toBeInstanceOf(ServerError);
+    const empty = (async () => new Response("{}", { status: 200 })) as unknown as typeof fetch;
+    await expect(new GameClient(new GameServer("", empty), new MemoryStorage()).mine(1, 1_000)).rejects.toBeInstanceOf(
+      ServerError,
+    );
   });
 });

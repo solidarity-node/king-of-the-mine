@@ -1,7 +1,7 @@
 // The shop: premium items on chain, bought with
 // diamonds; the rest, bought with nuggets, and what each player wears, here.
 
-import { ChainReader, type KeyValueStorage, messageOf, readJSON } from "@kingofthemine/core";
+import { ChainReader, type KeyValueStorage, messageOf, readString } from "@kingofthemine/core";
 import { Inject, Module, type OnModuleInit } from "@nestjs/common";
 import { AccountsModule } from "../accounts/accounts.module.ts";
 import { EmailAccounts } from "../accounts/accounts.ts";
@@ -14,7 +14,8 @@ import { GamesModule } from "../game/games.module.ts";
 import { Games } from "../game/games.ts";
 import { Challenges } from "../progress/challenges.ts";
 import { ProgressModule } from "../progress/progress.module.ts";
-import { type ChainCatalog, Shop, type ShopChain } from "./shop.ts";
+import { parseJson } from "../shape.ts";
+import { isChainCatalog, Shop, type ShopChain } from "./shop.ts";
 import { ShopController } from "./shop.controller.ts";
 
 /** A grant of the shop: GrantDiamonds after a demo payment, or BuyFor; 5.8 to 7.6 M gas used, about twice asked. */
@@ -39,9 +40,13 @@ const grantGas = 15_000_000;
       ) => {
         const chain: ShopChain = {
           // The key of an email account not bound yet reads what its account's player owns.
-          catalog: (address) => {
+          catalog: async (address) => {
             const at = accounts.pendingOf(address)?.chainAddress || address;
-            return readJSON<ChainCatalog>(reader, config.shopPath, `CatalogJSON("${at}")`);
+            return parseJson(
+              await readString(reader, config.shopPath, `CatalogJSON("${at}")`),
+              isChainCatalog,
+              "CatalogJSON",
+            );
           },
           grantDiamonds: async (address, pack, payment) =>
             void (await serverKey.call(

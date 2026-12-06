@@ -6,7 +6,9 @@ import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { openDb } from "../../src/db/pg.ts";
 import { openStorage, type Storage } from "../../src/db/open.ts";
-import type { SavedGames } from "../../src/game/games.ts";
+import { Format, Length, Race } from "@kingofthemine/core";
+import type { GamesChanges } from "../../src/game/games.ts";
+import { newMatch } from "../../src/game/match.ts";
 
 const url = process.env.DATABASE_URL;
 const schema = `test_${randomBytes(4).toString("hex")}`;
@@ -25,8 +27,8 @@ describe.skipIf(!url)("Postgres storage", () => {
 
   const open = () => openStorage(url!, { schema, writeEveryMs: 10 });
   /** Writes, closes, and opens again: what a restart of the server reads. */
-  async function restart(s: Storage): Promise<Storage> {
-    await s.close();
+  async function restart(storage: Storage): Promise<Storage> {
+    await storage.close();
     return open();
   }
 
@@ -85,111 +87,147 @@ describe.skipIf(!url)("Postgres storage", () => {
       owned: ["moss-crystal"],
       wearing: { crystal: "moss-crystal" },
       payments: [
-        { at: 1_000_400, item: "lava-burst", id: "demo-0", hash: "e7e0ee" },
-        { at: 1_000_500, item: "no-ads", id: "demo-1", n: 12 },
+        { at: 1_000_400, pack: "lava-burst", id: "demo-0", hash: "e7e0ee" },
+        { at: 1_000_500, pack: "pouch", id: "demo-1", n: 12 },
       ],
     }),
     "clicks/3": JSON.stringify({ g1alice: 240, g1bob: 180 }),
+    "support/last": "2",
+    "support/g1guest": JSON.stringify([
+      {
+        n: 1,
+        at: 1_000_600,
+        topic: "purchase",
+        message: "I bought a pouch but have no diamonds.",
+        address: "g1key",
+        playerId: null,
+        email: "a@example.com",
+        matchId: null,
+        payment: "demo-1",
+      },
+      {
+        n: 2,
+        at: 1_000_700,
+        topic: "match",
+        message: "My opponent never moved.",
+        address: "g1key",
+        playerId: 7,
+        email: null,
+        matchId: 3,
+        payment: null,
+      },
+    ]),
   };
 
   test("every kind of key comes back the same after a restart", async () => {
-    let s = await open();
-    for (const [k, v] of Object.entries(values)) s.kv.set(k, v);
-    s = await restart(s);
+    let storage = await open();
+    for (const [key, value] of Object.entries(values)) storage.kv.set(key, value);
+    storage = await restart(storage);
     // Values are JSON, or plain text (an email, an address): compared as what they mean.
-    const meaning = (v: string | null) => {
+    const meaning = (value: string | null) => {
       try {
-        return JSON.parse(v ?? "null") as unknown;
+        return JSON.parse(value ?? "null") as unknown;
       } catch {
-        return v;
+        return value;
       }
     };
-    for (const [k, v] of Object.entries(values)) expect(meaning(s.kv.get(k)), k).toEqual(meaning(v));
+    for (const [key, value] of Object.entries(values))
+      expect(meaning(storage.kv.get(key)), key).toEqual(meaning(value));
 
     // Changes and removals are written too; a key no table keeps is refused.
-    s.kv.set("campaign/g1guest", JSON.stringify([3, 3, 1, 1, 2]));
-    s.kv.set("bots.levels", JSON.stringify({ "12": 1, "15": 0 }));
-    s.kv.set("clicks/3", JSON.stringify({ g1alice: 300 }));
-    s.kv.remove("session/tok123");
-    s.kv.remove("key/g1key");
-    s.kv.set(
+    storage.kv.set("campaign/g1guest", JSON.stringify([3, 3, 1, 1, 2]));
+    storage.kv.set("bots.levels", JSON.stringify({ "12": 1, "15": 0 }));
+    storage.kv.set("clicks/3", JSON.stringify({ g1alice: 300 }));
+    storage.kv.remove("session/tok123");
+    storage.kv.remove("key/g1key");
+    storage.kv.set(
       "friends/7",
       JSON.stringify({ "4": { state: "friend", since: 1_000_200 }, "9": { state: "friend", since: 1_000_400 } }),
     );
-    expect(() => s.kv.set("mystery/1", "x")).toThrow('no table keeps "mystery"');
+    expect(() => storage.kv.set("mystery/1", "x")).toThrow('no table keeps "mystery"');
     // Secrets never go to the database.
-    expect(() => s.kv.set("bots.keys", "[]")).toThrow('no table keeps "bots.keys"');
-    s = await restart(s);
-    expect(s.kv.get("campaign/g1guest")).toBe("[3,3,1,1,2]");
-    expect(JSON.parse(s.kv.get("bots.levels")!)).toEqual({ "12": 1, "15": 0 });
-    expect(JSON.parse(s.kv.get("clicks/3")!)).toEqual({ g1alice: 300 });
-    expect(s.kv.get("session/tok123")).toBeNull();
-    expect(s.kv.get("key/g1key")).toBeNull();
+    expect(() => storage.kv.set("bots.keys", "[]")).toThrow('no table keeps "bots.keys"');
+    storage = await restart(storage);
+    expect(storage.kv.get("campaign/g1guest")).toBe("[3,3,1,1,2]");
+    expect(JSON.parse(storage.kv.get("bots.levels")!)).toEqual({ "12": 1, "15": 0 });
+    expect(JSON.parse(storage.kv.get("clicks/3")!)).toEqual({ g1alice: 300 });
+    expect(storage.kv.get("session/tok123")).toBeNull();
+    expect(storage.kv.get("key/g1key")).toBeNull();
     const links = (
-      await s.db.query("SELECT friend_id, state, since FROM friends WHERE player_id = 7 ORDER BY friend_id")
+      await storage.db.query("SELECT friend_id, state, since FROM friends WHERE player_id = 7 ORDER BY friend_id")
     ).rows;
     expect(links).toEqual([
       { friend_id: 4, state: "friend", since: 1_000_200 },
       { friend_id: 9, state: "friend", since: 1_000_400 },
     ]);
-    const stars = (await s.db.query("SELECT level, stars FROM campaign_stars WHERE home = 'g1guest' ORDER BY level"))
-      .rows;
+    const stars = (
+      await storage.db.query("SELECT level, stars FROM campaign_stars WHERE home = 'g1guest' ORDER BY level")
+    ).rows;
     expect(stars).toEqual([1, 2, 3, 4, 5].map((level, i) => ({ level, stars: [3, 3, 1, 1, 2][i] })));
-    await s.close();
+    await storage.close();
   });
 
   test("the shop's table keeps every payment, the player's JSON the last 50", async () => {
-    let s = await open();
+    let storage = await open();
     const payments = Array.from({ length: 55 }, (_, i) => ({
       at: 2_000_000 + i,
-      item: "lava-burst",
+      pack: "pouch",
       id: `demo-${i}`,
       n: 100 + i,
     }));
     for (let i = 0; i < payments.length; i += 5) {
-      s.kv.set(
+      storage.kv.set(
         "shop/g1carol",
         JSON.stringify({ premium: [], owned: [], wearing: {}, payments: payments.slice(0, i + 5).slice(-50) }),
       );
-      await s.writer.flush();
+      await storage.writer.flush();
     }
-    s = await restart(s);
-    expect((JSON.parse(s.kv.get("shop/g1carol")!) as { payments: unknown[] }).payments).toHaveLength(50);
-    expect(Number((await s.db.query("SELECT count(*) FROM shop_payments WHERE home = 'g1carol'")).rows[0].count)).toBe(
-      55,
-    );
-    await s.close();
+    storage = await restart(storage);
+    expect((JSON.parse(storage.kv.get("shop/g1carol")!) as { payments: unknown[] }).payments).toHaveLength(50);
+    expect(
+      Number((await storage.db.query("SELECT count(*) FROM shop_payments WHERE home = 'g1carol'")).rows[0].count),
+    ).toBe(55);
+    await storage.close();
   });
 
   test("the matches: only what changed is written, and it all comes back", async () => {
-    let s = await open();
-    expect(s.games.load()).toBeNull();
-    const saved = {
+    let storage = await open();
+    expect(storage.games.load()).toBeNull();
+    const alice = { address: "g1alice", playerId: 1, name: "Alice", race: Race.Gnome, bot: false };
+    const settled = newMatch(1, Format.Duel, Length.Short, 1_000_000, alice);
+    settled.settled = true;
+    const open1 = newMatch(2, Format.Duel, Length.Short, 1_000_100, { ...alice, address: "g1bob", playerId: 2 });
+    const first: GamesChanges = {
       nextMatchId: 2,
       nextPlayerId: 2,
       players: [
         { id: 1, address: "g1alice", name: "Alice", bot: false },
         { id: 2, address: "g1bot", name: "Bot", bot: true },
       ],
-      matches: [
-        { id: 1, createdAt: 1_000_000, settled: true, cancelled: false, seats: [{ address: "g1alice" }] },
-        { id: 2, createdAt: 1_000_100, settled: false, cancelled: false, seats: [] },
-      ],
+      matches: [{ ...settled, journal: ['1000010 0 {"kind":"surrender"}'] }, open1],
+      forgotten: [],
       unrecorded: [1],
-    } as unknown as SavedGames;
-    s.games.save(saved);
-    s = await restart(s);
-    expect(s.games.load()).toEqual(saved);
-    expect((await s.db.query("SELECT id, status FROM matches ORDER BY id")).rows).toEqual([
+    };
+    storage.games.save(first);
+    storage = await restart(storage);
+    const { forgotten: _, ...saved } = first;
+    expect(storage.games.load()).toEqual(saved);
+    expect((await storage.db.query("SELECT id, status FROM matches ORDER BY id")).rows).toEqual([
       { id: 1, status: "settled" },
       { id: 2, status: "open" },
     ]);
 
-    const next = { ...saved, unrecorded: [], matches: [saved.matches[0]!, { ...saved.matches[1]!, cancelled: true }] };
-    s.games.save(next);
-    s = await restart(s);
-    expect(s.games.load()).toEqual(next);
-    expect((await s.db.query("SELECT status FROM matches WHERE id = 2")).rows[0].status).toBe("cancelled");
-    await s.close();
+    // Only the match that changed comes with the next save; the other stays as it was.
+    const cancelled = { ...open1, cancelled: true };
+    storage.games.save({ ...first, players: [], matches: [cancelled], unrecorded: [] });
+    storage = await restart(storage);
+    expect(storage.games.load()).toEqual({ ...saved, matches: [saved.matches[0], cancelled], unrecorded: [] });
+    expect((await storage.db.query("SELECT status FROM matches WHERE id = 2")).rows[0].status).toBe("cancelled");
+
+    // A match forgotten leaves the table.
+    storage.games.save({ ...first, players: [], matches: [], forgotten: [1], unrecorded: [] });
+    storage = await restart(storage);
+    expect(storage.games.load()?.matches).toEqual([cancelled]);
+    await storage.close();
   });
 });

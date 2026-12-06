@@ -1,5 +1,6 @@
 // The server's own routes: its health, and the numbers of How to play, read
-// from the rules. Both are open to anyone.
+// from the rules and the accounts' modules. Both
+// are open to anyone.
 
 import type { HelpFacts } from "@kingofthemine/core";
 import { Controller, Inject } from "@nestjs/common";
@@ -7,6 +8,9 @@ import { BotPool } from "./bots/pool.ts";
 import { ServerKey } from "./chain/serverKey.ts";
 import { Games } from "./game/games.ts";
 import { helpFacts } from "./game/rules.ts";
+import { rankedLevel } from "./game/unlocks.ts";
+import { titleLevels } from "./game/xp.ts";
+import { MaxNameLength, MinNameLength, NameCharacters, StartingRating } from "./players/names.ts";
 import { Get } from "./http/routes.ts";
 
 @Controller()
@@ -32,6 +36,12 @@ export class AppController {
   /** The numbers of the How to play cards: open to anyone, like the rules themselves. */
   @Get("help")
   help(): HelpFacts {
-    return helpFacts();
+    return {
+      ...helpFacts(),
+      rankedLevel,
+      titles: titleLevels.map((title) => ({ ...title })),
+      startingRating: StartingRating,
+      names: { min: MinNameLength, max: MaxNameLength, allowed: NameCharacters },
+    };
   }
 }

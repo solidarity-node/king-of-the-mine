@@ -3,10 +3,12 @@
 // is never written continuously: it is integrated on demand, from a seat's
 // last update to the time of the next move or read (production.ts).
 //
-// Conventions in every file of game/match/: `m` is the match, `t` a time in
-// Unix seconds, and `s` a seat's state (SeatState). A seat's number, its
-// index in m.seats, is called `seat` or ends in `Seat`. Gems are in
-// milli-gems (MG), shares in basis points (BP), as in rules.ts.
+// Conventions in every file of game/match/: `match` is the match, `now` the
+// time of a move or a read and `at` the time of an event, in Unix seconds;
+// `seat` is a seat's state (SeatState). A seat's number, its index in
+// match.seats, is `seatIndex` or a role ending in `Seat` (`winnerSeat`,
+// `victimSeat`). Gems are in milli-gems (MG), shares in basis points (BP), as
+// in rules.ts.
 
 import type {
   AttackKind,
@@ -21,21 +23,21 @@ import type {
   Skins,
   SummaryPlayer,
 } from "@kingofthemine/core";
-import * as R from "../rules.ts";
-import { DomainError } from "../../errors.ts";
+import * as Rules from "../rules.ts";
+import { GameError } from "../rules.ts";
 
 /** What every player owns when a match starts, in MG. */
-export const StartingStock = 100 * R.MG;
+export const StartingStock = 100 * Rules.MG;
 
-/** A move the rules refuse; its message is shown to the player. */
-export class GameError extends DomainError {}
+/** A move the rules or the state of the match refuse; its message is shown to the player. */
+export { GameError };
 
 export const fail = (message: string): never => {
   throw new GameError(message);
 };
 
 /** A list of n zeros: a seat's counts by building, hero, craft…, sized by the rules' counts. */
-export const zeros = (n: number): number[] => new Array<number>(n).fill(0);
+export const zeros = (count: number): number[] => new Array<number>(count).fill(0);
 
 /** The slots of a seat's cooldowns, by action. Slots 2 and 5 are unused; they stay free so that stored seats keep their places. */
 export const CooldownSlot = {
@@ -69,8 +71,8 @@ export interface SeatState {
   lastUpdate: number; // 0 until the seat is first brought up to a time after the start
   produced: number; // MG produced during the match (tie-break)
   buildings: number[];
-  effects: R.Effect[];
-  /** When each action is available again, by CooldownSlot; a slot past the end of the list reads as 0 (stored seats have fewer). */
+  effects: Rules.Effect[];
+  /** When each action is available again, by CooldownSlot. */
   cooldowns: number[];
   raidShieldUntil: number;
   inFlight: number;
@@ -82,40 +84,39 @@ export interface SeatState {
   minedAt: number;
   /**
    * What the clicking in hand is worth, in MG: each second at what a tap was
-   * worth when it came into the bank (accrue). May be absent in stored
-   * matches.
+   * worth when it came into the bank (accrue).
    */
-  mineValue?: number;
+  mineValue: number;
   heroes: number[]; // level of each hero, 0 if not hired
   heroRank: number[]; // hiring order, 1 to 3
   heroReadyAt: number[];
   heroUntil: number[];
   wallwalk: boolean;
-  /** The level needed to hire each hero, 0 when unlocked; may be absent in stored matches, every hero unlocked. */
-  heroLocks?: number[];
+  /** The level needed to hire each hero, 0 when unlocked. */
+  heroLocks: number[];
   /** The skins the player wears in this match, set when they join; absent for the base look. */
   skins?: Skins;
   /** A story level's multipliers for this seat: absent where they are neutral. */
-  mods?: R.SeatMods;
+  mods?: Rules.SeatMods;
   /** The decorations the player wears: a hat, props, tap sounds, numbers; absent when none. */
   decorations?: Decorations;
   /** The shop's emotes the player owns, by number (see emoteOf in packages/core). */
   emotesOwned?: number[];
-  /** What the player did in the match, by Stat, for the challenges; absent until the first count. */
-  tally?: number[];
+  /** What the player did in the match, by Stat, for the challenges. */
+  tally: number[];
   /** The experience the player's challenges earned in this match, sent with the result. */
   bonusXP?: number;
   /** The experience the match gave the player, challenges included, counted at the settlement; absent for a bot. */
   xp?: number;
   /** The player's experience before this match, to carry it to the chain at their first result there. */
   xpBefore?: number;
-  /** The path taken at each fork, by Fork: 0 before the pick, then 1 or 2; absent until the first pick. */
-  paths?: number[];
-  /** The workshop's crafts bought, by Craft: 1 once bought; may be absent in stored matches. */
-  crafts?: number[];
-  /** By Boost: until when it works, and when it can be used again; may be absent in stored matches. */
-  boostUntil?: number[];
-  boostReadyAt?: number[];
+  /** The path taken at each fork, by Fork: 0 before the pick, then 1 or 2. */
+  paths: number[];
+  /** The workshop's crafts bought, by Craft: 1 once bought. */
+  crafts: number[];
+  /** By Boost: until when it works, and when it can be used again. */
+  boostUntil: number[];
+  boostReadyAt: number[];
 }
 
 /** An attack, a convoy or a fake one on its way. */
@@ -153,16 +154,16 @@ export interface MatchState {
   seats: SeatState[];
   events: EventState[]; // attacks in flight, sorted by (arrive, id)
   /** The attacks that landed, as intruders in a mine, until a while after they are gone. */
-  intrusions?: IntrusionState[];
-  /** The last second the Guard posts tapped. */
-  guardTick?: number;
+  intrusions: IntrusionState[];
+  /** The last second the Guard posts tapped, 0 before. */
+  guardTick: number;
   nextEventId: number;
   log: LogEntry[];
   summary: SummaryPlayer[] | null;
-  /** The tunnel trolls; may be absent in stored matches. */
-  trolls?: TrollState[];
+  /** The tunnel trolls. */
+  trolls: TrollState[];
   /** What the players said, the last ones. */
-  emotes?: EmoteEntry[];
+  emotes: EmoteEntry[];
   /** After the settlement, the sha256 of the journal of moves, which Games keeps apart. */
   proof?: string;
   /** A story level: its length in seconds instead of the format's, the stock each player starts with, and its rules. */
@@ -207,8 +208,8 @@ export interface LevelState {
   goal: Goal;
   target: number;
   stars: [number, number, number];
-  /** The level's rules and second goal; the rules may be absent in stored matches. */
-  rules?: LevelRules;
+  /** The level's rules and second goal. */
+  rules: LevelRules;
   goal2?: Goal;
   target2?: number;
   result?: {

@@ -126,6 +126,13 @@ h4 {
   margin-top: 10px;
 }
 
+/* After .btn.ghost: a small ghost button keeps its shadow. */
+.btn.small {
+  padding: 6px 12px;
+  font-size: 0.9rem;
+  box-shadow: 0 3px 0 var(--ink);
+}
+
 .segmented {
   display: inline-flex;
   border: var(--line);

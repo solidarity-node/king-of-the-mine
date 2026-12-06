@@ -22,17 +22,6 @@
   stroke: color-mix(in srgb, var(--ink) 80%, transparent);
 }
 
-.home-row {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-}
-
-.home-story {
-  border-color: var(--success);
-  color: #9bf5c8;
-}
-
 .story {
   position: relative;
   margin: -16px -16px 0;

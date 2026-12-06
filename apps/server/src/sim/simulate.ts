@@ -31,9 +31,9 @@ const raceNames = ["Gnome", "Goblin", "Dwarf", "Sprite"];
 function rng(seed: number) {
   return () => {
     seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    let mixed = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
   };
 }
 
@@ -111,7 +111,7 @@ export function playMatch(
     for (let i = 0; i < races.length; i++) {
       if (random() > reacting[i]!) continue;
       const botView = games.view(id);
-      const me = botView.players?.find((p) => p.seat === i);
+      const me = botView.players?.find((seatView) => seatView.seat === i);
       if (!me) continue;
       const action = decide(botView, me, levels?.[i] ?? BotLevel.Hard, reflexes[i]);
       if (action.kind === "mine") action.gems = Math.max(1000, Math.floor(action.gems * tapping[i]!));
@@ -141,9 +141,9 @@ export function playMatch(
   const summary = view.summary ?? [];
   return {
     races,
-    teams: summary.map((p) => p.team),
+    teams: summary.map((line) => line.team),
     winner: view.winner ?? -1,
-    scores: summary.map((p) => p.score),
+    scores: summary.map((line) => line.score),
     moves,
     took,
     could,
@@ -161,8 +161,8 @@ function moveKey(move: Move): string {
   return move.kind;
 }
 
-function pct(n: number, d: number) {
-  return d === 0 ? "  —  " : `${((100 * n) / d).toFixed(0).padStart(3)} %`;
+function pct(part: number, whole: number) {
+  return whole === 0 ? "  —  " : `${((100 * part) / whole).toFixed(0).padStart(3)} %`;
 }
 
 /** Bots of each level against each other, any race: the stronger level should win. */
@@ -170,30 +170,34 @@ function levels(perPair: number, length: Length) {
   const random = rng(7);
   const names = ["Easy", "Normal", "Hard"];
   console.log(`\nBot levels, ${perPair} duels per pair, races at random:`);
-  for (const [a, b] of [
+  for (const [firstRace, secondRace] of [
     [0, 1],
     [1, 2],
     [0, 2],
   ] as const) {
     let wins = 0;
-    for (let k = 0; k < perPair; k++) {
-      const o = playMatch([Math.floor(random() * 4), Math.floor(random() * 4)], length, random, [a, b]);
-      if (o.winner === 0) wins++;
+    for (let run = 0; run < perPair; run++) {
+      const outcome = playMatch([Math.floor(random() * 4), Math.floor(random() * 4)], length, random, [
+        firstRace,
+        secondRace,
+      ]);
+      if (outcome.winner === 0) wins++;
     }
-    console.log(`${names[a]} beats ${names[b]} in ${pct(wins, perPair)} of the duels`);
+    console.log(`${names[firstRace]} beats ${names[secondRace]} in ${pct(wins, perPair)} of the duels`);
   }
 }
 
 export function main() {
-  if (process.argv[2] === "levels")
+  if (process.argv[2] === "levels") {
     return levels(Number(process.argv[3] ?? 40), Number(process.argv[4] ?? 0) as Length);
+  }
   if (process.argv[2] === "story" && process.argv[3] === "check") {
     // sim story check [runs] [levels, as 5 or 13-16 or 1,4,9]
     const only = process.argv[5]
       ? new Set(
-          process.argv[5].split(",").flatMap((r) => {
-            const [a, b] = r.split("-").map(Number);
-            return Array.from({ length: (b ?? a!) - a! + 1 }, (_, i) => a! + i);
+          process.argv[5].split(",").flatMap((pair) => {
+            const [firstRace, secondRace] = pair.split("-").map(Number);
+            return Array.from({ length: (secondRace ?? firstRace!) - firstRace! + 1 }, (_, i) => firstRace! + i);
           }),
         )
       : undefined;
@@ -201,8 +205,9 @@ export function main() {
     return;
   }
   if (process.argv[2] === "story") return storyReport(Number(process.argv[3] ?? 40), rng(11));
-  if (process.argv[2] === "heroes")
+  if (process.argv[2] === "heroes") {
     return heroDuels(Number(process.argv[3] ?? 20), Number(process.argv[4] ?? 0) as Length);
+  }
   const perPair = Number(process.argv[2] ?? 30);
   const length = Number(process.argv[3] ?? Length.Short) as Length;
   const random = rng(42);
@@ -214,40 +219,43 @@ export function main() {
   // By fork, then path: how many bots took it, and its wins when the two bots took different paths there.
   const paths = pathNames.map((names) => names.map(() => ({ taken: 0, duels: 0, wins: 0 })));
   const t0 = Date.now();
-  for (let a = 0; a < 4; a++) {
-    for (let b = 0; b < 4; b++) {
-      for (let k = 0; k < perPair; k++) {
-        const o = playMatch([a, b], length, random);
+  for (let firstRace = 0; firstRace < 4; firstRace++) {
+    for (let secondRace = 0; secondRace < 4; secondRace++) {
+      for (let run = 0; run < perPair; run++) {
+        const outcome = playMatch([firstRace, secondRace], length, random);
         for (const [seat, race] of [
-          [0, a],
-          [1, b],
+          [0, firstRace],
+          [1, secondRace],
         ] as const) {
           played[race]!++;
-          if (o.winner === seat) wins[race]!++;
-          totals[race]!.score += o.scores[seat] ?? 0;
+          if (outcome.winner === seat) wins[race]!++;
+          totals[race]!.score += outcome.scores[seat] ?? 0;
           totals[race]!.n++;
-          totals[race]!.took += o.took[seat] ?? 0;
-          totals[race]!.could += o.could[seat] ?? 0;
-          for (const [m, c] of Object.entries(o.moves[seat]!))
-            totals[race]!.moves[m] = (totals[race]!.moves[m] ?? 0) + c;
+          totals[race]!.took += outcome.took[seat] ?? 0;
+          totals[race]!.could += outcome.could[seat] ?? 0;
+          for (const [move, count] of Object.entries(outcome.moves[seat]!)) {
+            totals[race]!.moves[move] = (totals[race]!.moves[move] ?? 0) + count;
+          }
         }
-        if (o.winner === -1) draws[0]!++;
-        pathNames.forEach((_, f) => {
-          const [p0 = 0, p1 = 0] = [o.paths[0]?.[f], o.paths[1]?.[f]];
-          for (const p of [p0, p1]) if (p > 0) paths[f]![p - 1]!.taken++;
+        if (outcome.winner === -1) draws[0]!++;
+        pathNames.forEach((_, fork) => {
+          const [p0 = 0, p1 = 0] = [outcome.paths[0]?.[fork], outcome.paths[1]?.[fork]];
+          for (const path of [p0, p1]) {
+            if (path > 0) paths[fork]![path - 1]!.taken++;
+          }
           if (p0 > 0 && p1 > 0 && p0 !== p1) {
-            for (const [seat, p] of [
+            for (const [seat, path] of [
               [0, p0],
               [1, p1],
             ] as const) {
-              paths[f]![p - 1]!.duels++;
-              if (o.winner === seat) paths[f]![p - 1]!.wins++;
+              paths[fork]![path - 1]!.duels++;
+              if (outcome.winner === seat) paths[fork]![path - 1]!.wins++;
             }
           }
         });
-        if (a !== b) {
-          matrix[a]![b]!.games++;
-          if (o.winner === 0) matrix[a]![b]!.wins++;
+        if (firstRace !== secondRace) {
+          matrix[firstRace]![secondRace]!.games++;
+          if (outcome.winner === 0) matrix[firstRace]![secondRace]!.wins++;
         }
       }
     }
@@ -257,11 +265,12 @@ export function main() {
     `\n${perPair * 16} duels of ${lengthName} between bots, in ${((Date.now() - t0) / 1000).toFixed(1)} s (${draws[0]} draws)\n`,
   );
   console.log("Win rate of the row against the column (mirror matches left out):");
-  console.log(`          ${raceNames.map((n) => n.padStart(8)).join("")}`);
-  for (const [a, n] of raceNames.entries())
+  console.log(`          ${raceNames.map((raceName) => raceName.padStart(8)).join("")}`);
+  for (const [row, raceName] of raceNames.entries()) {
     console.log(
-      `${n.padEnd(10)}${matrix[a]!.map((c, b) => (a === b ? "       ·" : pct(c.wins, c.games).padStart(8))).join("")}`,
+      `${raceName.padEnd(10)}${matrix[row]!.map((cell, column) => (row === column ? "       ·" : pct(cell.wins, cell.games).padStart(8))).join("")}`,
     );
+  }
   console.log("\nBy race, over all its matches:");
   const kinds = [
     "build",
@@ -279,13 +288,13 @@ export function main() {
     "mine",
   ];
   console.log(
-    `${"".padEnd(10)}${"wins".padStart(7)}${"gems".padStart(9)}${kinds.map((k) => k.replace("attack:5:0", "jaws").replace("attack:5:1", "glue").replace("attack:5:2", "bramble").replace("attack:0", "rats").replace("attack:1", "raids").replace("attack:2", "caveins").padStart(8)).join("")}${"took".padStart(9)}`,
+    `${"".padEnd(10)}${"wins".padStart(7)}${"gems".padStart(9)}${kinds.map((kind) => kind.replace("attack:5:0", "jaws").replace("attack:5:1", "glue").replace("attack:5:2", "bramble").replace("attack:0", "rats").replace("attack:1", "raids").replace("attack:2", "caveins").padStart(8)).join("")}${"took".padStart(9)}`,
   );
-  raceNames.forEach((n, r) => {
-    const t = totals[r]!;
-    const per = (k: string) => ((t.moves[k] ?? 0) / Math.max(1, t.n)).toFixed(1).padStart(8);
+  raceNames.forEach((raceName, race) => {
+    const total = totals[race]!;
+    const per = (kind: string) => ((total.moves[kind] ?? 0) / Math.max(1, total.n)).toFixed(1).padStart(8);
     console.log(
-      `${n.padEnd(10)}${pct(wins[r]!, played[r]!).padStart(7)}${String(Math.round(t.score / Math.max(1, t.n) / 1000)).padStart(9)}${kinds.map(per).join("")}${pct(t.took, t.could).padStart(9)}`,
+      `${raceName.padEnd(10)}${pct(wins[race]!, played[race]!).padStart(7)}${String(Math.round(total.score / Math.max(1, total.n) / 1000)).padStart(9)}${kinds.map(per).join("")}${pct(total.took, total.could).padStart(9)}`,
     );
   });
   console.log(
@@ -294,9 +303,9 @@ export function main() {
   console.log(
     `\nPaths${options.randomPaths ? ", taken at random" : ""} (taken: share of the bots; wins: when the two bots took different paths at that fork):`,
   );
-  for (const [f, names] of pathNames.entries()) {
-    for (const [p, name] of names.entries()) {
-      const path = paths[f]![p]!;
+  for (const [fork, names] of pathNames.entries()) {
+    for (const [pathIndex, name] of names.entries()) {
+      const path = paths[fork]![pathIndex]!;
       console.log(
         `${name.padEnd(16)}taken ${pct(path.taken, perPair * 32)}   wins ${pct(path.wins, path.duels)} of ${path.duels}`,
       );
@@ -316,38 +325,40 @@ function heroDuels(perPair: number, length: Length) {
   const all = [Hero.Foreman, Hero.Engineer, Hero.RatTamer, Hero.Pilferer, Hero.Sentinel, Hero.FerretBreeder];
   // SIM_HEROES=plan: the hero first, then the race's plan; otherwise that hero alone, to weigh it on its own.
   const plan = (race: Race, first: Hero) =>
-    process.env.SIM_HEROES === "plan" ? [first, ...heroPlan[race].filter((h) => h !== first)].slice(0, 3) : [first];
+    process.env.SIM_HEROES === "plan"
+      ? [first, ...heroPlan[race].filter((hero) => hero !== first)].slice(0, 3)
+      : [first];
   const wins = all.map(() => 0),
     games = all.map(() => 0),
     used = all.map(() => 0);
   const matrix = all.map(() => all.map(() => ({ wins: 0, games: 0 })));
   const t0 = Date.now();
-  for (const a of all) {
-    for (const b of all) {
-      if (a === b) continue;
-      for (let k = 0; k < perPair; k++) {
+  for (const firstHero of all) {
+    for (const secondHero of all) {
+      if (firstHero === secondHero) continue;
+      for (let run = 0; run < perPair; run++) {
         const races = [Math.floor(random() * 4), Math.floor(random() * 4)] as Race[];
-        const o = playMatch(races, length, random, undefined, [
-          { hireOrder: plan(races[0]!, a) },
-          { hireOrder: plan(races[1]!, b) },
+        const outcome = playMatch(races, length, random, undefined, [
+          { hireOrder: plan(races[0]!, firstHero) },
+          { hireOrder: plan(races[1]!, secondHero) },
         ]);
-        for (const [seat, h] of [
-          [0, a],
-          [1, b],
+        for (const [seat, hero] of [
+          [0, firstHero],
+          [1, secondHero],
         ] as const) {
-          games[h]!++;
-          used[h]! += o.moves[seat]?.useHero ?? 0;
-          if (o.winner === seat) wins[h]!++;
+          games[hero]!++;
+          used[hero]! += outcome.moves[seat]?.useHero ?? 0;
+          if (outcome.winner === seat) wins[hero]!++;
         }
-        matrix[a]![b]!.games++;
-        if (o.winner === 0) matrix[a]![b]!.wins++;
+        matrix[firstHero]![secondHero]!.games++;
+        if (outcome.winner === 0) matrix[firstHero]![secondHero]!.wins++;
       }
     }
   }
-  const short = (h: Hero) =>
-    heroName[h]
+  const short = (hero: Hero) =>
+    heroName[hero]
       .split(" ")
-      .map((w) => w.slice(0, 4))
+      .map((word) => word.slice(0, 4))
       .join("")
       .padStart(9);
   console.log(
@@ -355,15 +366,17 @@ function heroDuels(perPair: number, length: Length) {
   );
   console.log("Win rate of the row's hero against the column's:");
   console.log(`${"".padEnd(16)}${all.map(short).join("")}`);
-  for (const a of all)
+  for (const row of all) {
     console.log(
-      `${heroName[a].padEnd(16)}${all.map((b) => (a === b ? "        ·" : pct(matrix[a]![b]!.wins, matrix[a]![b]!.games).padStart(9))).join("")}`,
+      `${heroName[row].padEnd(16)}${all.map((column) => (row === column ? "        ·" : pct(matrix[row]![column]!.wins, matrix[row]![column]!.games).padStart(9))).join("")}`,
     );
+  }
   console.log(`\nBy hero, hired ${process.env.SIM_HEROES === "plan" ? "first" : "alone"}:`);
-  for (const h of all)
+  for (const hero of all) {
     console.log(
-      `${heroName[h].padEnd(16)}wins ${pct(wins[h]!, games[h]!)}   actives used ${(used[h]! / Math.max(1, games[h]!)).toFixed(1)} a match (all heroes)`,
+      `${heroName[hero].padEnd(16)}wins ${pct(wins[hero]!, games[hero]!)}   actives used ${(used[hero]! / Math.max(1, games[hero]!)).toFixed(1)} a match (all heroes)`,
     );
+  }
 }
 
 const pathNames = [

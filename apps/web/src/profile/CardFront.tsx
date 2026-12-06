@@ -13,6 +13,7 @@ export function CardFront({
   level,
   avatar,
   hidden,
+  startingRating,
 }: {
   card: PlayerCard | null;
   look: PlayerLook | null;
@@ -22,6 +23,8 @@ export function CardFront({
   avatar: number;
   /** Whether the card is turned over. */
   hidden: boolean;
+  /** The rating before a first ranked match, from the server; null until read. */
+  startingRating: number | null;
 }) {
   // The experience to the next level; 50 before the chain knows the player.
   const levelXp = card?.levelXp ?? 0;
@@ -66,11 +69,11 @@ export function CardFront({
       </span>
       <div className="mcard-stats">
         <div>
-          <b>{ratingText(card, 0)}</b>
+          <b>{ratingText(card, 0, startingRating)}</b>
           <small>1v1 · {rankText(card, 0)}</small>
         </div>
         <div>
-          <b>{ratingText(card, 1)}</b>
+          <b>{ratingText(card, 1, startingRating)}</b>
           <small>2v2 · {rankText(card, 1)}</small>
         </div>
         <div>

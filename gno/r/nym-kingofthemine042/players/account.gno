@@ -13,17 +13,17 @@ func SetName(cur realm, name string) {
 	if reason := ValidateName(name); reason != "" {
 		panic(reason)
 	}
-	p := getOrCreate(cur.Previous().Address())
-	if owner, taken := nameOwner(name); taken && owner != p.id {
+	player := loadOrCreatePlayer(cur.Previous().Address())
+	if owner, taken := nameOwner(name); taken && owner != player.id {
 		panic("players: this name is taken")
 	}
-	clearName(&p)
-	p.name = name
-	names.Set(name, strconv.FormatUint(p.id, 10))
-	save(p)
+	clearName(&player)
+	player.name = name
+	nameOwners.Set(name, strconv.FormatUint(player.id, 10))
+	save(player)
 	chain.Emit(
 		"NameChanged",
-		"id", strconv.FormatUint(p.id, 10),
+		"id", strconv.FormatUint(player.id, 10),
 		"name", name,
 	)
 }
@@ -44,11 +44,11 @@ func AuthorizeKey(cur realm, key address) {
 	if _, owned := playerIDOf(key); owned {
 		panic("players: this key already belongs to a player")
 	}
-	p := getOrCreate(prev.Address())
-	pending.Set(pendingKey(key, p.id), "")
+	player := loadOrCreatePlayer(prev.Address())
+	pendingKeys.Set(pendingKey(key, player.id), "")
 	chain.Emit(
 		"KeyAuthorized",
-		"id", strconv.FormatUint(p.id, 10),
+		"id", strconv.FormatUint(player.id, 10),
 		"key", key.String(),
 	)
 
@@ -67,15 +67,15 @@ func AuthorizeKey(cur realm, key address) {
 // authorizing it first.
 func AcceptKey(cur realm, playerID uint64) {
 	key := cur.Previous().Address()
-	k := pendingKey(key, playerID)
-	if !pending.Has(k) {
+	pendingEntry := pendingKey(key, playerID)
+	if !pendingKeys.Has(pendingEntry) {
 		panic("players: no pending authorization for this key")
 	}
-	p := mustPlayer(playerID)
-	pending.Remove(k)
-	bindAddress(&p, key)
-	setKey(key, p.id, Key) // a game key, not a wallet: it cannot authorize or revoke
-	save(p)
+	player := mustPlayer(playerID)
+	pendingKeys.Remove(pendingEntry)
+	bindAddress(&player, key)
+	setAddressEntry(key, player.id, Key) // a game key, not a wallet: it cannot authorize or revoke
+	save(player)
 }
 
 // RevokeKey detaches another address from the caller's player, for example a
@@ -94,7 +94,7 @@ func RevokeKey(cur realm, addr address) {
 	if addr == caller {
 		panic("players: an address cannot revoke itself")
 	}
-	p := mustPlayer(id)
-	unbindAddress(&p, addr)
-	save(p)
+	player := mustPlayer(id)
+	unbindAddress(&player, addr)
+	save(player)
 }

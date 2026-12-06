@@ -10,9 +10,9 @@ export interface Profile {
   levelXp: number;
   /** Experience the next level costs. */
   nextLevelXp: number;
-  /** Earned from level 10: "Tunneler", "Gem Hunter", "Gem Baron", "Mountain King"; "" before. */
+  /** The title the level earned (HelpFacts.titles); "" before the first. */
   title: string;
-  /** The frame around the level: "bronze", "silver", "gold", "crystal", or "". */
+  /** The frame around the level (HelpFacts.titles); "" before the first title. */
   frame: string;
 }
 

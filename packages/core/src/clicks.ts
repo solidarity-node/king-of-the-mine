@@ -37,6 +37,7 @@ export interface TakenGems {
 export class ClickBatcher {
   private pending = 0;
   private inFlight = 0;
+  /** When the clicks of the last second were made, for the rate limit. */
   private recent: number[] = [];
   /** What the server credited for the saves of this batcher. */
   private credited = 0;
@@ -66,11 +67,11 @@ export class ClickBatcher {
 
   /** Registers a click worth `gain` milli-gems; false when it would exceed the rate limit. */
   click(gain: number): boolean {
-    const t = this.clock();
-    this.recent = this.recent.filter((x) => t - x < 1000);
+    const now = this.clock();
+    this.recent = this.recent.filter((clickedAt) => now - clickedAt < 1000);
     if (this.recent.length >= this.maxPerSecond) return false;
-    this.recent.push(t);
-    if (this.pending === 0) this.pendingSince = t;
+    this.recent.push(now);
+    if (this.pending === 0) this.pendingSince = now;
     this.pending += gain;
     this.clickCount++;
     this.emit();
@@ -147,8 +148,8 @@ export class ClickBatcher {
 
   /** Mined gems, in milli-gems, that the latest read of the match does not include yet. */
   get unseen(): number {
-    const c = this.counts;
-    return c.pending + c.inFlight + c.credited;
+    const counts = this.counts;
+    return counts.pending + counts.inFlight + counts.credited;
   }
 
   subscribe(listener: Listener): () => void {
@@ -158,7 +159,7 @@ export class ClickBatcher {
   }
 
   private emit() {
-    const c = this.counts;
-    for (const l of this.listeners) l(c);
+    const counts = this.counts;
+    for (const listener of this.listeners) listener(counts);
   }
 }

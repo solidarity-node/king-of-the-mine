@@ -1,53 +1,61 @@
-/* Every stylesheet of the app, in cascade order: at equal specificity the
-   later file wins, so the list is not sorted by folder. Before moving a file,
-   check which rules of other files it overrides. The overrides of a same selector
-   are noted at the later file; most others are a screen's `.x button.on` over
-   the shared `.segmented`, `.dock` and `.setting` buttons. */
+/* Every stylesheet of the app, by folder. No rule relies on its file
+   coming after another file: when two files style the same element, the rule
+   meant to win outranks the other (`.cave .x` over `.x`, `.mcard-sub.shop-sub`
+   over `.mcard-sub`, `html:root` over `:root`), and each reduced-motion rule
+   sits in the file of the animation it stops. Keep it so: a rule that
+   overrides another file's rule must have the higher specificity, so this
+   list can be sorted freely. Order still counts inside a file. The one
+   `!important` across files, countdown.css's reduced-motion rule, wins over
+   the results' animations whatever the order. */
 @import "./base.css";
-@import "../match/match-screen.css";
-@import "../match/threats.css";
-@import "../match/crystal.css";
-@import "../match/hero-tiles.css";
-@import "../match/dock.css";
-/* After the match screen, the threats and the dock: the cave skin restyles them. */
-@import "../ui/cave.css";
-@import "../match/quick-bar.css";
-@import "../match/action-help.css";
-@import "../match/paths.css";
-@import "../match/row-setting.css";
-@import "../match/results.css";
-@import "../match/countdown.css";
-@import "../home/home.css";
-@import "../shop/fitting-room-races.css";
-@import "../ui/race-art.css";
-@import "../ui/logo.css";
-@import "../home/lobby.css";
-@import "../match/arena.css";
-/* After the cave: on a desktop, the phone frame replaces the cave background (`html.in-cave`). */
-@import "./phone-frame.css";
-@import "../profile/progress.css";
-/* After the logo: sets the welcome logo's layer (`.vs-logo`). */
-@import "../home/welcome.css";
+
 @import "../ui/avatar.css";
-@import "../profile/card.css";
-@import "../home/ranking.css";
-@import "../profile/challenges.css";
+@import "../ui/cave.css";
 @import "../ui/frames.css";
-@import "../shop/shop.css";
-@import "../home/board-sign.css";
-/* After the challenges board: its reduced-motion rule stops the board's stamp, flight and chest. */
-@import "../match/results-challenges.css";
-@import "../shop/fitting-room.css";
-@import "../profile/header.css";
-@import "../story/story.css";
-@import "../shop/ad-break.css";
-@import "../home/friends.css";
+@import "../ui/logo.css";
+@import "../ui/race-art.css";
 @import "../ui/sound-toggle.css";
-/* After the results: its reduced-motion rule stops `.result-wiggle`. */
-@import "../shop/trader.css";
-@import "../shop/diamonds.css";
-@import "../home/how-to-play.css";
-@import "../home/play.css";
-@import "../home/friends-strip.css";
-@import "./big-screen.css";
+
+@import "../match/action-help.css";
+@import "../match/arena.css";
+@import "../match/countdown.css";
+@import "../match/crystal.css";
+@import "../match/dock.css";
+@import "../match/hero-tiles.css";
 @import "../match/leave-dialog.css";
+@import "../match/match-screen.css";
+@import "../match/paths.css";
+@import "../match/quick-bar.css";
+@import "../match/results.css";
+@import "../match/results-challenges.css";
+@import "../match/row-setting.css";
+@import "../match/threats.css";
+
+@import "../home/board-sign.css";
+@import "../home/friends.css";
+@import "../home/friends-strip.css";
+@import "../home/home.css";
+@import "../home/how-to-play.css";
+@import "../home/lobby.css";
+@import "../home/play.css";
+@import "../home/ranking.css";
+@import "../home/welcome.css";
+
+@import "../profile/card.css";
+@import "../profile/challenges.css";
+@import "../profile/header.css";
+@import "../profile/progress.css";
+
+@import "../story/story.css";
+
+@import "../shop/ad-break.css";
+@import "../shop/diamonds.css";
+@import "../shop/fitting-room.css";
+@import "../shop/fitting-room-races.css";
+@import "../shop/shop.css";
+@import "../shop/trader.css";
+
+@import "../support/support.css";
+
+@import "./phone-frame.css";
+@import "./big-screen.css";

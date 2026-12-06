@@ -23,6 +23,15 @@ const (
 // lastKept is how many of a player's matches their profile remembers.
 const lastKept = 5
 
+// maxXP is the most experience a profile holds, in its xpWidth digits, and
+// maxCount the most matches or wins, in theirs. A count that reaches its
+// most stays there: a profile that no longer fits its widths could not be
+// saved, and every later result of the player would fail.
+const (
+	maxXP    int64 = 999_999_999_999
+	maxCount int64 = 99_999_999
+)
+
 // profile is a player's profile as this realm reads it; the state keeps it
 // encoded (encodeProfile), and saveProfile writes it back after a change.
 type profile struct {
@@ -82,78 +91,92 @@ const (
 	deltaBase int64 = 5000
 )
 
-func encodeProfile(p profile) string {
-	s := codec.Pad(p.xp, xpWidth) + codec.Pad(p.matches, matchesWidth) + codec.Pad(p.wins, winsWidth) +
-		codec.Pad(int64(p.avatar), avatarWidth) + codec.Pad(int64(p.race), raceWidth)
-	for b := 0; b < numBoards; b++ {
-		if p.in[b] {
-			s += "1"
+func encodeProfile(playerProfile profile) string {
+	encoded := codec.Pad(playerProfile.xp, xpWidth) + codec.Pad(playerProfile.matches, matchesWidth) + codec.Pad(playerProfile.wins, winsWidth) +
+		codec.Pad(int64(playerProfile.avatar), avatarWidth) + codec.Pad(int64(playerProfile.race), raceWidth)
+	for board := 0; board < numBoards; board++ {
+		if playerProfile.in[board] {
+			encoded += "1"
 		} else {
-			s += "0"
+			encoded += "0"
 		}
 	}
-	return s + p.last
+	return encoded + playerProfile.last
 }
 
 // decodeProfile reads encodeProfile; this realm wrote it.
-func decodeProfile(s string) profile {
-	p := profile{
-		xp:      int64(codec.Atou(s[xpAt:matchesAt])),
-		matches: int64(codec.Atou(s[matchesAt:winsAt])),
-		wins:    int64(codec.Atou(s[winsAt:avatarAt])),
-		avatar:  int(codec.Atou(s[avatarAt:raceAt])),
-		race:    int(codec.Atou(s[raceAt:inAt])),
-		last:    s[profileHead:],
+func decodeProfile(encoded string) profile {
+	playerProfile := profile{
+		xp:      int64(codec.Atou(encoded[xpAt:matchesAt])),
+		matches: int64(codec.Atou(encoded[matchesAt:winsAt])),
+		wins:    int64(codec.Atou(encoded[winsAt:avatarAt])),
+		avatar:  int(codec.Atou(encoded[avatarAt:raceAt])),
+		race:    int(codec.Atou(encoded[raceAt:inAt])),
+		last:    encoded[profileHead:],
 	}
-	for b := 0; b < numBoards; b++ {
-		p.in[b] = s[inAt+b] == '1'
+	for board := 0; board < numBoards; board++ {
+		playerProfile.in[board] = encoded[inAt+board] == '1'
 	}
-	return p
+	return playerProfile
 }
 
 // profileOf returns a player's profile, empty for a player who never played.
 func profileOf(id uint64) profile {
-	if s, ok := profiles.Get(codec.IDKey(id)); ok {
-		return decodeProfile(s)
+	if encoded, ok := profiles.Get(codec.IDKey(id)); ok {
+		return decodeProfile(encoded)
 	}
 	return profile{}
 }
 
-func saveProfile(id uint64, p profile) {
-	profiles.Set(codec.IDKey(id), encodeProfile(p))
+func saveProfile(id uint64, playerProfile profile) {
+	profiles.Set(codec.IDKey(id), encodeProfile(playerProfile))
 }
 
 // gain adds a match to profile p: the experience xp the game server counted,
 // and the win.
 func (p *profile) gain(xp int64, won bool) {
-	p.xp += xp
-	p.matches++
+	p.addXP(xp)
+	p.matches = upTo(p.matches+1, maxCount)
 	if won {
-		p.wins++
+		p.wins = upTo(p.wins+1, maxCount)
 	}
 }
 
-// remember notes match r in the player's last matches, and the race they
+// addXP adds experience, up to maxXP. Each addition is maxSeatXP at most,
+// so the sum never overflows.
+func (p *profile) addXP(xp int64) {
+	p.xp = upTo(p.xp+xp, maxXP)
+}
+
+// upTo is value, or limit if value is above it.
+func upTo(value, limit int64) int64 {
+	if value > limit {
+		return limit
+	}
+	return value
+}
+
+// remember notes match in the player's last matches, and the race they
 // held.
-func (p *profile) remember(r *result, pl resultPlayer) {
+func (p *profile) remember(match *result, seat resultPlayer) {
 	outcome := "0"
 	switch {
-	case r.winner < 0:
+	case match.winner < 0:
 		outcome = "1"
-	case r.winner == pl.team:
+	case match.winner == seat.team:
 		outcome = "2"
 	}
 	ranked := "0"
-	if r.ranked {
+	if match.ranked {
 		ranked = "1"
 	}
-	entry := codec.Pad(int64(r.id), lastIDWidth) + strconv.Itoa(r.format) + strconv.Itoa(r.length) + outcome + ranked +
-		codec.Pad(pl.eloDelta+deltaBase, lastDeltaWidth) + codec.Pad(pl.xp, lastXPWidth)
+	entry := codec.Pad(int64(match.id), lastIDWidth) + strconv.Itoa(match.format) + strconv.Itoa(match.length) + outcome + ranked +
+		codec.Pad(seat.eloDelta+deltaBase, lastDeltaWidth) + codec.Pad(seat.xp, lastXPWidth)
 	p.last = entry + p.last
 	if len(p.last) > lastKept*lastWidth {
 		p.last = p.last[:lastKept*lastWidth]
 	}
-	p.race = pl.race + 1
+	p.race = seat.race + 1
 }
 
 // lastMatch is an entry of a profile's last matches.
@@ -169,15 +192,15 @@ type lastMatch struct {
 func (p profile) lastMatches() []lastMatch {
 	var out []lastMatch
 	for at := 0; at+lastWidth <= len(p.last); at += lastWidth {
-		e := p.last[at : at+lastWidth]
+		entry := p.last[at : at+lastWidth]
 		out = append(out, lastMatch{
-			id:       codec.Atou(e[lastIDAt:lastFormatAt]),
-			format:   int(e[lastFormatAt] - '0'),
-			length:   int(e[lastLengthAt] - '0'),
-			outcome:  int(e[lastOutcomeAt]-'0') - 1,
-			ranked:   e[lastRankedAt] == '1',
-			eloDelta: int64(codec.Atou(e[lastDeltaAt:lastXPAt])) - deltaBase,
-			xp:       int64(codec.Atou(e[lastXPAt:lastWidth])),
+			id:       codec.Atou(entry[lastIDAt:lastFormatAt]),
+			format:   int(entry[lastFormatAt] - '0'),
+			length:   int(entry[lastLengthAt] - '0'),
+			outcome:  int(entry[lastOutcomeAt]-'0') - 1,
+			ranked:   entry[lastRankedAt] == '1',
+			eloDelta: int64(codec.Atou(entry[lastDeltaAt:lastXPAt])) - deltaBase,
+			xp:       int64(codec.Atou(entry[lastXPAt:lastWidth])),
 		})
 	}
 	return out
@@ -188,17 +211,9 @@ func (p profile) lastMatches() []lastMatch {
 // ranked, which stay on the game server. The server sends it with the
 // player's next ranked result, or before they save their card. Only the
 // server key can call it. An address the chain has never seen becomes a
-// player.
+// player. The experience stops at maxXP.
 func CarryXP(cur realm, addr address, xp int64) {
-	if server := serverKey(); server == "" || cur.Previous().Address() != server {
-		panic("game: only the game server carries experience")
-	}
-	carry(cross(cur), addr, xp)
-}
-
-// carry adds the experience; CarryXP checks the caller first. It crosses
-// into this realm, so that r/players sees this realm call it.
-func carry(cur realm, addr address, xp int64) {
+	assertServer(cur, "game: only the game server carries experience")
 	if xp <= 0 || xp > maxSeatXP {
 		panic("game: invalid experience")
 	}
@@ -206,13 +221,15 @@ func carry(cur realm, addr address, xp int64) {
 		panic("game: invalid address")
 	}
 	id := players.PlayerOf(cross(cur), addr)
-	p := profileOf(id)
-	before := p.xp
-	p.xp += xp
+	playerProfile := profileOf(id)
+	xpBefore := playerProfile.xp
+	playerProfile.addXP(xp)
 	if players.IsRanked(id) {
-		move(&p, id, levelBoard, before, p.xp)
+		move(&playerProfile, id, levelBoard, xpBefore, playerProfile.xp)
+	} else {
+		leaveRankings(&playerProfile, id, xpBefore)
 	}
-	saveProfile(id, p)
+	saveProfile(id, playerProfile)
 	chain.Emit(
 		"ExperienceCarried",
 		"id", strconv.FormatUint(id, 10),
@@ -228,7 +245,7 @@ func levelOf(xp int64) int64 {
 
 // progress returns the level reached with xp experience, the experience
 // gained within that level, and what the next level costs. The game server
-// uses the same curve (progression.ts): change both together.
+// uses the same curve (apps/server/src/game/xp.ts): change both together.
 func progress(xp int64) (level, into, next int64) {
 	level = 1
 	for level < xpStepLevels {
@@ -278,11 +295,11 @@ func frameOf(level int64) string {
 // "levelXp" gained within the level, "nextLevelXp" the level costs, "title"
 // and "frame". A player who never played is at level 1.
 func ProfileJSON(playerID uint64) string {
-	p := profileOf(playerID)
-	level, into, next := progress(p.xp)
+	playerProfile := profileOf(playerID)
+	level, into, next := progress(playerProfile.xp)
 	return codec.Obj(
 		codec.Field("playerId", codec.Uint(playerID)),
-		codec.Field("xp", codec.Int(p.xp)),
+		codec.Field("xp", codec.Int(playerProfile.xp)),
 		codec.Field("level", codec.Int(level)),
 		codec.Field("levelXp", codec.Int(into)),
 		codec.Field("nextLevelXp", codec.Int(next)),

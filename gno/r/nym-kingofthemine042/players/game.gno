@@ -15,7 +15,7 @@ func assertGame(cur realm) {
 // its first action. Only the authorized game realm can call it.
 func PlayerOf(cur realm, addr address) uint64 {
 	assertGame(cur)
-	return idOrCreate(addr)
+	return playerIDOrCreate(addr)
 }
 
 // ApplyElo adds deltas[i] to the rating of playerIDs[i] in the given format.

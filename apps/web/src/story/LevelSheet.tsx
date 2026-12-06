@@ -2,7 +2,7 @@ import { AnyRace, type CampaignView, type LevelDef, type Race } from "@kingofthe
 import { RaceArt } from "../ui/RaceArt.tsx";
 import { botLevelNames, gems, raceName, seconds } from "../lib/names.ts";
 import { goalText, rulesOf, secondGoal, twistsOf, type LevelState } from "./goals.ts";
-import { Stars } from "./Stars.tsx";
+import { Stars, starNumbers } from "./Stars.tsx";
 import { TwistChips } from "./TwistChips.tsx";
 
 /** The words of the sheet's big button. */
@@ -68,11 +68,10 @@ export function LevelSheet({
           )}
         </div>
         <div className="story-thresholds">
-          {level.stars.map((threshold, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: the thresholds are a fixed tuple: a place is a number of stars
-            <span key={i}>
-              <Stars n={i + 1} of={i + 1} />
-              {gems(threshold)}
+          {starNumbers(3).map((stars) => (
+            <span key={stars}>
+              <Stars filled={stars} of={stars} />
+              {gems(level.stars[stars - 1] ?? 0)}
             </span>
           ))}
         </div>

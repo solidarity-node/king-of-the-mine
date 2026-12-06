@@ -1,4 +1,4 @@
-/* ── The shop as a fitting room: its categories, strips of items, prices, and the sheet that tries an item on ── */
+/* ── The fitting room: the sheet that tries an item on, with its price, and the drawings of the items ── */
 .mcard-ring.look-founder-frame,
 .hdr-frame.look-founder-frame,
 .shop-frame.look-founder-frame {
@@ -50,16 +50,6 @@
   color: #7fd3ff;
 }
 
-.fit-stage {
-  position: relative;
-  margin: 0 10px;
-  overflow: hidden;
-  border: 3px solid var(--ink);
-  border-radius: 22px;
-  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.4);
-  background: #1a1029;
-}
-
 .fit-3d {
   position: relative;
   height: 280px;
@@ -104,23 +94,6 @@
   font-size: 1.3rem;
 }
 
-.fit-label {
-  position: absolute;
-  left: 10px;
-  bottom: 10px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ink) 85%, transparent);
-  color: var(--text);
-  font-size: 0.76rem;
-  font-weight: 700;
-  pointer-events: none;
-}
-
-.fit-label b {
-  color: var(--primary);
-}
-
 .fit-bubble {
   position: absolute;
   top: 12px;
@@ -143,16 +116,6 @@
   gap: 8px;
   min-height: 52px;
   margin: 10px 14px 4px;
-}
-
-.fit-pick {
-  grid-column: span 2;
-  margin: 0;
-  align-self: center;
-  color: var(--text-muted);
-  font-size: 0.86rem;
-  font-weight: 600;
-  text-align: center;
 }
 
 .fit-price {
@@ -227,83 +190,6 @@
   cursor: not-allowed;
 }
 
-.fit-cats {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  padding: 6px 14px 8px;
-  scrollbar-width: none;
-}
-
-.fit-cats::-webkit-scrollbar,
-.fit-strip::-webkit-scrollbar {
-  display: none;
-}
-
-.fit-cats button {
-  flex: 0 0 auto;
-  padding: 6px 12px;
-  border: 2px solid color-mix(in srgb, var(--primary) 30%, transparent);
-  border-radius: 999px;
-  background: var(--panel);
-  color: var(--text-muted);
-  font: inherit;
-  font-weight: 700;
-  font-size: 0.82rem;
-  cursor: pointer;
-}
-
-.fit-cats button.on {
-  border-color: var(--primary-dark);
-  background: var(--primary-dark);
-  color: var(--ink);
-}
-
-.fit-strip {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 4px 14px 8px;
-  scrollbar-width: none;
-}
-
-.fit-strip .hint {
-  color: var(--text-muted);
-}
-
-.fit-strip button {
-  position: relative;
-  display: grid;
-  flex: 0 0 88px;
-  justify-items: center;
-  align-content: start;
-  gap: 3px;
-  padding: 7px 4px;
-  border: 2px solid color-mix(in srgb, var(--primary) 30%, transparent);
-  border-radius: 16px;
-  background: var(--panel);
-  color: var(--text-muted);
-  font: inherit;
-  cursor: pointer;
-}
-
-.fit-strip button small {
-  font-size: 0.68rem;
-  font-weight: 700;
-  line-height: 1.1;
-}
-
-.fit-strip button.on {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 2px var(--primary);
-}
-
-.fit-strip .shop-frame {
-  width: 58px;
-  height: 58px;
-  margin: 4px 0;
-}
-
 .fit-title-art {
   display: grid;
   place-items: center;
@@ -312,15 +198,6 @@
   font-family: var(--font-title);
   font-size: 0.86rem;
   text-align: center;
-}
-
-.fit-strip .dot {
-  position: absolute;
-  top: 5px;
-  right: 7px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
 }
 
 .dot.own {
@@ -337,41 +214,6 @@
 
 .dot.lock {
   background: rgba(255, 255, 255, 0.25);
-}
-
-.fit-sets {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin: 0 14px 10px;
-}
-
-.fit-sets button {
-  display: grid;
-  grid-template-columns: 44px 1fr;
-  gap: 8px;
-  align-items: center;
-  padding: 7px;
-  border: 2px solid color-mix(in srgb, var(--primary) 30%, transparent);
-  border-radius: 14px;
-  background: var(--panel);
-  color: var(--text);
-  font: inherit;
-  font-size: 0.8rem;
-  font-weight: 700;
-  text-align: left;
-  cursor: pointer;
-}
-
-.fit-sets button.on {
-  border-color: var(--primary);
-}
-
-.fit-sets small {
-  display: block;
-  color: var(--text-muted);
-  font-size: 0.68rem;
-  font-weight: 600;
 }
 
 .fit-veil {

@@ -7,13 +7,21 @@
 export const BP = 10000;
 
 /** Integer division rounded towards zero, as in Go. */
-export const div = (a: number, b: number): number => Math.trunc(a / b);
+export const div = (dividend: number, divisor: number): number => Math.trunc(dividend / divisor);
 
-/** a × b / c, rounded towards zero, exact even when a × b is beyond what a double holds exactly. */
-export function mulDiv(a: number, b: number, c: number): number {
-  const p = a * b;
-  if (Math.abs(p) < 2 ** 40) return Math.trunc(p / c);
-  return Number((BigInt(Math.trunc(a)) * BigInt(Math.trunc(b))) / BigInt(c));
+/** Below this, a product of two integers is exact in a double; beyond it, mulDiv computes in BigInt. */
+const exactProduct = 2 ** 40;
+
+/**
+ * value × multiplier / divisor, rounded towards zero, exact even when the
+ * product is beyond what a double holds exactly. A divisor of 0 throws, as
+ * in Go, whatever the size of the product.
+ */
+export function mulDiv(value: number, multiplier: number, divisor: number): number {
+  if (divisor === 0) throw new RangeError("mulDiv: division by zero");
+  const product = value * multiplier;
+  if (Math.abs(product) < exactProduct) return Math.trunc(product / divisor);
+  return Number((BigInt(Math.trunc(value)) * BigInt(Math.trunc(multiplier))) / BigInt(divisor));
 }
 
 /** value × bp / BP without losing precision on any stock a match can reach. */

@@ -33,7 +33,7 @@ export function useSurrender({
       .surrender(matchId)
       .then(
         () => (home ? onLeave() : undefined),
-        (e: unknown) => (home ? onLeave() : onError(messageOf(e))),
+        (failure: unknown) => (home ? onLeave() : onError(messageOf(failure))),
       )
       .finally(() => {
         setSurrendering(false);

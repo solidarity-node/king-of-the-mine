@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { messageOf, type Achievement, type ArtName, type ChallengesView } from "@kingofthemine/core";
+import { messageOf, type Achievement, type ChallengesView } from "@kingofthemine/core";
 import { Art } from "../ui/Art.tsx";
+import { artOr } from "../lib/artName.ts";
 import { useCaveColors } from "../ui/CaveScene.tsx";
 import { Chest, Medal, Nugget, NuggetChip } from "../ui/Rewards.tsx";
 import { useNow } from "../lib/hooks.ts";
@@ -13,14 +14,15 @@ import {
   medalTier,
   nextThreshold,
   shelvesOf,
-  streakCandles,
+  candlesOf,
+  streakPrizeText,
   streakTitle,
 } from "./challengesText.ts";
 
 // The notice board: today's three challenges are
 // parchment notes pinned to the tavern's board, stamped "Done!" once
 // finished; the three done open the chest. The streak is a row of candles, one lit per day
-// in a row with a challenge done; the seventh gives nuggets. The other tab
+// in a row with a challenge done; the last of the cycle gives nuggets. The other tab
 // shows the achievements as medals on wooden shelves. The game server counts
 // everything at the end of each match: the screen only reads it.
 
@@ -33,7 +35,7 @@ export function ChallengesScreen({
 }: {
   session: Session;
   view: ChallengesView | null;
-  onChange: (v: ChallengesView) => void;
+  onChange: (view: ChallengesView) => void;
   onBack: () => void;
   onShop: () => void;
 }) {
@@ -94,7 +96,7 @@ function TodaysChallenges({
 }: {
   session: Session;
   view: ChallengesView;
-  onChange: (v: ChallengesView) => void;
+  onChange: (view: ChallengesView) => void;
   onError: (error: string | null) => void;
   onShop: () => void;
 }) {
@@ -109,15 +111,12 @@ function TodaysChallenges({
     try {
       onChange(await session.server.openChest());
       setGained(chest.nuggets);
-    } catch (e) {
-      onError(messageOf(e));
+    } catch (failure) {
+      onError(messageOf(failure));
     } finally {
       setOpening(false);
     }
   };
-
-  const candles = streakCandles(streak);
-  const firstWeek = (view.achievements.find((achievement) => achievement.id === "loyal-miner")?.got ?? 0) === 0;
 
   return (
     <div className="board-today">
@@ -128,7 +127,7 @@ function TodaysChallenges({
           const done = challenge.n >= challenge.of;
           return (
             <div key={challenge.id} className={`board-note ${done ? "done" : ""}`}>
-              <Art name={challenge.art as ArtName} size={56} />
+              <Art name={artOr(challenge.art)} size={56} />
               <b>{challenge.title}</b>
               <span className="board-count">{done ? "Done" : `${count(challenge.n)} / ${count(challenge.of)}`}</span>
               <span className={`board-prog ${done ? "done" : ""}`} aria-hidden="true">
@@ -172,19 +171,16 @@ function TodaysChallenges({
       <section className="board-streak" aria-label="Your streak">
         <div className="board-streak-head">
           <b>{streakTitle(streak.days)}</b>
-          <small>
-            Day 7: +{streak.prize} nuggets
-            {firstWeek ? " and the Lantern frame" : ""}
-          </small>
+          <small>{streakPrizeText(streak, view.achievements)}</small>
         </div>
-        <div className="candles">
-          {week.map((candle) => (
+        <div className="candles" style={{ ["--cycle" as string]: streak.cycle }}>
+          {candlesOf(streak).map((candle) => (
             <span
               key={candle}
-              className={`candle ${candle < candles.lit ? "lit" : ""} ${candle === candles.today ? "today" : ""} ${candle === 6 ? "prize" : ""}`}
+              className={`candle ${candle < streak.lit ? "lit" : ""} ${candle === streak.candle ? "today" : ""} ${candle === streak.cycle - 1 ? "prize" : ""}`}
             >
               <i />
-              <small>{candleLabel(candle, candles.today)}</small>
+              <small>{candleLabel(candle, streak)}</small>
             </span>
           ))}
         </div>
@@ -199,9 +195,6 @@ function TodaysChallenges({
     </div>
   );
 }
-
-/** The seven candles of a week of the streak, the seventh holding the prize. */
-const week = [0, 1, 2, 3, 4, 5, 6];
 
 const tierWord = ["", "Bronze", "Silver", "Gold"];
 
@@ -219,8 +212,8 @@ function Shelves({ achievements }: { achievements: Achievement[] }) {
       <div className="shelves">
         {shelvesOf(achievements).map((shelf) => (
           <div key={shelf.first} className="shelf">
-            {shelf.medals.map((achievement, k) => {
-              const place = shelf.first + k;
+            {shelf.medals.map((achievement, onShelf) => {
+              const place = shelf.first + onShelf;
               return (
                 <button
                   type="button"
@@ -263,8 +256,8 @@ function MedalDetail({ achievement }: { achievement: Achievement }) {
         {tiers.length > 1 && (
           <div className="medal-tiers">
             {tiers.map((threshold, level) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: the levels of a medal are a fixed list: its place is a level's identity
-              <span key={level} className={level < got ? "got" : ""}>
+              // A medal's thresholds rise from level to level: each one is its level's key.
+              <span key={threshold} className={level < got ? "got" : ""}>
                 {`${tierWord[medals[level] ?? 0]} `}
                 {count(threshold)}
                 {level < got ? " ✓" : ""}

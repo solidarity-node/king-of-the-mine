@@ -21,6 +21,7 @@ export function Header({
   onCard,
   onChallenges,
   onShop,
+  onSupport,
   onSignIn,
 }: {
   session: Session;
@@ -29,6 +30,7 @@ export function Header({
   onCard: () => void;
   onChallenges: () => void;
   onShop: () => void;
+  onSupport: () => void;
   onSignIn: () => void;
 }) {
   const profile = useProfile(session);
@@ -53,8 +55,8 @@ export function Header({
   useEffect(() => {
     if (!open) return;
     menu.current?.focus();
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
       setOpen(false);
       setConfirming(false);
       pill.current?.focus();
@@ -149,6 +151,7 @@ export function Header({
           go={go}
           onCard={onCard}
           onChallenges={onChallenges}
+          onSupport={onSupport}
           onSignIn={onSignIn}
         />
       )}

@@ -37,66 +37,78 @@ import {
   messageOf,
 } from "@kingofthemine/core";
 import { DomainError } from "../errors.ts";
+import {
+  arrayOf,
+  type Check,
+  isBoolean,
+  isNumber,
+  isString,
+  objectOf,
+  optional,
+  parseJson,
+  recordOf,
+} from "../shape.ts";
 import { dayOf, secondsPerDay } from "../game/xp.ts";
 import { random, type Challenges } from "../progress/challenges.ts";
 import { diamondPacks, type ItemDef, packLooks, packSkins, shopItems } from "./items.ts";
 
 export class ShopError extends DomainError {}
 
-const itemOf = (id: string) => shopItems.find((i) => i.id === id);
-/** Whether a nugget item is on sale at t: a seasonal one only until its end. */
-const onSale = (i: ItemDef, t: number) => i.nuggets !== undefined && (i.until === undefined || t < i.until);
+const itemOf = (id: string) => shopItems.find((item) => item.id === id);
+/** Whether a nugget item is on sale at `now`: a seasonal one only until its end. */
+const onSale = (item: ItemDef, now: number) =>
+  item.nuggets !== undefined && (item.until === undefined || now < item.until);
 
 // ── The Trader's stall ──
 
 /** The deal of the day takes this much off, in percent. */
 export const dealOff = 30;
 /** The shelf an item stands on: the stall takes its four items from four different shelves. */
-function shelfOf(i: ItemDef): string {
-  if (i.slot === "front" || i.slot === "back") return "props";
-  if (i.slot !== undefined) return i.slot;
-  if (i.kind === "emote") return i.id.startsWith("phrase") ? "phrases" : "moves";
-  return i.theme ?? i.kind;
+function shelfOf(item: ItemDef): string {
+  if (item.slot === "front" || item.slot === "back") return "props";
+  if (item.slot !== undefined) return item.slot;
+  if (item.kind === "emote") return item.id.startsWith("phrase") ? "phrases" : "moves";
+  return item.theme ?? item.kind;
 }
 
 /**
- * Whether an item is for sale at t: never alone when it only comes in a
+ * Whether an item is for sale at `now`: never alone when it only comes in a
  * pack; a nugget item by its dates; a diamond item as the shop realm says.
  */
-function forSaleNow(d: ItemDef, chain: ChainCatalog["items"][number] | undefined, t: number): boolean {
-  if (d.packOnly) return false;
-  if (d.nuggets !== undefined) return onSale(d, t);
+function forSaleNow(item: ItemDef, chain: ChainCatalog["items"][number] | undefined, now: number): boolean {
+  if (item.packOnly) return false;
+  if (item.nuggets !== undefined) return onSale(item, now);
   return !!chain?.forSale;
 }
 
-/** Today's stall at t: four nugget items on sale, picked by the UTC day from four shelves; the first is the deal of the day. */
-export function traderPicks(t: number): string[] {
-  const dayNumber = dayOf(t);
-  const r = random(dayNumber * 2654435761 + 7);
-  const items = shopItems.filter((i) => onSale(i, t));
+/** Today's stall at `now`: four nugget items on sale, picked by the UTC day from four shelves; the first is the deal of the day. */
+export function traderPicks(now: number): string[] {
+  const dayNumber = dayOf(now);
+  const draw = random(dayNumber * 2654435761 + 7);
+  const items = shopItems.filter((item) => onSale(item, now));
   const shelves = [...new Set(items.map(shelfOf))]
-    .map((s) => ({ s, k: r() }))
-    .sort((a, b) => a.k - b.k)
-    .map((o) => o.s);
-  return shelves.slice(0, 4).map((s) => {
-    const on = items.filter((i) => shelfOf(i) === s);
-    return on[Math.floor(r() * on.length)]!.id;
+    .map((shelf) => ({ shelf, key: draw() }))
+    .sort((left, right) => left.key - right.key)
+    .map((entry) => entry.shelf);
+  return shelves.slice(0, 4).map((shelf) => {
+    const on = items.filter((item) => shelfOf(item) === shelf);
+    return on[Math.floor(draw() * on.length)]!.id;
   });
 }
 
 /** A price with the deal taken off, rounded to 5 nuggets. */
 export const dealPrice = (nuggets: number) => Math.max(5, Math.round((nuggets * (100 - dealOff)) / 500) * 5);
 
-/** What a nugget item costs at t: less when it is the deal of the day. */
-export function nuggetPrice(id: string, t: number): number {
+/** What a nugget item costs at `now`: less when it is the deal of the day. */
+export function nuggetPrice(id: string, now: number): number {
   const item = itemOf(id);
   if (item?.nuggets === undefined) return 0;
-  return traderPicks(t)[0] === id ? dealPrice(item.nuggets) : item.nuggets;
+  return traderPicks(now)[0] === id ? dealPrice(item.nuggets) : item.nuggets;
 }
 /** The number of an emote item in a match (emoteOf in packages/core). */
 const emoteNumber = (id: string) => {
-  const i = premiumEmotes.findIndex((e) => e.id === id);
-  return i < 0 ? -1 : emotes.length + i;
+  const index = premiumEmotes.findIndex((emote) => emote.id === id);
+  return index < 0 ? -1 : emotes.length + index;
 };
 
 /** The shop realm, seen from the server. */
@@ -117,6 +129,17 @@ export interface ChainCatalog {
   items: Array<{ id: string; diamonds: number; forSale: boolean; owned: boolean; contents: string[] }>;
 }
 
+/** The shop realm's CatalogJSON, as ChainCatalog. */
+export const isChainCatalog: Check<ChainCatalog> = objectOf({
+  rate: isNumber,
+  lastPayment: isNumber,
+  diamonds: isNumber,
+  packs: arrayOf(objectOf({ id: isString, diamonds: isNumber, cents: isNumber, ugnot: isNumber, forSale: isBoolean })),
+  items: arrayOf(
+    objectOf({ id: isString, diamonds: isNumber, forSale: isBoolean, owned: isBoolean, contents: arrayOf(isString) }),
+  ),
+});
+
 interface PlayerShop {
   /** The premium items last read on chain. */
   premium: string[];
@@ -124,9 +147,23 @@ interface PlayerShop {
   owned: string[];
   /** What is worn in each skin category and each decoration slot. */
   wearing: Partial<Record<SkinCategory | DecorSlot, string>>;
-  /** The demo payments: when, the pack of diamonds, the server's id of the payment, and the number sent to the realm. */
-  payments: Array<{ at: number; pack: string; id: string; n: number }>;
+  /**
+   * The demo payments: when, the pack of diamonds, the server's id of the
+   * payment, and the number sent to the realm; an older payment has a
+   * fingerprint instead of a number.
+   */
+  payments: Array<{ at: number; pack: string; id: string; n?: number; hash?: string }>;
 }
+
+/** A player's shop as stored; a field missing in an older save is empty. */
+const isStoredShop = objectOf({
+  premium: optional(arrayOf(isString)),
+  owned: optional(arrayOf(isString)),
+  wearing: optional(recordOf(isString)),
+  payments: optional(
+    arrayOf(objectOf({ at: isNumber, pack: isString, id: isString, n: optional(isNumber), hash: optional(isString) })),
+  ),
+});
 
 export interface ShopDeps {
   store: KeyValueStorage;
@@ -141,13 +178,22 @@ export interface ShopDeps {
   home?: (address: string) => string;
 }
 
+/** Matches a player finishes between two ad breaks. */
+export const adEvery = 2;
+
 /** Demo payments a player can make in a day. */
 export const demoPerDay = 10;
+
+/** The demo payments kept in a player's shop; the table of payments keeps them all (db/kv.ts). */
+const paymentsKept = 50;
 
 /** Where the number of the last payment the server gave is kept. */
 const lastPaymentKey = "shop/lastPayment";
 
 export class Shop {
+  /** Demo purchases waiting for the chain, by home: they count in the day's limit. */
+  private readonly demoWaiting = new Map<string, number>();
+
   constructor(private readonly deps: ShopDeps) {}
 
   /** The shop for a player, with the prices and what they own read on chain when it answers. */
@@ -159,7 +205,7 @@ export class Shop {
         catalog = await chain.catalog(address);
         this.learn(
           address,
-          catalog.items.filter((i) => i.owned && i.contents.length === 0).map((i) => i.id),
+          catalog.items.filter((item) => item.owned && item.contents.length === 0).map((item) => item.id),
         );
       } catch (err) {
         console.warn(`shop: could not read the catalogue (${messageOf(err)})`);
@@ -170,30 +216,43 @@ export class Shop {
 
   /** Whether a player owns No ads, read on chain when it answers, else as last read. */
   async noAds(address: string): Promise<boolean> {
-    return (await this.view(address)).items.some((i) => i.id === noAdsItem && i.owned);
+    return (await this.view(address)).items.some((item) => item.id === noAdsItem && item.owned);
   }
 
-  /** Gets a pack of diamonds from the demo payment page: the server grants it on chain. */
+  /**
+   * Gets a pack of diamonds from the demo payment page: the server grants it on
+   * chain. The day's limit takes its place before the wait, so purchases sent
+   * together cannot all pass; the payment is written after the wait on the
+   * player's shop as it is then, so nothing bought meanwhile is lost.
+   */
   async demoBuy(address: string, pack: string): Promise<ShopView> {
     if (!this.deps.demo) throw new ShopError("the demo payment page is closed");
-    if (!diamondPacks.some((d) => d.id === pack)) throw new ShopError("unknown pack");
-    const p = this.load(address);
+    if (!diamondPacks.some((listed) => listed.id === pack)) throw new ShopError("unknown pack");
     const now = this.deps.clock();
-    if (p.payments.filter((x) => x.at > now - secondsPerDay).length >= demoPerDay)
-      throw new ShopError(`at most ${demoPerDay} demo purchases a day`);
+    const home = this.homeOf(address);
+    const waiting = this.demoWaiting.get(home) ?? 0;
+    const today = this.load(address).payments.filter((payment) => payment.at > now - secondsPerDay).length;
+    if (today + waiting >= demoPerDay) throw new ShopError(`at most ${demoPerDay} demo purchases a day`);
     const chain = this.deps.chain();
     if (!chain) throw new ShopError("the chain cannot be reached; try again in a minute");
-    const paymentId = `demo-${randomUUID()}`;
-    // Each payment gets the next number, above the last one the realm saw and
-    // the last one given here, with no wait in between: two purchases at once
-    // get two numbers, and are granted in that order.
-    const onChain = (await chain.catalog("")).lastPayment;
-    const n = Math.max(onChain, Number(this.deps.store.get(lastPaymentKey) ?? 0)) + 1;
-    this.deps.store.set(lastPaymentKey, String(n));
-    await refused(chain.grantDiamonds(address, pack, n));
-    p.payments.push({ at: now, pack, id: paymentId, n });
-    p.payments = p.payments.slice(-50);
-    this.save(address, p);
+    this.demoWaiting.set(home, waiting + 1);
+    try {
+      // Each payment gets the next number, above the last one the realm saw and
+      // the last one given here, with no wait in between: two purchases at once
+      // get two numbers, and are granted in that order.
+      const onChain = (await chain.catalog("")).lastPayment;
+      const number = Math.max(onChain, Number(this.deps.store.get(lastPaymentKey) ?? 0)) + 1;
+      this.deps.store.set(lastPaymentKey, String(number));
+      await refused(chain.grantDiamonds(address, pack, number));
+      const shop = this.load(address);
+      shop.payments.push({ at: now, pack, id: `demo-${randomUUID()}`, n: number });
+      shop.payments = shop.payments.slice(-paymentsKept);
+      this.save(address, shop);
+    } finally {
+      const left = (this.demoWaiting.get(home) ?? 1) - 1;
+      if (left > 0) this.demoWaiting.set(home, left);
+      else this.demoWaiting.delete(home);
+    }
     return this.view(address);
   }
 
@@ -215,11 +274,11 @@ export class Shop {
     if (!item || item.nuggets === undefined) throw new ShopError("unknown item");
     const now = this.deps.clock();
     if (!onSale(item, now)) throw new ShopError("this item is no longer on sale");
-    const p = this.load(address);
-    if (this.owns(p, id)) throw new ShopError("you have it already");
+    const player = this.load(address);
+    if (this.owns(player, id)) throw new ShopError("you have it already");
     this.deps.challenges.spendNuggets(address, nuggetPrice(id, now));
-    p.owned.push(id);
-    this.save(address, p);
+    player.owned.push(id);
+    this.save(address, player);
     this.wearNew(address, item);
     return this.build(address, null);
   }
@@ -228,33 +287,36 @@ export class Shop {
   async wear(address: string, category: string, id: string): Promise<ShopView> {
     const isSlot = (decorSlots as readonly string[]).includes(category);
     if (!isSlot && !(skinCategories as readonly string[]).includes(category)) throw new ShopError("unknown category");
-    const p = this.load(address);
+    const player = this.load(address);
     if (id !== "") {
       const item = itemOf(id);
       if (
         isSlot ? item?.kind !== "decor" || item.slot !== category : item?.kind !== "skin" || item.category !== category
-      )
+      ) {
         throw new ShopError(isSlot ? "this is not a decoration of that slot" : "this is not a skin of that category");
-      if (!this.owns(p, id)) throw new ShopError("you do not have it yet");
+      }
+      if (!this.owns(player, id)) throw new ShopError("you do not have it yet");
     }
-    p.wearing[category as SkinCategory | DecorSlot] = id;
-    this.save(address, p);
+    player.wearing[category as SkinCategory | DecorSlot] = id;
+    this.save(address, player);
     return this.build(address, null);
   }
 
   /** What a player brings into a match: the theme of each category they wear, their decorations, and the emotes they own. */
   seatExtras(address: string): { skins?: Skins; decorations?: Decorations; emotesOwned?: number[] } {
-    const p = this.load(address);
-    const worn = this.worn(p);
-    const skins = Object.fromEntries(skinCategories.map((c) => [c, itemOf(worn[c])?.theme ?? "base"])) as Skins;
+    const player = this.load(address);
+    const worn = this.worn(player);
+    const skins = Object.fromEntries(
+      skinCategories.map((category) => [category, itemOf(worn[category])?.theme ?? "base"]),
+    ) as Skins;
     // The card's background stays out of a match.
-    const { card: _card, ...decorations } = this.variants(p);
+    const { card: _card, ...decorations } = this.variants(player);
     const emotesOwned = shopItems
-      .filter((i) => i.kind === "emote" && this.owns(p, i.id))
-      .map((i) => emoteNumber(i.id))
-      .filter((n) => n >= 0);
+      .filter((item) => item.kind === "emote" && this.owns(player, item.id))
+      .map((item) => emoteNumber(item.id))
+      .filter((number) => number >= 0);
     return {
-      ...(Object.values(skins).some((t) => t !== "base") ? { skins } : {}),
+      ...(Object.values(skins).some((theme) => theme !== "base") ? { skins } : {}),
       ...(Object.keys(decorations).length ? { decorations } : {}),
       ...(emotesOwned.length ? { emotesOwned } : {}),
     };
@@ -266,36 +328,41 @@ export class Shop {
   }
 
   /** The variant worn in each decoration slot, among what the player owns. */
-  private variants(p: PlayerShop): Decorations {
-    const worn = this.wornDecorations(p);
+  private variants(player: PlayerShop): Decorations {
+    const worn = this.wornDecorations(player);
     return Object.fromEntries(
-      decorSlots.flatMap((s) => (worn[s] ? [[s, itemOf(worn[s])!.variant!]] : [])),
+      decorSlots.flatMap((slot) => (worn[slot] ? [[slot, itemOf(worn[slot])!.variant!]] : [])),
     ) as Decorations;
   }
 
   /** Keeps the premium items read on chain, and gives the looks that come with a pack. */
   private learn(address: string, premium: string[]) {
-    const p = this.load(address);
-    const before = p.premium.join(",");
-    p.premium = [...premium].sort();
-    if (p.premium.join(",") !== before) this.save(address, p);
-    for (const [pack, looks] of Object.entries(packLooks))
+    const player = this.load(address);
+    const before = player.premium.join(",");
+    player.premium = [...premium].sort();
+    if (player.premium.join(",") !== before) this.save(address, player);
+    for (const [pack, looks] of Object.entries(packLooks)) {
       if (premium.includes(pack)) this.deps.challenges.giveLooks(address, looks);
+    }
   }
 
   /** After a purchase, a new skin is worn at once. */
   private wearNew(address: string, item: ItemDef) {
-    const p = this.load(address);
+    const player = this.load(address);
     const skins =
-      item.kind === "skin" ? [item] : (item.contents ?? []).map(itemOf).filter((i): i is ItemDef => i?.kind === "skin");
-    for (const s of skins) if (s.category && this.owns(p, s.id)) p.wearing[s.category] = s.id;
-    if (item.kind === "decor" && item.slot && this.owns(p, item.id)) p.wearing[item.slot] = item.id;
-    this.save(address, p);
+      item.kind === "skin"
+        ? [item]
+        : (item.contents ?? []).map(itemOf).filter((contained): contained is ItemDef => contained?.kind === "skin");
+    for (const skin of skins) {
+      if (skin.category && this.owns(player, skin.id)) player.wearing[skin.category] = skin.id;
+    }
+    if (item.kind === "decor" && item.slot && this.owns(player, item.id)) player.wearing[item.slot] = item.id;
+    this.save(address, player);
   }
 
-  private owns(p: PlayerShop, id: string): boolean {
-    if (p.owned.includes(id) || p.premium.includes(id)) return true;
-    return Object.entries(packSkins).some(([pack, skins]) => skins.includes(id) && p.premium.includes(pack));
+  private owns(player: PlayerShop, id: string): boolean {
+    if (player.owned.includes(id) || player.premium.includes(id)) return true;
+    return Object.entries(packSkins).some(([pack, skins]) => skins.includes(id) && player.premium.includes(pack));
   }
 
   private wearing(address: string): Record<SkinCategory, string> {
@@ -303,68 +370,79 @@ export class Shop {
   }
 
   /** The decoration worn in each slot, by item id, among what the player owns; "" for none. */
-  private wornDecorations(p: PlayerShop): Record<DecorSlot, string> {
+  private wornDecorations(player: PlayerShop): Record<DecorSlot, string> {
     return Object.fromEntries(
-      decorSlots.map((s) => {
-        const id = p.wearing[s] ?? "";
+      decorSlots.map((slot) => {
+        const id = player.wearing[slot] ?? "";
         const item = itemOf(id);
-        return [s, item?.kind === "decor" && item.slot === s && this.owns(p, id) ? id : ""];
+        return [slot, item?.kind === "decor" && item.slot === slot && this.owns(player, id) ? id : ""];
       }),
     ) as Record<DecorSlot, string>;
   }
 
   /** What a player wears, among what they own: a skin the chain no longer lists for them goes back to the base look. */
-  private worn(p: PlayerShop): Record<SkinCategory, string> {
+  private worn(player: PlayerShop): Record<SkinCategory, string> {
     return Object.fromEntries(
-      skinCategories.map((c) => {
-        const id = p.wearing[c] ?? "";
-        return [c, id !== "" && this.owns(p, id) ? id : ""];
+      skinCategories.map((category) => {
+        const id = player.wearing[category] ?? "";
+        return [category, id !== "" && this.owns(player, id) ? id : ""];
       }),
     ) as Record<SkinCategory, string>;
   }
 
   private build(address: string, catalog: ChainCatalog | null): ShopView {
-    const p = this.load(address);
+    const player = this.load(address);
     const now = this.deps.clock();
     const picks = traderPicks(now);
     const trader: TraderView = { picks, deal: picks[0]!, dealOff, endsAt: (Math.floor(now / 86_400) + 1) * 86_400 };
-    const onChain = new Map((catalog?.items ?? []).map((i) => [i.id, i]));
-    const items: ShopItem[] = shopItems.map((d) => {
-      const chain = onChain.get(d.id);
+    const onChain = new Map((catalog?.items ?? []).map((item) => [item.id, item]));
+    const items: ShopItem[] = shopItems.map((item) => {
+      const chain = onChain.get(item.id);
       const base: ShopItem = {
-        id: d.id,
-        name: d.name,
-        kind: d.kind,
-        what: d.what,
-        owned: d.kind === "set" ? (d.contents ?? []).every((c) => this.owns(p, c)) : this.owns(p, d.id),
-        forSale: forSaleNow(d, chain, now),
-        ...(d.category ? { category: d.category } : {}),
-        ...(d.theme ? { theme: d.theme } : {}),
-        ...(d.slot ? { slot: d.slot, variant: d.variant! } : {}),
-        ...(d.until !== undefined ? { until: d.until } : {}),
-        ...(d.contents ? { contents: d.contents } : {}),
+        id: item.id,
+        name: item.name,
+        kind: item.kind,
+        what: item.what,
+        owned:
+          item.kind === "set"
+            ? (item.contents ?? []).every((part) => this.owns(player, part))
+            : this.owns(player, item.id),
+        forSale: forSaleNow(item, chain, now),
+        ...(item.category ? { category: item.category } : {}),
+        ...(item.theme ? { theme: item.theme } : {}),
+        ...(item.slot ? { slot: item.slot, variant: item.variant! } : {}),
+        ...(item.until !== undefined ? { until: item.until } : {}),
+        ...(item.contents ? { contents: item.contents } : {}),
       };
-      if (d.nuggets !== undefined) {
-        const price = nuggetPrice(d.id, now);
-        return { ...base, nuggets: price, ...(price !== d.nuggets ? { fullNuggets: d.nuggets } : {}) };
+      if (item.nuggets !== undefined) {
+        const price = nuggetPrice(item.id, now);
+        return { ...base, nuggets: price, ...(price !== item.nuggets ? { fullNuggets: item.nuggets } : {}) };
       }
-      if (d.diamonds !== undefined) return { ...base, diamonds: chain?.diamonds ?? d.diamonds };
+      if (item.diamonds !== undefined) return { ...base, diamonds: chain?.diamonds ?? item.diamonds };
       return base;
     });
-    const packsOnChain = new Map((catalog?.packs ?? []).map((k) => [k.id, k]));
+    const packsOnChain = new Map((catalog?.packs ?? []).map((pack) => [pack.id, pack]));
     const first = diamondPacks[0]!;
-    const packs: DiamondPack[] = diamondPacks.map((d) => {
-      const k = packsOnChain.get(d.id);
-      const diamonds = k?.diamonds ?? d.diamonds;
-      const cents = k?.cents ?? d.cents;
+    const packs: DiamondPack[] = diamondPacks.map((pack) => {
+      const chainPack = packsOnChain.get(pack.id);
+      const diamonds = chainPack?.diamonds ?? pack.diamonds;
+      const cents = chainPack?.cents ?? pack.cents;
       // How many more diamonds per dollar than the smallest pack, in percent, rounded down: never more than it is.
       const bonus = cents > 0 ? Math.floor((diamonds * first.cents * 100) / (cents * first.diamonds)) - 100 : 0;
-      return { id: d.id, name: d.name, diamonds, cents, ugnot: k?.ugnot ?? 0, bonus, forSale: !!k?.forSale };
+      return {
+        id: pack.id,
+        name: pack.name,
+        diamonds,
+        cents,
+        ugnot: chainPack?.ugnot ?? 0,
+        bonus,
+        forSale: !!chainPack?.forSale,
+      };
     });
     return {
       items,
       wearing: this.wearing(address),
-      decorations: this.wornDecorations(p),
+      decorations: this.wornDecorations(player),
       trader,
       nuggets: this.deps.challenges.view(address).nuggets,
       diamonds: catalog?.diamonds ?? 0,
@@ -376,14 +454,33 @@ export class Shop {
     };
   }
 
-  private load(address: string): PlayerShop {
-    const raw = this.deps.store.get(`shop/${this.deps.home?.(address) ?? address}`);
-    const p = raw ? (JSON.parse(raw) as Partial<PlayerShop>) : {};
-    return { premium: p.premium ?? [], owned: p.owned ?? [], wearing: p.wearing ?? {}, payments: p.payments ?? [] };
+  /** A player's latest demo payments, newest first: what a support ticket about a purchase may name. */
+  payments(address: string, count: number): Array<{ id: string; pack: string; at: number }> {
+    return this.load(address)
+      .payments.slice(-count)
+      .reverse()
+      .map(({ id, pack, at }) => ({ id, pack, at }));
   }
 
-  private save(address: string, p: PlayerShop) {
-    this.deps.store.set(`shop/${this.deps.home?.(address) ?? address}`, JSON.stringify(p));
+  /** The address under which a player's shop is kept. */
+  private homeOf(address: string): string {
+    return this.deps.home?.(address) ?? address;
+  }
+
+  private load(address: string): PlayerShop {
+    const key = `shop/${this.homeOf(address)}`;
+    const raw = this.deps.store.get(key);
+    const stored = raw ? parseJson(raw, isStoredShop, key) : null;
+    return {
+      premium: stored?.premium ?? [],
+      owned: stored?.owned ?? [],
+      wearing: stored?.wearing ?? {},
+      payments: stored?.payments ?? [],
+    };
+  }
+
+  private save(address: string, player: PlayerShop) {
+    this.deps.store.set(`shop/${this.homeOf(address)}`, JSON.stringify(player));
   }
 }
 
@@ -394,15 +491,15 @@ export class Shop {
  */
 export function catalogueCalls(existing: Set<string>): Array<{ func: string; args: string[] }> {
   const packs = diamondPacks
-    .filter((k) => !existing.has(k.id))
-    .map((k) => ({ func: "AddPack", args: [k.id, String(k.diamonds), String(k.cents)] }));
-  const premium = shopItems.filter((i) => i.diamonds !== undefined && !existing.has(i.id));
+    .filter((pack) => !existing.has(pack.id))
+    .map((pack) => ({ func: "AddPack", args: [pack.id, String(pack.diamonds), String(pack.cents)] }));
+  const premium = shopItems.filter((item) => item.diamonds !== undefined && !existing.has(item.id));
   const singles = premium
-    .filter((i) => i.kind !== "set")
-    .map((i) => ({ func: "AddItem", args: [i.id, String(i.diamonds), ""] }));
+    .filter((item) => item.kind !== "set")
+    .map((item) => ({ func: "AddItem", args: [item.id, String(item.diamonds), ""] }));
   const sets = premium
-    .filter((i) => i.kind === "set")
-    .map((i) => ({ func: "AddItem", args: [i.id, String(i.diamonds), (i.contents ?? []).join(",")] }));
+    .filter((item) => item.kind === "set")
+    .map((item) => ({ func: "AddItem", args: [item.id, String(item.diamonds), (item.contents ?? []).join(",")] }));
   return [...packs, ...singles, ...sets];
 }
 

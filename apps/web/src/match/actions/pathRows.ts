@@ -22,6 +22,7 @@ export interface ForkText {
   fork: Fork;
   /** The sheet where a fork left for later waits. */
   sheet: "Build" | "Click";
+  /** The milestone the seat reached, in a few words: "10 Prospectors". */
   reached: (me: SeatView) => string;
   paths: [PathText, PathText];
 }
@@ -33,7 +34,7 @@ export const forks: ForkText[] = [
   {
     fork: Fork.Prospectors,
     sheet: "Build",
-    reached: (me) => `${me.buildings[Building.Prospector] ?? 0} Prospectors!`,
+    reached: (me) => `${me.buildings[Building.Prospector] ?? 0} Prospectors`,
     paths: [
       {
         name: "Deep Veins",
@@ -54,7 +55,7 @@ export const forks: ForkText[] = [
   {
     fork: Fork.Pickaxe,
     sheet: "Click",
-    reached: (me) => `Pickaxe level ${me.upgrades[Upgrade.Pickaxe]}!`,
+    reached: (me) => `Pickaxe level ${me.upgrades[Upgrade.Pickaxe]}`,
     paths: [
       { name: "Golden Pick", style: "Taps", art: "gem", effect: "The same bonus on every tap: best early.", gain: tap },
       {
@@ -69,7 +70,7 @@ export const forks: ForkText[] = [
   {
     fork: Fork.Instinct,
     sheet: "Click",
-    reached: (me) => `Instinct level ${me.upgrades[Upgrade.Instinct]}!`,
+    reached: (me) => `Instinct level ${me.upgrades[Upgrade.Instinct]}`,
     paths: [
       {
         name: "Sharp Instinct",
@@ -101,7 +102,7 @@ export function pathRows(props: ActionProps, sheet: ForkText["sheet"]): ActionRo
     .map((fork) => ({
       key: `path${fork.fork}`,
       art: fork.paths[0].art,
-      name: `${fork.reached(me).replace(/!$/, "")}: pick a path`,
+      name: `${fork.reached(me)}: pick a path`,
       badge: "Free",
       what: fork.paths
         .map((path, i) => `${path.name}: ${path.gain(me.pathGain?.[fork.fork]?.[i] ?? 0, view)}`)
