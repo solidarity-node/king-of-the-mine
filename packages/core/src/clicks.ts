@@ -23,9 +23,9 @@ export interface TakenGems {
  * to the server's statistics.
  *
  * The server credits a save with at most what clicking `maxClicksPerSecond`
- * times a second could mine (6), so the device holds the same limit:
- * at most `maxPerSecond` clicks in any second, set from the match's view
- * (`limit`).
+ * times a second could mine, so the device holds the same limit: at
+ * most `maxPerSecond` clicks in any second, set from the match's view
+ * (`limit`). Until the view sets it, no click counts.
  *
  * Until a read of the match includes them, mined gems show as `unseen`: the
  * app adds them to the stock it displays. A read tells how much the server
@@ -51,7 +51,7 @@ export class ClickBatcher {
 
   constructor(
     private readonly send: (gems: number) => Promise<number>,
-    private maxPerSecond = 6,
+    private maxPerSecond = 0,
     private readonly clock: () => number = () => Date.now(),
     /** Clicks already counted in this match on this device, before a reload. */
     initialClicks = 0,
@@ -93,9 +93,7 @@ export class ClickBatcher {
     const taken = this.take();
     try {
       const credited = await this.send(taken.gems);
-      this.inFlight -= taken.gems;
-      this.credited += credited;
-      this.emit();
+      taken.done(true, credited);
       return credited;
     } catch (err) {
       taken.done(false);

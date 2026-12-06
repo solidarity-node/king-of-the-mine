@@ -1,15 +1,6 @@
 import { BotLevel, Format, type Length, type PlayerProfile } from "@kingofthemine/core";
-import { lengthName, seconds } from "../lib/names.ts";
-import {
-  botHints,
-  botLevelNames,
-  formatHint,
-  lengthHints,
-  lengths,
-  playLabel,
-  playersName,
-  rankedBadge,
-} from "./lobbyText.ts";
+import { botLevelNames, lengthName, seconds } from "../lib/names.ts";
+import { botHints, formatHint, lengthHints, playLabel, playersName, rankedBadge } from "./lobbyText.ts";
 import type { Waiting } from "./useFindPlayer.ts";
 
 /** A row of choices, one of them picked, with its hint under it. */
@@ -52,18 +43,23 @@ function Choice<T extends number>({
   );
 }
 
+/** What the player picks for the next match on the home page. */
+export interface MatchPicks {
+  /** How well the bots play, against bots. */
+  level: BotLevel;
+  length: Length;
+  format: Format;
+}
+
 /** The Online or Bots panel of the home page: the bots' level, the length, the format, and the button that plays. */
 export function MatchPanel({
   bots,
   profile,
   rankedNow,
   signedIn,
-  level,
-  onLevel,
-  length,
-  onLength,
-  format,
-  onFormat,
+  picks,
+  onPick,
+  lengths,
   finding,
   now,
   busy,
@@ -76,12 +72,11 @@ export function MatchPanel({
   profile: PlayerProfile | null;
   rankedNow: boolean;
   signedIn: boolean;
-  level: BotLevel;
-  onLevel: (level: BotLevel) => void;
-  length: Length;
-  onLength: (length: Length) => void;
-  format: Format;
-  onFormat: (format: Format) => void;
+  picks: MatchPicks;
+  /** Changes one pick, or more. */
+  onPick: (change: Partial<MatchPicks>) => void;
+  /** The lengths a new match may have now, from the server. */
+  lengths: Length[];
   finding: Waiting | null;
   now: number;
   busy: boolean;
@@ -108,10 +103,10 @@ export function MatchPanel({
           label="Bots"
           aria="How well the bots play"
           options={[BotLevel.Easy, BotLevel.Normal, BotLevel.Hard]}
-          value={level}
+          value={picks.level}
           name={(option) => botLevelNames[option] ?? ""}
-          onPick={onLevel}
-          hint={botHints[level]}
+          onPick={(level) => onPick({ level })}
+          hint={botHints[picks.level]}
         />
       )}
       <div className="home-seg-row">
@@ -119,19 +114,19 @@ export function MatchPanel({
           label="Length"
           aria="Length"
           options={lengths}
-          value={length}
+          value={picks.length}
           name={lengthName}
-          onPick={onLength}
-          hint={lengthHints[length]}
+          onPick={(length) => onPick({ length })}
+          hint={lengthHints[picks.length]}
         />
         <Choice
           label="Players"
           aria="Players"
           options={[Format.Duel, Format.Teams]}
-          value={format}
+          value={picks.format}
           name={playersName}
-          onPick={onFormat}
-          hint={formatHint(format, bots)}
+          onPick={(format) => onPick({ format })}
+          hint={formatHint(picks.format, bots)}
         />
       </div>
       {finding && !bots ? (

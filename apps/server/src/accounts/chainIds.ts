@@ -20,7 +20,7 @@ export class ChainIds {
   async of(address: string): Promise<number | null> {
     const id = await this.reader.playerIdOf(address);
     if (id !== null) return id;
-    return this.accounts.pendingOf(address)?.playerId || null;
+    return this.accounts.pendingOf(address)?.chainPlayerId || null;
   }
 
   /** The player of a key, read once and then kept. */

@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { artDataUrl, type LogEntry, type MatchView } from "@kingofthemine/core";
+import { artDataUrl, type MatchView } from "@kingofthemine/core";
 import { gems, perSecond } from "../lib/names.ts";
+import { CountdownNumber, EndStamp } from "./Countdown.tsx";
+import { logKey } from "./logLines.ts";
+import { countdownAt, endText } from "./matchText.ts";
 
 // The giant crystal in the middle of the match screen: tap it to mine.
 // Numbers float up from it at each tap, and when an attack lands on you or
@@ -32,7 +35,7 @@ function crystalState(open: boolean, counting: boolean): "open" | "waking" | "cl
 /** The line under the crystal: how much a tap gives, or why the mine is closed. */
 function crystalHint(view: MatchView, open: boolean, gain: number): string {
   if (open) return `Tap the crystal · +${gems(gain, 1)} per tap`;
-  if (view.status === "ended") return `${view.forfeitTeam >= 0 ? "Game over!" : "Time is up!"} Counting the gems…`;
+  if (view.status === "ended") return `${endText(view)} Counting the gems…`;
   if (view.status === "starting") return "Get ready to tap!";
   return "The mine opens when the match starts";
 }
@@ -66,13 +69,12 @@ export function Crystal(props: {
   // What lands on me or pays me floats up from the crystal.
   useEffect(() => {
     const log = view.log ?? [];
-    const key = (entry: LogEntry) => `${entry.at}/${entry.what}/${entry.from}/${entry.to}/${entry.amount}`;
     if (!seenLog.current) {
-      seenLog.current = new Set(log.map(key));
+      seenLog.current = new Set(log.map(logKey));
       return;
     }
     for (const entry of log) {
-      const id = key(entry);
+      const id = logKey(entry);
       if (seenLog.current.has(id)) continue;
       seenLog.current.add(id);
       if (entry.what === "raid_escaped" && entry.to === mySeat) float(50, 30, `−${gems(entry.amount)}`, "loss");
@@ -99,12 +101,11 @@ export function Crystal(props: {
     setTimeout(() => setSparks((list) => list.filter((spark) => !ids.has(spark.id))), 650);
   };
 
-  // The countdown: from the moment the start is known, then "Go!" for a second.
-  const startsIn = view.startAt - t;
-  const counting = view.status === "starting" || (view.status === "running" && startsIn > -1);
+  // The countdown, and its ring that empties from the moment the start is known.
+  const startsIn = countdownAt(view, t);
+  const counting = startsIn !== null;
   const countFrom = useRef(0);
-  if (view.status === "starting") countFrom.current = Math.max(countFrom.current, startsIn);
-  const secondsToGo = Math.ceil(startsIn);
+  if (view.status === "starting" && counting) countFrom.current = Math.max(countFrom.current, startsIn);
 
   const open = !!onMine;
   return (
@@ -152,17 +153,10 @@ export function Crystal(props: {
                 }
               />
             </svg>
-            <span
-              key={secondsToGo > 0 ? secondsToGo : "go"}
-              className={`countdown-number ${secondsToGo > 0 ? "" : "go"}`}
-            >
-              {secondsToGo > 0 ? secondsToGo : "Go!"}
-            </span>
+            <CountdownNumber startsIn={startsIn} />
           </div>
         )}
-        {view.status === "ended" && (
-          <div className="times-up">{view.forfeitTeam >= 0 ? "Game over!" : "Time's up!"}</div>
-        )}
+        {view.status === "ended" && <EndStamp view={view} />}
       </div>
       <div className="crystal-hint">{crystalHint(view, open, gain)}</div>
       {sparks.map((spark) => (

@@ -1,11 +1,11 @@
 // The four families of actions behind the dock, with how many can be done now in each.
 import type { ArtName } from "@kingofthemine/core";
-import { heroActionsReady, heroRows } from "../HeroTiles.tsx";
-import { pathRows } from "../PathPick.tsx";
 import { attackRows } from "./attackRows.ts";
 import { buildRows } from "./buildRows.ts";
 import { clickRows } from "./clickRows.ts";
 import { defendRows } from "./defendRows.ts";
+import { heroActionsReady, heroRows } from "./heroRows.ts";
+import { pathRows } from "./pathRows.ts";
 import { makeCant, type ActionProps, type ActionRow, type SheetItem, type TrapChoice } from "./rows.ts";
 import { teamRows } from "./teamRows.ts";
 

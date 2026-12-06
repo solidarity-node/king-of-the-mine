@@ -27,7 +27,7 @@ func Render(_ string) string {
 		b.WriteString("## Chapter " + strconv.Itoa(c+1) + " · " + sanitize.InlineText(name) + "\n\n")
 		b.WriteString("| # | Level | To clear it | Against | Time | Stars: your hoard | First clear | Rules |\n|---|---|---|---|---|---|---|---|\n")
 		for i, l := range levels {
-			if l.chapter != c+1 {
+			if l.chapter != int64(c+1) {
 				continue
 			}
 			gives := strconv.FormatInt(l.nuggets, 10) + " nuggets"
@@ -35,7 +35,7 @@ func Render(_ string) string {
 				gives += ", title " + l.title
 			}
 			b.WriteString("| " + strconv.Itoa(i+1) + " | " + sanitize.TableCell(l.name) + " | " + goalText(l) + " | " +
-				raceNames[l.race] + ", " + botNames[l.bot] + " bot | " + strconv.Itoa(l.seconds/60) + ":" + twoDigits(l.seconds%60) + " | " +
+				raceNames[l.race] + ", " + botNames[l.bot] + " bot | " + strconv.FormatInt(l.seconds/60, 10) + ":" + twoDigits(l.seconds%60) + " | " +
 				gems(l.stars[0]) + " · " + gems(l.stars[1]) + " · " + gems(l.stars[2]) + " | " + gives + " | " + rulesText(l) + " |\n")
 		}
 		b.WriteString("\n")
@@ -43,17 +43,20 @@ func Render(_ string) string {
 	return b.String()
 }
 
-// goalText says what clears a level: its goal, and its second goal if any.
+// goalText says what clears a level: its goal, and its second goal if any
+// ("Also" in the game).
 func goalText(l level) string {
 	text := oneGoal(l.goal, l.target, l.botAttacks)
 	if l.rules.goal2 != NoGoal {
 		second := oneGoal(l.rules.goal2, l.rules.target2, l.botAttacks)
-		text += ", and " + strings.ToLower(second[:1]) + second[1:]
+		text += ". Also: " + strings.ToLower(second[:1]) + second[1:]
 	}
 	return text
 }
 
-func oneGoal(goal int, target, botAttacks int64) string {
+// oneGoal says what goal asks. A chase names the intruders the bot sends,
+// when it sends one kind.
+func oneGoal(goal, target, botAttacks int64) string {
 	switch goal {
 	case GoalWin:
 		return "Win the duel"
@@ -63,11 +66,11 @@ func oneGoal(goal int, target, botAttacks int64) string {
 		return "Own " + strconv.FormatInt(target, 10) + " Prospectors"
 	case GoalChase:
 		switch botAttacks {
-		case 1 << 0:
+		case attackRats:
 			return "Chase " + strconv.FormatInt(target, 10) + " rats"
-		case 1 << 1:
+		case attackRaid:
 			return "Catch " + strconv.FormatInt(target, 10) + " thieves"
-		case 1 << 5:
+		case attackTrap:
 			return "Clear " + strconv.FormatInt(target, 10) + " traps"
 		}
 		return "Chase " + strconv.FormatInt(target, 10) + " intruders"
@@ -80,7 +83,8 @@ func oneGoal(goal int, target, botAttacks int64) string {
 	}
 }
 
-// rulesText lists what a level changes from a plain duel, "—" for nothing.
+// rulesText lists what a level changes from a plain duel, "—" for nothing,
+// under the names the game gives the level rules.
 func rulesText(l level) string {
 	r := l.rules
 	var out []string
@@ -91,22 +95,22 @@ func rulesText(l level) string {
 		out = append(out, "taps "+times(r.tapBP))
 	}
 	if r.buildBP != NeutralBP {
-		out = append(out, "buildings cost "+times(r.buildBP))
+		out = append(out, "building prices "+times(r.buildBP))
 	}
 	if r.prodBP != NeutralBP {
-		out = append(out, "your production "+times(r.prodBP))
+		out = append(out, "production "+times(r.prodBP))
 	}
 	if r.botProdBP != NeutralBP {
 		out = append(out, "their production "+times(r.botProdBP))
 	}
 	if r.botStock != l.stock {
-		out = append(out, "they start with "+gems(r.botStock))
+		out = append(out, "their head start "+gems(r.botStock)+" gems")
 	}
 	if r.flags&NoTap != 0 {
 		out = append(out, "no tapping")
 	}
 	if r.flags&NoChase != 0 {
-		out = append(out, "no chasing by hand")
+		out = append(out, "no chasing")
 	}
 	if len(out) == 0 {
 		return "—"
@@ -128,17 +132,17 @@ func times(bp int64) string {
 }
 
 // gems writes milli-gems as whole gems, with thousands separated.
-func gems(mg int64) string {
-	s := strconv.FormatInt(mg/1000, 10)
+func gems(milliGems int64) string {
+	s := strconv.FormatInt(milliGems/1000, 10)
 	for i := len(s) - 3; i > 0; i -= 3 {
 		s = s[:i] + "," + s[i:]
 	}
 	return s
 }
 
-func twoDigits(n int) string {
+func twoDigits(n int64) string {
 	if n < 10 {
-		return "0" + strconv.Itoa(n)
+		return "0" + strconv.FormatInt(n, 10)
 	}
-	return strconv.Itoa(n)
+	return strconv.FormatInt(n, 10)
 }

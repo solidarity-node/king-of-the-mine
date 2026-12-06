@@ -82,14 +82,14 @@ describe("rules", () => {
   test("clicks", () => {
     // Half a gem a tap, 6 taps a second.
     expect(R.MaxClicksPerSecond).toBe(6);
-    expect(R.clickGain(Gnome, 0, 0, 1_000)).toBe(500);
-    expect(R.clickGain(Sprite, 0, 0, 1_000)).toBe(532); // Sprites: +6.5 %
-    expect(R.clickGain(Dwarf, 0, 0, 1_000)).toBe(500);
-    expect(R.clickGain(Gnome, 2, 0, 1_000)).toBe(1_500);
-    expect(R.clickGain(Goblin, 0, 1, 5_000)).toBe(650); // + 3 % of the buildings' mining
-    expect(R.clickGain(Sprite, 1, 1, 1_000)).toBe(1_096); // (0.5 + 0.5 + 0.03) × 1.065
-    expect(() => R.clickGain(Gnome, 0, 0, -1)).toThrow();
-    expect(() => R.clickGain(Gnome, -1, 0, 0)).toThrow();
+    expect(R.clickGain(Gnome, { pickaxe: 0, instinct: 0, rate: 1_000 })).toBe(500);
+    expect(R.clickGain(Sprite, { pickaxe: 0, instinct: 0, rate: 1_000 })).toBe(532); // Sprites: +6.5 %
+    expect(R.clickGain(Dwarf, { pickaxe: 0, instinct: 0, rate: 1_000 })).toBe(500);
+    expect(R.clickGain(Gnome, { pickaxe: 2, instinct: 0, rate: 1_000 })).toBe(1_500);
+    expect(R.clickGain(Goblin, { pickaxe: 0, instinct: 1, rate: 5_000 })).toBe(650); // + 3 % of the buildings' mining
+    expect(R.clickGain(Sprite, { pickaxe: 1, instinct: 1, rate: 1_000 })).toBe(1_096); // (0.5 + 0.5 + 0.03) × 1.065
+    expect(() => R.clickGain(Gnome, { pickaxe: 0, instinct: 0, rate: -1 })).toThrow();
+    expect(() => R.clickGain(Gnome, { pickaxe: -1, instinct: 0, rate: 0 })).toThrow();
   });
 
   test("upgrade cost", () => {
@@ -119,9 +119,9 @@ describe("rules", () => {
   test("attack cost", () => {
     expect(R.attackCost(AttackKind.Rats, Goblin, 2_000)).toBe(46_000);
     expect(R.attackCost(AttackKind.Raid, Dwarf, 2_000)).toBe(64_000);
-    expect(R.attackCost(R.CaveIn, Sprite, 2_000)).toBe(56_000); // 40 + 8 s × 2 g/s
+    expect(R.attackCost(AttackKind.CaveIn, Sprite, 2_000)).toBe(56_000); // 40 + 8 s × 2 g/s
     expect(R.attackCost(AttackKind.Rats, Gnome, 2_000)).toBe(57_500);
-    expect(R.attackCost(R.CaveIn, Goblin, R.MaxCost)).toBe(R.MaxCost);
+    expect(R.attackCost(AttackKind.CaveIn, Goblin, R.MaxCost)).toBe(R.MaxCost);
     expect(() => R.attackCost(AttackKind.Rats, Gnome, -1)).toThrow();
   });
 
@@ -131,17 +131,17 @@ describe("rules", () => {
     expect(R.intruderTaps(AttackKind.Rats, 36_000, 500)).toBe(12);
     expect(R.intruderTaps(AttackKind.Rats, 0, 500)).toBe(4); // the Rat Tamer's free Pack
     expect(R.intruderTaps(AttackKind.Raid, 100_000, 5_000)).toBe(4); // a better click, fewer taps
-    expect(R.intruderTaps(R.CaveIn, 1_000_000, 500)).toBe(24);
+    expect(R.intruderTaps(AttackKind.CaveIn, 1_000_000, 500)).toBe(24);
     expect(R.intruderSpec(AttackKind.Raid).count).toBe(5);
     expect(() => R.intruderSpec(AttackKind.Convoy)).toThrow();
     expect(R.tapPower(Gnome, none())).toBe(10_000);
     expect(R.tapPower(Dwarf, none())).toBe(13_000);
     expect(R.tapPower(Gnome, level(FerretBreeder, 1))).toBe(16_000); // +60 %
     expect(R.tapPower(Dwarf, level(FerretBreeder, 5))).toBe(23_400); // 1.3 × 1.8
-    expect(R.thievesRun(Short, Gnome, none())).toBe(8);
-    expect(R.thievesRun(Short, Goblin, none())).toBe(7); // 8 × 0.92
-    expect(R.thievesRun(Short, Gnome, level(Sentinel, 1))).toBe(10); // +30 %
-    expect(R.thievesRun(Long, Gnome, none())).toBe(12);
+    expect(R.thievesRun(Short, none(), Gnome)).toBe(8);
+    expect(R.thievesRun(Short, none(), Goblin)).toBe(7); // 8 × 0.92
+    expect(R.thievesRun(Short, level(Sentinel, 1), Gnome)).toBe(10); // +30 %
+    expect(R.thievesRun(Long, none(), Gnome)).toBe(12);
     expect(R.split(10, 3)).toEqual([4, 3, 3]);
     expect(R.split(3, 5)).toEqual([1, 1, 1, 0, 0]);
   });
@@ -180,7 +180,7 @@ describe("rules", () => {
     expect(() => R.timingsFor(4 as Length)).toThrow();
     expect(R.travel(AttackKind.Rats, Gnome, Short)).toBe(12);
     expect(R.travel(AttackKind.Raid, Dwarf, Medium)).toBe(20);
-    expect(R.travel(R.CaveIn, Sprite, Long)).toBe(60);
+    expect(R.travel(AttackKind.CaveIn, Sprite, Long)).toBe(60);
     expect(R.travel(AttackKind.Rats, Goblin, Short)).toBe(8); // Goblins are 30 % faster
     expect(R.travel(AttackKind.Raid, Goblin, Long)).toBe(31);
     expect(R.travel(AttackKind.Intercept, Gnome, Short)).toBe(7); // half a convoy's 15 s
@@ -332,13 +332,15 @@ describe("paths at milestones", () => {
   });
 
   test("Golden Pick adds half a gem a tap, Steady Hand 20 %; Sharp Instinct takes 3.75 % of the mining a level, Final Rush doubles the last taps", () => {
-    expect(R.clickGain(Goblin, 3, 0, 0)).toBe(2_000);
-    expect(R.clickGain(Goblin, 3, 0, 0, took(Fork.Pickaxe, 1))).toBe(2_500);
-    expect(R.clickGain(Goblin, 3, 0, 0, took(Fork.Pickaxe, 2))).toBe(2_400);
-    expect(R.clickGain(Goblin, 0, 2, 10_000)).toBe(1_100); // 0.5 + 2 × 3 % of 10
-    expect(R.clickGain(Goblin, 0, 2, 10_000, took(Fork.Instinct, 1))).toBe(1_250);
-    expect(R.clickGain(Goblin, 0, 2, 10_000, took(Fork.Instinct, 2))).toBe(1_100);
-    expect(R.clickGain(Goblin, 0, 2, 10_000, took(Fork.Instinct, 2), true)).toBe(2_200);
-    expect(R.clickGain(Goblin, 0, 2, 10_000, R.noPaths, true)).toBe(1_100); // the last seconds alone change nothing
+    expect(R.clickGain(Goblin, { pickaxe: 3, instinct: 0, rate: 0 })).toBe(2_000);
+    expect(R.clickGain(Goblin, { pickaxe: 3, instinct: 0, rate: 0, paths: took(Fork.Pickaxe, 1) })).toBe(2_500);
+    expect(R.clickGain(Goblin, { pickaxe: 3, instinct: 0, rate: 0, paths: took(Fork.Pickaxe, 2) })).toBe(2_400);
+    expect(R.clickGain(Goblin, { pickaxe: 0, instinct: 2, rate: 10_000 })).toBe(1_100); // 0.5 + 2 × 3 % of 10
+    expect(R.clickGain(Goblin, { pickaxe: 0, instinct: 2, rate: 10_000, paths: took(Fork.Instinct, 1) })).toBe(1_250);
+    expect(R.clickGain(Goblin, { pickaxe: 0, instinct: 2, rate: 10_000, paths: took(Fork.Instinct, 2) })).toBe(1_100);
+    expect(
+      R.clickGain(Goblin, { pickaxe: 0, instinct: 2, rate: 10_000, paths: took(Fork.Instinct, 2), rush: true }),
+    ).toBe(2_200);
+    expect(R.clickGain(Goblin, { pickaxe: 0, instinct: 2, rate: 10_000, paths: R.noPaths, rush: true })).toBe(1_100); // the last seconds alone change nothing
   });
 });

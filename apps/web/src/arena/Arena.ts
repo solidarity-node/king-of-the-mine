@@ -267,13 +267,36 @@ interface IntruderModel {
   leaving: number;
 }
 
-/** One island with everything that can stand on it. */
 /** An intruder's size, against a rat's. */
 function intruderSize(kind: IntruderSpot["kind"]): number {
   if (kind === "thief") return 0.62;
   if (kind === "rock") return 2.1;
   if (kind === "trap") return 1.15;
   return 1;
+}
+
+/** Where the rocks of a cave-in fall around the building they stop, one after the other. */
+const ROCKS_AROUND: Array<[number, number]> = [
+  [-0.55, 0.5],
+  [0.4, 0.55],
+  [-0.6, -0.35],
+  [0.3, -0.5],
+];
+
+/** A coordinate of a mote of dust, by its axis (0 x, 1 y, 2 z): across the cave, from the floor up, from near to far. */
+function dustCoordinate(axis: number, rand: () => number): number {
+  if (axis === 0) return (rand() - 0.5) * 20;
+  if (axis === 1) return rand() * 10 - 2;
+  return rand() * -20 + 6;
+}
+
+/** The colour of a hero's ring: gold while its active runs, green when ready, grey while it waits. */
+const RING_COLORS: Record<HeroState, string> = { on: "#ffd86b", ready: "#5be0a0", wait: "#8a78a8" };
+
+/** A guard post's lantern: pale blue at rest; while it guards, light blue, white at the height of a jab (`flash`, 0 to 1). */
+function lanternColor(guarding: boolean | undefined, flash: number): string {
+  if (!guarding) return "#9fe0ff";
+  return flash > 0.3 ? "#ffffff" : "#bfeaff";
 }
 
 /** How high above an intruder its taps (pips) float. */
@@ -284,6 +307,22 @@ function pipHeight(kind: IntruderSpot["kind"], intruderScale: number): number {
   return 0.5;
 }
 
+/** The taps an intruder still takes, over it: a dot each, or a bar past 6; a trap's cut above them. */
+function showTaps(pip: HTMLElement, { taps, maxTaps, kind, label }: IntruderSpot) {
+  const dots = maxTaps <= 6;
+  pip.className = `arena-pips ${kind}${dots ? "" : " bar"}`;
+  pip.style.display = "";
+  const cut = label ? `<b class="cut">${label}</b>` : "";
+  if (dots) {
+    pip.innerHTML =
+      cut + Array.from({ length: maxTaps }, (_, i) => `<i class="${i < taps ? "" : "off"}"></i>`).join("");
+    return;
+  }
+  const width = Math.round((100 * taps) / Math.max(1, maxTaps));
+  pip.innerHTML = `${cut}<span class="track"><i style="width:${width}%"></i></span><b>${taps}</b>`;
+}
+
+/** One island with everything that can stand on it. */
 class Side {
   readonly island: ReturnType<Kit["island"]>;
   readonly crystal: THREE.Group;
@@ -393,45 +432,7 @@ class Side {
       seen.add(key);
       let m = this.intruders.get(key);
       if (!m) {
-        const th = themeOf(spot.theme);
-        let obj: THREE.Group;
-        if (spot.kind === "rat") obj = this.kit.rat(th);
-        else if (spot.kind === "rock") obj = this.kit.boulder();
-        else if (spot.kind === "trap") obj = this.kit.trap(spot.setting ?? 0);
-        else obj = this.kit.thief(th);
-        const scale = this.layout.intruderScale * intruderSize(spot.kind);
-        obj.scale.multiplyScalar(scale);
-        obj.userData.scale = scale;
-        const [ex, ez] = this.layout.exit;
-        let to: [number, number] = this.wanderSpot();
-        if (spot.kind === "rat") obj.position.set(ex + (this.kit.rand() - 0.5) * 0.8, 0.3, ez + 0.3);
-        else if (spot.kind === "thief") {
-          const [hx, hz] = this.layout.hoard;
-          to = [hx + (this.kit.rand() - 0.5) * 1.2, hz + (this.kit.rand() - 0.5) * 1.2];
-          obj.position.set(to[0], 0.3, to[1]);
-        } else if (spot.kind === "trap") {
-          // A trap stays where it fell, on open ground.
-          obj.position.set(to[0], 0.3, to[1]);
-          obj.rotation.y = this.kit.rand() * 6;
-        } else {
-          const [bx, bz] = this.layout[spot.building ?? "prospector"][0] ?? [0, 0];
-          const around: Array<[number, number]> = [
-            [-0.55, 0.5],
-            [0.4, 0.55],
-            [-0.6, -0.35],
-            [0.3, -0.5],
-          ];
-          const [ox, oz] = around[spot.index % around.length]!;
-          obj.position.set(bx + ox, 0.3, bz + oz);
-          obj.rotation.y = this.kit.rand() * 6;
-        }
-        this.island.add(obj);
-        let pip: HTMLElement | null = null;
-        if (overlay) {
-          pip = document.createElement("span");
-          overlay.appendChild(pip);
-        }
-        m = { spot, obj, pip, to, progress: spot.progress, bump: 0, leaving: 0 };
+        m = this.newIntruder(spot, overlay);
         this.intruders.set(key, m);
       }
       if (m.leaving > 0) m.leaving = 0; // a tap the server did not count: it is back
@@ -440,6 +441,53 @@ class Side {
       m.spot = spot;
     }
     for (const [key, m] of this.intruders) if (!seen.has(key) && m.leaving === 0) m.leaving = 1;
+  }
+
+  /** An intruder that just landed; in my mine (with an `overlay`), the tag of the taps it takes too. */
+  private newIntruder(spot: IntruderSpot, overlay: HTMLElement | null): IntruderModel {
+    const th = themeOf(spot.theme);
+    let obj: THREE.Group;
+    if (spot.kind === "rat") obj = this.kit.rat(th);
+    else if (spot.kind === "rock") obj = this.kit.boulder();
+    else if (spot.kind === "trap") obj = this.kit.trap(spot.setting ?? 0);
+    else obj = this.kit.thief(th);
+    const scale = this.layout.intruderScale * intruderSize(spot.kind);
+    obj.scale.multiplyScalar(scale);
+    obj.userData.scale = scale;
+    const to = this.landIntruder(obj, spot);
+    this.island.add(obj);
+    let pip: HTMLElement | null = null;
+    if (overlay) {
+      pip = document.createElement("span");
+      overlay.appendChild(pip);
+    }
+    return { spot, obj, pip, to, progress: spot.progress, bump: 0, leaving: 0 };
+  }
+
+  /**
+   * Where an intruder comes in, and where it heads first: rats at the bridge,
+   * running to a spot of the island; thieves by the hoard, their start; a
+   * trap on open ground; rocks around the building they stop.
+   */
+  private landIntruder(obj: THREE.Group, spot: IntruderSpot): [number, number] {
+    const [ex, ez] = this.layout.exit;
+    let to: [number, number] = this.wanderSpot();
+    if (spot.kind === "rat") obj.position.set(ex + (this.kit.rand() - 0.5) * 0.8, 0.3, ez + 0.3);
+    else if (spot.kind === "thief") {
+      const [hx, hz] = this.layout.hoard;
+      to = [hx + (this.kit.rand() - 0.5) * 1.2, hz + (this.kit.rand() - 0.5) * 1.2];
+      obj.position.set(to[0], 0.3, to[1]);
+    } else if (spot.kind === "trap") {
+      // A trap stays where it fell, on open ground.
+      obj.position.set(to[0], 0.3, to[1]);
+      obj.rotation.y = this.kit.rand() * 6;
+    } else {
+      const [bx, bz] = this.layout[spot.building ?? "prospector"][0] ?? [0, 0];
+      const [ox, oz] = ROCKS_AROUND[spot.index % ROCKS_AROUND.length]!;
+      obj.position.set(bx + ox, 0.3, bz + oz);
+      obj.rotation.y = this.kit.rand() * 6;
+    }
+    return to;
   }
 
   /** The intruders run, bounce and leave; the dots over mine follow them. */
@@ -466,46 +514,47 @@ class Side {
       }
       m.bump = Math.max(0, m.bump - dt * 5);
       o.scale.setScalar(base * (1 + m.bump * 0.35));
-      if (m.spot.kind === "rat") {
-        const dx = m.to[0] - o.position.x,
-          dz = m.to[1] - o.position.z,
-          d = Math.hypot(dx, dz);
-        if (d < 0.1) m.to = this.wanderSpot();
-        else if (!reduced) {
-          o.position.x += (dx / d) * 1.1 * dt;
-          o.position.z += (dz / d) * 1.1 * dt;
-          o.rotation.y = Math.atan2(dx, dz);
-        }
-      } else if (m.spot.kind === "thief") {
-        m.progress = Math.min(1, m.progress + m.spot.speed * dt);
-        const p = m.progress,
-          q = 1 - p,
-          a = q * q * q,
-          b = 3 * q * q * p,
-          c = 3 * q * p * p,
-          e = p * p * p;
-        const [[c1x, c1z], [c2x, c2z]] = this.layout.thiefPath,
-          [ex, ez] = this.layout.exit;
-        const lane = Math.sin(Math.PI * Math.min(1, p * 1.3)) * ((m.spot.index % 5) - 2) * 0.35;
-        const nx = a * m.to[0] + b * c1x + c * c2x + e * ex + lane,
-          nz = a * m.to[1] + b * c1z + c * c2z + e * ez;
-        if (Math.hypot(nx - o.position.x, nz - o.position.z) > 1e-4)
-          o.rotation.y = Math.atan2(nx - o.position.x, nz - o.position.z);
-        o.position.set(nx, 0.3 + (reduced ? 0 : Math.abs(Math.sin(time * 14 + m.spot.index)) * 0.05), nz);
-      }
+      if (m.spot.kind === "rat") this.runRat(m, dt, reduced);
+      else if (m.spot.kind === "thief") this.runThief(m, dt, time, reduced);
       if (m.pip) {
-        const { taps, maxTaps, kind, label } = m.spot;
-        const dots = maxTaps <= 6;
-        m.pip.className = `arena-pips ${kind}${dots ? "" : " bar"}`;
-        m.pip.style.display = "";
-        m.pip.innerHTML =
-          (label ? `<b class="cut">${label}</b>` : "") +
-          (dots
-            ? Array.from({ length: maxTaps }, (_, i) => `<i class="${i < taps ? "" : "off"}"></i>`).join("")
-            : `<span class="track"><i style="width:${Math.round((100 * taps) / Math.max(1, maxTaps))}%"></i></span><b>${taps}</b>`);
-        project(o, pipHeight(kind, this.layout.intruderScale), m.pip);
+        showTaps(m.pip, m.spot);
+        project(o, pipHeight(m.spot.kind, this.layout.intruderScale), m.pip);
       }
     }
+  }
+
+  /** A rat runs to its spot, then picks another. */
+  private runRat(m: IntruderModel, dt: number, reduced: boolean) {
+    const o = m.obj;
+    const dx = m.to[0] - o.position.x,
+      dz = m.to[1] - o.position.z,
+      d = Math.hypot(dx, dz);
+    if (d < 0.1) m.to = this.wanderSpot();
+    else if (!reduced) {
+      o.position.x += (dx / d) * 1.1 * dt;
+      o.position.z += (dz / d) * 1.1 * dt;
+      o.rotation.y = Math.atan2(dx, dz);
+    }
+  }
+
+  /** A thief runs from the hoard to the bridge, along a curve, in its own lane. */
+  private runThief(m: IntruderModel, dt: number, time: number, reduced: boolean) {
+    const o = m.obj;
+    m.progress = Math.min(1, m.progress + m.spot.speed * dt);
+    const p = m.progress,
+      q = 1 - p,
+      a = q * q * q,
+      b = 3 * q * q * p,
+      c = 3 * q * p * p,
+      e = p * p * p;
+    const [[c1x, c1z], [c2x, c2z]] = this.layout.thiefPath,
+      [ex, ez] = this.layout.exit;
+    const lane = Math.sin(Math.PI * Math.min(1, p * 1.3)) * ((m.spot.index % 5) - 2) * 0.35;
+    const nx = a * m.to[0] + b * c1x + c * c2x + e * ex + lane,
+      nz = a * m.to[1] + b * c1z + c * c2z + e * ez;
+    if (Math.hypot(nx - o.position.x, nz - o.position.z) > 1e-4)
+      o.rotation.y = Math.atan2(nx - o.position.x, nz - o.position.z);
+    o.position.set(nx, 0.3 + (reduced ? 0 : Math.abs(Math.sin(time * 14 + m.spot.index)) * 0.05), nz);
   }
 
   place<T extends THREE.Object3D>(obj: T, [x, z, ry = 0]: Spot, s = 1): T {
@@ -687,9 +736,7 @@ export class Arena {
       new THREE.BufferGeometry().setAttribute(
         "position",
         new THREE.Float32BufferAttribute(
-          Array.from({ length: 220 * 3 }, (_, i) =>
-            i % 3 === 0 ? (rand() - 0.5) * 20 : i % 3 === 1 ? rand() * 10 - 2 : rand() * -20 + 6,
-          ),
+          Array.from({ length: 220 * 3 }, (_, i) => dustCoordinate(i % 3, rand)),
           3,
         ),
       ),
@@ -890,7 +937,7 @@ export class Arena {
     if (u.steps === steps && u.state === spot.state) return;
     u.ring.geometry.dispose();
     u.ring.geometry = new THREE.RingGeometry(0.5, 0.62, 48, 1, Math.PI / 2, (steps / 48) * Math.PI * 2);
-    u.ringMat.color.set(spot.state === "on" ? "#ffd86b" : spot.state === "ready" ? "#5be0a0" : "#8a78a8");
+    u.ringMat.color.set(RING_COLORS[spot.state]);
     u.steps = steps;
     u.state = spot.state;
   }
@@ -920,14 +967,16 @@ export class Arena {
       const u = g.userData as { spear: THREE.Group; lanternMat: THREE.MeshBasicMaterial; light: THREE.PointLight };
       const k = jab < 0.25 ? Math.sin((jab / 0.25) * Math.PI) : 0;
       u.spear.rotation.x = 0.7 + k * 0.9;
-      u.lanternMat.color.set(s.guarding ? (k > 0.3 ? "#ffffff" : "#bfeaff") : "#9fe0ff");
+      u.lanternMat.color.set(lanternColor(s.guarding, k));
       u.light.intensity = s.guarding ? 1.8 + k * 2 : 1.2;
     }
     side.heroes.forEach((h, i) => {
       this.ring(h.base, h.spot);
       h.jump = Math.max(0, h.jump - dt * 2.5);
       h.who.position.y = 0.15 + Math.sin((1 - h.jump) * Math.PI) * h.jump * 0.6;
-      h.who.rotation.y = h.jump > 0 ? (1 - h.jump) * Math.PI * 2 : this.reduced ? 0 : Math.sin(time * 0.8 + i) * 0.15;
+      // A hero spins once when tapped, and otherwise looks around.
+      if (h.jump > 0) h.who.rotation.y = (1 - h.jump) * Math.PI * 2;
+      else h.who.rotation.y = this.reduced ? 0 : Math.sin(time * 0.8 + i) * 0.15;
       if (!this.reduced && h.who.userData.torso)
         h.who.userData.torso.position.y = 0.47 + Math.sin(time * 2.4 + i) * 0.012;
       if (!this.reduced) h.who.userData.idle?.(time + i, dt, 1);
@@ -989,65 +1038,86 @@ export class Arena {
     }
   }
 
+  /** One frame: each part of the scene moves on by dt, in this order, then the scene is drawn. */
   private readonly frame = () => {
     this.frameId = requestAnimationFrame(this.frame);
     const dt = Math.min(0.05, this.clock.getDelta());
     const time = this.clock.elapsedTime;
     const st = this.state;
     if (!st) return;
-
-    // Small phones: drop the glow, the shadows and the see-through jelly when frames run slow.
-    if (this.bloom && document.visibilityState === "visible") {
-      this.frames++;
-      if (dt > 1 / 28) this.slowFrames++;
-      if (this.frames === 120 && this.slowFrames > 60) {
-        this.bloom = false;
-        this.renderer.shadowMap.enabled = false;
-        this.kit.plainJelly();
-        this.renderer.setPixelRatio(1);
-        this.fit();
-      }
-    }
-
+    this.watchSpeed(dt);
     this.animateSide(this.me, st.me, time, dt);
     if (st.them) this.animateSide(this.them, st.them, time, dt);
-    const leader = st.me.leads ? this.me : st.them?.leads ? this.them : null;
+    this.animateCrown(st, time);
+    this.animateCave(st.open, time, dt);
+    this.animateTaps(dt);
+    this.animateTroll(st.troll, time, dt);
+    this.animateAttacks(st.attacks, time);
+    if (this.bloom) this.composer.render();
+    else this.renderer.render(this.scene, this.camera);
+  };
+
+  /** Small phones: drop the glow, the shadows and the see-through jelly when frames run slow. */
+  private watchSpeed(dt: number) {
+    if (!this.bloom || document.visibilityState !== "visible") return;
+    this.frames++;
+    if (dt > 1 / 28) this.slowFrames++;
+    if (this.frames === 120 && this.slowFrames > 60) {
+      this.bloom = false;
+      this.renderer.shadowMap.enabled = false;
+      this.kit.plainJelly();
+      this.renderer.setPixelRatio(1);
+      this.fit();
+    }
+  }
+
+  /** The side that leads, whose mascot wears the crown; none on a tie. */
+  private leader(st: ArenaState): Side | null {
+    if (st.me.leads) return this.me;
+    return st.them?.leads ? this.them : null;
+  }
+
+  /** The crown floats and turns above the leader's mascot. */
+  private animateCrown(st: ArenaState, time: number) {
+    const leader = this.leader(st);
     this.crown.visible = !!leader?.miner;
-    if (leader?.miner) {
-      leader.miner.getWorldPosition(this.v);
-      const s = leader.layout.minerScale;
-      // Above the mascot's head.
-      this.crown.position.set(this.v.x, this.v.y + s * 1.9 + Math.sin(time * 2.2) * 0.06, this.v.z);
-      this.crown.rotation.y = time * 1.4;
-      this.crown.scale.setScalar(s * 0.85);
-    }
+    if (!leader?.miner) return;
+    leader.miner.getWorldPosition(this.v);
+    const s = leader.layout.minerScale;
+    // Above the mascot's head.
+    this.crown.position.set(this.v.x, this.v.y + s * 1.9 + Math.sin(time * 2.2) * 0.06, this.v.z);
+    this.crown.rotation.y = time * 1.4;
+    this.crown.scale.setScalar(s * 0.85);
+  }
 
-    if (!this.reduced) {
-      for (const tc of [...this.me.torches, ...this.them.torches]) {
-        const k =
-          0.85 + Math.sin(time * 17 + tc.userData.seed) * 0.08 + Math.sin(time * 7.3 + tc.userData.seed * 2) * 0.07;
-        tc.userData.light.intensity = 3.2 * k;
-        tc.userData.flame.scale.set(1, k * 1.1, 1);
-      }
-      this.glow(st.open ? 1.25 + Math.sin(time * 2) * 0.2 : 0.5);
-      const pos = this.dust.geometry.attributes.position as THREE.BufferAttribute;
-      for (let i = 0; i < pos.count; i++) {
-        let y = pos.getY(i) + dt * 0.15;
-        if (y > 8) y = -2;
-        pos.setY(i, y);
-      }
-      pos.needsUpdate = true;
-      this.camera.position.set(
-        CAMERA.x + Math.sin(time * 0.25) * 0.3,
-        CAMERA.y + Math.sin(time * 0.31) * 0.1,
-        CAMERA.z,
-      );
-    } else {
+  /** The torches flicker, the crystals glow (mine pulses while it mines), the dust rises and the camera sways. */
+  private animateCave(open: boolean, time: number, dt: number) {
+    if (this.reduced) {
       this.camera.position.copy(CAMERA);
-      this.glow(st.open ? 1.3 : 0.5);
+      this.glow(open ? 1.3 : 0.5);
+      this.camera.lookAt(LOOK_AT);
+      return;
     }
+    for (const tc of [...this.me.torches, ...this.them.torches]) {
+      const k =
+        0.85 + Math.sin(time * 17 + tc.userData.seed) * 0.08 + Math.sin(time * 7.3 + tc.userData.seed * 2) * 0.07;
+      tc.userData.light.intensity = 3.2 * k;
+      tc.userData.flame.scale.set(1, k * 1.1, 1);
+    }
+    this.glow(open ? 1.25 + Math.sin(time * 2) * 0.2 : 0.5);
+    const pos = this.dust.geometry.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      let y = pos.getY(i) + dt * 0.15;
+      if (y > 8) y = -2;
+      pos.setY(i, y);
+    }
+    pos.needsUpdate = true;
+    this.camera.position.set(CAMERA.x + Math.sin(time * 0.25) * 0.3, CAMERA.y + Math.sin(time * 0.31) * 0.1, CAMERA.z);
     this.camera.lookAt(LOOK_AT);
+  }
 
+  /** My crystal squashes back after a tap; the gems of the taps fly up and fall. */
+  private animateTaps(dt: number) {
     const crystal = this.me.crystal;
     const hit = (crystal.userData.hit as number | undefined) ?? 0;
     const s0 = MY_LAYOUT.crystalScale;
@@ -1064,41 +1134,31 @@ export class Arena {
         this.bursts.splice(i, 1);
       }
     }
+  }
 
-    // The troll stands in the middle of the bridge while it is out; a hit makes it reel.
-    const troll = st.troll;
+  /** The troll stands in the middle of the bridge while it is out; a hit makes it reel. */
+  private animateTroll(troll: ArenaState["troll"], time: number, dt: number) {
     this.trollModel.visible = !!troll;
-    if (troll) {
-      if (!this.trollTag.isConnected) this.overlay.appendChild(this.trollTag);
-      const p = this.curve.getPointAt(0.5);
-      this.trollModel.position.set(p.x, p.y + 0.05, p.z);
-      this.trollModel.scale.setScalar(1.15);
-      this.trollHit = Math.max(0, this.trollHit - dt * 4);
-      this.trollModel.rotation.z = this.reduced ? 0 : Math.sin(time * 1.6) * 0.04 + this.trollHit * 0.25;
-      this.trollTag.textContent = troll.label;
-      this.project(this.trollModel, 2.1, this.trollTag);
-    } else if (this.trollTag.isConnected) this.trollTag.remove();
+    if (!troll) {
+      if (this.trollTag.isConnected) this.trollTag.remove();
+      return;
+    }
+    if (!this.trollTag.isConnected) this.overlay.appendChild(this.trollTag);
+    const p = this.curve.getPointAt(0.5);
+    this.trollModel.position.set(p.x, p.y + 0.05, p.z);
+    this.trollModel.scale.setScalar(1.15);
+    this.trollHit = Math.max(0, this.trollHit - dt * 4);
+    this.trollModel.rotation.z = this.reduced ? 0 : Math.sin(time * 1.6) * 0.04 + this.trollHit * 0.25;
+    this.trollTag.textContent = troll.label;
+    this.project(this.trollModel, 2.1, this.trollTag);
+  }
 
-    // Attacks in flight walk the bridge; their tags follow them.
+  /** Attacks in flight walk the bridge, their tags following them; the ones that arrived leave the scene. */
+  private animateAttacks(attacks: FlyingAttack[], time: number) {
     const seen = new Set<number>();
-    for (const a of st.attacks) {
+    for (const a of attacks) {
       seen.add(a.id);
-      let model = this.attacks.get(a.id);
-      if (!model) {
-        const th = themeOf(a.theme);
-        let obj: THREE.Group;
-        if (a.kind === "rats") obj = this.kit.rat(th);
-        else if (a.kind === "caveIn") obj = this.kit.boulder();
-        else if (a.kind === "trap") obj = this.kit.trap(a.setting ?? 0);
-        else obj = this.kit.raidSack(th);
-        if (a.kind === "trap") obj.scale.setScalar(0.7);
-        const tag = document.createElement("span");
-        tag.className = `arena-tag ${a.mine ? "out" : "in"}`;
-        this.overlay.appendChild(tag);
-        this.scene.add(obj);
-        model = { obj, tag };
-        this.attacks.set(a.id, model);
-      }
+      const model = this.attacks.get(a.id) ?? this.newAttack(a);
       const t = Math.max(0, Math.min(1, a.mine ? a.progress : 1 - a.progress));
       const p = this.curve.getPointAt(t),
         tan = this.curve.getTangentAt(t);
@@ -1113,10 +1173,25 @@ export class Arena {
       model.tag.remove();
       this.attacks.delete(id);
     }
+  }
 
-    if (this.bloom) this.composer.render();
-    else this.renderer.render(this.scene, this.camera);
-  };
+  /** An attack that just left, on the bridge, with its tag. */
+  private newAttack(a: FlyingAttack): { obj: THREE.Group; tag: HTMLElement } {
+    const th = themeOf(a.theme);
+    let obj: THREE.Group;
+    if (a.kind === "rats") obj = this.kit.rat(th);
+    else if (a.kind === "caveIn") obj = this.kit.boulder();
+    else if (a.kind === "trap") obj = this.kit.trap(a.setting ?? 0);
+    else obj = this.kit.raidSack(th);
+    if (a.kind === "trap") obj.scale.setScalar(0.7);
+    const tag = document.createElement("span");
+    tag.className = `arena-tag ${a.mine ? "out" : "in"}`;
+    this.overlay.appendChild(tag);
+    this.scene.add(obj);
+    const model = { obj, tag };
+    this.attacks.set(a.id, model);
+    return model;
+  }
 }
 
 /** Whether this device can draw the arena. */

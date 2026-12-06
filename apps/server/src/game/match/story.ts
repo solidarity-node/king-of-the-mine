@@ -6,9 +6,8 @@ import {
   AnyRace,
   Building,
   Goal,
-  LevelFlags,
-  ModMaxBP,
-  ModMinBP,
+  NoChase,
+  NoTap,
   Race,
   type LevelDef,
   type LevelRules,
@@ -16,8 +15,14 @@ import {
 } from "@kingofthemine/core";
 import * as R from "../rules.ts";
 import { Stat } from "./log.ts";
+import { trollsKnockedOut } from "./resolution.ts";
 import { fail, StartingStock, type MatchState, type SeatState } from "./state.ts";
 import { seatIndex } from "./time.ts";
+
+/** The flags a level may set, and the bounds of its multipliers in BP, as the campaign realm checks them. */
+export const LevelFlags = NoTap | NoChase;
+export const ModMinBP = 2_500;
+export const ModMaxBP = 40_000;
 
 /**
  * A level's rules, neutral where the definition leaves them out (a
@@ -90,7 +95,7 @@ function goalValue(m: MatchState, goal: Goal): number {
     case Goal.RaidLoss:
       return tally(Stat.RaidLost);
     case Goal.Trolls:
-      return (m.trolls ?? []).filter((troll) => troll.over && troll.hp <= 0 && (troll.damage[seat] ?? 0) > 0).length;
+      return trollsKnockedOut(m, seat);
     case Goal.WinWithHero:
       return R.heroCount(s.heroes);
     default: {
@@ -136,6 +141,20 @@ export function levelResult(m: MatchState): {
   return { cleared, stars: cleared ? stars : 0, hoard, value: settledValue(level.goal, value, won), ...second };
 }
 
+/**
+ * Whether a goal is reached for good while the level is played: a count
+ * once it reaches its target; a win, or losing little to raids, only once
+ * the match is decided.
+ */
+function reachedForGood(m: MatchState, goal: Goal, target: number): boolean {
+  const value = goalValue(m, goal);
+  if (goal === Goal.Win || goal === Goal.RaidLoss || goal === Goal.WinWithHero) {
+    const decided = m.settled || m.winner >= 0;
+    return decided && goalReached(goal, target, value, m.winner === levelPlayer(m).team);
+  }
+  return goalReached(goal, target, value, false);
+}
+
 /** Whether a goal is reached, given its value at the end and the winner: the raids' goal is to lose less than the target, the others to reach it. */
 function goalReached(goal: Goal, target: number, value: number, won: boolean): boolean {
   switch (goal) {
@@ -160,9 +179,15 @@ export function levelView(m: MatchState): MatchCampaign {
     target: level.target,
     botAttacks: level.botAttacks,
     value: levelValue(m),
+    reached: reachedForGood(m, level.goal, level.target),
     stars: [...level.stars],
     ...(level.goal2 !== undefined
-      ? { goal2: level.goal2, target2: level.target2 ?? 0, value2: goalValue(m, level.goal2) }
+      ? {
+          goal2: level.goal2,
+          target2: level.target2 ?? 0,
+          value2: goalValue(m, level.goal2),
+          reached2: reachedForGood(m, level.goal2, level.target2 ?? 0),
+        }
       : {}),
     rules: { ...(level.rules ?? levelRules({ stock: m.startStock ?? StartingStock } as LevelDef)) },
     ...(level.result ? { result: { ...level.result } } : {}),

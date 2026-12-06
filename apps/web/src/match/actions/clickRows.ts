@@ -15,7 +15,7 @@ export function clickRows(props: ActionProps, cant: Cant): ActionRow[] {
     {
       key: "pickaxe",
       art: "gem",
-      name: `Better pickaxe (${me.upgrades[Upgrade.Pickaxe]})`,
+      name: `Pickaxe (${me.upgrades[Upgrade.Pickaxe]})`,
       what: `Per tap: ${now} → ${withPickaxe} gems`,
       help: `Every tap on the crystal mines more: ${now} → ${withPickaxe} gems per tap. Worth it if you tap a lot. Each level costs more than the last.`,
       buttons: [
@@ -29,7 +29,7 @@ export function clickRows(props: ActionProps, cant: Cant): ActionRow[] {
     {
       key: "instinct",
       art: "sprite-swarm",
-      name: `Miner's instinct (${me.upgrades[Upgrade.Instinct]})`,
+      name: `Instinct (${me.upgrades[Upgrade.Instinct]})`,
       // It shares what the buildings mine: without buildings, it gives nothing yet, and says so.
       what:
         me.clickGainAfter[Upgrade.Instinct] > me.clickGain

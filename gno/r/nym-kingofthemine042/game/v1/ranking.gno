@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 
+	"gno.land/p/nym-kingofthemine042/codec/v1"
 	"gno.land/p/nym-kingofthemine042/packed/v1"
 	"gno.land/r/nym-kingofthemine042/players"
 )
@@ -27,6 +28,10 @@ const (
 	rankedOnPage     = 20
 	// rankTop bounds the values a ranking sorts; ratings and experience stay far below.
 	rankTop int64 = 1 << 62
+	// rankSep separates the value and the player in a key of rankKey, and
+	// rankIDAt is where the player starts.
+	rankSep  = "/"
+	rankIDAt = codec.IDKeyWidth + len(rankSep)
 )
 
 var boards [numBoards]packed.Map // rankKey(value, player) → ""
@@ -38,12 +43,12 @@ func rankKey(value int64, id uint64) string {
 	} else if value < -rankTop {
 		value = -rankTop
 	}
-	return idKey(uint64(rankTop-value)) + "/" + idKey(id)
+	return codec.IDKey(uint64(rankTop-value)) + rankSep + codec.IDKey(id)
 }
 
 // rankedID is the player of a key of rankKey.
 func rankedID(key string) uint64 {
-	return atou(key[21:])
+	return codec.Atou(key[rankIDAt:])
 }
 
 // The value under which a player stands in a ranking is never stored: it
@@ -121,13 +126,13 @@ func RankingJSON(board, offset, limit int) string {
 	var rows []string
 	boards[board].IterateByOffset(offset, limit, func(key, _ string) bool {
 		id := rankedID(key)
-		rows = append(rows, jObj(append([]string{jField("rank", strconv.Itoa(offset+len(rows)+1))}, playerFields(id)...)...))
+		rows = append(rows, codec.Obj(append([]string{codec.Field("rank", strconv.Itoa(offset+len(rows)+1))}, playerFields(id)...)...))
 		return false
 	})
-	return jObj(
-		jField("board", strconv.Itoa(board)),
-		jField("total", strconv.Itoa(boards[board].Size())),
-		jField("players", jArr(rows)),
+	return codec.Obj(
+		codec.Field("board", strconv.Itoa(board)),
+		codec.Field("total", strconv.Itoa(boards[board].Size())),
+		codec.Field("players", codec.Arr(rows)),
 	)
 }
 
@@ -144,11 +149,11 @@ func CardJSON(playerID uint64) string {
 	}
 	info, _ := players.Player(playerID)
 	fields := []string{
-		jField("ranks", jArr(ranks)),
-		jField("ranked", jBool(players.IsRanked(playerID))),
-		jField("since", jInt(info.CreatedAt)),
+		codec.Field("ranks", codec.Arr(ranks)),
+		codec.Field("ranked", codec.Bool(players.IsRanked(playerID))),
+		codec.Field("since", codec.Int(info.CreatedAt)),
 	}
-	return jObj(append(fields, playerFields(playerID)...)...)
+	return codec.Obj(append(fields, playerFields(playerID)...)...)
 }
 
 // playerFields describe a player: "playerId", "name", "ratings" by format,
@@ -160,22 +165,22 @@ func playerFields(id uint64) []string {
 	level, into, next := progress(p.xp)
 	ratings := make([]string, numFormats)
 	for f := range ratings {
-		ratings[f] = jInt(players.Elo(id, uint8(f)))
+		ratings[f] = codec.Int(players.Elo(id, uint8(f)))
 	}
 	return []string{
-		jField("playerId", jUint(id)),
-		jField("name", jStr(playerName(id))),
-		jField("ratings", jArr(ratings)),
-		jField("xp", jInt(p.xp)),
-		jField("level", jInt(level)),
-		jField("levelXp", jInt(into)),
-		jField("nextLevelXp", jInt(next)),
-		jField("title", jStr(titleOf(level))),
-		jField("frame", jStr(frameOf(level))),
-		jField("avatar", strconv.Itoa(avatarOf(p))),
-		jField("race", strconv.Itoa(p.race-1)),
-		jField("matches", jInt(p.matches)),
-		jField("wins", jInt(p.wins)),
+		codec.Field("playerId", codec.Uint(id)),
+		codec.Field("name", codec.Str(playerName(id))),
+		codec.Field("ratings", codec.Arr(ratings)),
+		codec.Field("xp", codec.Int(p.xp)),
+		codec.Field("level", codec.Int(level)),
+		codec.Field("levelXp", codec.Int(into)),
+		codec.Field("nextLevelXp", codec.Int(next)),
+		codec.Field("title", codec.Str(titleOf(level))),
+		codec.Field("frame", codec.Str(frameOf(level))),
+		codec.Field("avatar", strconv.Itoa(avatarOf(p))),
+		codec.Field("race", strconv.Itoa(p.race-1)),
+		codec.Field("matches", codec.Int(p.matches)),
+		codec.Field("wins", codec.Int(p.wins)),
 	}
 }
 

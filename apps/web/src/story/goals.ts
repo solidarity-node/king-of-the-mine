@@ -20,9 +20,6 @@ import { gems, raceName } from "../lib/names.ts";
 
 const bit = (n: number) => 1 << n;
 
-/** The bot levels, by `LevelDef.bot`. */
-export const botNames = ["Easy", "Normal", "Hard"];
-
 /** The intruders a level's bot sends, in one word, for its goal. */
 function intruders(level: { botAttacks: number }): string {
   if (level.botAttacks === bit(AttackKind.Rats)) return "rats";
@@ -59,10 +56,17 @@ export function secondGoal(level: {
   goal2?: Goal | typeof NoGoal;
   target2?: number;
   value2?: number;
+  reached2?: boolean;
   botAttacks: number;
-}): { goal: Goal; target: number; value: number; botAttacks: number } | null {
+}): { goal: Goal; target: number; value: number; reached: boolean; botAttacks: number } | null {
   if (level.goal2 === undefined || level.goal2 === NoGoal) return null;
-  return { goal: level.goal2, target: level.target2 ?? 0, value: level.value2 ?? 0, botAttacks: level.botAttacks };
+  return {
+    goal: level.goal2,
+    target: level.target2 ?? 0,
+    value: level.value2 ?? 0,
+    reached: level.reached2 ?? false,
+    botAttacks: level.botAttacks,
+  };
 }
 
 /** How far the player is towards the goal, in words, during the level. */
@@ -153,13 +157,9 @@ export function rulesOf(level: LevelDef): string[] {
 /** A level on the map: cleared, the next to play, or still closed. */
 export type LevelState = "done" | "current" | "locked";
 
-/** Where a level stands: done once it has a star, current when the level before has one (or it is the first). */
+/** Where a level stands: done once it has a star, current when the server says it is open, locked otherwise. */
 export function levelState(view: CampaignView | null, level: LevelDef): LevelState {
   if (!view) return "locked";
   if ((view.best[level.n - 1] ?? 0) > 0) return "done";
-  if (level.n === 1 || (view.best[level.n - 2] ?? 0) > 0) return "current";
-  return "locked";
+  return view.open[level.n - 1] ? "current" : "locked";
 }
-
-/** A level's length, as m:ss. */
-export const levelTime = (length: number) => `${Math.floor(length / 60)}:${String(length % 60).padStart(2, "0")}`;

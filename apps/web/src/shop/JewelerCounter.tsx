@@ -1,6 +1,6 @@
 import type { Ref } from "react";
 import type { DiamondPack, ShopView } from "@kingofthemine/core";
-import { Diamond } from "../ui/Looks.tsx";
+import { Diamond } from "../ui/Rewards.tsx";
 import { jewelerArt, packArt } from "./ShopArt.tsx";
 import { dollars } from "./shopText.ts";
 import { count } from "../lib/names.ts";

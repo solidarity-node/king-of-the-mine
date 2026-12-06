@@ -15,27 +15,26 @@
 
 import { createHash, randomBytes } from "node:crypto";
 import type { KeyValueStorage } from "@kingofthemine/core";
+import { DomainError, Invalid, LimitReached } from "../errors.ts";
 
 /** What the accounts need from the chain. */
-export interface AccountChain {
+export interface AccountsChain {
   playerIdOf(address: string): Promise<number | null>;
   /** 0 for a wallet, 1 for a guest key, 2 for a bot key. */
   markOf(address: string): Promise<number>;
-  /** Marks a fresh key as a guest key and binds it to chain player `playerId` (0: a new player); returns the player's id. */
-  bind(playerId: number, address: string): Promise<number>;
+  /** Marks a fresh key as a guest key and binds it to the chain's player `chainPlayerId` (0: a new player); returns the player's id. */
+  bind(chainPlayerId: number, address: string): Promise<number>;
 }
 
 export interface AccountDeps {
   store: KeyValueStorage;
-  chain: AccountChain;
+  chain: AccountsChain;
   /** Sends the sign-in link to an email. */
   send: (email: string, link: string) => Promise<void>;
   /** The app's address, where the link leads. */
   appUrl: string;
   clock?: () => number;
 }
-
-type Result<T> = T | { error: string; status: number };
 
 interface Pending {
   email: string;
@@ -58,7 +57,7 @@ interface Account {
 export interface PendingKey {
   email: string;
   /** The account's player on chain, 0 when it has none yet. */
-  playerId: number;
+  chainPlayerId: number;
   /** An address the chain knows for that player, "" when it has none yet. */
   chainAddress: string;
   /** Where the server keeps the account's progress (homes.ts): the guest it kept or its first key, else the address the chain knows; "" when none. */
@@ -97,13 +96,13 @@ export class EmailAccounts {
   }
 
   /** Sends a sign-in link to an email, asked by the device at `from`. */
-  async start(from: string, rawEmail: unknown): Promise<Result<{ link: string }>> {
+  async start(from: string, rawEmail: unknown): Promise<{ link: string }> {
     const email = normalizeEmail(rawEmail);
-    if (!email) return { error: "this is not an email address", status: 400 };
+    if (!email) throw new Invalid("this is not an email address");
     const t = this.now();
     const recent = (this.sentAt.get(email) ?? []).filter((x) => x > t - linkLife);
     if (recent.length >= linksPerEmail)
-      return { error: "too many links for this email; try again in a few minutes", status: 429 };
+      throw new LimitReached("too many links for this email; try again in a few minutes");
     const token = randomBytes(24).toString("base64url");
     const pending: Pending = { email, from, expires: t + linkLife };
     this.deps.store.set(`signin/${hash(token)}`, JSON.stringify(pending));
@@ -118,16 +117,16 @@ export class EmailAccounts {
    * email's account, created on the first sign-in. Nothing goes on chain.
    * Returns the email.
    */
-  async finish(address: string, token: unknown): Promise<Result<{ email: string }>> {
+  async finish(address: string, token: unknown): Promise<{ email: string }> {
     const key = `signin/${hash(String(token ?? ""))}`;
     const raw = this.deps.store.get(key);
     const pending = raw ? (JSON.parse(raw) as Pending) : null;
     if (!pending || pending.expires < this.now()) {
       if (raw) this.deps.store.remove(key);
-      return { error: "this link has expired or was already used; ask for a new one", status: 400 };
+      throw new Invalid("this link has expired or was already used; ask for a new one");
     }
     const { chain, store } = this.deps;
-    if ((await chain.playerIdOf(address)) !== null) return { error: "sign in from a fresh key", status: 409 };
+    if ((await chain.playerIdOf(address)) !== null) throw new DomainError("sign in from a fresh key");
 
     const accountKey = `account/${pending.email}`;
     if (!store.get(accountKey)) {
@@ -159,21 +158,21 @@ export class EmailAccounts {
     const account = this.account(email);
     return {
       email,
-      playerId: account?.chainPlayerId ?? 0,
+      chainPlayerId: account?.chainPlayerId ?? 0,
       chainAddress: account?.chainAddress ?? "",
       home: account?.home || account?.chainAddress || "",
     };
   }
 
-  /** Notes that the chain bound `address` to player `playerId`: the key is no longer pending. */
-  bound(address: string, playerId: number) {
+  /** Notes that the chain bound `address` to its player `chainPlayerId`: the key is no longer pending. */
+  bound(address: string, chainPlayerId: number) {
     const email = this.deps.store.get(`key/${address}`);
     if (!email) return;
     const account = this.account(email);
     if (account) {
       if (account.chainPlayerId === 0) {
-        account.chainPlayerId = playerId;
-        this.deps.store.set(`player-email/${playerId}`, email);
+        account.chainPlayerId = chainPlayerId;
+        this.deps.store.set(`player-email/${chainPlayerId}`, email);
       }
       if (!account.chainAddress) account.chainAddress = address;
       this.deps.store.set(`account/${email}`, JSON.stringify(account));
@@ -197,7 +196,7 @@ export class EmailAccounts {
       .then(async () => {
         const p = this.pendingOf(address);
         if (!p) return (await this.deps.chain.playerIdOf(address)) ?? null;
-        const id = await this.deps.chain.bind(p.playerId, address);
+        const id = await this.deps.chain.bind(p.chainPlayerId, address);
         this.bound(address, id);
         return id;
       });

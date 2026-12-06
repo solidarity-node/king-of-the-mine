@@ -17,7 +17,6 @@ import {
   goalText,
   inSentence,
   levelState,
-  levelTime,
   rulesOf,
   secondGoal,
   twistsOf,
@@ -64,7 +63,10 @@ describe("goals", () => {
       target: 1,
       value: 0,
       botAttacks: 0,
+      reached: false,
     });
+    // Whether it is reached is the server's word.
+    expect(secondGoal({ goal2: Goal.Trolls, target2: 1, botAttacks: 0, reached2: true })?.reached).toBe(true);
   });
 
   it("says how far the player is", () => {
@@ -107,17 +109,13 @@ describe("rules", () => {
 });
 
 describe("the map", () => {
-  const campaign = (best: number[]) => ({ best }) as CampaignView;
+  const campaign = (best: number[], open: boolean[]) => ({ best, open }) as CampaignView;
 
-  it("opens a level once the one before has a star", () => {
+  it("shows a level open when the server says so, and done once it has a star", () => {
     expect(levelState(null, level({ n: 1 }))).toBe("locked");
-    expect(levelState(campaign([0, 0]), level({ n: 1 }))).toBe("current");
-    expect(levelState(campaign([2, 0]), level({ n: 1 }))).toBe("done");
-    expect(levelState(campaign([2, 0]), level({ n: 2 }))).toBe("current");
-    expect(levelState(campaign([0, 0, 0]), level({ n: 3 }))).toBe("locked");
-  });
-
-  it("writes a level's length as m:ss", () => {
-    expect(levelTime(125)).toBe("2:05");
+    expect(levelState(campaign([0, 0], [true, false]), level({ n: 1 }))).toBe("current");
+    expect(levelState(campaign([2, 0], [true, true]), level({ n: 1 }))).toBe("done");
+    expect(levelState(campaign([2, 0], [true, true]), level({ n: 2 }))).toBe("current");
+    expect(levelState(campaign([0, 0, 0], [true, false, false]), level({ n: 3 }))).toBe("locked");
   });
 });

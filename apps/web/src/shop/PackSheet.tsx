@@ -1,5 +1,5 @@
 import type { DiamondPack, ShopView } from "@kingofthemine/core";
-import { Diamond } from "../ui/Looks.tsx";
+import { Diamond } from "../ui/Rewards.tsx";
 import { packArt } from "./ShopArt.tsx";
 import { dollars, gnot } from "./shopText.ts";
 import { count } from "../lib/names.ts";

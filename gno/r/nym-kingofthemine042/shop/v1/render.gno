@@ -10,7 +10,7 @@ import (
 func Render(_ string) string {
 	var b strings.Builder
 	b.WriteString("# King of the Mine — Shop\n\n")
-	b.WriteString("Premium items of King of the Mine: looks, emotes, and no-ads, which removes the video ad between matches. None of them changes how the game plays. ")
+	b.WriteString("Premium items of King of the Mine: skins, collections of skins, emotes, and No ads, which removes the ad break between matches. None of them changes how the game plays. ")
 	b.WriteString("They cost **diamonds**, bought in packs: the bigger the pack, the more diamonds per dollar. Diamonds can only be spent here. ")
 	b.WriteString("**Test mode**: on this testnet, no real money. Wallets pay in test GNOT; other players get diamonds from a demo page.\n\n")
 	b.WriteString("## Diamonds\n\n- One dollar: " + gnot(rate) + "\n\n")

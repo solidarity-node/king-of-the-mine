@@ -1,6 +1,6 @@
 import type { PlayerCard, PlayerLook } from "@kingofthemine/core";
 import { Avatar } from "../ui/Avatar.tsx";
-import { Medal, frameClass } from "../ui/Looks.tsx";
+import { Medal, frameClass } from "../ui/Rewards.tsx";
 import { playerPage } from "../lib/chainLinks.ts";
 import { rankText, ratingText } from "./cardText.ts";
 import { count } from "../lib/names.ts";

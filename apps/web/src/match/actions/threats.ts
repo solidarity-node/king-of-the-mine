@@ -8,13 +8,14 @@ import {
   Hero,
   intrusionsIn,
   nextToChase,
+  tapsToClear,
   type ArtName,
   type IncomingAttack,
   type IntrusionView,
   type MatchView,
   type SeatView,
 } from "@kingofthemine/core";
-import { attackNames, gems, perSecond, percent, seconds, trapNames } from "../../lib/names.ts";
+import { attackNames, countWord, gems, perSecond, percent, seconds, trapNames } from "../../lib/names.ts";
 import { notInLevel, plural, seatName, type ActionButton, type ActionProps } from "./rows.ts";
 
 export interface Threat {
@@ -111,11 +112,11 @@ interface Intruders {
   tremors: number;
 }
 
-/** The picture of the intruders' bar: the most pressing kind in the mine. */
-function intrudersArt({ rats, thieves, rocks, traps, tremors }: Intruders): ArtName {
-  if (thieves) return "raid";
-  if (traps) return "traps";
-  if ((rocks || tremors) && !rats) return "cave-in";
+/** The picture of an attack's intruders: rats, thieves, a trap, or the rocks and tremors that shake a mine. */
+function intrudersArt(kind: AttackKind): ArtName {
+  if (kind === AttackKind.Raid) return "raid";
+  if (kind === AttackKind.Trap) return "traps";
+  if (kind === AttackKind.CaveIn || kind === AttackKind.Quake) return "cave-in";
   return "rats";
 }
 
@@ -169,22 +170,25 @@ function intrudersThreat({ view, me, t, session }: ActionProps): Threat | null {
     if (intrusion.kind === AttackKind.CaveIn) eat += intrusion.loss ?? 0;
   }
   const urgent = nextToChase(view, me.seat, t);
-  const taps = urgent ? Math.ceil((urgent.x.health[urgent.i] ?? 0) / Math.max(1, me.tapPower)) : 0;
-  const huntable = rats + thieves + traps + tremors; // what a Hunt chases: all but the rocks
+  // At most a second of taps at once.
+  const hits = urgent
+    ? Math.min(view.maxClicksPerSecond, tapsToClear(urgent.intrusion.health[urgent.intruder] ?? 0, me.tapPower))
+    : 0;
+  const huntable = hasBreeder ? breeder.value : 0; // the intruders a Hunt would chase, as the server counts them
   let button: ActionButton | undefined;
   if (hasBreeder && huntable > 0 && breeder.readyAt <= t) {
     button = { label: `Hunt · ${huntable}`, why: null, run: () => client.useHero(view.id, Hero.FerretBreeder) };
   } else if (urgent) {
     button = {
-      label: `Chase ×${Math.min(6, taps)}`,
+      label: `Chase ×${hits}`,
       why: me.allowed?.chase === false ? notInLevel : null,
-      run: () => client.chase(view.id, [{ attack: urgent.x.id, intruder: urgent.i, hits: Math.min(6, taps) }]),
+      run: () => client.chase(view.id, [{ attack: urgent.intrusion.id, intruder: urgent.intruder, hits }]),
     };
   }
   return {
     key: "intruders",
     tone: "threat",
-    art: intrudersArt(intruders),
+    art: intrudersArt(urgent?.intrusion.kind ?? inMine[0]!.kind),
     text: `In your mine: ${names.join(", ")}`,
     detail: [
       eat && `−${perSecond(eat)}`,
@@ -195,7 +199,7 @@ function intrudersThreat({ view, me, t, session }: ActionProps): Threat | null {
       .join(" · "),
     help:
       "Tap each intruder in your mine to chase it; its dots are the taps it still takes. A rat eats part of your mining and gives it to the attacker; a thief carries gems to the bridge, and drops them when you catch it; " +
-      "a trap cuts your mining while it stays; tremors cut what your buildings mine; rocks stop a building until the last one is gone. Taps on intruders come from the same 6 taps a second as the crystal: chasing costs mining, so chase what is worth it. " +
+      `a trap cuts your mining while it stays; tremors cut what your buildings mine; rocks stop a building until the last one is gone. Taps on intruders come from the same ${view.maxClicksPerSecond} taps a second as the crystal: chasing costs mining, so chase what is worth it. ` +
       (guards
         ? `Your Guard post${guards > 1 ? "s tap" : " taps"} the most urgent one once a second${guards > 1 ? " each" : ""}, without taking your taps. `
         : "") +
@@ -238,11 +242,11 @@ function trollThreats({ view, me, t, session }: ActionProps): Threat[] {
         art: "troll",
         text: `A troll blocks the tunnel: ${troll.hp}/${troll.maxHp}`,
         detail: `${seconds(troll.until - t)} left · chest ${gems(troll.chest)} · your hits ${troll.damage[me.seat] ?? 0}`,
-        help: `Tap the troll (or this button) to hit it: taps on it do not mine. When it falls, its chest of ${gems(troll.chest)} gems is shared by the hits. If it is still standing when it leaves, it takes 15 % of the unprotected gems of whoever hit it least.`,
+        help: `Tap the troll (or this button) to hit it: taps on it do not mine. When it falls, its chest of ${gems(troll.chest)} gems is shared by the hits. If it is still standing when it leaves, it takes ${percent(view.trollLootBP)} of the unprotected gems of whoever hit it least.`,
         button: {
-          label: "Hit ×6",
+          label: `Hit ×${view.maxClicksPerSecond}`,
           why: running ? null : "Match over",
-          run: () => session.client.hitTroll(view.id, 6),
+          run: () => session.client.hitTroll(view.id, view.maxClicksPerSecond),
         },
       });
     }
@@ -269,8 +273,8 @@ function incomingThreat(props: ActionProps, attack: IncomingAttack): Threat {
       tone: "threat",
       art: "raid",
       text: `${from} goes for your convoy in ${left}`,
-      detail: `They would steal half: ${gems(Math.floor((convoy?.gems ?? 0) / 2))} gems`,
-      help: `${from} sent an interception at the convoy coming to you: if it gets there first, it steals half of it.`,
+      detail: `They would steal ${percent(view.interceptShareBP)}: ${gems(convoy?.interceptGems ?? 0)} gems`,
+      help: `${from} sent an interception at the convoy coming to you: if it gets there first, it steals ${percent(view.interceptShareBP)} of it.`,
     };
   }
   const kind = attackNames[attack.kind];
@@ -296,7 +300,7 @@ function incomingThreat(props: ActionProps, attack: IncomingAttack): Threat {
       art: "cave-in",
       text: `Quake from ${from} in ${left}`,
       detail: `−${perSecond(loss)} until you chase the tremors · get ready to tap`,
-      help: `When it lands, four tremors shake your mine: together they cut ${perSecond(loss)}, half of what your buildings mine, for up to ${seconds(lasts)}. Tap each tremor to chase it: it stops cutting at once. The Crystal Shield makes it bounce off.`,
+      help: `When it lands, ${countWord(view.intruders[AttackKind.Quake] ?? 0)} tremors shake your mine: together they cut ${perSecond(loss)} of what your buildings mine, for up to ${seconds(lasts)}. Tap each tremor to chase it: it stops cutting at once. The Crystal Shield makes it bounce off.`,
       ...(shieldButton ? { button: shieldButton } : {}),
     };
   }
@@ -337,7 +341,7 @@ function incomingThreat(props: ActionProps, attack: IncomingAttack): Threat {
       art: "rats",
       text: `Rats from ${from} in ${left}`,
       detail: `−${perSecond(loss)} until you chase them · get ready to tap`,
-      help: `When they land, six rats run into your mine. Together they eat ${perSecond(loss)} of your mining and bring it to ${from}, for up to ${seconds(view.ratsDuration)}. Tap each rat to chase it: a rat chased stops eating at once.`,
+      help: `When they land, ${countWord(view.intruders[AttackKind.Rats] ?? 0)} rats run into your mine. Together they eat ${perSecond(loss)} of your mining and bring it to ${from}, for up to ${seconds(view.ratsDuration)}. Tap each rat to chase it: a rat chased stops eating at once.`,
     };
   }
   if (attack.kind === AttackKind.Trap) {
@@ -377,7 +381,7 @@ function incomingThreat(props: ActionProps, attack: IncomingAttack): Threat {
     art: "raid",
     text: `Raid from ${from} in ${left}`,
     detail: `≈ ${gems(atRisk)} gems at risk · catch the thieves before the bridge`,
-    help: `When the raid lands, five thieves grab about ${gems(atRisk)} of your gems and run to the bridge: they need ${seconds(me.thievesRun)}. Tap each thief to catch it: it drops its sack in your mine. What reaches the bridge goes to ${from}. Strongboxes keep part of your gems out of their reach.`,
+    help: `When the raid lands, ${countWord(view.intruders[AttackKind.Raid] ?? 0)} thieves grab about ${gems(atRisk)} of your gems and run to the bridge: they need ${seconds(me.thievesRun)}. Tap each thief to catch it: it drops its sack in your mine. What reaches the bridge goes to ${from}. Strongboxes keep part of your gems out of their reach.`,
   };
 }
 

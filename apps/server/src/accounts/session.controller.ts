@@ -1,15 +1,6 @@
 // Sessions and sign-in by email.
 
-import {
-  Body,
-  ConflictException,
-  Controller,
-  HttpException,
-  Inject,
-  ServiceUnavailableException,
-  UnauthorizedException,
-  UseGuards,
-} from "@nestjs/common";
+import { Body, ConflictException, Controller, Inject, ServiceUnavailableException, UseGuards } from "@nestjs/common";
 import { Sessions } from "../auth/auth.ts";
 import { Caller, SessionGuard } from "../auth/session.guard.ts";
 import { Config } from "../config/config.ts";
@@ -40,7 +31,6 @@ export class SessionController {
   @Post("session")
   async open(@Body(WholeBody) body: Record<string, unknown>) {
     const out = await this.sessions.open(body);
-    if ("error" in out) throw new UnauthorizedException(out.error);
     await this.homes.settle(out.address);
     return { token: out.token, playerId: this.games.player(out.address).id };
   }
@@ -54,7 +44,6 @@ export class SessionController {
     if (!this.signins.take(ip))
       throw new TooManyRequestsException("too many sign-in emails from this network; try again later");
     const out = await this.accounts.start(me, email);
-    if ("error" in out) throw new HttpException(out.error, out.status);
     // Without an email service, in development, the app shows the link itself.
     return { sent: true, ...(config.dev && !config.brevoKey ? { devLink: out.link } : {}) };
   }
@@ -65,7 +54,6 @@ export class SessionController {
     // A key in a match keeps its account until the result is on chain: a loser cannot move it to another.
     if (this.games.inMatch(me)) throw new ConflictException("finish your match first, then sign in");
     const out = await this.accounts.finish(me, token);
-    if ("error" in out) throw new HttpException(out.error, out.status);
     await this.homes.settle(me);
     return { email: out.email };
   }

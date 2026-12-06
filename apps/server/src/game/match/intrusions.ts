@@ -19,7 +19,8 @@ export interface Intruder {
 /**
  * Puts the intruders of attack `event` in seat `victimSeat`'s mine, working
  * for seat `winnerSeat`, until `until`: one per share. Their health follows
- * the attack's cost and the victim's tap; a trap's setting scales it.
+ * the attack's cost and the victim's tap; a trap's setting scales it
+ * (`tapsBP`). A cave-in's rocks keep the building they stop (`cave`).
  */
 export function intrude(
   m: MatchState,
@@ -28,10 +29,9 @@ export function intrude(
   winnerSeat: number,
   until: number,
   share: number[],
-  cave?: { building: number; loss: number },
-  tapsBP?: number,
+  { cave, tapsBP }: { cave?: { building: number; loss: number }; tapsBP?: number } = {},
 ) {
-  const victimTap = clickGain(m, m.seats[victimSeat]!, event.arrive, false, false);
+  const victimTap = clickGain(m, m.seats[victimSeat]!, event.arrive, { rush: false, onCrystal: false });
   const health = R.intruderTaps(event.kind, event.cost, victimTap, tapsBP) * R.BP;
   m.intrusions ??= [];
   m.intrusions.push({
@@ -182,7 +182,7 @@ export function guardPostsTap(m: MatchState, t: number) {
       const prey = mostUrgent(m, seat, t);
       if (!prey) break;
       const { intrusion, intruder } = prey;
-      intrusion.health[intruder] = Math.max(0, intrusion.health[intruder]! - R.guardTapBP);
+      intrusion.health[intruder] = Math.max(0, intrusion.health[intruder]! - R.GuardTapBP);
       if (intrusion.health[intruder] === 0) chaseOut(m, intrusion, intruder, t);
     }
   }

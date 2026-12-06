@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { TopUpRefused, TopUps, checkName, saveNeeds } from "../../src/cards/cards.ts";
+import { type CardDeps, Cards, TopUpRefused, TopUps, checkName, saveNeeds } from "../../src/cards/cards.ts";
+import { Forbidden, LimitReached, NotFound, Unavailable } from "../../src/errors.ts";
 
 describe("cards", () => {
   // r/players as qeval answers it: ValidateName returns a string, NameOwner an id and a bool.
@@ -61,7 +62,7 @@ describe("cards", () => {
     }
     balances.low = 0;
     await expect(topUps.topUp("low", 60_000)).rejects.toBeInstanceOf(TopUpRefused);
-    now = 24 * 3600_000;
+    now = 24 * 3600;
     expect((await topUps.topUp("low", 60_000)).sent).toBe(60_000);
     expect(sends).toEqual(["low", "low", "low", "low"]);
   });
@@ -88,7 +89,7 @@ describe("cards", () => {
     expect(refused.reason).toBeInstanceOf(TopUpRefused);
     expect(sends).toHaveLength(3);
     // A send that fails gives its share back.
-    now = 24 * 3600_000;
+    now = 24 * 3600;
     const failing = new TopUps(
       { balance: async () => 0, send: async () => Promise.reject(new Error("node down")), clock: () => now },
       3,
@@ -96,5 +97,66 @@ describe("cards", () => {
     );
     await expect(failing.topUp("a", 30_000)).rejects.toThrow("node down");
     await expect(failing.topUp("b", 30_000)).rejects.toThrow("node down"); // not "all the GNOT": the budget is still there
+  });
+});
+
+describe("the card service", () => {
+  const look = { frame: "", title: "", badges: [], medals: 0, allMedals: 0 };
+  /** A chain where "wallet" is player 3, ranked; the network's uses of the save limit, in order. */
+  function setup(over: Partial<CardDeps> = {}) {
+    const uses: string[] = [];
+    const deps: CardDeps = {
+      chainIds: { of: async (a) => (a === "wallet" ? 3 : null) },
+      rankings: {
+        card: async (id) => {
+          if (id === 9) throw new Error("fetch failed");
+          return (
+            id === 3 ? { ranked: true, since: 1, xp: 0, name: "", matches: 0, avatar: -1 } : { since: 0 }
+          ) as never;
+        },
+        forget: () => undefined,
+        forgetCard: () => undefined,
+      },
+      accounts: { pendingOf: () => null, ensureBound: async () => null },
+      profiles: { get: () => ({ xp: 0 }) as never },
+      challenges: { look: () => look, learn: () => undefined, addressOf: () => null },
+      shop: { decorations: () => ({}) },
+      xpCarry: { carry: async () => undefined },
+      topUps: { topUp: async () => ({ sent: 0, balance: 90_000 }) },
+      serverKey: { connected: true },
+      savesByNetwork: {
+        take: () => uses.push("take") > 0,
+        giveBack: () => void uses.push("giveBack"),
+      },
+      playerIdOnChain: async (a) => (a === "wallet" ? 3 : null),
+      readPlayers: async () => [],
+      ...over,
+    };
+    return { cards: new Cards(deps), uses };
+  }
+
+  test("a save counts against the network only when the server spent GNOT for it", async () => {
+    await expect(setup({ serverKey: { connected: false } }).cards.readySave("wallet", "ip")).rejects.toThrow(
+      Unavailable,
+    );
+    const guest = setup();
+    await expect(guest.cards.readySave("guest", "ip")).rejects.toThrow(Forbidden);
+    expect(guest.uses).toEqual(["take", "giveBack"]);
+    const rich = setup();
+    expect(await rich.cards.readySave("wallet", "ip")).toEqual({ sent: 0, balance: 90_000 });
+    expect(rich.uses).toEqual(["take", "giveBack"]);
+    const poor = setup({ topUps: { topUp: async () => ({ sent: 60_000, balance: 90_000 }) } });
+    await poor.cards.readySave("wallet", "ip");
+    expect(poor.uses).toEqual(["take"]);
+    const full = setup({ savesByNetwork: { take: () => false, giveBack: () => undefined } });
+    await expect(full.cards.readySave("wallet", "ip")).rejects.toThrow(LimitReached);
+  });
+
+  test("a card the chain does not have is not found; a chain that does not answer, unavailable", async () => {
+    const { cards } = setup();
+    expect(await cards.card("guest", null, false)).toEqual({ card: null, look });
+    expect((await cards.card("wallet", null, false)).card).toMatchObject({ ranked: true });
+    await expect(cards.card("wallet", 5, false)).rejects.toThrow(NotFound);
+    await expect(cards.card("wallet", 9, false)).rejects.toThrow(Unavailable);
   });
 });

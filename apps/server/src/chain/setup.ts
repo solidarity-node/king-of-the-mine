@@ -1,6 +1,6 @@
 // What the realms' admin sets up: the server key, the shop's catalogue and the
 // story. On gnodev the server key is the admin and does it at start (serverKey.ts); on
-// another chain the admin runs admin-setup.ts. Each step sends only what is missing.
+// another chain the admin runs adminSetup.ts. Each step sends only what is missing.
 
 import { readAddress, readJSON, type ChainReader, type LevelDef, type RealmCall } from "@kingofthemine/core";
 import { campaignCalls } from "../progress/campaign.ts";
@@ -15,11 +15,15 @@ export const realmPaths = {
 };
 
 // Gas asked, about twice what was used on gnodev.
-const SERVER_GAS = 10_000_000;
+const serverGas = 10_000_000;
 /** Ten items of the catalogue: 7.7 to 11.8 M used. */
-const CATALOGUE_GAS = 25_000_000;
-/** Six chapters or levels of the story. */
-const CAMPAIGN_GAS = 30_000_000;
+const catalogueGas = 25_000_000;
+/**
+ * Six chapters or levels of the story. A level uses ~7 M to add, plus ~0.4 M
+ * for each level already there (the realm rewrites its list): up to ~190 M
+ * for six of the 64.
+ */
+const campaignGas = 200_000_000;
 
 export interface Admin {
   reader: Pick<ChainReader, "qeval">;
@@ -36,7 +40,7 @@ export async function ensureServerKey(a: Admin, server: string): Promise<void> {
   const admin = await readAddress(a.reader, path, "Admin()");
   if (admin !== a.me)
     return console.warn(`players: the server key is not ${server}; the admin ${admin} calls SetServer(${server})`);
-  await a.send("Set the server key", path, [{ func: "SetServer", args: [server] }], SERVER_GAS);
+  await a.send("Set the server key", path, [{ func: "SetServer", args: [server] }], serverGas);
   console.log(`players: ${server} is the server key`);
 }
 
@@ -45,7 +49,7 @@ export async function ensureCatalogue(a: Admin): Promise<void> {
   const path = realmPaths.shopPath;
   const catalog = await readJSON<ChainCatalog>(a.reader, path, 'CatalogJSON("")');
   const calls = catalogueCalls(new Set([...catalog.packs, ...catalog.items].map((i) => i.id)));
-  if (await sendAsAdmin(a, "Add shop items", path, calls, 10, CATALOGUE_GAS))
+  if (await sendAsAdmin(a, "Add shop items", path, calls, 10, catalogueGas))
     console.log(`shop: added ${calls.length} packs and items to ${path}`);
 }
 
@@ -54,7 +58,7 @@ export async function ensureCampaign(a: Admin): Promise<boolean> {
   const path = realmPaths.campaignPath;
   const now = await readJSON<{ chapters: string[]; levels: LevelDef[] }>(a.reader, path, "LevelsJSON()");
   const calls = campaignCalls(now);
-  const sent = await sendAsAdmin(a, "Add story levels", path, calls, 6, CAMPAIGN_GAS);
+  const sent = await sendAsAdmin(a, "Add story levels", path, calls, 6, campaignGas);
   if (sent) console.log(`campaign: added or set ${calls.length} chapters and levels in ${path}`);
   return sent;
 }
@@ -70,7 +74,7 @@ async function sendAsAdmin(
 ): Promise<boolean> {
   if (calls.length === 0) return false;
   if ((await readAddress(a.reader, path, "Admin()")) !== a.me) {
-    console.warn(`${path}: ${calls.length} calls are missing; its admin sends them (admin-setup.ts)`);
+    console.warn(`${path}: ${calls.length} calls are missing; its admin sends them (adminSetup.ts)`);
     return false;
   }
   for (let i = 0; i < calls.length; i += batch) await a.send(label, path, calls.slice(i, i + batch), gasWanted);

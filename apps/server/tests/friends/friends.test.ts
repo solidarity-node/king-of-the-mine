@@ -9,7 +9,8 @@ import {
   onlineFor,
   type FriendViewDeps,
 } from "../../src/friends/friends.ts";
-import { Games, type GameStore } from "../../src/game/games.ts";
+import { MemoryGameStore } from "../../src/db/games.ts";
+import { Games } from "../../src/game/games.ts";
 
 let now: number;
 let store: MemoryStorage;
@@ -146,12 +147,11 @@ describe("the friends sheet", () => {
 });
 
 describe("a match only for friends", () => {
-  let saved: string | null = null;
-  const gameStore: GameStore = { load: () => saved, save: (json) => (saved = json) };
+  let gameStore = new MemoryGameStore();
   const newGames = () => new Games(gameStore, () => now);
   const invite = (to: number[]) => ({ from: 1, fromName: "ana", to, names: to.map((n) => `p${n}`) });
   beforeEach(() => {
-    saved = null;
+    gameStore = new MemoryGameStore();
   });
 
   test("only the friend invited joins, on the other team; it is never listed", () => {

@@ -12,3 +12,4 @@ export * from "./art.ts";
 export { base64ToBytes, bytesToBase64, utf8 } from "./base64.ts";
 export * from "./heroes.ts";
 export * from "./errors.ts";
+export * from "./math.ts";

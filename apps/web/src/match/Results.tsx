@@ -3,14 +3,15 @@ import { RaceArt } from "../ui/RaceArt.tsx";
 import { matchPage } from "../lib/chainLinks.ts";
 import { gems, playerName, raceName } from "../lib/names.ts";
 import type { Session } from "../lib/session.ts";
-import { XpGained, useProfile } from "../profile/Progress.tsx";
+import { XpGained } from "../profile/Progress.tsx";
+import { useProfile } from "../profile/useProfile.ts";
 import { BrokenGem, Celebration, Trophy } from "./ResultArt.tsx";
 import { ChallengesDone } from "./ResultChallenges.tsx";
 import { ratingTone, resultWords, sideScore, signedRating } from "./resultText.ts";
 
 // The end of a match: a big Victory or Defeat (or Draw) first, with the two
 // scores side by side and the rating won or lost, then the detail in 2v2.
-// Everything comes from the settled match (summary, winner, forfeitTeam). For
+// Everything comes from the settled match (summary, winner, surrenderTeam). For
 // a ranked match of "Find a player", the server then writes the result on
 // chain, with the ratings, and the screen links to it; the game server keeps
 // the others.

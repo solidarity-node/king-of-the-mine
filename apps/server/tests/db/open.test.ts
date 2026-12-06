@@ -6,6 +6,7 @@ import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { openDb } from "../../src/db/pg.ts";
 import { openStorage, type Storage } from "../../src/db/open.ts";
+import type { SavedGames } from "../../src/game/games.ts";
 
 const url = process.env.DATABASE_URL;
 const schema = `test_${randomBytes(4).toString("hex")}`;
@@ -175,19 +176,19 @@ describe.skipIf(!url)("Postgres storage", () => {
         { id: 2, createdAt: 1_000_100, settled: false, cancelled: false, seats: [] },
       ],
       unrecorded: [1],
-    };
-    s.games.save(JSON.stringify(saved));
+    } as unknown as SavedGames;
+    s.games.save(saved);
     s = await restart(s);
-    expect(JSON.parse(s.games.load()!)).toEqual(saved);
+    expect(s.games.load()).toEqual(saved);
     expect((await s.db.query("SELECT id, status FROM matches ORDER BY id")).rows).toEqual([
       { id: 1, status: "settled" },
       { id: 2, status: "open" },
     ]);
 
     const next = { ...saved, unrecorded: [], matches: [saved.matches[0]!, { ...saved.matches[1]!, cancelled: true }] };
-    s.games.save(JSON.stringify(next));
+    s.games.save(next);
     s = await restart(s);
-    expect(JSON.parse(s.games.load()!)).toEqual(next);
+    expect(s.games.load()).toEqual(next);
     expect((await s.db.query("SELECT status FROM matches WHERE id = 2")).rows[0].status).toBe("cancelled");
     await s.close();
   });

@@ -1,5 +1,7 @@
 package players
 
+import "gno.land/p/nym-kingofthemine042/codec/v1"
+
 // PlayerInfo is a read-only copy of a player.
 type PlayerInfo struct {
 	ID        uint64
@@ -63,11 +65,22 @@ func nameOwner(name string) (uint64, bool) {
 	if !ok {
 		return 0, false
 	}
-	return atou(s), true
+	return codec.Atou(s), true
 }
 
-func PlayerCount() int      { return records.Size() }
-func Admin() address        { return admin }
+// PlayerCount is the number of players.
+func PlayerCount() int { return records.Size() }
+
+// Admin is the address that manages this realm.
+func Admin() address { return admin }
+
+// PendingAdmin is the address ProposeAdmin named, until it calls AcceptAdmin;
+// empty when no handover is pending.
 func PendingAdmin() address { return pendingAdmin }
-func Server() address       { return server }
-func GameRealm() string     { return gameRealm }
+
+// Server is the game server's key; empty when there is none.
+func Server() address { return server }
+
+// GameRealm is the package path of the authorized game realm; empty when
+// none is authorized.
+func GameRealm() string { return gameRealm }

@@ -33,7 +33,7 @@ Makes the server key the server of `r/players`, and adds the shop's packs and it
 
 ```bash
 read -rs ADMIN_MNEMONIC && export ADMIN_MNEMONIC    # paste the admin seed phrase, then Enter
-SERVER_ADDRESS=g1… pnpm --filter @kingofthemine/server exec tsx src/admin-setup.ts
+SERVER_ADDRESS=g1… pnpm --filter @kingofthemine/server exec tsx src/adminSetup.ts
 unset ADMIN_MNEMONIC
 ```
 

@@ -15,7 +15,7 @@ const item = (fields: Partial<ShopItem>): ShopItem => ({
 const shop = {
   items: [
     item({ id: "lava-crystal", kind: "skin", category: "crystal", theme: "lava" }),
-    item({ id: "crown", slot: "hat", look: "crown" }),
+    item({ id: "crown", slot: "hat", variant: "crown" }),
   ],
   wearing: {
     crystal: "lava-crystal",
@@ -48,6 +48,6 @@ describe("the fitting room", () => {
     expect(triedOn(shop, item({ kind: "skin", category: "island", theme: "frost" })).skins.island).toBe("frost");
     expect(Object.values(triedOn(shop, item({ kind: "set", theme: "moss" })).skins)).toEqual(Array(8).fill("moss"));
     expect(triedOn(shop, item({ kind: "pack" })).skins.crystal).toBe("founder");
-    expect(triedOn(shop, item({ slot: "hat", look: "beret" })).decorations.hat).toBe("beret");
+    expect(triedOn(shop, item({ slot: "hat", variant: "beret" })).decorations.hat).toBe("beret");
   });
 });

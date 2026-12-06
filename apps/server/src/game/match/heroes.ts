@@ -72,7 +72,7 @@ export function useHero(m: MatchState, address: string, which: number, target: n
     case Hero.RatTamer:
       // The Pack: a free wave of Rats, as strong as a paid one.
       assertAttack(m, s, AttackKind.Rats);
-      launch(m, s, target, AttackKind.Rats, R.attackCost(AttackKind.Rats, s.race, rateOf(s, t)), t, 0, true);
+      launch(m, s, target, AttackKind.Rats, R.attackCost(AttackKind.Rats, s.race, rateOf(s, t)), t, { free: true });
       break;
     case Hero.Pilferer:
       // Wallwalk: the next raid is free and ignores the Strongboxes.

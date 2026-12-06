@@ -5,9 +5,6 @@ import {
   BotLevel,
   Building,
   Goal,
-  LevelFlags,
-  ModMaxBP,
-  ModMinBP,
   NoChase,
   NoGoal,
   NoTap,
@@ -19,8 +16,10 @@ import {
   type LevelDef,
 } from "@kingofthemine/core";
 import { Campaign, CampaignError, campaignCalls, seedChapters, seedLevels } from "../../src/progress/campaign.ts";
-import { Challenges, lookDefs } from "../../src/progress/challenges.ts";
+import { lookDefs } from "../../src/progress/challengeDefs.ts";
+import { Challenges } from "../../src/progress/challenges.ts";
 import * as M from "../../src/game/match.ts";
+import { LevelFlags, ModMaxBP, ModMinBP } from "../../src/game/match/story.ts";
 
 let now = 1_000_000;
 const kv = new Map<string, string>();
@@ -148,31 +147,12 @@ describe("story mode", () => {
     expect(campaignCalls({ chapters: seedChapters, levels: seedLevels.slice(0, 11) })[0]).toEqual({
       func: "AddLevel",
       args: [
-        "3",
-        "The Deep King",
-        king.line,
-        String(king.race),
-        String(king.bot),
-        String(king.seconds),
-        String(king.stock),
-        String(king.open),
-        String(king.attacks),
-        String(king.botAttacks),
-        String(king.trolls),
-        "0",
-        "0",
-        ...king.stars.map(String),
-        String(king.nuggets),
-        king.title,
-        String(king.you),
-        String(king.tapBP),
-        String(king.buildBP),
-        String(king.prodBP),
-        String(king.botProdBP),
-        String(king.botStock),
-        String(king.flags),
-        String(king.goal2),
-        String(king.target2),
+        `chapter=3;name=The Deep King;line=${king.line};race=${king.race};bot=${king.bot};seconds=${king.seconds};` +
+          `stock=${king.stock};open=${king.open};attacks=${king.attacks};botAttacks=${king.botAttacks};` +
+          `trolls=${king.trolls};goal=0;target=0;stars=${king.stars[0]},${king.stars[1]},${king.stars[2]};` +
+          `nuggets=${king.nuggets};title=${king.title};you=${king.you};tapBP=${king.tapBP};buildBP=${king.buildBP};` +
+          `prodBP=${king.prodBP};botProdBP=${king.botProdBP};botStock=${king.botStock};flags=${king.flags};` +
+          `goal2=${king.goal2};target2=${king.target2}`,
       ],
     });
     // A chain whose realm predates the rules reads them as neutral: nothing to set.
@@ -211,6 +191,7 @@ describe("story mode", () => {
     const start = challenges().view("alice").nuggets;
     expect((await c.view("alice")).best).toEqual(new Array(seedLevels.length).fill(0));
     expect((await c.opened("alice", 1)).name).toBe("First Swing");
+    expect((await c.view("alice")).open.slice(0, 3)).toEqual([true, false, false]);
     await expect(c.opened("alice", 2)).rejects.toThrow(new CampaignError("clear level 1 first"));
     await expect(c.opened("alice", seedLevels.length + 1)).rejects.toThrow("no such level");
 
@@ -223,6 +204,7 @@ describe("story mode", () => {
     expect(won.level!.result).toMatchObject({ first: true, nuggets: 10, title: "", next: 2, best: 2 });
     expect(challenges().view("alice").nuggets).toBe(start + 10);
     expect((await c.opened("alice", 2)).name).toBe("Dig In");
+    expect((await c.view("alice")).open.slice(0, 3)).toEqual([true, true, false]);
 
     const again = settled(1, { cleared: true, stars: 3 });
     c.settle(again);

@@ -1,17 +1,17 @@
 // In 2v2, the Attack tab's last section: sending gems to the teammate, at
 // once or by convoy, and the fake convoy.
-import { gems, seconds } from "../../lib/names.ts";
-import { seatName, wholePercent, type ActionButton, type ActionProps, type Cant, type SheetItem } from "./rows.ts";
+import { keptAfter } from "@kingofthemine/core";
+import { gems, percent, seconds, wholePercent } from "../../lib/names.ts";
+import { seatName, type ActionButton, type ActionProps, type Cant, type SheetItem } from "./rows.ts";
 
 export function teamRows(props: ActionProps, cant: Cant): SheetItem[] {
   const { view, me, t } = props;
   const { client } = props.session;
   const mate = (view.players ?? []).find((p) => p.team === me.team && p.seat !== me.seat);
   if (!mate) return [];
-  /** What reaches the teammate of `amount`, once the fee is lost on the way. */
-  const afterFee = (amount: number, feeBP: number) => Math.floor((amount * (10_000 - feeBP)) / 10_000);
-  const keep = (amount: number) => afterFee(amount, view.sendFeeBP);
-  const carry = (amount: number) => afterFee(amount, view.convoyFeeBP);
+  // What reaches the teammate of an amount, once the view's fee is lost on the way.
+  const keep = (amount: number) => keptAfter(amount, view.sendFeeBP);
+  const carry = (amount: number) => keptAfter(amount, view.convoyFeeBP);
   const part = (share: number) => Math.floor((props.stock * share) / 1000) * 1000; // whole gems
   const quarter = part(0.25);
   const half = part(0.5);
@@ -19,12 +19,12 @@ export function teamRows(props: ActionProps, cant: Cant): SheetItem[] {
   const tooLate = t + view.convoyTravel >= view.endAt;
   /** Why a convoy of `amount` cannot leave, besides its price and recharge. */
   const convoyWhy = (amount: number) => {
-    if (amount < 1000) return "Too few";
+    if (amount < view.minSend) return "Too few";
     return tooLate ? "Too late" : null;
   };
   const sendButton = (amount: number, label: string): ActionButton => ({
     label: `${label} · ${gems(amount)}`,
-    why: cant(amount, me.sendReadyAt) ?? (amount < 1000 ? "Too few" : null),
+    why: cant(amount, me.sendReadyAt) ?? (amount < view.minSend ? "Too few" : null),
     run: () => client.send(view.id, mate.seat, amount),
   });
   const convoyButton = (amount: number, label: string): ActionButton => ({
@@ -50,7 +50,7 @@ export function teamRows(props: ActionProps, cant: Cant): SheetItem[] {
       name: `Send a convoy to ${name}`,
       what: `They get ${gems(carry(half))} in ${seconds(view.convoyTravel)} · ${wholePercent(view.convoyFeeBP)} lost · the other team can intercept it`,
       help:
-        `A convoy loses only ${wholePercent(view.convoyFeeBP)} on the way, but it takes ${seconds(view.convoyTravel)}, everyone sees it, and the other team can send an interception that steals half of it. ` +
+        `A convoy loses only ${wholePercent(view.convoyFeeBP)} on the way, but it takes ${seconds(view.convoyTravel)}, everyone sees it, and the other team can send an interception that steals ${percent(view.interceptShareBP)} of it. ` +
         "It shares its recharge with the express send.",
       buttons: [convoyButton(half, "½")],
     },

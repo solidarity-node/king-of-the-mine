@@ -13,22 +13,24 @@ import {
 import { Art } from "../ui/Art.tsx";
 import { CaveScene } from "../ui/CaveScene.tsx";
 import { TitleLogo } from "../ui/Logo.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 import { usePending, usePolling, useNow } from "../lib/hooks.ts";
 import { formatName, lengthName, races } from "../lib/names.ts";
 import type { Session } from "../lib/session.ts";
-import { raceLock, useProfile } from "../profile/Progress.tsx";
+import { raceLock, useProfile } from "../profile/useProfile.ts";
 import { BoardSign } from "./BoardSign.tsx";
 import { CrewPicker } from "./CrewPicker.tsx";
 import { FriendsStrip, InviteBanner, useFriends, type FriendsTab } from "./Friends.tsx";
 import { FriendsSheet } from "./FriendsSheet.tsx";
 import { HowToPlay } from "./HowToPlay.tsx";
 import { statusText, storyProgress, unfinished } from "./lobbyText.ts";
-import { MatchPanel } from "./MatchPanel.tsx";
+import { MatchPanel, type MatchPicks } from "./MatchPanel.tsx";
 import { CreateMatchSheet, MyMatchesSheet, OpenMatchesSheet } from "./MatchSheets.tsx";
 import { PlayModes, type PlayMode } from "./PlayModes.tsx";
 import { RankingBoardView } from "./Ranking.tsx";
 import { StoryPanel } from "./StoryPanel.tsx";
 import { useFindPlayer } from "./useFindPlayer.ts";
+import { perksOf, useHelpFacts } from "../lib/useHelpFacts.ts";
 
 // The home page. On top, the race to riches: cave
 // creatures race up a slope of gems toward a giant crystal (an image made
@@ -43,9 +45,10 @@ import { useFindPlayer } from "./useFindPlayer.ts";
 // sheet: the ranking, your matches, a match anyone can join, the open
 // matches to join, and how to play.
 
-type Sheet = "friends" | "create" | "join" | "mine" | "ranking";
+/** The sheets the home page opens. */
+type HomeSheet = "friends" | "create" | "join" | "mine" | "ranking";
 
-const sheetTitles: Record<Sheet, string> = {
+const sheetTitles: Record<HomeSheet, string> = {
   friends: "Friends",
   create: "A match anyone can join",
   join: "Open matches",
@@ -74,12 +77,12 @@ export function Lobby({
   onStory?: (race: Race) => void;
 }) {
   const { client, reader } = session;
-  const [format, setFormat] = useState(Format.Duel);
-  const [level, setLevel] = useState(BotLevel.Normal);
-  const [length, setLength] = useState(Length.Short);
+  const facts = useHelpFacts(session.server);
+  const [picks, setPicks] = useState<MatchPicks>({ level: BotLevel.Normal, length: Length.Short, format: Format.Duel });
+  const { level, length, format } = picks;
   const [race, setRace] = useState(Race.Gnome);
   const [mode, setMode] = useState<PlayMode>("players");
-  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [sheet, setSheet] = useState<HomeSheet | null>(null);
   // How to play opens as cards over the whole screen, not as a sheet.
   const [help, setHelp] = useState(false);
   const [friendsTab, setFriendsTab] = useState<FriendsTab>("friends");
@@ -149,7 +152,7 @@ export function Lobby({
       : "The descent";
 
   /** The rows of the list at the bottom: each opens its sheet. */
-  const more: Array<{ key: Sheet | "help"; label: string; art: ArtName; note: string }> = [
+  const more: Array<{ key: HomeSheet | "help"; label: string; art: ArtName; note: string }> = [
     { key: "ranking", label: "Ranking", art: "crystal-forge", note: "The three boards" },
     {
       key: "mine",
@@ -218,7 +221,7 @@ export function Lobby({
         </button>
       )}
 
-      <CrewPicker race={race} profile={profile} onRace={setRace} />
+      <CrewPicker race={race} profile={profile} perks={perksOf(facts, race)} onRace={setRace} />
 
       <h2 className="home-title">Play</h2>
       <PlayModes mode={mode} onMode={setMode} race={race} storyNote={storyNote} />
@@ -231,12 +234,9 @@ export function Lobby({
           profile={profile}
           rankedNow={rankedNow}
           signedIn={!!session.account}
-          level={level}
-          onLevel={setLevel}
-          length={length}
-          onLength={setLength}
-          format={format}
-          onFormat={setFormat}
+          picks={picks}
+          onPick={(change) => setPicks({ ...picks, ...change })}
+          lengths={facts?.offered ?? [length]}
           finding={finding}
           now={now}
           busy={busy}
@@ -284,86 +284,71 @@ export function Lobby({
           }}
         />
       )}
-      {sheet && <div className="sheet-backdrop" onClick={() => setSheet(null)} />}
-      <section
-        className={`sheet ${sheet ? "open" : ""}`}
-        aria-hidden={!sheet}
-        aria-label={sheet ? sheetTitles[sheet] : undefined}
+      <Sheet
+        open={!!sheet}
+        title={sheet ? sheetTitles[sheet] : ""}
+        label={sheet ? sheetTitles[sheet] : undefined}
+        onClose={() => setSheet(null)}
       >
-        {sheet && (
-          <>
-            <div className="sheet-head">
-              <b>{sheetTitles[sheet]}</b>
-              <button type="button" className="btn small" onClick={() => setSheet(null)} aria-label="Close">
-                ✕
-              </button>
-            </div>
-
-            {sheet === "friends" && (
-              <FriendsSheet
-                session={session}
-                view={friends.view}
-                onView={friends.setView}
-                tab={friendsTab}
-                onTab={setFriendsTab}
-                now={now}
-                busy={busy || lock > 0}
-                onInvite={inviteFriend}
-                onWatch={openFromSheet}
-                onCard={(id) => {
-                  setSheet(null);
-                  onPlayer?.(id);
-                }}
-              />
-            )}
-
-            {sheet === "create" && (
-              <CreateMatchSheet
-                race={race}
-                raceName={picked.name}
-                format={format}
-                length={length}
-                disabled={busy || lock > 0}
-                onCreate={() =>
-                  run(async () => {
-                    const id = await client.createMatch(format, length, race);
-                    setSheet(null);
-                    return id;
-                  }, onOpen)
-                }
-              />
-            )}
-
-            {sheet === "join" && (
-              <OpenMatchesSheet
-                matches={open}
-                now={now}
-                disabled={busy || lock > 0}
-                joinLabel={lock ? `🔒 ${short}: level ${lock}` : `Join as ${short}`}
-                onJoin={(id) =>
-                  run(async () => {
-                    await client.joinMatch(id, race);
-                    setSheet(null);
-                    return id;
-                  }, onOpen)
-                }
-              />
-            )}
-
-            {sheet === "mine" && <MyMatchesSheet matches={mine} onOpen={openFromSheet} />}
-
-            {sheet === "ranking" && (
-              <div className="home-sheet">
-                <RankingBoardView
-                  session={session}
-                  onSignIn={session.account ? undefined : onSignIn}
-                  onPlayer={onPlayer}
-                />
-              </div>
-            )}
-          </>
+        {sheet === "friends" && (
+          <FriendsSheet
+            session={session}
+            view={friends.view}
+            onView={friends.setView}
+            tab={friendsTab}
+            onTab={setFriendsTab}
+            now={now}
+            busy={busy || lock > 0}
+            onInvite={inviteFriend}
+            onWatch={openFromSheet}
+            onCard={(id) => {
+              setSheet(null);
+              onPlayer?.(id);
+            }}
+          />
         )}
-      </section>
+
+        {sheet === "create" && (
+          <CreateMatchSheet
+            race={race}
+            raceName={picked.name}
+            format={format}
+            length={length}
+            disabled={busy || lock > 0}
+            onCreate={() =>
+              run(async () => {
+                const id = await client.createMatch(format, length, race);
+                setSheet(null);
+                return id;
+              }, onOpen)
+            }
+          />
+        )}
+
+        {sheet === "join" && (
+          <OpenMatchesSheet
+            matches={open}
+            now={now}
+            disabled={busy || lock > 0}
+            joinLabel={lock ? `🔒 ${short}: level ${lock}` : `Join as ${short}`}
+            onJoin={(id) =>
+              run(async () => {
+                await client.joinMatch(id, race);
+                setSheet(null);
+                return id;
+              }, onOpen)
+            }
+          />
+        )}
+
+        {sheet === "mine" && <MyMatchesSheet matches={mine} onOpen={openFromSheet} />}
+
+        {sheet === "ranking" && (
+          <div className="home-sheet">
+            <RankingBoardView session={session} onSignIn={session.account ? undefined : onSignIn} onPlayer={onPlayer} />
+          </div>
+        )}
+      </Sheet>
     </div>
   );
 }

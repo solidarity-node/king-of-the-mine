@@ -1,9 +1,6 @@
 package shop
 
-import (
-	"strconv"
-	"strings"
-)
+import "gno.land/p/nym-kingofthemine042/codec/v1"
 
 // CatalogJSON lists the packs of diamonds and every item with its price for
 // addr, in the order of the catalogue, for the game server and the app: a
@@ -24,13 +21,13 @@ func CatalogJSON(addr address) string {
 	}
 	packRows := make([]string, 0, len(packs))
 	for _, p := range packs {
-		packRows = append(packRows, "{"+strings.Join([]string{
-			jField("id", jStr(p.id)),
-			jField("diamonds", strconv.FormatInt(p.diamonds, 10)),
-			jField("cents", strconv.FormatInt(p.cents, 10)),
-			jField("ugnot", strconv.FormatInt(ugnotOf(p.cents), 10)),
-			jField("forSale", jBool(p.cents > 0)),
-		}, ",")+"}")
+		packRows = append(packRows, codec.Obj(
+			codec.Field("id", codec.Str(p.id)),
+			codec.Field("diamonds", codec.Int(p.diamonds)),
+			codec.Field("cents", codec.Int(p.cents)),
+			codec.Field("ugnot", codec.Int(ugnotOf(p.cents))),
+			codec.Field("forSale", codec.Bool(p.cents > 0)),
+		))
 	}
 	rows := make([]string, 0, len(items))
 	for i, it := range items {
@@ -38,21 +35,21 @@ func CatalogJSON(addr address) string {
 		if why != canBuy {
 			price = it.diamonds
 		}
-		rows = append(rows, "{"+strings.Join([]string{
-			jField("id", jStr(it.id)),
-			jField("diamonds", strconv.FormatInt(price, 10)),
-			jField("forSale", jBool(it.diamonds > 0)),
-			jField("owned", jBool(why == ownedAlready)),
-			jField("contents", "["+strings.Join(idsOf(it.contents, jStr), ",")+"]"),
-		}, ",")+"}")
+		rows = append(rows, codec.Obj(
+			codec.Field("id", codec.Str(it.id)),
+			codec.Field("diamonds", codec.Int(price)),
+			codec.Field("forSale", codec.Bool(it.diamonds > 0)),
+			codec.Field("owned", codec.Bool(why == ownedAlready)),
+			codec.Field("contents", codec.Arr(idsOf(it.contents, codec.Str))),
+		))
 	}
-	return "{" + strings.Join([]string{
-		jField("rate", strconv.FormatInt(rate, 10)),
-		jField("lastPayment", strconv.FormatInt(lastPayment, 10)),
-		jField("diamonds", strconv.FormatInt(have, 10)),
-		jField("packs", "["+strings.Join(packRows, ",")+"]"),
-		jField("items", "["+strings.Join(rows, ",")+"]"),
-	}, ",") + "}"
+	return codec.Obj(
+		codec.Field("rate", codec.Int(rate)),
+		codec.Field("lastPayment", codec.Int(lastPayment)),
+		codec.Field("diamonds", codec.Int(have)),
+		codec.Field("packs", codec.Arr(packRows)),
+		codec.Field("items", codec.Arr(rows)),
+	)
 }
 
 // OwnedJSON lists the single items addr owns, bought or granted, in the order
@@ -62,10 +59,10 @@ func OwnedJSON(addr address) string {
 	var ids []string
 	for i, it := range items {
 		if it.contents == 0 && bits&bitOf(i) != 0 {
-			ids = append(ids, jStr(it.id))
+			ids = append(ids, codec.Str(it.id))
 		}
 	}
-	return "[" + strings.Join(ids, ",") + "]"
+	return codec.Arr(ids)
 }
 
 // DiamondsOf is what addr has, its player's diamonds included.
@@ -87,15 +84,3 @@ func Rate() int64 { return rate }
 
 // Admin is the address that manages the catalogue and the treasury.
 func Admin() address { return admin }
-
-func jField(key, raw string) string { return jStr(key) + ":" + raw }
-
-func jBool(v bool) string {
-	if v {
-		return "true"
-	}
-	return "false"
-}
-
-// jStr quotes an id or a key: they hold only letters, digits and hyphens.
-func jStr(s string) string { return "\"" + s + "\"" }

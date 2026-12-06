@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import type { Character, Characters, HeroKind, Role } from "./characters.ts";
+import type { Character, Characters, Role } from "./characters.ts";
+import type { HeroKind } from "./mascots.ts";
 import type { Decor, Theme } from "./themes.ts";
 import type { Toolkit } from "./toolkit.ts";
 
@@ -444,6 +445,13 @@ export function createOutfits(tk: Toolkit, { halfSphere }: Pick<Characters, "hal
     c.add(flies.swarm);
     return flies.tick;
   }
+  /** The builder of each outfit, by the look of the theme's heroes. */
+  const builders: Record<Exclude<Decor, "none">, typeof lavaOutfit> = {
+    lava: lavaOutfit,
+    snow: frostOutfit,
+    moss: mossOutfit,
+  };
+
   /** Dresses a hero in the outfit of theme t: it keeps its hat's shape, its tool and its ring. */
   function outfit(c: Character, kind: HeroKind, t: Theme) {
     if (t.hero === "none") return;
@@ -455,8 +463,7 @@ export function createOutfits(tk: Toolkit, { halfSphere }: Pick<Characters, "hal
     for (const m of parts) m.material = dyes[m.userData.role as Role]!(m.material as THREE.MeshStandardMaterial);
     const still = new THREE.Group(),
       capes: THREE.Object3D[] = [];
-    const build = t.hero === "lava" ? lavaOutfit : t.hero === "snow" ? frostOutfit : mossOutfit;
-    const move = build(c, still, capes, FITS[kind]);
+    const move = builders[t.hero](c, still, capes, FITS[kind]);
     c.add(bake(still));
     for (const k of capes) c.add(bake(k));
     c.userData.idle = (time) => {

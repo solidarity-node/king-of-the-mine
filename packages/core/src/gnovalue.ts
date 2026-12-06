@@ -1,7 +1,6 @@
 // Parsing of the values returned by a vm/qeval query, such as
 // `("text" string)` or `(1 uint64)\n(true bool)`.
-
-const textDecoder = new TextDecoder();
+import { utf8 } from "./base64.ts";
 
 /** Splits a qeval result into its values, each as `[literal, type]`. */
 export function qevalValues(raw: string): Array<[string, string]> {
@@ -46,7 +45,7 @@ export function unquoteGo(literal: string): string {
   }
   const bytes: number[] = [];
   const pushText = (text: string) => {
-    for (const b of new TextEncoder().encode(text)) bytes.push(b);
+    for (const b of utf8.encode(text)) bytes.push(b);
   };
   const body = literal.slice(1, -1);
   for (let i = 0; i < body.length; i++) {
@@ -108,7 +107,7 @@ export function unquoteGo(literal: string): string {
         throw new Error(`unknown escape \\${e}`);
     }
   }
-  return textDecoder.decode(new Uint8Array(bytes));
+  return utf8.decode(new Uint8Array(bytes));
 }
 
 /** The single string returned by an expression. */

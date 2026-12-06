@@ -1,8 +1,9 @@
 import { GnoJSONRPCProvider, GnoWallet, MsgCall, decodeTxMessages } from "@gnolang/gno-js-client";
 import { ResponseDeliverTx, TransactionEndpoint, Tx, type BroadcastTxCommitResult } from "@gnolang/tm2-js-client";
 import { base64ToBytes, bytesToBase64, utf8 } from "./base64.ts";
-import { cleanError, ChainError } from "./chain.ts";
-import { messageOf } from "./errors.ts";
+import { cleanError } from "./chain.ts";
+import { ChainError, messageOf } from "./errors.ts";
+import { rpcRequest } from "./rpc.ts";
 import type { KeyValueStorage } from "./storage.ts";
 
 export interface CallOptions {
@@ -75,11 +76,9 @@ export class KeySigner implements GameSigner {
     return this.wallet.getAddress();
   }
 
-  /** Signs a text with the key, off-chain: base64 public key and signature (r ‖ s of secp256k1 over sha256). */
-  async signText(text: string): Promise<{ pubKey: string; signature: string }> {
-    const signer = this.wallet.getSigner();
-    const [pubKey, signature] = await Promise.all([signer.getPublicKey(), signer.signData(utf8.encode(text))]);
-    return { pubKey: bytesToBase64(pubKey), signature: bytesToBase64(signature) };
+  /** Signs a text with the key, off-chain (signTextWith). */
+  signText(text: string): Promise<{ pubKey: string; signature: string }> {
+    return signTextWith(this.wallet, text);
   }
 
   async balanceUgnot(): Promise<number> {
@@ -92,7 +91,7 @@ export class KeySigner implements GameSigner {
 
   async call(pkgPath: string, func: string, args: string[], options: CallOptions = {}): Promise<CallResult> {
     const gasWanted = options.gasWanted ?? this.fees.defaultGasWanted;
-    const fee = { gas_wanted: BigInt(gasWanted), gas_fee: `${Math.ceil(gasWanted * this.fees.feePerGas)}ugnot` };
+    const fee = this.feeFor(gasWanted);
     const funds = options.sendUgnot ? new Map([["ugnot", options.sendUgnot]]) : undefined;
     let res: BroadcastTxCommitResult;
     try {
@@ -127,7 +126,7 @@ export class KeySigner implements GameSigner {
           args: c.args,
         }).finish(),
       })),
-      fee: { gas_wanted: BigInt(gas), gas_fee: `${Math.ceil(gas * this.fees.feePerGas)}ugnot` },
+      fee: this.feeFor(gas),
       memo: "",
       signatures: [],
     });
@@ -141,6 +140,11 @@ export class KeySigner implements GameSigner {
       throw new ChainError(cleanError(messageOf(err)));
     }
     return this.result(res);
+  }
+
+  /** The fee of a transaction asking for `gas`: gas × feePerGas, rounded up, in ugnot. */
+  private feeFor(gas: number): { gas_wanted: bigint; gas_fee: string } {
+    return { gas_wanted: BigInt(gas), gas_fee: `${Math.ceil(gas * this.fees.feePerGas)}ugnot` };
   }
 
   /**
@@ -158,19 +162,9 @@ export class KeySigner implements GameSigner {
       height: "0",
       prove: false,
     };
-    const response = await fetch(this.rpcUrl, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "abci_query", params }),
-    });
-    if (!response.ok) throw new Error(`node answered ${response.status}`);
-    type Answer = {
-      result?: { response?: { ResponseBase?: { Error?: unknown; Log?: string }; Value?: string } };
-      error?: { message?: string; data?: string };
-    };
-    const out = (await response.json()) as Answer;
-    const res = out.result?.response;
-    if (!res) throw new Error(out.error?.data || out.error?.message || "the node gave no answer");
+    type Answer = { response?: { ResponseBase?: { Error?: unknown; Log?: string }; Value?: string } };
+    const res = (await rpcRequest<Answer>(this.rpcUrl, "abci_query", params))?.response;
+    if (!res) throw new Error("the node gave no answer");
     if (res.ResponseBase?.Error || !res.Value)
       throw new Error(res.ResponseBase?.Log || JSON.stringify(res.ResponseBase?.Error ?? "no result"));
     const run = ResponseDeliverTx.decode(base64ToBytes(res.Value));
@@ -185,24 +179,10 @@ export class KeySigner implements GameSigner {
    * name is taken").
    */
   private async broadcast(signed: Tx): Promise<BroadcastTxCommitResult> {
-    const body = {
-      jsonrpc: "2.0",
-      id: 1,
-      method: "broadcast_tx_commit",
-      params: { tx: bytesToBase64(Tx.encode(signed).finish()) },
-    };
-    const response = await fetch(this.rpcUrl, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    if (!response.ok) throw new Error(`node answered ${response.status}`);
-    const out = (await response.json()) as {
-      result?: BroadcastTxCommitResult;
-      error?: { message?: string; data?: string };
-    };
-    if (!out.result) throw new Error(out.error?.data || out.error?.message || "the node gave no result");
-    return out.result;
+    const params = { tx: bytesToBase64(Tx.encode(signed).finish()) };
+    const result = await rpcRequest<BroadcastTxCommitResult>(this.rpcUrl, "broadcast_tx_commit", params);
+    if (!result) throw new Error("the node gave no result");
+    return result;
   }
 
   private result(res: BroadcastTxCommitResult): CallResult {
@@ -237,12 +217,17 @@ export class KeyIdentity {
     return this.wallet.getAddress();
   }
 
-  /** Signs a text with the key: base64 public key and signature (r ‖ s of secp256k1 over sha256). */
-  async signText(text: string): Promise<{ pubKey: string; signature: string }> {
-    const signer = this.wallet.getSigner();
-    const [pubKey, signature] = await Promise.all([signer.getPublicKey(), signer.signData(utf8.encode(text))]);
-    return { pubKey: bytesToBase64(pubKey), signature: bytesToBase64(signature) };
+  /** Signs a text with the key (signTextWith). */
+  signText(text: string): Promise<{ pubKey: string; signature: string }> {
+    return signTextWith(this.wallet, text);
   }
+}
+
+/** Signs a text with a wallet's key, off-chain: base64 public key and signature (r ‖ s of secp256k1 over sha256). */
+async function signTextWith(wallet: GnoWallet, text: string): Promise<{ pubKey: string; signature: string }> {
+  const signer = wallet.getSigner();
+  const [pubKey, signature] = await Promise.all([signer.getPublicKey(), signer.signData(utf8.encode(text))]);
+  return { pubKey: bytesToBase64(pubKey), signature: bytesToBase64(signature) };
 }
 
 const guestKeyName = "kingofthemine.guestKey";
@@ -252,6 +237,11 @@ export function newPrivateKey(): string {
   const bytes = new Uint8Array(32);
   crypto.getRandomValues(bytes);
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Forgets this device's guest key: the next loadOrCreateGuestKey makes a new guest. */
+export function forgetGuestKey(storage: KeyValueStorage): void {
+  storage.remove(guestKeyName);
 }
 
 /** The guest private key kept by this device, created on first use. */

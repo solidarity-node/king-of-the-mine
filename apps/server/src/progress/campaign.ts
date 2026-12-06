@@ -23,6 +23,7 @@ import {
 } from "@kingofthemine/core";
 import type { Challenges } from "./challenges.ts";
 import type { MatchState } from "../game/match.ts";
+import { DomainError } from "../errors.ts";
 
 const MG = 1000;
 const bit = (n: number) => 1 << n;
@@ -53,7 +54,7 @@ export const seedChapters = [
   "Thieves' Market",
   "Glass Caverns",
   "Wisp Woods",
-  "Goblin Warrens",
+  "Slime Warrens",
   "The Abyss",
   "The Crown",
 ];
@@ -1065,35 +1066,42 @@ export const seedLevels: LevelDef[] = [
   }),
 ].map((l, i) => ({ ...l, n: i + 1 }));
 
-/** A level's settings as the arguments of AddLevel, after the level number for SetLevel. */
-const levelArgs = (l: LevelDef) =>
-  [
-    l.chapter,
-    l.name,
-    l.line,
-    l.race,
-    l.bot,
-    l.seconds,
-    l.stock,
-    l.open,
-    l.attacks,
-    l.botAttacks,
-    l.trolls,
-    l.goal,
-    l.target,
-    ...l.stars,
-    l.nuggets,
-    l.title,
-    l.you,
-    l.tapBP,
-    l.buildBP,
-    l.prodBP,
-    l.botProdBP,
-    l.botStock,
-    l.flags,
-    l.goal2,
-    l.target2,
-  ].map(String);
+/** The keys of a level's settings, in the order the realm lists them (`LevelsJSON`). */
+const settingKeys = [
+  "chapter",
+  "name",
+  "line",
+  "race",
+  "bot",
+  "seconds",
+  "stock",
+  "open",
+  "attacks",
+  "botAttacks",
+  "trolls",
+  "goal",
+  "target",
+  "stars",
+  "nuggets",
+  "title",
+  "you",
+  "tapBP",
+  "buildBP",
+  "prodBP",
+  "botProdBP",
+  "botStock",
+  "flags",
+  "goal2",
+  "target2",
+] as const satisfies ReadonlyArray<keyof LevelDef>;
+
+/**
+ * A level's settings as AddLevel reads them, and SetLevel after the level
+ * number: "key=value" pairs separated by ";", the stars by ",". The texts
+ * hold no ";" (the realm refuses it).
+ */
+const levelSettings = (l: LevelDef) =>
+  settingKeys.map((k) => `${k}=${k === "stars" ? l.stars.join(",") : l[k]}`).join(";");
 
 /** A level read from the chain, its rules neutral where the realm leaves them out (one deployed before them). */
 export const withRules = (l: LevelDef): LevelDef => ({ ...neutralRules(l.stock), ...l });
@@ -1113,14 +1121,17 @@ export function campaignCalls(chain: {
   });
   seedLevels.forEach((l, i) => {
     const have = chain.levels[i] && withRules(chain.levels[i]);
-    if (!have) calls.push({ func: "AddLevel", args: levelArgs(l) });
-    else if (levelArgs(have).join("|") !== levelArgs(l).join("|"))
-      calls.push({ func: "SetLevel", args: [String(l.n), ...levelArgs(l)] });
+    if (!have) calls.push({ func: "AddLevel", args: [levelSettings(l)] });
+    else if (levelSettings(have) !== levelSettings(l))
+      calls.push({ func: "SetLevel", args: [String(l.n), levelSettings(l)] });
   });
   return calls;
 }
 
-export class CampaignError extends Error {}
+export class CampaignError extends DomainError {}
+
+/** Whether a player with these best stars by level may play level n: the first, and each one after a level cleared. */
+const isOpen = (best: number[], n: number) => n === 1 || (best[n - 2] ?? 0) > 0;
 
 export interface CampaignDeps {
   store: KeyValueStorage;
@@ -1182,15 +1193,22 @@ export class Campaign {
   async view(address: string): Promise<CampaignView> {
     const { chapters, levels, fromChain } = await this.levels();
     const best = this.best(address);
-    return { chapters, levels, best: levels.map((_, i) => best[i] ?? 0), fromChain, realm: this.deps.realm };
+    return {
+      chapters,
+      levels,
+      best: levels.map((_, i) => best[i] ?? 0),
+      open: levels.map((_, i) => isOpen(best, i + 1)),
+      fromChain,
+      realm: this.deps.realm,
+    };
   }
 
-  /** The settings of level n, when the player has opened it: level 1, or the one after a level cleared. */
+  /** The settings of level n, when the player has opened it. */
   async opened(address: string, n: number): Promise<LevelDef> {
     const { levels } = await this.levels();
     const def = levels[n - 1];
     if (!Number.isInteger(n) || !def) throw new CampaignError("no such level");
-    if (n > 1 && !((this.best(address)[n - 2] ?? 0) > 0)) throw new CampaignError(`clear level ${n - 1} first`);
+    if (!isOpen(this.best(address), n)) throw new CampaignError(`clear level ${n - 1} first`);
     return def;
   }
 

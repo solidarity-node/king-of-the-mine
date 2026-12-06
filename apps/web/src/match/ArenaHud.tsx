@@ -5,7 +5,7 @@ import { hurry, timeLeft } from "./matchText.ts";
 export function ArenaHud({
   view,
   t,
-  canGiveUp,
+  canSurrender,
   saying,
   onBack,
   onSay,
@@ -14,7 +14,7 @@ export function ArenaHud({
   view: MatchView;
   t: number;
   /** Whether ‹ asks before giving the match up, or simply goes home. */
-  canGiveUp: boolean;
+  canSurrender: boolean;
   saying: boolean;
   onBack: () => void;
   onSay: () => void;
@@ -26,7 +26,7 @@ export function ArenaHud({
         type="button"
         className="arena-round"
         onClick={onBack}
-        aria-label={canGiveUp ? "Leave the match" : "Back to the home page"}
+        aria-label={canSurrender ? "Leave the match" : "Back to the home page"}
       >
         ‹
       </button>

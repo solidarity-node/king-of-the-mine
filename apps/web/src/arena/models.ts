@@ -1,7 +1,8 @@
 import { createBuildings } from "./buildings.ts";
-import { type CharacterKind, createCharacters, type HeroKind } from "./characters.ts";
+import { createCharacters } from "./characters.ts";
 import { createDecorations } from "./decorations.ts";
 import { createIslands } from "./islands.ts";
+import type { CharacterKind, HeroKind } from "./mascots.ts";
 import { createOutfits } from "./outfits.ts";
 import { createSkins } from "./skins.ts";
 import type { Theme } from "./themes.ts";
@@ -20,7 +21,8 @@ import { createToolkit } from "./toolkit.ts";
 // its random numbers from one seed, in the order its models are built.
 
 export type { Pedestal, Torch } from "./buildings.ts";
-export { type Character, type CharacterKind, type HeroKind, raceMiner } from "./characters.ts";
+export type { Character } from "./characters.ts";
+export { type CharacterKind, type HeroKind, raceMiner } from "./mascots.ts";
 export type { Hoard } from "./islands.ts";
 
 export function createKit(seedStart = 7) {

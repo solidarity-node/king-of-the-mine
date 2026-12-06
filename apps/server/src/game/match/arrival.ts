@@ -62,7 +62,7 @@ function interceptArrives(m: MatchState, intercept: EventState) {
     record(m, t, "intercept_decoy", intercept.from, intercept.to, 0);
     return;
   }
-  const stolen = R.applyBP(convoy.cost, R.interceptShareBP);
+  const stolen = R.applyBP(convoy.cost, R.InterceptShareBP);
   convoy.cost -= stolen;
   m.seats[intercept.from]!.stock += stolen;
   record(m, t, "intercept", intercept.from, intercept.to, stolen);
@@ -105,14 +105,14 @@ function landTrap(m: MatchState, event: EventState, victimSeat: number, winnerSe
   if (cut <= 0) return;
   const until = t + trap.lasts;
   victim.effects.push({ start: t, end: until, delta: -cut, source: event.id, intruder: 0 });
-  intrude(m, event, victimSeat, winnerSeat, until, [cut], undefined, trap.tapsBP);
+  intrude(m, event, victimSeat, winnerSeat, until, [cut], { tapsBP: trap.tapsBP });
 }
 
 /** Tremors cut half of what the victim's buildings mine, frozen as they land; they bring their sender nothing. */
 function landQuake(m: MatchState, event: EventState, victimSeat: number, winnerSeat: number) {
   const victim = m.seats[victimSeat]!;
   const t = event.arrive;
-  const cut = R.applyBP(buildingsRateOf(victim), R.quakeCutBP);
+  const cut = R.applyBP(buildingsRateOf(victim), R.QuakeCutBP);
   record(m, t, "quake", winnerSeat, victimSeat, cut);
   if (cut <= 0) return;
   const until = t + R.quakeLasts(pace(m));
@@ -165,7 +165,7 @@ function landCaveIn(m: MatchState, event: EventState, victimSeat: number, winner
   victim.effects.push({ start: t, end: until, delta: -loss, source: event.id, building });
   record(m, t, "cave_in", winnerSeat, victimSeat, loss);
   const rocks = new Array<number>(R.intruderSpec(event.kind).count).fill(0);
-  intrude(m, event, victimSeat, winnerSeat, until, rocks, { building, loss });
+  intrude(m, event, victimSeat, winnerSeat, until, rocks, { cave: { building, loss } });
 }
 
 /** Thieves take part of the victim's unprotected hoard at once; it reaches the winner only over the bridge. */
@@ -183,6 +183,6 @@ function landRaid(m: MatchState, event: EventState, victimSeat: number, winnerSe
   if (loot <= 0) return;
   victim.stock -= loot;
   victim.raidShieldUntil = t + timings(m).raidShield;
-  const until = t + R.thievesRun(pace(m), sender.race, victim.heroes);
+  const until = t + R.thievesRun(pace(m), victim.heroes, sender.race);
   intrude(m, event, victimSeat, winnerSeat, until, R.split(loot, R.intruderSpec(event.kind).count));
 }

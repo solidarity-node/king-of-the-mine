@@ -9,6 +9,10 @@
 
 import { messageOf } from "@kingofthemine/core";
 import type { Format, Length, Race } from "@kingofthemine/core";
+import { Invalid } from "../errors.ts";
+import { GameError } from "../game/match.ts";
+import { offeredLengths, seatsOf } from "../game/rules.ts";
+import { raceLocked, rankedLevel } from "../game/unlocks.ts";
 
 export interface QueueRules {
   /** Seconds during which ranked players meet only ranked players. */
@@ -26,8 +30,7 @@ interface Waiting {
   format: Format;
   length: Length;
   race: Race;
-  /** Whether the player can play a ranked match. */
-  ranked: boolean;
+  canPlayRanked: boolean;
   since: number;
 }
 
@@ -44,14 +47,18 @@ export interface MatchMaker {
   /** Fills the empty seats of a match with bots. */
   fillWithBots(id: number): Promise<unknown>;
   /** Notes that a match seats only ranked players: its result goes on chain, with the ratings. */
-  ranked(id: number): void;
+  markOnChain(id: number): void;
   /** Whether a player plays a match already: they leave the queue (one match at a time). */
-  busy?(address: string): boolean;
+  busy(address: string): boolean;
+  /** A player's level: it opens the races and the ranked matches. */
+  levelOf(address: string): number;
+  /** Seconds before "Find a player" takes a player again after they gave up a ranked match; 0 when it may. */
+  queueWait(address: string): number;
+  /** Whether a player signed in: only they play ranked matches. */
+  signedIn(address: string): Promise<boolean>;
 }
 
-const seatsOf = (f: Format) => (f === 1 ? 4 : 2);
-
-export class Queue {
+export class Matchmaking {
   private waiting: Waiting[] = [];
   private found = new Map<string, { matchId: number; at: number }>();
 
@@ -61,8 +68,28 @@ export class Queue {
     private readonly rules: QueueRules = queueRules,
   ) {}
 
+  /**
+   * Puts a player in the queue once they may play the match they ask for: a
+   * length offered, a race their level opened, no match of theirs under way,
+   * no ranked match given up lately. Players signed in and at the ranked
+   * level can play a ranked match: they meet each other first.
+   */
+  async enter(address: string, choice: { format: Format; length: Length; race: Race }): Promise<QueueStatus> {
+    const { format, length, race } = choice;
+    if (!offeredLengths.includes(length)) throw new Invalid("matches last 3 or 5 minutes for now");
+    const level = this.maker.levelOf(address);
+    const locked = raceLocked(level, race);
+    if (locked) throw new GameError(locked);
+    if (this.maker.busy(address)) throw new GameError("you are playing a match already: finish it first");
+    const wait = this.maker.queueWait(address);
+    if (wait > 0)
+      throw new GameError(`you left a ranked match: Find a player opens again in ${Math.ceil(wait / 60)} min`);
+    const canPlayRanked = level >= rankedLevel && (await this.maker.signedIn(address));
+    return this.join(address, format, length, race, canPlayRanked);
+  }
+
   /** Puts a player in the queue, or keeps them there with their new choice. */
-  join(address: string, format: Format, length: Length, race: Race, ranked: boolean): QueueStatus {
+  join(address: string, format: Format, length: Length, race: Race, canPlayRanked: boolean): QueueStatus {
     this.found.delete(address);
     const t = this.clock();
     const old = this.waiting.find((w) => w.address === address);
@@ -72,7 +99,7 @@ export class Queue {
       format,
       length,
       race,
-      ranked,
+      canPlayRanked,
       since: old && old.format === format && old.length === length ? old.since : t,
     });
     this.pair();
@@ -100,7 +127,7 @@ export class Queue {
   /** Pairs the players who can play together, and fills with bots the seats of those who waited long enough. */
   async tick(): Promise<void> {
     // A player who started a match elsewhere leaves the queue: one match at a time.
-    if (this.maker.busy) this.waiting = this.waiting.filter((w) => !this.maker.busy!(w.address));
+    this.waiting = this.waiting.filter((w) => !this.maker.busy(w.address));
     this.pair();
     const t = this.clock();
     for (const [address, f] of this.found) if (t - f.at > this.rules.keepFound) this.found.delete(address);
@@ -129,7 +156,7 @@ export class Queue {
           (o) =>
             o.format === w.format &&
             o.length === w.length &&
-            (o.ranked === w.ranked || (late && t - o.since >= this.rules.rankedOnlyFor)),
+            (o.canPlayRanked === w.canPlayRanked || (late && t - o.since >= this.rules.rankedOnlyFor)),
         );
         if (mates.length >= size) {
           void this.start(mates.slice(0, size), false);
@@ -152,7 +179,7 @@ export class Queue {
         this.maker.join(id, player.address, player.race, i + 1 < perTeam ? 0 : 1);
       const full = players.length === seatsOf(first.format);
       // Only a match of ranked players, without a bot, counts for the ratings and goes on chain.
-      if (full && players.every((p) => p.ranked)) this.maker.ranked(id);
+      if (full && players.every((p) => p.canPlayRanked)) this.maker.markOnChain(id);
       const t = this.clock();
       for (const p of players) this.found.set(p.address, { matchId: id, at: t });
       if (withBots && !full) await this.maker.fillWithBots(id);

@@ -1,10 +1,11 @@
-import { useRef } from "react";
+// The Heroes sheet: your heroes with their active
+// and their next level, then the tavern; and why an active cannot fire now,
+// for the sheet, the quick buttons (HeroQuick.tsx) and the arena's heroes.
+// Every number comes from the server, in SeatView.heroes.
 import {
   AttackKind,
-  Boost,
   Hero,
   OpenHeroes,
-  artDataUrl,
   heroActive,
   heroArt,
   heroName,
@@ -13,19 +14,8 @@ import {
   type HeroView,
   type SeatView,
 } from "@kingofthemine/core";
-import {
-  closedBit,
-  wholePercent,
-  type ActionProps,
-  type ActionRow,
-  type Cant,
-  type SheetItem,
-} from "./actions/rows.ts";
-import { gems, perSecond, seconds } from "../lib/names.ts";
-
-// The heroes: the rows of the Heroes sheet (your
-// heroes, then the tavern) and the quick buttons under the crystal that fire
-// their actives. Every number comes from the server, in SeatView.heroes.
+import { gems, perSecond, seconds, wholePercent } from "../../lib/names.ts";
+import { closedBit, type ActionProps, type ActionRow, type Cant, type SheetItem } from "./rows.ts";
 
 /** What a hero's passive does, at the value given in basis points. */
 function passiveText(hero: Hero, bp: number): string {
@@ -46,7 +36,7 @@ function passiveText(hero: Hero, bp: number): string {
 }
 
 /** What a hero's active does, in a few words. */
-function activeText(hero: Hero, state: HeroView): string {
+export function activeText(hero: Hero, state: HeroView): string {
   switch (hero) {
     case Hero.Foreman:
       return `buildings ×2 for ${seconds(state.duration)}`;
@@ -108,12 +98,12 @@ export function activeWhy({ view, me, target, t }: ActionProps, hero: Hero, stat
   if (state.readyAt > t) return seconds(state.readyAt - t);
   switch (hero) {
     case Hero.Foreman:
-      // Overtime and the workshop's Overdrive do not add up.
-      if ((me.boosts?.[Boost.Overdrive]?.until ?? 0) > t) return "Overdrive on";
+      // Overtime and the workshop's Overdrive do not add up: the server says until when the boost holds it back.
+      if (state.blockedUntil > t) return "Overdrive on";
       return state.value > 0 ? null : "Build first";
     case Hero.RatTamer:
       if (!target || target.surrendered) return "No target";
-      if (me.inFlight >= 2) return "2 on the way";
+      if (me.inFlight >= view.maxInFlight) return `${view.maxInFlight} on the way`;
       if (t + me.attackTravel[AttackKind.Rats] >= view.endAt) return "Too late";
       return null;
     case Hero.Pilferer:
@@ -124,8 +114,10 @@ export function activeWhy({ view, me, target, t }: ActionProps, hero: Hero, stat
   return null;
 }
 
-const hiredHeroes = (me: SeatView) => heroes.filter((hero) => (me.heroes[hero]?.level ?? 0) > 0);
+/** The heroes a seat hired, in the order of the tavern. */
+export const hiredHeroes = (me: SeatView) => heroes.filter((hero) => (me.heroes[hero]?.level ?? 0) > 0);
 
+/** Fires a hero's active: the Rat Tamer's rats go to the opponent shown. */
 export function fireActive(props: ActionProps, hero: Hero) {
   // biome-ignore lint/correctness/useHookAtTopLevel: GameClient.useHero is the move that fires a hero's active, not a React hook
   return props.session.client.useHero(
@@ -211,61 +203,4 @@ export function heroActionsReady(props: ActionProps, cant: Cant): number {
   const hireable = heroes.some((hero) => !hired.includes(hero) && !((me.heroLocks[hero] ?? 0) > 0));
   if (hired.length < view.maxHeroes && hireable && cant(me.hireCost) === null) ready++;
   return ready;
-}
-
-/** Your hired heroes as round buttons under the crystal: tap one to fire its active. */
-/** A hero's quick button: its active running, waiting for a reason, or ready to fire. */
-function quickState(running: boolean, why: string | null): "running" | "waiting" | "ready" {
-  if (running) return "running";
-  return why ? "waiting" : "ready";
-}
-
-export function HeroQuick(props: ActionProps) {
-  const { me, t, act } = props;
-  const refs = useRef<Record<number, HTMLButtonElement | null>>({});
-  const hired = hiredHeroes(me);
-  if (hired.length === 0) return null;
-  return (
-    <div className="hero-quick">
-      {hired.map((hero) => {
-        const state = me.heroes[hero]!;
-        const why = activeWhy(props, hero, state);
-        const running = state.until > t;
-        const wait = Math.max(0, state.readyAt - t);
-        const share = state.cooldown > 0 ? 1 - Math.min(1, wait / state.cooldown) : 1;
-        return (
-          <button
-            type="button"
-            key={hero}
-            ref={(el) => {
-              refs.current[hero] = el;
-            }}
-            className={`hero-quick-btn ${quickState(running, why)}`}
-            style={{ ["--share" as string]: `${Math.round(share * 100)}%` }}
-            aria-disabled={why !== null}
-            title={`${heroName[hero]}, level ${state.level}: ${heroActive[hero]}, ${activeText(hero, state)}`}
-            onClick={() => {
-              const el = refs.current[hero];
-              if (why) {
-                if (el) {
-                  el.classList.remove("shake");
-                  void el.offsetWidth;
-                  el.classList.add("shake");
-                }
-                return;
-              }
-              act(() => fireActive(props, hero));
-            }}
-          >
-            <span className="hero-quick-ring">
-              <img src={artDataUrl(heroArt[hero])} alt="" />
-              <span className="lv">{state.level}</span>
-            </span>
-            <span className="hero-quick-label">{heroActive[hero]}</span>
-            <small>{why ?? "Ready"}</small>
-          </button>
-        );
-      })}
-    </div>
-  );
 }

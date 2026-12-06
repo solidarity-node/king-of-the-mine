@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { Format, Length, Race } from "@kingofthemine/core";
-import { Queue, type MatchMaker } from "../../src/matches/matchmaking.ts";
+import { Invalid } from "../../src/errors.ts";
+import { GameError } from "../../src/game/match.ts";
+import { Matchmaking, type MatchMaker } from "../../src/matches/matchmaking.ts";
 
 function setup() {
   let now = 1_000;
@@ -8,6 +10,8 @@ function setup() {
   const seats = new Map<number, Array<{ address: string; team: number }>>();
   const filled: number[] = [];
   const ranked: number[] = [];
+  /** Each player's level, whether they signed in, play a match, or gave up a ranked match lately (seconds to wait). */
+  const players = new Map<string, { level?: number; signedIn?: boolean; busy?: boolean; wait?: number }>();
   const maker: MatchMaker = {
     create: (address) => {
       seats.set(++nextId, [{ address, team: 0 }]);
@@ -15,10 +19,14 @@ function setup() {
     },
     join: (id, address, _race, team) => void seats.get(id)!.push({ address, team }),
     fillWithBots: async (id) => void filled.push(id),
-    ranked: (id) => void ranked.push(id),
+    markOnChain: (id) => void ranked.push(id),
+    busy: (address) => players.get(address)?.busy ?? false,
+    levelOf: (address) => players.get(address)?.level ?? 1,
+    queueWait: (address) => players.get(address)?.wait ?? 0,
+    signedIn: async (address) => players.get(address)?.signedIn ?? false,
   };
-  const queue = new Queue(maker, () => now);
-  return { queue, seats, filled, ranked, wait: (s: number) => (now += s) };
+  const queue = new Matchmaking(maker, () => now);
+  return { queue, seats, filled, ranked, players, wait: (s: number) => (now += s) };
 }
 
 describe("find a player", () => {
@@ -79,6 +87,27 @@ describe("find a player", () => {
     ]);
     expect(filled).toEqual([1]);
     expect(queue.status("a3")).toEqual({ status: "found", matchId: 1 });
+  });
+
+  test("a player enters the queue once they may play the match they ask for", async () => {
+    const { queue, players, ranked } = setup();
+    const duel = { format: Format.Duel, length: Length.Short, race: Race.Gnome };
+    await expect(queue.enter("ana", { ...duel, length: Length.Long })).rejects.toThrow(Invalid);
+    await expect(queue.enter("ana", { ...duel, race: Race.Sprite })).rejects.toThrow("reach level 5");
+    players.set("ana", { busy: true });
+    await expect(queue.enter("ana", duel)).rejects.toThrow("you are playing a match already");
+    players.set("ana", { wait: 61 });
+    await expect(queue.enter("ana", duel)).rejects.toThrow(GameError);
+    await expect(queue.enter("ana", duel)).rejects.toThrow("opens again in 2 min");
+
+    // Signed in and at the ranked level: they meet each other first, and their match goes on chain.
+    players.set("ana", { level: 5, signedIn: true });
+    players.set("ben", { level: 5, signedIn: true });
+    players.set("cyd", { level: 4, signedIn: true });
+    expect(await queue.enter("ana", duel)).toMatchObject({ status: "waiting" });
+    expect(await queue.enter("cyd", duel)).toMatchObject({ status: "waiting" });
+    expect(await queue.enter("ben", duel)).toEqual({ status: "found", matchId: 1 });
+    expect(ranked).toEqual([1]);
   });
 
   test("a player can leave the queue", () => {

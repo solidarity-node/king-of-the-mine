@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Look, ShopItem } from "@kingofthemine/core";
-import { Diamond, Nugget } from "../ui/Looks.tsx";
+import { Diamond, Nugget } from "../ui/Rewards.tsx";
 import { lookPriceTone } from "./shopText.ts";
 import { count } from "../lib/names.ts";
 

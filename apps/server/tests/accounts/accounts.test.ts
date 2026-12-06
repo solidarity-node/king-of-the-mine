@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { MemoryStorage } from "@kingofthemine/core";
-import { EmailAccounts, maskEmail, normalizeEmail, type AccountChain } from "../../src/accounts/accounts.ts";
+import { EmailAccounts, maskEmail, normalizeEmail, type AccountsChain } from "../../src/accounts/accounts.ts";
+import { Invalid, LimitReached } from "../../src/errors.ts";
 
 // A chain in memory: addresses bound to players, and marks.
 let owner: Map<string, number>;
@@ -8,7 +9,7 @@ let marks: Map<string, number>;
 let nextPlayer: number;
 let up: boolean;
 let binds: number;
-const chain: AccountChain = {
+const chain: AccountsChain = {
   playerIdOf: async (a) => {
     if (!up) throw new Error("the chain cannot be reached");
     return owner.get(a) ?? null;
@@ -63,11 +64,11 @@ describe("sign-in by email", () => {
     expect(binds).toBe(0); // signing in costs nothing on chain
     expect(a.pendingOf("key1")).toEqual({
       email: "alice@example.com",
-      playerId: 1,
+      chainPlayerId: 1,
       chainAddress: "guest",
       home: "guest",
     }); // the guest's player, and its progress
-    expect(await a.finish("key2", tokenOf(sent[0]!.link))).toMatchObject({ status: 400 }); // a link works once
+    await expect(a.finish("key2", tokenOf(sent[0]!.link))).rejects.toThrow(Invalid); // a link works once
 
     // The first action on chain binds the key, and only once.
     expect(await a.ensureBound("key1")).toBe(1);
@@ -79,7 +80,7 @@ describe("sign-in by email", () => {
     // Another device: the same player.
     await a.start("other-guest", "alice@example.com");
     await a.finish("key3", tokenOf(sent[1]!.link));
-    expect(a.pendingOf("key3")).toMatchObject({ playerId: 1 });
+    expect(a.pendingOf("key3")).toMatchObject({ chainPlayerId: 1 });
     await a.ensureBound("key3");
     expect(owner.get("key3")).toBe(1);
   });
@@ -90,7 +91,12 @@ describe("sign-in by email", () => {
     await a.finish("phone", tokenOf(sent[0]!.link));
     await a.start("g2", "frank@example.com");
     await a.finish("laptop", tokenOf(sent[1]!.link));
-    expect(a.pendingOf("phone")).toEqual({ email: "frank@example.com", playerId: 0, chainAddress: "", home: "g1" }); // g1 never played on chain: its progress is kept
+    expect(a.pendingOf("phone")).toEqual({
+      email: "frank@example.com",
+      chainPlayerId: 0,
+      chainAddress: "",
+      home: "g1",
+    }); // g1 never played on chain: its progress is kept
     const [p, l] = await Promise.all([a.ensureBound("phone"), a.ensureBound("laptop")]);
     expect([p, l]).toEqual([1, 1]);
     expect(nextPlayer).toBe(1);
@@ -105,7 +111,7 @@ describe("sign-in by email", () => {
     await a.finish("watch", tokenOf(sent[3]!.link));
     expect(a.pendingOf("watch")).toEqual({
       email: "grace@example.com",
-      playerId: 7,
+      chainPlayerId: 7,
       chainAddress: "tablet",
       home: "g3",
     });
@@ -129,18 +135,18 @@ describe("sign-in by email", () => {
 
   it("refuses bad emails, old links, used keys, and too many links", async () => {
     const a = accounts();
-    expect(await a.start("g", "not-an-email")).toMatchObject({ status: 400 });
+    await expect(a.start("g", "not-an-email")).rejects.toThrow(Invalid);
     await a.start("g", "dan@example.com");
     now += 16 * 60;
-    expect(await a.finish("k", tokenOf(sent[0]!.link))).toMatchObject({ status: 400 }); // expired
+    await expect(a.finish("k", tokenOf(sent[0]!.link))).rejects.toThrow("this link has expired"); // expired
 
     await a.start("g", "dan@example.com");
     owner.set("used", 9);
-    expect(await a.finish("used", tokenOf(sent[1]!.link))).toMatchObject({ status: 409 });
+    await expect(a.finish("used", tokenOf(sent[1]!.link))).rejects.toThrow("sign in from a fresh key");
 
     await a.start("g", "dan@example.com");
     await a.start("g", "dan@example.com"); // the third link in 15 minutes
-    expect(await a.start("g", "dan@example.com")).toMatchObject({ status: 429 });
+    await expect(a.start("g", "dan@example.com")).rejects.toThrow(LimitReached);
   });
 
   it("keeps the link when the chain does not answer", async () => {

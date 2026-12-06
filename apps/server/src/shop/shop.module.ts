@@ -18,7 +18,7 @@ import { type ChainCatalog, Shop, type ShopChain } from "./shop.ts";
 import { ShopController } from "./shop.controller.ts";
 
 /** A grant of the shop: GrantDiamonds after a demo payment, or BuyFor; 5.8 to 7.6 M gas used, about twice asked. */
-const GRANT_GAS = 15_000_000;
+const grantGas = 15_000_000;
 
 @Module({
   imports: [GamesModule, AccountsModule, ProgressModule],
@@ -48,14 +48,14 @@ const GRANT_GAS = 15_000_000;
               "Grant diamonds",
               config.shopPath,
               [{ func: "GrantDiamonds", args: [address, pack, String(payment)] }],
-              GRANT_GAS,
+              grantGas,
             )),
           buyFor: async (address, item) =>
             void (await serverKey.call(
               "Buy a shop item",
               config.shopPath,
               [{ func: "BuyFor", args: [address, item] }],
-              GRANT_GAS,
+              grantGas,
             )),
         };
         return new Shop({

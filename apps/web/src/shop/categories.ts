@@ -30,7 +30,7 @@ export const categories: Record<Part, Category[]> = {
     { id: "taps", name: "Taps", test: (item) => item.slot === "tap" || item.slot === "numbers" },
     {
       id: "say",
-      name: "Phrases & moves",
+      name: "Emotes & moves",
       test: (item) => (item.kind === "emote" && item.nuggets !== undefined) || item.slot === "victory",
     },
     { id: "cards", name: "Card backgrounds", test: (item) => item.slot === "card" },

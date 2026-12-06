@@ -10,7 +10,7 @@ import { STORE } from "../db/db.module.ts";
 import { GamesModule } from "../game/games.module.ts";
 import { Games } from "../game/games.ts";
 import { EmailAccounts, mailer } from "./accounts.ts";
-import { AccountsChain } from "./accountsChain.ts";
+import { GnoAccountsChain } from "./gnoAccountsChain.ts";
 import { ChainIds } from "./chainIds.ts";
 import { Homes } from "./homes.ts";
 import { SessionController } from "./session.controller.ts";
@@ -20,15 +20,15 @@ import { SessionController } from "./session.controller.ts";
   controllers: [SessionController],
   providers: [
     {
-      provide: AccountsChain,
+      provide: GnoAccountsChain,
       inject: [ChainReader, ServerKey, Config],
       useFactory: (reader: ChainReader, serverKey: ServerKey, config: Config) =>
-        new AccountsChain(reader, serverKey, config),
+        new GnoAccountsChain(reader, serverKey, config),
     },
     {
       provide: EmailAccounts,
-      inject: [STORE, AccountsChain, Config],
-      useFactory: (store: KeyValueStorage, chain: AccountsChain, config: Config) =>
+      inject: [STORE, GnoAccountsChain, Config],
+      useFactory: (store: KeyValueStorage, chain: GnoAccountsChain, config: Config) =>
         new EmailAccounts({
           store,
           chain,
@@ -53,7 +53,7 @@ import { SessionController } from "./session.controller.ts";
         }),
     },
   ],
-  exports: [AccountsChain, EmailAccounts, ChainIds, Homes],
+  exports: [GnoAccountsChain, EmailAccounts, ChainIds, Homes],
 })
 export class AccountsModule implements OnModuleInit {
   constructor(
@@ -63,6 +63,6 @@ export class AccountsModule implements OnModuleInit {
 
   onModuleInit(): void {
     // One match at a time per player, on all their keys.
-    this.games.holderOf = (address) => this.homes.of(address);
+    this.games.homeOf = (address) => this.homes.of(address);
   }
 }

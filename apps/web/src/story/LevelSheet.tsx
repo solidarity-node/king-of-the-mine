@@ -1,7 +1,7 @@
 import { AnyRace, type CampaignView, type LevelDef, type Race } from "@kingofthemine/core";
 import { RaceArt } from "../ui/RaceArt.tsx";
-import { gems, raceName } from "../lib/names.ts";
-import { botNames, goalText, levelTime, rulesOf, secondGoal, twistsOf, type LevelState } from "./goals.ts";
+import { botLevelNames, gems, raceName, seconds } from "../lib/names.ts";
+import { goalText, rulesOf, secondGoal, twistsOf, type LevelState } from "./goals.ts";
 import { Stars } from "./Stars.tsx";
 import { TwistChips } from "./TwistChips.tsx";
 
@@ -56,7 +56,7 @@ export function LevelSheet({
               {imposed && <span className="story-lock">🔒 this level</span>}
             </small>
           </span>
-          <span className={`story-chip bot${level.bot}`}>{botNames[level.bot]} bot</span>
+          <span className={`story-chip bot${level.bot}`}>{botLevelNames[level.bot]} bot</span>
         </div>
         <div className="story-goal">
           <small>To clear it</small>
@@ -97,7 +97,7 @@ export function LevelSheet({
         </div>
         <div className="story-meta">
           <span>
-            ⏱ <b>{levelTime(level.seconds)}</b>
+            ⏱ <b>{seconds(level.seconds)}</b>
           </span>
           <span>
             First clear: <b>+{level.nuggets} nuggets</b>

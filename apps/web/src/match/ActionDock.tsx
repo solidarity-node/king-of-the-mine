@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Art } from "../ui/Art.tsx";
+import { Sheet } from "../ui/Sheet.tsx";
 import { ActionButtons, HelpButton } from "./ActionButtons.tsx";
 import type { ActionProps, ActionRow, SheetItem } from "./actions/rows.ts";
 import { actionSheets, dockItems, type DockKey } from "./actions/sheets.ts";
@@ -26,29 +27,21 @@ export function ActionDock({ glow, ...props }: ActionProps & { glow?: DockKey })
   return (
     <>
       {!open && props.me.workshop && <QuickBar {...props} />}
-      {open && <div className="sheet-backdrop" onClick={() => setOpen(null)} />}
-      <section
-        className={`sheet ${open ? "open" : ""}`}
-        aria-hidden={!open}
-        aria-label={open ? title(open) : undefined}
+      <Sheet
+        open={!!open}
+        title={open ? title(open) : ""}
+        label={open ? title(open) : undefined}
+        onClose={() => setOpen(null)}
       >
         {open && (
-          <>
-            <div className="sheet-head">
-              <b>{title(open)}</b>
-              <button type="button" className="btn small" onClick={() => setOpen(null)} aria-label="Close">
-                ✕
-              </button>
-            </div>
-            <SheetRows
-              items={sheets[open]}
-              help={help}
-              onHelp={(key) => setHelp(help === key ? null : key)}
-              act={props.act}
-            />
-          </>
+          <SheetRows
+            items={sheets[open]}
+            help={help}
+            onHelp={(key) => setHelp(help === key ? null : key)}
+            act={props.act}
+          />
         )}
-      </section>
+      </Sheet>
       <nav className="dock" aria-label="Actions">
         <div className="dock-inner">
           {dockItems.map((item) => (

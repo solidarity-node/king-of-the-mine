@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { BotLevel, Format, Length, Race, messageOf } from "@kingofthemine/core";
 import { useCaveColors } from "../ui/CaveScene.tsx";
-import { useProfile } from "../profile/Progress.tsx";
+import { useProfile } from "../profile/useProfile.ts";
 import { markWelcomed, type Session } from "../lib/session.ts";
 import { RankingBoardView } from "./Ranking.tsx";
 import { WelcomeHero } from "./WelcomeHero.tsx";

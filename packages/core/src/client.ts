@@ -65,7 +65,7 @@ export class GameClient {
       const key = `kingofthemine.clicks.${id}`;
       const batcher = new ClickBatcher(
         (gems) => this.mine(id, gems),
-        6,
+        0, // the match's view sets the limit (ClickBatcher.limit)
         () => Date.now(),
         Number(this.storage.get(key) ?? 0),
       );

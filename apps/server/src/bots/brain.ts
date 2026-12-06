@@ -447,7 +447,7 @@ function heroActive(view: MatchView, me: SeatView, t: number): BotAction | null 
   if (
     ready(me, Hero.RatTamer, t) &&
     mayAttack(me, AttackKind.Rats) &&
-    me.inFlight < 2 &&
+    me.inFlight < view.maxInFlight &&
     t + me.attackTravel[AttackKind.Rats] < view.endAt
   ) {
     const target = enemies.sort((a, b) => (me.ratsLoss[b.seat] ?? 0) - (me.ratsLoss[a.seat] ?? 0))[0];
@@ -498,7 +498,7 @@ export function guardOf(view: MatchView, seat: number): number {
 }
 
 function bestAttack(view: MatchView, me: SeatView, t: number, margin = attackMargin, traps = false): BotAction | null {
-  if (me.inFlight >= 2) return null;
+  if (me.inFlight >= view.maxInFlight) return null;
   let best: { value: number; action: BotAction } | null = null;
   let through = 0.5;
   // An attack is worth what it takes, and the taps a target spends to chase it, which it does not mine.
@@ -591,7 +591,7 @@ function bestAttack(view: MatchView, me: SeatView, t: number, margin = attackMar
       for (const [setting, trap] of view.trapSettings.entries()) {
         const lasts = Math.min(trap.lasts, view.endAt - trapArrive);
         const held = Math.min(0.95, guard * Math.sqrt(10_000 / trap.tapsBP)); // fewer taps, cleared more
-        const cut = (enemy.rate * trap.cutBP) / 10_000;
+        const cut = me.trapLoss[enemy.seat]?.[setting] ?? 0;
         const saved = through;
         through = 1 - held;
         consider(cut * lasts, me.trapCost, { kind: "attack", target: enemy.seat, attack: AttackKind.Trap, setting });
@@ -599,7 +599,7 @@ function bestAttack(view: MatchView, me: SeatView, t: number, margin = attackMar
       }
     }
   }
-  // Interception: half of a convoy of the other team, if the bot can get there first.
+  // Interception: part of a convoy of the other team, if the bot can get there first.
   for (const convoy of view.incoming ?? []) {
     const receiver = view.players?.[convoy.to];
     if (convoy.kind !== AttackKind.Convoy || !receiver || receiver.team === me.team) continue;
@@ -607,7 +607,7 @@ function bestAttack(view: MatchView, me: SeatView, t: number, margin = attackMar
     if (me.interceptReadyAt > t || me.stock < me.interceptCost || t + me.interceptTravel >= convoy.arriveAt) continue;
     through = 1; // nobody chases an interception
     // Stolen from them, gained by the bot.
-    consider(2 * Math.floor((convoy.gems ?? 0) / 2), me.interceptCost, { kind: "intercept", convoy: convoy.id });
+    consider(2 * (convoy.interceptGems ?? 0), me.interceptCost, { kind: "intercept", convoy: convoy.id });
   }
   return best ? (best as { action: BotAction }).action : null;
 }

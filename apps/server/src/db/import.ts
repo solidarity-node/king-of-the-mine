@@ -4,6 +4,7 @@
 // stay where they are; the bots' keys go to bots.json, beside them.
 
 import { existsSync, readFileSync } from "node:fs";
+import type { SavedGames } from "../game/games.ts";
 import { FileStorage } from "./fileStorage.ts";
 import { openStorage } from "./open.ts";
 
@@ -50,9 +51,8 @@ for (const file of ["state.json", "homes.json", "challenges.json", "campaign.jso
 for (const [kind, n] of skipped) console.log(`skipped ${n} × ${kind}: no longer read by the server`);
 const games = `${dir}/games.json`;
 if (existsSync(games)) {
-  const raw = readFileSync(games, "utf8");
-  s.games.save(raw);
-  const saved = JSON.parse(raw) as { players: unknown[]; matches: unknown[] };
+  const saved = JSON.parse(readFileSync(games, "utf8")) as SavedGames;
+  s.games.save(saved);
   console.log(`games.json: ${saved.players.length} players, ${saved.matches.length} matches`);
 }
 await s.close();

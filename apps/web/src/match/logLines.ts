@@ -1,8 +1,8 @@
-// The match's log in sentences, for the journal of the match menu.
+// The match's log in sentences, for the match menu.
 import type { LogEntry, MatchView } from "@kingofthemine/core";
 import { gems, perSecond, playerName } from "../lib/names.ts";
 
-/** How the journal names the players: "You", "you", "Your", "your", or the player's name. */
+/** How the log names the players: "You", "you", "Your", "your", or the player's name. */
 interface Names {
   subject: (seat: number) => string;
   object: (seat: number) => string;
@@ -84,8 +84,11 @@ function describe(entry: LogEntry, bounced: boolean, { subject, object, owner, i
   }
 }
 
+/** A line of the log as a key, to tell the lines a read adds to those of the read before: the log has no ids. */
+export const logKey = (entry: LogEntry) => `${entry.at}/${entry.what}/${entry.from}/${entry.to}/${entry.amount}`;
+
 /** The latest entries of the match's log, newest first, in sentences told to player `myId`. */
-export function journalLines(view: MatchView, myId: number | null, count = 6): string[] {
+export function logLines(view: MatchView, myId: number | null, count = 6): string[] {
   const log = view.log ?? [];
   const names = namesFor(view, myId);
   return log

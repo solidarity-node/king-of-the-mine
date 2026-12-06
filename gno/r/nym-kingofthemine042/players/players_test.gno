@@ -207,7 +207,7 @@ func TestNames(cur realm, t *testing.T) {
 	reset()
 
 	uassert.Equal(t, "", ValidateName("alice_42"))
-	uassert.NotEqual(t, "", ValidateName("al"), "too short")
+	uassert.Equal(t, "players: a name has 3 to 16 characters", ValidateName("al"), "too short")
 	uassert.NotEqual(t, "", ValidateName("a_name_far_too_long"), "too long")
 	uassert.NotEqual(t, "", ValidateName("Alice"), "uppercase")
 	uassert.NotEqual(t, "", ValidateName("ali ce"), "space")
@@ -490,7 +490,11 @@ func TestRender(cur realm, t *testing.T) {
 
 	page := Render("player/1")
 	uassert.True(t, strings.Contains(page, "# alice"))
-	uassert.True(t, strings.Contains(page, "Rating in format 0: 1008"))
+	uassert.True(t, strings.Contains(page, "- Rating in 1v1: 1008\n"))
+	uassert.False(t, strings.Contains(page, "2v2"), "no rating shown in a format never played")
+	ApplyElo(cross(cur), 1, []uint64{1}, []int64{-8})
+	uassert.True(t, strings.Contains(Render("player/1"), "- Rating in 1v1: 1008\n- Rating in 2v2: 992\n"))
+	uassert.Equal(t, "format 7", formatName(7))
 
 	uassert.True(t, strings.Contains(Render("player/42"), "Player not found"))
 	uassert.True(t, strings.Contains(Render("player/[x](y)"), "Player not found"))

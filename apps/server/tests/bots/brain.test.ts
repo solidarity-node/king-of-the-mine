@@ -15,13 +15,14 @@ import {
   type MatchView,
   type SeatView,
 } from "@kingofthemine/core";
-import { decide } from "../../src/bot/brain.ts";
+import { decide } from "../../src/bots/brain.ts";
 
 function hero(over: Partial<HeroView> = {}): HeroView {
   return {
     level: 0,
     readyAt: 0,
     until: 0,
+    blockedUntil: 0,
     levelCost: 0,
     passive: 1_000,
     passiveNext: 1_500,
@@ -77,6 +78,7 @@ function seat(over: Partial<SeatView>): SeatView {
     trapReadyAt: 0,
     trapTravel: 16,
     trapTaps: [],
+    trapLoss: [],
     paths: [0, 0, 0],
     forkOpen: [false, false, false],
     pathGain: [
@@ -94,7 +96,7 @@ function seat(over: Partial<SeatView>): SeatView {
     craftCost: [0, 0, 0, 0],
     craftGain: [0, 0, 0, 0],
     protectionReinforced: 0,
-    boosts: [0, 1, 2].map(() => ({ cost: 0, readyAt: 0, until: 0, lasts: 15, cooldown: 60 })),
+    boosts: [0, 1, 2].map(() => ({ cost: 0, readyAt: 0, until: 0, blockedUntil: 0, lasts: 15, cooldown: 60 })),
     boostGain: [0, 0, 0],
     quakeCost: 0,
     quakeReadyAt: 0,
@@ -125,7 +127,7 @@ function match(players: SeatView[], over: Partial<MatchView> = {}): MatchView {
     startAt: 990,
     endAt: 1_290,
     ranked: false,
-    forfeitTeam: -1,
+    surrenderTeam: -1,
     ratsDuration: 45,
     finalRushSeconds: 30,
     chaseShareBP: 10_000,
@@ -137,6 +139,13 @@ function match(players: SeatView[], over: Partial<MatchView> = {}): MatchView {
     raidShieldDuration: 30,
     caveInDuration: 32,
     sendFeeBP: 2_000,
+    minSend: 1_000,
+    interceptShareBP: 5_000,
+    trollLootBP: 1_500,
+    craftMineBP: 15_000,
+    caveInRefundBP: 5_000,
+    maxInFlight: 2,
+    intruders: [6, 5, 4, 0, 0, 1, 4],
     convoyFeeBP: 800,
     convoyTravel: 20,
     maxClicksPerSecond: 3,
@@ -334,6 +343,7 @@ describe("bot brain", () => {
       target: 0,
       botAttacks: 1,
       value: 0,
+      reached: false,
       stars: [1, 2, 3] as [number, number, number],
       rules: neutralRules(0),
     };
@@ -441,7 +451,16 @@ describe("bot brain", () => {
     const me = seat({ seat: 2, team: 1, stock: 300_000, nextCost: [0, 0, 0, 0, 0] });
     const giver = seat({ seat: 0, playerId: 1, team: 0 });
     const taker = seat({ seat: 1, playerId: 2, team: 0 });
-    const convoy = { id: 7, kind: AttackKind.Convoy, from: 0, to: 1, launchedAt: 995, arriveAt: 1_015, gems: 400_000 };
+    const convoy = {
+      id: 7,
+      kind: AttackKind.Convoy,
+      from: 0,
+      to: 1,
+      launchedAt: 995,
+      arriveAt: 1_015,
+      gems: 400_000,
+      interceptGems: 200_000,
+    };
     expect(decide(match([giver, taker, me], { format: 1, incoming: [convoy] }), me)).toEqual({
       kind: "intercept",
       convoy: 7,
@@ -463,7 +482,8 @@ describe("bot brain", () => {
   });
 
   it("sets a trap, the setting that would cost them most; an Easy bot sets none", () => {
-    const me = seat({ stock: 200_000, nextCost: [0, 0, 0, 0, 0, 0] });
+    // What the server says each setting would cut from their 30 g/s.
+    const me = seat({ stock: 200_000, nextCost: [0, 0, 0, 0, 0, 0], trapLoss: [[], [15_000, 7_500, 3_750]] });
     const rich = enemy({ rate: 30_000 });
     expect(decide(match([me, rich]), me)).toEqual({ kind: "attack", target: 1, attack: AttackKind.Trap, setting: 2 });
     expect(decide(match([me, rich]), me, BotLevel.Hard, { traps: false })).not.toMatchObject({ kind: "attack" });
@@ -513,6 +533,7 @@ describe("bot brain", () => {
       target: 12,
       botAttacks: 1,
       value: 0,
+      reached: false,
       stars: [1, 2, 3] as [number, number, number],
       rules: neutralRules(0),
     };

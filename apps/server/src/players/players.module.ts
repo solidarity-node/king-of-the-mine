@@ -4,21 +4,23 @@
 import { ChainReader, type KeyValueStorage, readString } from "@kingofthemine/core";
 import { Inject, Module, type OnModuleInit } from "@nestjs/common";
 import { AccountsModule } from "../accounts/accounts.module.ts";
-import { AccountsChain } from "../accounts/accountsChain.ts";
+import { EmailAccounts } from "../accounts/accounts.ts";
+import { GnoAccountsChain } from "../accounts/gnoAccountsChain.ts";
 import { Homes } from "../accounts/homes.ts";
 import { ServerKey } from "../chain/serverKey.ts";
 import { Config } from "../config/config.ts";
 import { STORE } from "../db/db.module.ts";
 import { GamesModule } from "../game/games.module.ts";
 import { Games } from "../game/games.ts";
-import { PlayerController } from "./player.controller.ts";
-import { Profiles } from "./progression.ts";
+import { PlayersController } from "./players.controller.ts";
+import { Profiles } from "./profiles.ts";
 import { Rankings } from "./ranking.ts";
+import { SignIns } from "./signIns.ts";
 import { XpCarry } from "./xpCarry.ts";
 
 @Module({
   imports: [GamesModule, AccountsModule],
-  controllers: [PlayerController],
+  controllers: [PlayersController],
   providers: [
     {
       provide: Profiles,
@@ -33,19 +35,24 @@ import { XpCarry } from "./xpCarry.ts";
         new Rankings((expression) => readString(reader, config.gamePath, expression)),
     },
     {
+      provide: SignIns,
+      inject: [EmailAccounts, Rankings],
+      useFactory: (accounts: EmailAccounts, rankings: Rankings) => new SignIns(accounts, rankings),
+    },
+    {
       provide: XpCarry,
       inject: [ChainReader, Profiles, Games, ServerKey, Config],
       useFactory: (reader: ChainReader, profiles: Profiles, games: Games, serverKey: ServerKey, config: Config) =>
         new XpCarry(reader, profiles, games, serverKey, config),
     },
   ],
-  exports: [Profiles, Rankings, XpCarry],
+  exports: [Profiles, Rankings, SignIns, XpCarry],
 })
 export class PlayersModule implements OnModuleInit {
   constructor(
     @Inject(Games) private readonly games: Games,
     @Inject(Profiles) private readonly profiles: Profiles,
-    @Inject(AccountsChain) private readonly accountsChain: AccountsChain,
+    @Inject(GnoAccountsChain) private readonly accountsChain: GnoAccountsChain,
     @Inject(XpCarry) private readonly xpCarry: XpCarry,
   ) {}
 
@@ -53,6 +60,6 @@ export class PlayersModule implements OnModuleInit {
     // A player's level opens races and heroes.
     this.games.levelOf = (address) => this.profiles.get(address).level;
     // A key bound to its player on chain takes along the experience gained off chain.
-    this.accountsChain.xpToCarry = (address, playerId) => this.xpCarry.owed(address, playerId);
+    this.accountsChain.xpToCarry = (address, chainPlayerId) => this.xpCarry.owed(address, chainPlayerId);
   }
 }

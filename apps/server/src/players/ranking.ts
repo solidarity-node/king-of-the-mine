@@ -33,10 +33,10 @@ export class Rankings {
   }
 
   /** The card of a player of the chain: who they are, and where they stand in every ranking. */
-  card(playerId: number): Promise<PlayerCard> {
+  card(chainPlayerId: number): Promise<PlayerCard> {
     return this.keep(
-      `card/${playerId}`,
-      async () => JSON.parse(await this.read(`CardJSON(${playerId})`)) as PlayerCard,
+      `card/${chainPlayerId}`,
+      async () => JSON.parse(await this.read(`CardJSON(${chainPlayerId})`)) as PlayerCard,
     );
   }
 
@@ -46,8 +46,8 @@ export class Rankings {
   }
 
   /** Forgets a player's card, after they changed it. */
-  forgetCard(playerId: number): void {
-    this.kept.delete(`card/${playerId}`);
+  forgetCard(chainPlayerId: number): void {
+    this.kept.delete(`card/${chainPlayerId}`);
   }
 
   private keep<T>(key: string, load: () => Promise<T>): Promise<T> {

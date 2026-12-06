@@ -1,8 +1,8 @@
 // The defenses bought ahead, in the Attack tab next to the attacks: the
 // Strongbox and the Guard post. Intruders are chased by tapping.
 import { Building, Craft } from "@kingofthemine/core";
-import { gems } from "../../lib/names.ts";
-import { closedBit, wholePercent, type ActionProps, type Cant, type SheetItem } from "./rows.ts";
+import { gems, wholePercent } from "../../lib/names.ts";
+import { closedBit, type ActionProps, type Cant, type SheetItem } from "./rows.ts";
 
 export function defendRows(props: ActionProps, cant: Cant): SheetItem[] {
   const { view, me } = props;
@@ -23,7 +23,7 @@ export function defendRows(props: ActionProps, cant: Cant): SheetItem[] {
       help:
         `Keeps part of your gems out of the thieves' reach, for the whole match: ${wholePercent(me.protection)} now, ${wholePercent(me.protectionNext)} with one more. Each one adds less, up to a limit. It does nothing against rats or rocks: those you chase by tapping.` +
         (reinforce
-          ? ` Reinforce, once: your Strongboxes protect 30 % more, up to 80 %: ${wholePercent(me.protectionReinforced)} with the ones you have.`
+          ? ` Reinforce, once: your Strongboxes protect more, with a higher limit: ${wholePercent(me.protectionReinforced)} with the ones you have.`
           : ""),
       buttons: [
         {
@@ -50,7 +50,7 @@ export function defendRows(props: ActionProps, cant: Cant): SheetItem[] {
         ? `Taps intruders for you: ${guards} a second · ${view.maxGuardPosts} at most`
         : `Taps intruders for you: ${guards} → ${guards + 1} a second · up to ${view.maxGuardPosts}`,
       help:
-        "A Guard post taps the most urgent intruder in your mine for you, once a second: thieves first, then traps and tremors, rats and rocks. Its taps are not yours, so you keep mining while it works. " +
+        "A Guard post taps the most urgent intruder in your mine for you, once a second: the one the Chase button aims at. Its taps are not yours, so you keep mining while it works. " +
         `Alone it does not stop a big attack: it helps you clear it. ${view.maxGuardPosts} at most; each one costs more than the last, and the price grows with your mining.`,
       buttons: [
         {

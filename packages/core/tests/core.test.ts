@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 import { base64ToBytes, bytesToBase64, utf8 } from "../src/base64.ts";
 import { cleanError } from "../src/chain.ts";
 import { GameServer, sessionMessage } from "../src/server.ts";
-import { needsRefresh, nextToChase, secondsUntil, stockAt } from "../src/extrapolate.ts";
+import { mineBankAt, nextToChase, stockAt, tapsToClear, trollAt } from "../src/extrapolate.ts";
+import { applyBP, keptAfter, mulDiv } from "../src/math.ts";
 import { qevalString, qevalValues, unquoteGo } from "../src/gnovalue.ts";
 import { TxQueue } from "../src/queue.ts";
-import { loadOrCreateGuestKey } from "../src/signer.ts";
+import { forgetGuestKey, loadOrCreateGuestKey } from "../src/signer.ts";
 import { MemoryStorage } from "../src/storage.ts";
-import { AttackKind, type IntrusionView, type MatchView, type SeatView } from "../src/types.ts";
+import { AttackKind, type IntrusionView, type MatchView, type SeatView, type TrollView } from "../src/types.ts";
 
 describe("GameServer", () => {
   it("opens a session, then sends the token with each move", async () => {
@@ -111,9 +112,9 @@ describe("the next intruder to chase", () => {
     const rats = intrusion({ id: 1, urgency: 1 });
     const thieves = intrusion({ id: 2, kind: AttackKind.Raid, until: 1_008, health: [0, 20_000], urgency: 0 });
     const view = { intrusions: [rats, thieves] } as MatchView;
-    expect(nextToChase(view, 0, 1_005)).toEqual({ x: thieves, i: 1 });
+    expect(nextToChase(view, 0, 1_005)).toEqual({ intrusion: thieves, intruder: 1 });
     // The thieves crossed the bridge: the rats come next.
-    expect(nextToChase(view, 0, 1_010)).toEqual({ x: rats, i: 0 });
+    expect(nextToChase(view, 0, 1_010)).toEqual({ intrusion: rats, intruder: 0 });
     expect(nextToChase(view, 1, 1_005)).toBeNull();
   });
 });
@@ -127,11 +128,54 @@ describe("extrapolation", () => {
     expect(stockAt(view, seat, 2_000)).toBe(100_000 + 70 * 2_250);
     expect(stockAt(view, seat, 900)).toBe(100_000);
   });
-  it("tells when to read again", () => {
-    expect(needsRefresh(view, 1_069)).toBe(false);
-    expect(needsRefresh(view, 1_070)).toBe(true);
-    expect(secondsUntil(1_070, 1_065.2)).toBe(5);
-    expect(secondsUntil(1_070, 1_080)).toBe(0);
+});
+
+describe("straight-line reads of the view", () => {
+  it("counts the taps an intruder still takes", () => {
+    expect(tapsToClear(30_000, 10_000)).toBe(3);
+    expect(tapsToClear(30_001, 10_000)).toBe(4);
+    expect(tapsToClear(0, 10_000)).toBe(0);
+    expect(tapsToClear(5, 0)).toBe(5); // a power of 0 never divides by zero
+  });
+  it("fills the bank of clicks from the start, then from the last save, up to the window", () => {
+    const view = { startAt: 1_000, mineWindow: 3 } as MatchView;
+    const fresh = { minedAt: 0, mineBank: 0 } as SeatView;
+    expect(mineBankAt(view, fresh, 999)).toBe(0);
+    expect(mineBankAt(view, fresh, 1_001.5)).toBe(1_500);
+    expect(mineBankAt(view, fresh, 1_010)).toBe(3_000);
+    const saved = { minedAt: 1_020, mineBank: 500 } as SeatView;
+    expect(mineBankAt(view, saved, 1_021)).toBe(1_500);
+    expect(mineBankAt(view, saved, 1_030)).toBe(3_000);
+  });
+  it("finds the troll standing in the tunnel", () => {
+    const troll = (over: Partial<TrollView>): TrollView => ({
+      at: 1_000,
+      until: 1_060,
+      hp: 50_000,
+      maxHp: 50_000,
+      chest: 0,
+      damage: [0, 0],
+      over: false,
+      ...over,
+    });
+    const out = troll({});
+    expect(trollAt({ trolls: [out] } as MatchView, 1_010)).toBe(out);
+    expect(trollAt({ trolls: [out] } as MatchView, 999)).toBeNull();
+    expect(trollAt({ trolls: [out] } as MatchView, 1_060)).toBeNull();
+    expect(trollAt({ trolls: [troll({ hp: 0 })] } as MatchView, 1_010)).toBeNull();
+    expect(trollAt({ trolls: [troll({ over: true })] } as MatchView, 1_010)).toBeNull();
+    expect(trollAt({} as MatchView, 1_010)).toBeNull();
+  });
+});
+
+describe("integer arithmetic", () => {
+  it("applies basis points and fees as Go would, rounding towards zero", () => {
+    expect(applyBP(12_345, 2_500)).toBe(3_086);
+    expect(applyBP(-12_345, 2_500)).toBe(-3_086);
+    expect(keptAfter(10_000, 1_000)).toBe(9_000);
+    expect(keptAfter(1_001, 3_333)).toBe(667);
+    expect(applyBP(2 ** 50 + 7, 5_000)).toBe(2 ** 49 + 3);
+    expect(mulDiv(2 ** 30, 2 ** 20, 2 ** 10)).toBe(2 ** 40);
   });
 });
 
@@ -190,6 +234,12 @@ describe("guest key", () => {
     expect(key).toMatch(/^[0-9a-f]{64}$/);
     expect(loadOrCreateGuestKey(storage)).toBe(key);
   });
+  it("is made anew once forgotten, as after signing out", () => {
+    const storage = new MemoryStorage();
+    const key = loadOrCreateGuestKey(storage);
+    forgetGuestKey(storage);
+    expect(loadOrCreateGuestKey(storage)).not.toBe(key);
+  });
 });
 
 describe("art", async () => {
@@ -221,6 +271,12 @@ describe("ClickBatcher", async () => {
     expect(b.counts.pending).toBe(6_500);
     expect(b.clicks).toBe(4);
   });
+  it("lets no click through before the match sets its limit", () => {
+    const b = new ClickBatcher(async (g) => g);
+    expect(b.click(1_500)).toBe(false);
+    b.limit(2);
+    expect([b.click(1_500), b.click(1_500), b.click(1_500)]).toEqual([true, true, false]);
+  });
   it("takes the match's limit of clicks per second", () => {
     let t = 0;
     const b = new ClickBatcher(
@@ -240,7 +296,7 @@ describe("ClickBatcher", async () => {
     const b = new ClickBatcher(
       async (g) => {
         sent.push(g);
-        return g - 500; // the chain credits a little less
+        return g - 500; // the server credits a little less
       },
       3,
       () => t,

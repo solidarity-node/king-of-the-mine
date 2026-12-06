@@ -26,7 +26,14 @@ const intrusion = (fields: Partial<IntrusionView>): IntrusionView => ({
 });
 
 const view = (fields: Partial<MatchView>) =>
-  ({ id: 1, status: "running", players: [seat(0, "ann"), seat(1, "bob")], ...fields }) as MatchView;
+  ({
+    id: 1,
+    status: "running",
+    players: [seat(0, "ann"), seat(1, "bob")],
+    maxClicksPerSecond: 6,
+    intruders: [6, 5, 4, 0, 0, 1, 4],
+    ...fields,
+  }) as MatchView;
 
 const props = (matchView: MatchView, t = 100): ActionProps =>
   ({
@@ -87,6 +94,30 @@ describe("threatsOf", () => {
     };
     expect(chaseLabel(1, 0)).toBe("Chase ×2"); // the thief's 2 taps, not the rat's 3
     expect(chaseLabel(0, 1)).toBe("Chase ×3");
+  });
+
+  it("tells what an interception would steal of a convoy, as the server computed it", () => {
+    const convoy = {
+      id: 8,
+      kind: AttackKind.Convoy,
+      from: 1,
+      to: 0,
+      launchedAt: 95,
+      arriveAt: 115,
+      gems: 460_000,
+      interceptGems: 230_000,
+    };
+    const interception = {
+      id: 9,
+      kind: AttackKind.Intercept,
+      from: 1,
+      to: 0,
+      launchedAt: 98,
+      arriveAt: 105,
+      convoy: 8,
+    };
+    const threats = threatsOf(props(view({ incoming: [convoy, interception], interceptShareBP: 5_000 })));
+    expect(threats.find((threat) => threat.key === "a9")?.detail).toBe("They would steal 50 %: 230 gems");
   });
 
   it("announces the troll, then shows it standing", () => {

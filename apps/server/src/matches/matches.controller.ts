@@ -2,26 +2,23 @@
 // joining a match, the moves, the bots that fill the seats, the views and
 // journals, and the click statistics.
 
-import type { BotLevel, Length, Move, Race } from "@kingofthemine/core";
+import type { BotLevel, Move, Race } from "@kingofthemine/core";
 import {
-  BadRequestException,
   Body,
   ConflictException,
   Controller,
-  HttpException,
   Inject,
   NotFoundException,
   Param,
   Query,
   UseGuards,
 } from "@nestjs/common";
-import { EmailAccounts } from "../accounts/accounts.ts";
 import { ChainIds } from "../accounts/chainIds.ts";
+import { addressPattern } from "../auth/auth.ts";
 import { Caller, SessionGuard } from "../auth/session.guard.ts";
-import { BotPool } from "../bot/pool.ts";
+import { BotPool } from "../bots/pool.ts";
 import { Config } from "../config/config.ts";
 import { Games } from "../game/games.ts";
-import { offeredLengths } from "../game/rules.ts";
 import { ClientIp } from "../http/clientIp.ts";
 import { TooManyRequestsException } from "../http/errors.ts";
 import { RateLimit } from "../http/limits.ts";
@@ -37,9 +34,7 @@ import {
   queryNumber,
 } from "../http/pipes.ts";
 import { Get, Post } from "../http/routes.ts";
-import { Profiles, raceLocked, rankedLevel } from "../players/progression.ts";
-import { Rankings } from "../players/ranking.ts";
-import { Queue } from "./matchmaking.ts";
+import { Matchmaking } from "./matchmaking.ts";
 import { ClickStats } from "./stats.ts";
 
 const MatchId = positiveId("invalid match id");
@@ -53,12 +48,9 @@ export class MatchesController {
   constructor(
     @Inject(Config) config: Config,
     @Inject(Games) private readonly games: Games,
-    @Inject(Queue) private readonly queue: Queue,
+    @Inject(Matchmaking) private readonly queue: Matchmaking,
     @Inject(BotPool) private readonly pool: BotPool,
     @Inject(ClickStats) private readonly clickStats: ClickStats,
-    @Inject(Profiles) private readonly profiles: Profiles,
-    @Inject(Rankings) private readonly rankings: Rankings,
-    @Inject(EmailAccounts) private readonly accounts: EmailAccounts,
     @Inject(ChainIds) private readonly chainIds: ChainIds,
   ) {
     this.fills = new RateLimit(config.fillsPerIpPerHour, 3600_000);
@@ -74,22 +66,8 @@ export class MatchesController {
 
   @Post("queue")
   @UseGuards(SessionGuard)
-  async joinQueue(@Caller() me: string, @Body(MatchChoiceBody) { format, length, race }: MatchChoice) {
-    if (!offeredLengths.includes(length as Length))
-      throw new BadRequestException("matches last 3 or 5 minutes for now");
-    const level = this.profiles.get(me).level;
-    const locked = raceLocked(level, race);
-    if (locked) throw new ConflictException(locked);
-    if (this.games.busy(me)) throw new ConflictException("you are playing a match already: finish it first");
-    // Giving up a ranked match closes "Find a player" for a while.
-    const wait = this.games.queueWait(me);
-    if (wait > 0)
-      throw new ConflictException(`you left a ranked match: Find a player opens again in ${Math.ceil(wait / 60)} min`);
-    // Ranked players meet ranked players first: signed in, and at the ranked level.
-    const id = await this.chainIds.of(me).catch(() => null);
-    const card = id === null ? null : await this.rankings.card(id).catch(() => null);
-    const ranked = (!!card?.ranked || this.accounts.pendingOf(me) !== null) && level >= rankedLevel;
-    return this.queue.join(me, format, length, race, ranked);
+  joinQueue(@Caller() me: string, @Body(MatchChoiceBody) choice: MatchChoice) {
+    return this.queue.enter(me, choice);
   }
 
   @Post("queue/leave")
@@ -123,9 +101,10 @@ export class MatchesController {
     return this.games.playerMatches(id);
   }
 
+  /** The server's number of a player (PlayerRecord.id), by address. */
   @Get("players/of/:address")
   playerOf(@Param("address") address: string) {
-    if (!/^g1[0-9a-z]{38}$/.test(address)) throw new NotFoundException("not found");
+    if (!addressPattern.test(address)) throw new NotFoundException("not found");
     return { playerId: this.games.playerOf(address)?.id ?? null };
   }
 
@@ -192,8 +171,6 @@ export class MatchesController {
   @Post("stats/clicks")
   @UseGuards(SessionGuard)
   reportClicks(@Caller() me: string, @Body(WholeBody) report: Record<string, unknown>) {
-    const out = this.clickStats.record(me, report);
-    if ("error" in out) throw new HttpException(out.error, out.status);
-    return out;
+    return this.clickStats.record(me, report);
   }
 }

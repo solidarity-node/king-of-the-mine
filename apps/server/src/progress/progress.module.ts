@@ -6,8 +6,8 @@ import { ChainReader, type KeyValueStorage, messageOf, readString } from "@kingo
 import { Inject, Module, type OnModuleInit } from "@nestjs/common";
 import { AccountsModule } from "../accounts/accounts.module.ts";
 import { Homes } from "../accounts/homes.ts";
-import { BotPool } from "../bot/pool.ts";
-import { BotsModule } from "../bot/bots.module.ts";
+import { BotPool } from "../bots/pool.ts";
+import { BotsModule } from "../bots/bots.module.ts";
 import { ensureCampaign } from "../chain/setup.ts";
 import { ServerKey } from "../chain/serverKey.ts";
 import { Config } from "../config/config.ts";
@@ -15,10 +15,11 @@ import { STORE } from "../db/db.module.ts";
 import { GamesModule } from "../game/games.module.ts";
 import { Games } from "../game/games.ts";
 import { PlayersModule } from "../players/players.module.ts";
-import { Profiles } from "../players/progression.ts";
+import { Profiles } from "../players/profiles.ts";
 import { Campaign } from "./campaign.ts";
 import { Challenges } from "./challenges.ts";
 import { ProgressController } from "./progress.controller.ts";
+import { Settlement } from "./settlement.ts";
 
 @Module({
   imports: [GamesModule, BotsModule, AccountsModule, PlayersModule],
@@ -56,25 +57,25 @@ import { ProgressController } from "./progress.controller.ts";
           home: (address) => homes.of(address),
         }),
     },
+    {
+      provide: Settlement,
+      inject: [Campaign, Challenges, Profiles],
+      useFactory: (campaign: Campaign, challenges: Challenges, profiles: Profiles) =>
+        new Settlement({ campaign, challenges, profiles }),
+    },
   ],
   exports: [Challenges],
 })
 export class ProgressModule implements OnModuleInit {
   constructor(
     @Inject(Games) private readonly games: Games,
-    @Inject(Challenges) private readonly challenges: Challenges,
     @Inject(Campaign) private readonly campaign: Campaign,
-    @Inject(Profiles) private readonly profiles: Profiles,
+    @Inject(Settlement) private readonly settlement: Settlement,
     @Inject(ServerKey) private readonly serverKey: ServerKey,
   ) {}
 
   onModuleInit(): void {
-    // A settled match counts for the daily challenges and the experience; a story level for the story only.
-    this.games.onSettle = (m) => {
-      if (m.level) return this.campaign.settle(m);
-      this.challenges.settle(m);
-      this.profiles.settle(m);
-    };
+    this.games.onSettle = (m) => this.settlement.settle(m);
     // On gnodev the server key writes the story's levels on chain; the server reads them again if they changed.
     this.serverKey.whenConnected((admin) =>
       ensureCampaign(admin)

@@ -21,8 +21,8 @@ import {
   type Move,
 } from "@kingofthemine/core";
 import { Games, type GameStore } from "../game/games.ts";
-import { decide, heroPlan, type BotStyle } from "../bot/brain.ts";
-import { toMoves } from "../bot/pool.ts";
+import { decide, heroPlan, type BotStyle } from "../bots/brain.ts";
+import { toMoves } from "../bots/pool.ts";
 import { storyCheck, storyReport } from "./story.ts";
 
 const raceNames = ["Gnome", "Goblin", "Dwarf", "Sprite"];

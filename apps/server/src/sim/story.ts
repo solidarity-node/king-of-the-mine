@@ -15,8 +15,8 @@ import {
   type MatchView,
   type SeatView,
 } from "@kingofthemine/core";
-import { decide, type BotAction, type BotStyle } from "../bot/brain.ts";
-import { toMoves } from "../bot/pool.ts";
+import { decide, type BotAction, type BotStyle } from "../bots/brain.ts";
+import { toMoves } from "../bots/pool.ts";
 import { seedLevels } from "../progress/campaign.ts";
 import { Games, type GameStore } from "../game/games.ts";
 
@@ -107,7 +107,7 @@ function goalMove(def: LevelDef, v: MatchView, me: SeatView): BotAction | null {
 
 /** The races a level lets the player play: the one it imposes, or all four. */
 export const racesOf = (def: LevelDef): Race[] =>
-  def.you !== undefined && def.you !== AnyRace ? [def.you as Race] : [Race.Gnome, Race.Goblin, Race.Dwarf, Race.Sprite];
+  def.you !== undefined && def.you !== AnyRace ? [def.you] : [Race.Gnome, Race.Goblin, Race.Dwarf, Race.Sprite];
 
 export interface LevelRun {
   cleared: boolean;
@@ -121,18 +121,18 @@ export interface LevelRun {
 
 /** Plays level `def` once: the player in seat 0, the level's bot in seat 1; the race the level imposes, if any, over `race`. */
 export function playLevel(def: LevelDef, profile: Profile, race: Race, random: () => number): LevelRun {
-  if (def.you !== undefined && def.you !== AnyRace) race = def.you as Race;
+  if (def.you !== undefined && def.you !== AnyRace) race = def.you;
   let now = 1_000_000;
   const store: GameStore = { load: () => null, save: () => undefined };
   const games = new Games(store, () => now);
   games.player("player", false, "Player");
   games.player("bot", true, "Bot");
   const id = games.createLevel("player", race, def);
-  games.join(id, "bot", def.race as Race, -1);
+  games.join(id, "bot", def.race, -1);
   const style = { ...profile.style(random), ...forGoal(def) };
   const seats: Array<{ address: string; level: BotLevel; tweak?: Partial<BotStyle>; acts: number }> = [
     { address: "player", level: BotLevel.Normal, tweak: style, acts: profile.acts },
-    { address: "bot", level: def.bot as BotLevel, acts: 0.67 },
+    { address: "bot", level: def.bot, acts: 0.67 },
   ];
   const end = () => games.view(id).endAt + 15;
   while (games.view(id).status !== "settled" && now < end() + 5) {

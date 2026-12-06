@@ -3,7 +3,7 @@
 
 import type { HelpFacts } from "@kingofthemine/core";
 import { Controller, Inject } from "@nestjs/common";
-import { BotPool } from "./bot/pool.ts";
+import { BotPool } from "./bots/pool.ts";
 import { ServerKey } from "./chain/serverKey.ts";
 import { Games } from "./game/games.ts";
 import { helpFacts } from "./game/rules.ts";

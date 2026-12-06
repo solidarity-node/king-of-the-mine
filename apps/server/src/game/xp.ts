@@ -25,7 +25,8 @@ export const rewardMinPlay = 120;
 export const xpStep = 50;
 /** …up to this level; then every level costs xpStep × xpStepLevels. */
 export const xpStepLevels = 10;
-const secondsPerDay = 86_400;
+/** A UTC day, in seconds: the daily win bonus, the daily challenges and the Trader's stall change with it. */
+export const secondsPerDay = 86_400;
 
 /** The day of a time in seconds, as the daily win bonus counts it. */
 export const dayOf = (t: number) => Math.floor(t / secondsPerDay);

@@ -1,5 +1,5 @@
 // The trap setting the player picked last, kept on the device for the next trap.
-const trapKey = "cw.trapSetting";
+const trapKey = "kingofthemine.trapSetting";
 
 export function loadTrapSetting(): number {
   try {

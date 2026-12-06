@@ -1,10 +1,9 @@
-import { BotLevel, Format, Length, type CampaignView, type ChallengesView, type LevelDef } from "@kingofthemine/core";
+import { BotLevel, Format, type CampaignView, type ChallengesView, type LevelDef } from "@kingofthemine/core";
 import { describe, expect, it } from "vitest";
 import {
   boardNote,
   botHints,
   formatHint,
-  lengths,
   playLabel,
   playersName,
   rankedBadge,
@@ -14,10 +13,6 @@ import {
 } from "../../src/home/lobbyText.ts";
 
 describe("the home page's words", () => {
-  it("offers the short and medium lengths", () => {
-    expect(lengths).toEqual([Length.Short, Length.Medium]);
-  });
-
   it("tells a match that still goes on", () => {
     expect(unfinished({ status: "running" } as Parameters<typeof unfinished>[0])).toBe(true);
     expect(unfinished({ status: "settled" } as Parameters<typeof unfinished>[0])).toBe(false);

@@ -1,9 +1,10 @@
 import type { MatchView } from "@kingofthemine/core";
+import { Sheet } from "../ui/Sheet.tsx";
 import { SoundToggle } from "../ui/SoundToggle.tsx";
-import { journalLines } from "./journal.ts";
+import { logLines } from "./logLines.ts";
 import { matchTitle, rankedMatch } from "./matchText.ts";
 
-/** The sheet behind the arena's "?": the rules in five lines, the sound, the journal, and Surrender. */
+/** The sheet behind the arena's "?": the rules in five lines, the sound, the log, and Surrender. */
 export function MatchMenu({
   view,
   myId,
@@ -19,34 +20,28 @@ export function MatchMenu({
   onSurrender: (() => void) | null;
 }) {
   return (
-    <>
-      {open && <div className="sheet-backdrop" onClick={onClose} />}
-      <section className={`sheet ${open ? "open" : ""}`} aria-hidden={!open} aria-label="Match menu">
-        {open && (
-          <>
-            <div className="sheet-head">
-              <b>
-                {matchTitle(view)}
-                {rankedMatch(view) ? " · ranked" : ""}
-              </b>
-              <button type="button" className="btn small" onClick={onClose} aria-label="Close">
-                ✕
-              </button>
-            </div>
-            <ShortHowToPlay />
-            <SoundToggle />
-            <Journal view={view} myId={myId} />
-            {onSurrender && (
-              <p className="center">
-                <button type="button" className="btn ghost small" onClick={onSurrender}>
-                  Surrender
-                </button>
-              </p>
-            )}
-          </>
-        )}
-      </section>
-    </>
+    <Sheet
+      open={open}
+      title={
+        <>
+          {matchTitle(view)}
+          {rankedMatch(view) ? " · ranked" : ""}
+        </>
+      }
+      label="Match menu"
+      onClose={onClose}
+    >
+      <ShortHowToPlay />
+      <SoundToggle />
+      <Journal view={view} myId={myId} />
+      {onSurrender && (
+        <p className="center">
+          <button type="button" className="btn ghost small" onClick={onSurrender}>
+            Surrender
+          </button>
+        </p>
+      )}
+    </Sheet>
   );
 }
 
@@ -83,10 +78,10 @@ function ShortHowToPlay() {
 function Journal({ view, myId }: { view: MatchView; myId: number | null }) {
   if ((view.log ?? []).length === 0) return null;
   return (
-    <section className="journal-card">
+    <section className="log-card">
       <h4>What happened</h4>
-      <ul className="journal">
-        {journalLines(view, myId).map((text, i) => (
+      <ul className="log">
+        {logLines(view, myId).map((text, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: plain lines without state, and the log has no id: two entries can read the same
           <li key={i}>{text}</li>
         ))}

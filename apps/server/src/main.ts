@@ -5,13 +5,13 @@ import "reflect-metadata";
 import { messageOf } from "@kingofthemine/core";
 import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
-import type { NextFunction, Request, Response } from "express";
 import { AppModule } from "./app.module.ts";
-import { BotPool } from "./bot/pool.ts";
+import { BotPool } from "./bots/pool.ts";
 import { ServerKey } from "./chain/serverKey.ts";
 import { Config } from "./config/config.ts";
+import { setUpHttp } from "./http/app.ts";
 
-const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+const app = await NestFactory.create<NestExpressApplication>(AppModule.on(), {
   logger: ["error", "warn"],
   // A setting missing or a database that does not open: say why and stop.
   abortOnError: false,
@@ -20,15 +20,7 @@ const app = await NestFactory.create<NestExpressApplication>(AppModule, {
   process.exit(1);
 });
 
-// Any origin may call the API: the app, the mockups, a tester's page. Requests carry a bearer token, never cookies.
-app.enableCors({ origin: "*", allowedHeaders: ["content-type", "authorization"] });
-// No request needs more than a few hundred bytes.
-app.useBodyParser("json", { limit: "4kb" });
-app.use((_req: Request, res: Response, next: NextFunction) => {
-  res.set("cache-control", "no-store");
-  next();
-});
-app.disable("x-powered-by");
+setUpHttp(app);
 // On SIGINT or SIGTERM: the clocks stop, the matches are saved, then Postgres is written and closed.
 app.enableShutdownHooks();
 

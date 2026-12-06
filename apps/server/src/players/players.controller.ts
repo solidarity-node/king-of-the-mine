@@ -7,14 +7,15 @@ import { Caller, SessionGuard } from "../auth/session.guard.ts";
 import { Games } from "../game/games.ts";
 import { queryNumber } from "../http/pipes.ts";
 import { Get } from "../http/routes.ts";
-import { Profiles, avatarLevels, heroLevels, raceLevels, rankedLevel } from "./progression.ts";
+import { avatarLevels, heroLevels, raceLevels, rankedLevel } from "../game/unlocks.ts";
+import { Profiles } from "./profiles.ts";
 import { Rankings, rankingBoards } from "./ranking.ts";
 
 const RankingBoardQuery = queryNumber("unknown ranking", { min: 0, below: rankingBoards, missing: 0 });
 
 @Controller()
 @UseGuards(SessionGuard)
-export class PlayerController {
+export class PlayersController {
   constructor(
     @Inject(Games) private readonly games: Games,
     @Inject(Profiles) private readonly profiles: Profiles,

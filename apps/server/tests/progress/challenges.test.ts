@@ -1,17 +1,17 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { BotLevel, Format, Length, Race, type KeyValueStorage } from "@kingofthemine/core";
+import { dailyPool, type Facts } from "../../src/progress/challengeDefs.ts";
 import {
   Challenges,
   ChallengeError,
   chestNuggets,
   dailyOf,
-  dailyPool,
   maxBonusXP,
   streakPrize,
-  type Facts,
 } from "../../src/progress/challenges.ts";
-import { Games, type GameStore } from "../../src/game/games.ts";
-import { Stat, numStats } from "../../src/game/match.ts";
+import { MemoryGameStore } from "../../src/db/games.ts";
+import { Games } from "../../src/game/games.ts";
+import { Stat, NumStats } from "../../src/game/match.ts";
 
 const day = 86_400;
 const today = 20_000; // a UTC day number
@@ -28,7 +28,7 @@ const newChallenges = () =>
   new Challenges({ store, clock: () => now, levelOf: () => level, botLevelOf: () => botLevel });
 
 const tally = (over: Partial<Record<Stat, number>> = {}) =>
-  Array.from({ length: numStats }, (_, s) => over[s as Stat] ?? 0);
+  Array.from({ length: NumStats }, (_, s) => over[s as Stat] ?? 0);
 /** A match that does every daily challenge at once. */
 function everything(d: number): Facts {
   return {
@@ -220,8 +220,7 @@ describe("achievements, nuggets and looks", () => {
 describe("settled matches", () => {
   test("a match counts for its players, not its bots, and its experience goes with the result", () => {
     let t = today * day + 3600;
-    let saved: string | null = null;
-    const gameStore: GameStore = { load: () => saved, save: (json) => (saved = json) };
+    const gameStore = new MemoryGameStore();
     const g = new Games(gameStore, () => t);
     now = t;
     botLevel = BotLevel.Hard;

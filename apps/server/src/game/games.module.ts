@@ -1,19 +1,19 @@
 // The referee: every match, played by the rules of this
 // folder and kept in Postgres.
 //
-// Games has hooks the other modules fill in their onModuleInit: who holds a
-// key (AccountsModule), a player's level (PlayersModule), what a settled
-// match counts for (ProgressModule), what a seat wears (ShopModule). Their
-// services need Games, so Games cannot need them when it is made.
+// Games has hooks the other modules fill in their onModuleInit, each in one
+// place: the home of a key (AccountsModule), a player's level
+// (PlayersModule), what a settled match counts for (ProgressModule, with
+// Settlement), what a seat wears (ShopModule). Their services need Games, so
+// Games cannot need them when it is made.
 
 import { ChainReader } from "@kingofthemine/core";
 import { type BeforeApplicationShutdown, Inject, Module, type OnModuleInit } from "@nestjs/common";
-import { STORAGE } from "../db/db.module.ts";
-import type { Storage } from "../db/open.ts";
-import { Games } from "./games.ts";
+import { GAME_STORE } from "../db/db.module.ts";
+import { Games, type GameStore } from "./games.ts";
 
 @Module({
-  providers: [{ provide: Games, inject: [STORAGE], useFactory: (storage: Storage) => new Games(storage.games) }],
+  providers: [{ provide: Games, inject: [GAME_STORE], useFactory: (store: GameStore) => new Games(store) }],
   exports: [Games],
 })
 export class GamesModule implements OnModuleInit, BeforeApplicationShutdown {

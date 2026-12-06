@@ -1,22 +1,9 @@
 import { heroName, heroes, type PlayerProfile } from "@kingofthemine/core";
-import { usePolling } from "../lib/hooks.ts";
 import { races } from "../lib/names.ts";
-import type { Session } from "../lib/session.ts";
 
 // Experience and levels: the chain keeps them, the
 // server reads them and says what each level unlocks. The app only shows
 // them: the level chip, the locks, and the experience a match gave.
-
-/** The player's level and what it unlocks, read again every `everyMs`. */
-export function useProfile(session: Session, everyMs = 10_000): PlayerProfile | null {
-  return usePolling(() => session.server.profile(), everyMs, [session, everyMs]);
-}
-
-/** The level a race needs that the player lacks, or 0 when it is unlocked (or the level is not known yet). */
-export function raceLock(profile: PlayerProfile | null, race: number): number {
-  const need = profile?.raceLevels[race] ?? 0;
-  return profile && profile.level < need ? need : 0;
-}
 
 /** The level, its frame, and the experience toward the next one. */
 export function LevelChip({ profile }: { profile: PlayerProfile | null }) {

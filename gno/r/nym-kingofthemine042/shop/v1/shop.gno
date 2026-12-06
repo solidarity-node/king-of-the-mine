@@ -1,6 +1,6 @@
 // Package shop sells the premium items of King of the Mine:
 // skins of the Lava Forge and Frost Cave collections, the Founder pack,
-// emotes, and no-ads, which removes the video ad between matches. Nothing
+// emotes, and No ads, which removes the ad break between matches. Nothing
 // sold here changes a match.
 //
 // Items cost diamonds, the premium currency. Diamonds come
@@ -27,6 +27,7 @@ import (
 	"chain/runtime/unsafe"
 	"strconv"
 
+	"gno.land/p/nym-kingofthemine042/codec/v1"
 	"gno.land/p/nym-kingofthemine042/packed/v1"
 	"gno.land/r/nym-kingofthemine042/players"
 )
@@ -48,7 +49,6 @@ const (
 	MaxPacks = 8
 	// MaxContents bounds the items of a collection.
 	MaxContents = 16
-	maxIDLen    = 32
 )
 
 type item struct {
@@ -118,15 +118,18 @@ func BuyDiamonds(cur realm, id string) {
 // for. Only the game server's key can call it.
 func GrantDiamonds(cur realm, addr address, id string, payment int64) {
 	assertServer(cur)
-	grantDiamonds(addr, id, payment)
-}
-
-// grantDiamonds is GrantDiamonds after the check of the caller. The tests
-// call it: r/players has no admin in them, so no server key can be set.
-func grantDiamonds(addr address, id string, payment int64) {
 	if !addr.IsValid() {
 		panic("shop: invalid address")
 	}
+	// Only the last number is kept, so a number at or below it is
+	// refused for good: a replay, or a grant that arrives after a later one.
+	// The second cannot happen. The game server numbers a payment and queues
+	// its grant in one step, and sends the grants of its key one transaction
+	// at a time, each after the block of the one before (TxQueue,
+	// broadcast_tx_commit); the chain then runs a key's transactions in the
+	// order of its sequence numbers. A grant that fails is not sent again
+	// under its number: the player sees the refusal, and the next payment
+	// takes the next number, leaving a gap.
 	if payment <= lastPayment {
 		panic("shop: this payment was already used")
 	}
@@ -182,14 +185,21 @@ func spend(buyer address, id string) {
 }
 
 func assertServer(cur realm) {
-	if s := players.Server(); s == "" || cur.Previous().Address() != s {
+	if s := serverKey(); s == "" || cur.Previous().Address() != s {
 		panic("shop: only the game server can do this")
 	}
 }
 
-// What stops a purchase.
+// serverKey reads the game server's key in r/players. It is a variable so
+// that the tests can name a server: in gno test, r/players has no deployer,
+// so no admin can call SetServer. Nothing else changes it.
+var serverKey = func() address { return players.Server() }
+
+// saleStatus tells whether an item can be bought, or what stops it.
+type saleStatus uint8
+
 const (
-	canBuy = iota
+	canBuy saleStatus = iota
 	notForSale
 	ownedAlready
 )
@@ -198,7 +208,7 @@ const (
 // or what stops the purchase. A collection costs its price in proportion to
 // the items still missing, never less than MinDiamonds: nobody pays twice
 // for what they own.
-func quote(bits uint64, i int) (int64, int) {
+func quote(bits uint64, i int) (int64, saleStatus) {
 	it := items[i]
 	if it.diamonds == 0 {
 		return 0, notForSale
@@ -316,7 +326,7 @@ func bitsOf(key string) uint64 {
 	if !ok {
 		return 0
 	}
-	return digits(s)
+	return codec.Atou(s)
 }
 
 // balanceAt is the diamonds kept under one key, 0 when there are none.
@@ -325,17 +335,7 @@ func balanceAt(key string) int64 {
 	if !ok {
 		return 0
 	}
-	return int64(digits(s))
-}
-
-// digits reads a number written by this realm: digits only, cheaper than
-// strconv.ParseUint on chain.
-func digits(s string) uint64 {
-	var n uint64
-	for i := 0; i < len(s); i++ {
-		n = n*10 + uint64(s[i]-'0')
-	}
-	return n
+	return int64(codec.Atou(s))
 }
 
 // ownedBits is what the owner with these keys has, under any of them.
@@ -381,18 +381,4 @@ func mustPack(id string) pack {
 		panic("shop: unknown pack")
 	}
 	return packs[i]
-}
-
-// isID: 1 to 32 lowercase letters, digits and hyphens.
-func isID(s string) bool {
-	if len(s) == 0 || len(s) > maxIDLen {
-		return false
-	}
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
-			return false
-		}
-	}
-	return true
 }

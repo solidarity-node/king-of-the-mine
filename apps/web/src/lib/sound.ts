@@ -35,7 +35,7 @@ export type Sound =
   | "buy" // a purchase made
   | "nope"; // an action refused
 
-const storageKey = "cw.sound";
+const storageKey = "kingofthemine.sound";
 
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;

@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { Format, Length, MemoryStorage, Race } from "@kingofthemine/core";
-import { Games, type GameStore } from "../../src/game/games.ts";
+import { MemoryGameStore } from "../../src/db/games.ts";
+import { Games } from "../../src/game/games.ts";
 import { matchXP, progress } from "../../src/game/xp.ts";
-import { Profiles } from "../../src/players/progression.ts";
+import { Profiles } from "../../src/players/profiles.ts";
 
 const day = 86_400;
 
@@ -35,8 +36,7 @@ describe("experience", () => {
 
   test("the server counts each player's experience at the settlement, under their home", () => {
     let now = 10 * day;
-    let saved: string | null = null;
-    const store: GameStore = { load: () => saved, save: (json) => (saved = json) };
+    const store = new MemoryGameStore();
     const games = new Games(store, () => now);
     const kv = new MemoryStorage();
     const homes = new Map([["alice-phone", "alice-guest"]]);

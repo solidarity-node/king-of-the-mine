@@ -12,8 +12,11 @@ import (
 )
 
 // In gno test, r/players has no admin (its init has no deployer), so no
-// test can designate a server key: the tests call record, the part of
-// RecordMatch after the check of the caller, and check the refusal apart.
+// test can name a server key there: setup names serverAddr through
+// serverKey. Most tests call record, the part of RecordMatch after the check
+// of the caller; TestOnlyTheServerRecords goes through RecordMatch.
+
+var serverAddr = testutils.TestAddress("server")
 
 func setup() {
 	recent = nil
@@ -22,6 +25,7 @@ func setup() {
 	resultCount = 0
 	profiles = packed.Map{}
 	boards = [numBoards]packed.Map{}
+	serverKey = func() address { return serverAddr }
 }
 
 // reach sets the experience of the player holding addr, who must have
@@ -81,7 +85,7 @@ func TestRecordRankedDuel(cur realm, t *testing.T) {
 
 	js := ResultJSON(7)
 	has(t, js, `{"id":7,"format":0,"length":0,"startAt":1000060,"endedAt":1000240,`)
-	has(t, js, `"winner":0,"forfeitTeam":-1,"ranked":true`)
+	has(t, js, `"winner":0,"surrenderTeam":-1,"ranked":true`)
 	// The experience is the game server's count, as it came with the seat.
 	has(t, js, `"kind":"player","name":"","team":0,"race":0,"score":670000,"produced":670000,"eloDelta":16,"xp":160}`)
 	has(t, js, `"eloDelta":-16,"xp":40}`)
@@ -119,10 +123,34 @@ func TestOnlyTheServerRecords(cur realm, t *testing.T) {
 	setup()
 	alice := testutils.TestAddress("only_alice")
 	bob := testutils.TestAddress("only_bob")
+	duel := seat(alice, 0, 0, 1, 1) + seat(bob, 1, 0, 0, 0)
+
 	testing.SetRealm(testing.NewUserRealm(alice))
 	uassert.AbortsWithMessage(t, cur, "game: only the game server records results", func() {
-		RecordMatch(cross(cur), 1, 0, 0, 0, -1, 1, 10, seat(alice, 0, 0, 1, 1)+seat(bob, 1, 0, 0, 0), "")
+		RecordMatch(cross(cur), 1, 0, 0, 0, -1, 1, 10, duel, "")
 	})
+	// A realm the server's transaction passes through is not the server.
+	testing.SetRealm(testing.NewCodeRealm("gno.land/r/attacker/relay"))
+	uassert.AbortsWithMessage(t, cur, "game: only the game server records results", func() {
+		RecordMatch(cross(cur), 1, 0, 0, 0, -1, 1, 10, duel, "")
+	})
+	uassert.Equal(t, int64(0), ResultCount())
+
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
+	RecordMatch(cross(cur), 1, 0, 0, 0, -1, 1, 10, duel, "")
+	has(t, ResultJSON(1), `"winner":0,"surrenderTeam":-1,"ranked":false,`)
+	uassert.Equal(t, int64(1), ResultCount())
+	uassert.AbortsWithMessage(t, cur, "game: match already recorded", func() {
+		RecordMatch(cross(cur), 1, 0, 0, 0, -1, 1, 10, duel, "")
+	})
+
+	// While r/players names no server key, nobody records.
+	serverKey = func() address { return players.Server() }
+	uassert.Equal(t, address(""), players.Server())
+	uassert.AbortsWithMessage(t, cur, "game: only the game server records results", func() {
+		RecordMatch(cross(cur), 2, 0, 0, 0, -1, 1, 10, duel, "")
+	})
+	uassert.Equal(t, int64(1), ResultCount())
 }
 
 func TestDraw(cur realm, t *testing.T) {
@@ -297,6 +325,10 @@ func TestCarryXP(cur realm, t *testing.T) {
 	uassert.AbortsWithMessage(t, cur, "game: invalid experience", func() { carry(cross(cur), ana, 0) })
 	testing.SetRealm(testing.NewUserRealm(ana))
 	uassert.AbortsWithMessage(t, cur, "game: only the game server carries experience", func() { CarryXP(cross(cur), ana, 10) })
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
+	CarryXP(cross(cur), ana, 10)
+	has(t, ProfileJSON(anaID), `"xp":690,`)
+	uassert.AbortsWithMessage(t, cur, "game: invalid address", func() { CarryXP(cross(cur), "nope", 10) })
 }
 
 func TestLevels(t *testing.T) {
@@ -400,11 +432,6 @@ func TestRenderPaths(cur realm, t *testing.T) {
 	uassert.PanicsWithMessage(t, cur, "game: unknown match", func() { ResultJSON(42) })
 }
 
-func TestJSONStrings(t *testing.T) {
-	uassert.Equal(t, `"a\"b\\c\u000a"`, jStr("a\"b\\c\n"))
-	uassert.Equal(t, `{"k":[1,2]}`, jObj(jField("k", jArr([]string{"1", "2"}))))
-}
-
 // The realm keeps the last results, one bit per match recorded, and the last
 // matches of each player: a match adds nothing once those are full.
 func TestKeptResults(cur realm, t *testing.T) {
@@ -445,9 +472,65 @@ func TestKeptResults(cur realm, t *testing.T) {
 }
 
 func TestEncodeResult(t *testing.T) {
-	r := &result{id: 9, format: 1, length: 2, startAt: 10, endedAt: 900, recordedAt: 950, winner: -1, forfeitTeam: -1, ranked: true, proof: strings.Repeat("b", 64),
+	r := &result{id: 9, format: 1, length: 2, startAt: 10, endedAt: 900, recordedAt: 950, winner: -1, surrenderTeam: -1, ranked: true, proof: strings.Repeat("b", 64),
 		players: []resultPlayer{{playerID: 3, team: 0, race: 2, score: 1_500, produced: 2_000, eloDelta: -4, xp: 210}, {kind: botSeat, team: 1, race: 3, score: 1_500, produced: 1_900}}}
 	enc := encodeResult(r)
 	uassert.Equal(t, "9|1|2|10|900|950|-1|-1|1|"+strings.Repeat("b", 64)+"|3,0,2,1500,2000,-4,210;bot,1,3,1500,1900,0,0", enc)
 	uassert.Equal(t, enc, encodeResult(decodeResult(enc)))
+}
+
+// A profile and its last matches are read at the offsets their widths give.
+func TestProfileWidths(t *testing.T) {
+	r := &result{id: 123_456_789_012, format: 1, length: 2, winner: 0, ranked: true}
+	p := profile{xp: 999_999_999_999, matches: 12_345_678, wins: 7, avatar: numAvatars, race: numRaces}
+	p.in[levelBoard] = true
+	p.remember(r, resultPlayer{team: 1, race: 2, eloDelta: -4_999, xp: 9_999_999_999})
+	p.remember(&result{id: 5, winner: -1}, resultPlayer{eloDelta: 4_999})
+	enc := encodeProfile(p)
+	uassert.Equal(t, profileHead+2*lastWidth, len(enc))
+	uassert.Equal(t, enc, encodeProfile(decodeProfile(enc)))
+	back := decodeProfile(enc)
+	uassert.Equal(t, p.xp, back.xp)
+	uassert.Equal(t, p.matches, back.matches)
+	uassert.Equal(t, p.wins, back.wins)
+	uassert.Equal(t, 1, back.race, "the race of the last match, plus one")
+	uassert.Equal(t, numAvatars, back.avatar)
+	uassert.True(t, back.in[levelBoard])
+	uassert.False(t, back.in[0])
+	last := back.lastMatches()
+	uassert.Equal(t, 2, len(last))
+	uassert.Equal(t, uint64(5), last[0].id)
+	uassert.Equal(t, 0, last[0].outcome)
+	uassert.Equal(t, int64(4_999), last[0].eloDelta)
+	uassert.Equal(t, uint64(123_456_789_012), last[1].id)
+	uassert.Equal(t, 1, last[1].format)
+	uassert.Equal(t, 2, last[1].length)
+	uassert.Equal(t, -1, last[1].outcome)
+	uassert.True(t, last[1].ranked)
+	uassert.Equal(t, int64(-4_999), last[1].eloDelta)
+	uassert.Equal(t, int64(9_999_999_999), last[1].xp)
+}
+
+// The player of a key of rankKey starts after the value and the separator.
+func TestRankKey(t *testing.T) {
+	for _, v := range []int64{-rankTop - 1, -5, 0, 1016, rankTop + 1} {
+		uassert.Equal(t, uint64(42), rankedID(rankKey(v, 42)))
+	}
+	uassert.True(t, rankKey(1100, 9) < rankKey(1000, 1), "the highest value first")
+	uassert.True(t, rankKey(1000, 1) < rankKey(1000, 2), "then the oldest player")
+}
+
+// Each kind of seat has one name, in the seats, the results and ResultJSON.
+func TestSeatKinds(t *testing.T) {
+	for k := onChain; k < numSeatKinds; k++ {
+		kind, ok := offChainKind(k.String())
+		uassert.Equal(t, k != onChain, ok, k.String())
+		if ok {
+			uassert.True(t, k == kind, k.String())
+			uassert.Equal(t, k.String(), seatToken(resultPlayer{kind: k}))
+		}
+	}
+	uassert.Equal(t, "7", seatToken(resultPlayer{playerID: 7}))
+	_, ok := offChainKind("7")
+	uassert.False(t, ok)
 }

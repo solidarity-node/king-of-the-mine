@@ -3,6 +3,7 @@ import {
   GameServer,
   KeyIdentity,
   KeySigner,
+  forgetGuestKey,
   loadOrCreateGuestKey,
   newPrivateKey,
   type KeyValueStorage,
@@ -61,7 +62,6 @@ export interface Session {
 const accountKeyName = "kingofthemine.accountKey";
 const accountName = "kingofthemine.account";
 const welcomedName = "kingofthemine.welcomed";
-const guestKeyName = "kingofthemine.guestKey"; // loadOrCreateGuestKey's
 
 export function savedAccount(): Account | null {
   const raw = browserStorage.get(accountName);
@@ -82,7 +82,7 @@ export function saveAccount(keyHex: string, account: Account) {
 export function signOut() {
   browserStorage.remove(accountKeyName);
   browserStorage.remove(accountName);
-  browserStorage.remove(guestKeyName);
+  forgetGuestKey(browserStorage);
 }
 
 /**

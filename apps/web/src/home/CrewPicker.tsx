@@ -1,16 +1,19 @@
 import type { PlayerProfile, Race } from "@kingofthemine/core";
 import { RaceArt } from "../ui/RaceArt.tsx";
 import { races } from "../lib/names.ts";
-import { raceLock } from "../profile/Progress.tsx";
+import { raceLock } from "../profile/useProfile.ts";
 
 /** "Your crew": the four races as cards with their style, and the one picked with its perks or its lock. */
 export function CrewPicker({
   race,
   profile,
+  perks,
   onRace,
 }: {
   race: Race;
   profile: PlayerProfile | null;
+  /** What the race picked does differently, from the server's help facts. */
+  perks: string;
   onRace: (race: Race) => void;
 }) {
   const picked = races.find((entry) => entry.race === race) ?? races[0]!;
@@ -40,7 +43,7 @@ export function CrewPicker({
         <b>
           {picked.name} <span className="home-style">{picked.style}</span>
         </b>
-        <small>{lock ? `Unlocks at level ${lock}: play matches to gain experience.` : picked.perks}</small>
+        <small>{lock ? `Unlocks at level ${lock}: play matches to gain experience.` : perks}</small>
       </div>
     </>
   );

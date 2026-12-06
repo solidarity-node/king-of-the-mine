@@ -6,8 +6,13 @@
 
 import { randomBytes } from "node:crypto";
 import { BotLevel, KeyIdentity, type KeyValueStorage, messageOf, type Move, type Race } from "@kingofthemine/core";
-import type { Games } from "../game/games.ts";
+import { type Games, maxMoves } from "../game/games.ts";
+import { NumRaces, seatsOf } from "../game/rules.ts";
 import { decide, type BotAction } from "./brain.ts";
+import { DomainError } from "../errors.ts";
+
+/** No bot free, or a match that cannot take bots now. */
+export class BotPoolError extends DomainError {}
 
 const names = [
   "Flint",
@@ -57,7 +62,7 @@ export class BotPool {
   private async idle(taken: Set<string>): Promise<Bot> {
     const free = this.bots.find((b) => !taken.has(b.address) && this.games.activeMatchesOf(b.address).length === 0);
     if (free) return free;
-    if (this.bots.length >= this.max) throw new Error("all the bots are playing; try again in a few minutes");
+    if (this.bots.length >= this.max) throw new BotPoolError("all the bots are playing; try again in a few minutes");
     const key = randomBytes(32).toString("hex");
     const keys = JSON.parse(this.storage.get("bots.keys") ?? "[]") as string[];
     this.storage.set("bots.keys", JSON.stringify([...keys, key]));
@@ -89,9 +94,9 @@ export class BotPool {
   /** Seats a bot of `level` in every free seat of an open lobby, of `race` or at random; returns how many. */
   async fill(matchId: number, level: BotLevel = BotLevel.Normal, race?: Race): Promise<number> {
     const view = this.games.view(matchId);
-    if (view.status !== "lobby") throw new Error("this match is not an open lobby");
+    if (view.status !== "lobby") throw new BotPoolError("this match is not an open lobby");
     this.setLevel(matchId, level);
-    const perTeam = view.format === 1 ? 2 : 1;
+    const perTeam = seatsOf(view.format) / 2;
     const seats = view.players ?? [];
     const taken = new Set<string>();
     let added = 0;
@@ -99,7 +104,7 @@ export class BotPool {
       for (let i = seats.filter((s) => s.team === team).length; i < perTeam; i++) {
         const bot = await this.idle(taken);
         taken.add(bot.address);
-        this.games.join(matchId, bot.address, race ?? (Math.floor(Math.random() * 4) as Race), team);
+        this.games.join(matchId, bot.address, race ?? (Math.floor(Math.random() * NumRaces) as Race), team);
         added++;
       }
     }
@@ -115,7 +120,7 @@ export class BotPool {
           const me = view.players?.find((p) => p.playerId === this.games.playerOf(bot.address)?.id);
           if (!me) continue;
           const moves = toMoves(decide(view, me, this.levelOf(id)));
-          if (moves.length > 0) this.games.play(id, bot.address, moves.slice(0, 16));
+          if (moves.length > 0) this.games.play(id, bot.address, moves.slice(0, maxMoves));
         } catch (err) {
           // A move the rules refuse: the bot tries something else next turn.
           console.warn(`bot ${bot.name} in match ${id}: ${messageOf(err)}`);

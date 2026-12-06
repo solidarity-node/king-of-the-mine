@@ -1,27 +1,9 @@
 import * as THREE from "three";
 import type { Islands } from "./islands.ts";
+import type { CharacterKind } from "./mascots.ts";
 import { gumdrop, radiusAt, surf, wobbler } from "./slime.ts";
 import type { Theme } from "./themes.ts";
 import type { Toolkit } from "./toolkit.ts";
-
-/** The races' mascots, the cave folk, then the heroes. */
-export type CharacterKind =
-  | "grower"
-  | "slime"
-  | "golem"
-  | "wisps"
-  | "foreman"
-  | "engineer"
-  | "ratTamer"
-  | "pilferer"
-  | "sentinel"
-  | "ferretBreeder";
-
-/** The mascot of each race, by its number. */
-export const raceMiner: readonly CharacterKind[] = ["grower", "slime", "golem", "wisps"];
-
-/** The heroes, the characters that wear an outfit of the shop. */
-export type HeroKind = Exclude<CharacterKind, "grower" | "slime" | "golem" | "wisps">;
 
 /**
  * A character, with the parts that move. `folk`: a mascot of the cave folk,

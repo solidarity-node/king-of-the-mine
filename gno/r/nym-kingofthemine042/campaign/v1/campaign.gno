@@ -7,6 +7,9 @@ package campaign
 import (
 	"chain"
 	"strconv"
+	"strings"
+
+	"gno.land/p/nym-kingofthemine042/codec/v1"
 )
 
 const (
@@ -15,7 +18,6 @@ const (
 	MaxLevels   = 64
 	maxNameLen  = 32
 	maxLineLen  = 96
-	maxTitleLen = 32
 	// MinSeconds and MaxSeconds bound a level's length.
 	MinSeconds = 60
 	MaxSeconds = 900
@@ -26,21 +28,34 @@ const (
 	MaxNuggets int64 = 1_000
 	// MaxTrolls bounds the trolls of a level.
 	MaxTrolls = 2
-	numRaces  = 4 // Gnome, Goblin, Dwarf, Sprite
+	numRaces  = 4 // Crystal Growers, Gem Slimes, Rock Golems, Spark Wisps
 	numBots   = 3 // Easy, Normal, Hard
 )
 
 // What a level opens, for both players, as bits of `open`: a building by its
-// number in the game (Prospector 1 to Guard post 5), then the click upgrades
-// and the heroes.
+// number in the game, then the click upgrades and the heroes.
 const (
-	OpenPickaxe  int64 = 1 << 8
-	OpenInstinct int64 = 1 << 9
-	OpenHeroes   int64 = 1 << 10
-	openAll      int64 = 1<<11 - 1
-	// The attacks a player may send, as bits of `attacks` and `botAttacks`:
-	// an attack kind by its number in the game (Rats 0 to Trap 5).
-	attacksAll int64 = 1<<6 - 1
+	openProspector   int64 = 1 << 1
+	openMineShaft    int64 = 1 << 2
+	openCrystalForge int64 = 1 << 3
+	openStrongbox    int64 = 1 << 4
+	openGuardPost    int64 = 1 << 5
+	OpenPickaxe      int64 = 1 << 8
+	OpenInstinct     int64 = 1 << 9
+	OpenHeroes       int64 = 1 << 10
+	openAll          int64 = 1<<11 - 1
+)
+
+// The attacks a player may send, as bits of `attacks` and `botAttacks`: an
+// attack kind by its number in the game.
+const (
+	attackRats      int64 = 1 << 0
+	attackRaid      int64 = 1 << 1
+	attackCaveIn    int64 = 1 << 2
+	attackIntercept int64 = 1 << 3
+	attackConvoy    int64 = 1 << 4
+	attackTrap      int64 = 1 << 5
+	attacksAll      int64 = 1<<6 - 1
 )
 
 // The goals that clear a level; `target` says how much.
@@ -73,33 +88,33 @@ const (
 )
 
 type level struct {
-	chapter    int // 1-based
+	chapter    int64 // 1-based
 	name, line string
-	race, bot  int // the bot's race and level
-	seconds    int
+	race, bot  int64 // the bot's race and level
+	seconds    int64
 	stock      int64 // milli-gems each player starts with
 	open       int64
 	attacks    int64 // what the player may send
 	botAttacks int64 // what the bot may send
-	trolls     int
-	goal       int
+	trolls     int64
+	goal       int64
 	target     int64
 	stars      [3]int64 // the hoard at the end, in milli-gems, for 1, 2 and 3 stars
 	nuggets    int64    // given by the first clear
-	title      string   // a title look given by the first clear, "" for none
+	title      string   // a title given by the first clear, "" for none
 	rules      rules
 }
 
 // rules are what a level adds to a plain duel (see AnyRace).
 type rules struct {
-	you       int   // the race the player must play, AnyRace for their choice
+	you       int64 // the race the player must play, AnyRace for their choice
 	tapBP     int64 // what the player's taps on the crystal mine
 	buildBP   int64 // the price of the player's buildings
 	prodBP    int64 // what the player's buildings produce
 	botProdBP int64 // what the bot's buildings produce
 	botStock  int64 // the bot's starting milli-gems
 	flags     int64 // NoTap, NoChase
-	goal2     int   // a second goal to reach as well, NoGoal for none
+	goal2     int64 // a second goal to reach as well, NoGoal for none
 	target2   int64
 }
 
@@ -141,94 +156,266 @@ func SetChapter(cur realm, n int, name string) {
 	chain.Emit("ChapterSet", "chapter", strconv.Itoa(n))
 }
 
-// AddLevel adds a level at the end of the campaign. Gems are in
-// milli-gems; open, attacks and botAttacks are bit sets (see OpenPickaxe);
-// the rules from you to target2 are neutral with AnyRace, NeutralBP (four
-// times), the starting stock, 0, NoGoal and 0.
-func AddLevel(cur realm, chapter int, name, line string, race, bot, seconds int, stock, open, attacks, botAttacks int64, trolls, goal int, target, star1, star2, star3, nuggets int64, title string, you int, tapBP, buildBP, prodBP, botProdBP, botStock, flags int64, goal2 int, target2 int64) {
+// AddLevel adds a level at the end of the campaign. settings are the level's
+// "key=value" pairs, separated by ";", the keys of LevelsJSON:
+//
+//	chapter=1;name=First Swing;seconds=120;stock=100000;goal=1;target=120000;stars=200000,260000,320000;nuggets=10
+//
+// Gems are in milli-gems; open, attacks, botAttacks and flags are bit sets
+// (see OpenPickaxe and NoTap); stars are the three thresholds, separated by
+// ",". A key left out takes its neutral value: 0 or "" for most, AnyRace for
+// you, NeutralBP for the multipliers, the player's stock for botStock, and
+// NoGoal for goal2.
+func AddLevel(cur realm, settings string) {
 	assertAdmin(cur)
 	if len(levels) >= MaxLevels {
 		panic("campaign: at most " + strconv.Itoa(MaxLevels) + " levels")
 	}
-	l := makeLevel(chapter, name, line, race, bot, seconds, stock, open, attacks, botAttacks, trolls, goal, target, star1, star2, star3, nuggets, title, you, tapBP, buildBP, prodBP, botProdBP, botStock, flags, goal2, target2)
-	levels = append(levels, l)
+	levels = append(levels, makeLevel(settings))
 	chain.Emit("LevelAdded", "level", strconv.Itoa(len(levels)))
 }
 
-// SetLevel replaces the settings of level n, to tune it.
-func SetLevel(cur realm, n int, chapter int, name, line string, race, bot, seconds int, stock, open, attacks, botAttacks int64, trolls, goal int, target, star1, star2, star3, nuggets int64, title string, you int, tapBP, buildBP, prodBP, botProdBP, botStock, flags int64, goal2 int, target2 int64) {
+// SetLevel replaces the settings of level n, to tune it; settings are as in
+// AddLevel.
+func SetLevel(cur realm, n int, settings string) {
 	assertAdmin(cur)
 	if n < 1 || n > len(levels) {
 		panic("campaign: no such level")
 	}
-	levels[n-1] = makeLevel(chapter, name, line, race, bot, seconds, stock, open, attacks, botAttacks, trolls, goal, target, star1, star2, star3, nuggets, title, you, tapBP, buildBP, prodBP, botProdBP, botStock, flags, goal2, target2)
+	levels[n-1] = makeLevel(settings)
 	chain.Emit("LevelSet", "level", strconv.Itoa(n))
 }
 
-// makeLevel checks a level's settings and returns it.
-func makeLevel(chapter int, name, line string, race, bot, seconds int, stock, open, attacks, botAttacks int64, trolls, goal int, target, star1, star2, star3, nuggets int64, title string, you int, tapBP, buildBP, prodBP, botProdBP, botStock, flags int64, goal2 int, target2 int64) level {
-	if chapter < 1 || chapter > len(chapters) {
+// The keys of a level's settings, in the order LevelsJSON writes them.
+const (
+	keyChapter = iota
+	keyName
+	keyLine
+	keyRace
+	keyBot
+	keySeconds
+	keyStock
+	keyOpen
+	keyAttacks
+	keyBotAttacks
+	keyTrolls
+	keyGoal
+	keyTarget
+	keyStars
+	keyNuggets
+	keyTitle
+	keyYou
+	keyTapBP
+	keyBuildBP
+	keyProdBP
+	keyBotProdBP
+	keyBotStock
+	keyFlags
+	keyGoal2
+	keyTarget2
+	numKeys
+)
+
+var keyNames = [numKeys]string{
+	"chapter", "name", "line", "race", "bot", "seconds", "stock", "open", "attacks", "botAttacks",
+	"trolls", "goal", "target", "stars", "nuggets", "title", "you", "tapBP", "buildBP", "prodBP",
+	"botProdBP", "botStock", "flags", "goal2", "target2",
+}
+
+// number is where level l keeps setting k, when it is a number: nil for a
+// text or the stars.
+func (l *level) number(k int) *int64 {
+	switch k {
+	case keyChapter:
+		return &l.chapter
+	case keyRace:
+		return &l.race
+	case keyBot:
+		return &l.bot
+	case keySeconds:
+		return &l.seconds
+	case keyStock:
+		return &l.stock
+	case keyOpen:
+		return &l.open
+	case keyAttacks:
+		return &l.attacks
+	case keyBotAttacks:
+		return &l.botAttacks
+	case keyTrolls:
+		return &l.trolls
+	case keyGoal:
+		return &l.goal
+	case keyTarget:
+		return &l.target
+	case keyNuggets:
+		return &l.nuggets
+	case keyYou:
+		return &l.rules.you
+	case keyTapBP:
+		return &l.rules.tapBP
+	case keyBuildBP:
+		return &l.rules.buildBP
+	case keyProdBP:
+		return &l.rules.prodBP
+	case keyBotProdBP:
+		return &l.rules.botProdBP
+	case keyBotStock:
+		return &l.rules.botStock
+	case keyFlags:
+		return &l.rules.flags
+	case keyGoal2:
+		return &l.rules.goal2
+	case keyTarget2:
+		return &l.rules.target2
+	}
+	return nil
+}
+
+// text is where level l keeps setting k, when it is a text: nil otherwise.
+func (l *level) text(k int) *string {
+	switch k {
+	case keyName:
+		return &l.name
+	case keyLine:
+		return &l.line
+	case keyTitle:
+		return &l.title
+	}
+	return nil
+}
+
+// makeLevel reads a level's settings (AddLevel), checks them and returns
+// the level. It reads them in one pass over their characters (~1,600 gas
+// each on chain); the admin sends a level once, and no match reads them.
+// Names and lines hold no ";" (assertText), so the pairs need no escaping.
+func makeLevel(settings string) level {
+	l := level{rules: rules{you: AnyRace, tapBP: NeutralBP, buildBP: NeutralBP, prodBP: NeutralBP, botProdBP: NeutralBP, goal2: NoGoal}}
+	var given [numKeys]bool
+	k := -1
+	at, eq := 0, -1 // where the pair starts, and its "=" (-1 until met)
+	for i, c := range settings + ";" {
+		switch {
+		case c == '=' && eq < 0:
+			eq = i
+		case c == ';':
+			if eq < 0 {
+				panic("campaign: a setting is key=value, not " + strconv.Quote(settings[at:i]))
+			}
+			k = keyOf(settings[at:eq], k+1)
+			if given[k] {
+				panic("campaign: " + keyNames[k] + " is given twice")
+			}
+			given[k] = true
+			l.set(k, settings[eq+1:i])
+			at, eq = i+1, -1
+		}
+	}
+	if !given[keyBotStock] {
+		l.rules.botStock = l.stock
+	}
+	checkLevel(l)
+	return l
+}
+
+// keyOf is the key named name, looked for from key next on: the server
+// sends the keys in order.
+func keyOf(name string, next int) int {
+	for i := 0; i < numKeys; i++ {
+		k := (next + i) % numKeys
+		if keyNames[k] == name {
+			return k
+		}
+	}
+	panic("campaign: unknown setting " + strconv.Quote(name))
+}
+
+// set sets setting k of level l to the value v, as written in the settings.
+func (l *level) set(k int, v string) {
+	if t := l.text(k); t != nil {
+		*t = v
+		return
+	}
+	if k == keyStars {
+		s := strings.Split(v, ",")
+		if len(s) != len(l.stars) {
+			panic("campaign: stars are three thresholds, separated by commas")
+		}
+		for i := range l.stars {
+			l.stars[i] = parseNumber(k, s[i])
+		}
+		return
+	}
+	*l.number(k) = parseNumber(k, v)
+}
+
+func parseNumber(k int, v string) int64 {
+	n, ok := codec.ParseInt(v)
+	if !ok {
+		panic("campaign: " + keyNames[k] + " is a number, not " + strconv.Quote(v))
+	}
+	return n
+}
+
+// checkLevel panics unless level l can be played.
+func checkLevel(l level) {
+	if l.chapter < 1 || l.chapter > int64(len(chapters)) {
 		panic("campaign: no such chapter")
 	}
-	assertText(name, maxNameLen, "a level name")
-	if line != "" {
-		assertText(line, maxLineLen, "a level line")
+	assertText(l.name, maxNameLen, "a level name")
+	if l.line != "" {
+		assertText(l.line, maxLineLen, "a level line")
 	}
-	if race < 0 || race >= numRaces {
+	if l.race < 0 || l.race >= numRaces {
 		panic("campaign: unknown race")
 	}
-	if bot < 0 || bot >= numBots {
+	if l.bot < 0 || l.bot >= numBots {
 		panic("campaign: unknown bot level")
 	}
-	if seconds < MinSeconds || seconds > MaxSeconds {
+	if l.seconds < MinSeconds || l.seconds > MaxSeconds {
 		panic("campaign: a level lasts " + strconv.Itoa(MinSeconds) + " to " + strconv.Itoa(MaxSeconds) + " seconds")
 	}
-	assertGems(stock, "the starting stock")
-	if open < 0 || open&^openAll != 0 {
+	assertGems(l.stock, "the starting stock")
+	if l.open < 0 || l.open&^openAll != 0 {
 		panic("campaign: unknown bits in open")
 	}
-	if attacks < 0 || attacks&^attacksAll != 0 || botAttacks < 0 || botAttacks&^attacksAll != 0 {
+	if l.attacks < 0 || l.attacks&^attacksAll != 0 || l.botAttacks < 0 || l.botAttacks&^attacksAll != 0 {
 		panic("campaign: unknown attack kinds")
 	}
-	if trolls < 0 || trolls > MaxTrolls {
+	if l.trolls < 0 || l.trolls > MaxTrolls {
 		panic("campaign: at most " + strconv.Itoa(MaxTrolls) + " trolls")
 	}
-	if goal < 0 || goal >= NumGoals {
+	if l.goal < 0 || l.goal >= NumGoals {
 		panic("campaign: unknown goal")
 	}
-	assertGems(target, "the goal")
-	if star1 <= 0 || star1 >= star2 || star2 >= star3 {
+	assertGems(l.target, "the goal")
+	if l.stars[0] <= 0 || l.stars[0] >= l.stars[1] || l.stars[1] >= l.stars[2] {
 		panic("campaign: the star thresholds must grow, from above 0")
 	}
-	assertGems(star3, "a star threshold")
-	if nuggets < 0 || nuggets > MaxNuggets {
+	assertGems(l.stars[2], "a star threshold")
+	if l.nuggets < 0 || l.nuggets > MaxNuggets {
 		panic("campaign: a level gives 0 to " + strconv.FormatInt(MaxNuggets, 10) + " nuggets")
 	}
-	if title != "" && !isID(title) {
-		panic("campaign: a title is 1 to 32 lowercase letters, digits and hyphens")
+	if l.title != "" && !codec.IsID(l.title) {
+		panic("campaign: a title is 1 to " + strconv.Itoa(codec.MaxIDLen) + " lowercase letters, digits and hyphens")
 	}
-	if you < AnyRace || you >= numRaces {
+	r := l.rules
+	if r.you < AnyRace || r.you >= numRaces {
 		panic("campaign: unknown race")
 	}
-	for _, bp := range [4]int64{tapBP, buildBP, prodBP, botProdBP} {
+	for _, bp := range [4]int64{r.tapBP, r.buildBP, r.prodBP, r.botProdBP} {
 		if bp < ModMinBP || bp > ModMaxBP {
 			panic("campaign: a multiplier is " + strconv.FormatInt(ModMinBP, 10) + " to " + strconv.FormatInt(ModMaxBP, 10) + " basis points")
 		}
 	}
-	assertGems(botStock, "the bot's starting stock")
-	if flags < 0 || flags&^flagsAll != 0 {
+	assertGems(r.botStock, "the bot's starting stock")
+	if r.flags < 0 || r.flags&^flagsAll != 0 {
 		panic("campaign: unknown flags")
 	}
-	if goal2 != NoGoal && (goal2 < 0 || goal2 >= NumGoals || goal2 == goal) {
+	if r.goal2 != NoGoal && (r.goal2 < 0 || r.goal2 >= NumGoals || r.goal2 == l.goal) {
 		panic("campaign: the second goal is NoGoal or another goal")
 	}
-	assertGems(target2, "the second goal")
-	return level{
-		chapter: chapter, name: name, line: line, race: race, bot: bot, seconds: seconds,
-		stock: stock, open: open, attacks: attacks, botAttacks: botAttacks, trolls: trolls,
-		goal: goal, target: target, stars: [3]int64{star1, star2, star3}, nuggets: nuggets, title: title,
-		rules: rules{you: you, tapBP: tapBP, buildBP: buildBP, prodBP: prodBP, botProdBP: botProdBP, botStock: botStock, flags: flags, goal2: goal2, target2: target2},
-	}
+	assertGems(r.target2, "the second goal")
 }
 
 func assertGems(v int64, what string) {
@@ -238,13 +425,12 @@ func assertGems(v int64, what string) {
 }
 
 // assertText accepts plain text: ASCII letters, digits, spaces and a few
-// signs, so that a name needs no escaping in JSON.
+// signs. A text holds no ";", so that it fits in a level's settings.
 func assertText(s string, max int, what string) {
 	if len(s) == 0 || len(s) > max {
 		panic("campaign: " + what + " is 1 to " + strconv.Itoa(max) + " characters")
 	}
-	for i := 0; i < len(s); i++ {
-		c := s[i]
+	for _, c := range s {
 		ok := c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
 		switch c {
 		case ' ', '!', '?', ',', '.', '-', '\'', ':':
@@ -254,19 +440,6 @@ func assertText(s string, max int, what string) {
 			panic("campaign: " + what + " holds letters, digits, spaces and ! ? , . - ' : only")
 		}
 	}
-}
-
-func isID(s string) bool {
-	if len(s) == 0 || len(s) > maxTitleLen {
-		return false
-	}
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if !(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-') {
-			return false
-		}
-	}
-	return true
 }
 
 // Admin is the address that manages the campaign.

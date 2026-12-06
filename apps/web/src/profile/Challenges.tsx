@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { messageOf, type Achievement, type ArtName, type ChallengesView } from "@kingofthemine/core";
 import { Art } from "../ui/Art.tsx";
 import { useCaveColors } from "../ui/CaveScene.tsx";
-import { Chest, Medal, Nugget, NuggetChip } from "../ui/Looks.tsx";
+import { Chest, Medal, Nugget, NuggetChip } from "../ui/Rewards.tsx";
 import { useNow } from "../lib/hooks.ts";
 import { count } from "../lib/names.ts";
 import type { Session } from "../lib/session.ts";
@@ -23,20 +23,6 @@ import {
 // in a row with a challenge done; the seventh gives nuggets. The other tab
 // shows the achievements as medals on wooden shelves. The game server counts
 // everything at the end of each match: the screen only reads it.
-
-/** The challenges of the session's player, read again on demand. */
-export function useChallenges(session: Session | null) {
-  const [view, setView] = useState<ChallengesView | null>(null);
-  const reload = useCallback(() => {
-    if (!session) return;
-    session.server
-      .challenges()
-      .then(setView)
-      .catch(() => undefined);
-  }, [session]);
-  useEffect(reload, [reload]);
-  return { view, setView, reload };
-}
 
 export function ChallengesScreen({
   session,

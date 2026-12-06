@@ -1,7 +1,7 @@
 // The Build tab: the mines, the next one's price and gain, its payback, and
 // the workshop's craft that makes a kind of mine mine more.
-import { Building, Craft, type ArtName, type SeatView } from "@kingofthemine/core";
-import { gems, perSecond, seconds } from "../../lib/names.ts";
+import { BP, Building, Craft, type ArtName, type MatchView, type SeatView } from "@kingofthemine/core";
+import { gems, perSecond, percent, seconds } from "../../lib/names.ts";
 import { closedBit, type ActionProps, type ActionRow, type Cant } from "./rows.ts";
 
 interface Mine {
@@ -78,11 +78,11 @@ export function buildRows(props: ActionProps, cant: Cant): ActionRow[] {
       name: owned ? `${mine.name} (${owned})` : mine.name,
       badge: mine.building === best ? "Best" : undefined,
       best: mine.building === best,
-      what: `+${gems(gain, 2)} / s · back in ${seconds(payback(mine.building))}${milestoneText(milestone, owned)}${craft && me.crafts[craft.craft] ? ` · ${craft.name} +50 %` : ""}`,
+      what: `+${gems(gain, 2)} / s · back in ${seconds(payback(mine.building))}${milestoneText(milestone, owned)}${craft && me.crafts[craft.craft] ? ` · ${craft.name} +${percent(view.craftMineBP - BP)}` : ""}`,
       help:
         `${mine.about} The next one mines ${perSecond(gain)} for you until the end, and pays itself back in ${seconds(payback(mine.building))}. ` +
         `Each one costs more than the last.${milestone > 0 ? ` At ${milestone} ${mine.plural}, they all mine twice as much.` : ""} ` +
-        craftHelp(me, craft, upgrade, mine) +
+        craftHelp(view, me, craft, upgrade, mine) +
         "Spent gems leave your score: buy what pays itself back well before the end.",
       buttons: [
         {
@@ -106,11 +106,12 @@ export function buildRows(props: ActionProps, cant: Cant): ActionRow[] {
 
 /** The craft's line in a mine's help, when it can be bought. */
 function craftHelp(
+  view: MatchView,
   me: SeatView,
   craft: { craft: Craft; name: string } | undefined,
   upgrade: number,
   mine: Mine,
 ): string {
   if (!upgrade || !craft) return "";
-  return `Upgrade, once: ${craft.name}, all your ${mine.plural} mine 50 % more, +${perSecond(me.craftGain[craft.craft] ?? 0)} now. `;
+  return `Upgrade, once: ${craft.name}, all your ${mine.plural} mine ${percent(view.craftMineBP - BP)} more, +${perSecond(me.craftGain[craft.craft] ?? 0)} now. `;
 }

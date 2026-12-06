@@ -14,6 +14,7 @@ import type {
   KeyValueStorage,
   PlayerCard,
 } from "@kingofthemine/core";
+import { DomainError } from "../errors.ts";
 
 /** A link between two players, as each keeps it: friends, or a request sent or received. */
 export type LinkState = "friend" | "sent" | "received";
@@ -22,7 +23,7 @@ export interface Link {
   since: number;
 }
 
-export class FriendError extends Error {}
+export class FriendError extends DomainError {}
 
 /** Friends a player can have. */
 export const maxFriends = 100;

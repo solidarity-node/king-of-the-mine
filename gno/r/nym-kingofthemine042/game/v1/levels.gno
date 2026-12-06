@@ -4,6 +4,7 @@ import (
 	"chain"
 	"strconv"
 
+	"gno.land/p/nym-kingofthemine042/codec/v1"
 	"gno.land/p/nym-kingofthemine042/packed/v1"
 	"gno.land/r/nym-kingofthemine042/players"
 )
@@ -36,23 +37,54 @@ type profile struct {
 
 // profiles are packed: a profile costs its ~190 characters, not the objects
 // of a struct and its arrays.
-var profiles packed.Map // idKey(player) → the profile (encodeProfile)
+var profiles packed.Map // codec.IDKey(player) → the profile (encodeProfile)
 
 // A profile is written in fixed widths, so that reading it needs no loop
-// over its characters (each costs ~4,400 gas on chain): xp (12 digits),
-// matches (8), wins (8), avatar (2), race (1), whether the player stands in
-// each ranking (1 per ranking, 1 or 0), then the last matches.
+// over its characters (each costs ~4,400 gas on chain): its xp, matches,
+// wins, avatar and race, in the widths below, whether the player stands in
+// each ranking (one character per ranking, 1 or 0), then the last matches.
+// Each field starts where the one before ends: change a width, and the
+// reads follow.
 const (
-	profileHead = 12 + 8 + 8 + 2 + 1 + numBoards
-	// A last match: its id (12), format (1), length (1), outcome (1: 2 for a
-	// win, 1 for a draw, 0 for a loss), ranked (1), rating change plus
-	// deltaBase (4) and experience (10).
-	lastWidth       = 12 + 1 + 1 + 1 + 1 + 4 + 10
+	xpWidth      = 12
+	matchesWidth = 8
+	winsWidth    = 8
+	avatarWidth  = 2
+	raceWidth    = 1
+
+	xpAt        = 0
+	matchesAt   = xpAt + xpWidth
+	winsAt      = matchesAt + matchesWidth
+	avatarAt    = winsAt + winsWidth
+	raceAt      = avatarAt + avatarWidth
+	inAt        = raceAt + raceWidth // one character per ranking
+	profileHead = inAt + numBoards   // the last matches follow
+)
+
+// A last match is written in fixed widths too: its id, then its format, its
+// length, its outcome (2 for a win, 1 for a draw, 0 for a loss) and whether
+// it was ranked (1 or 0), one digit each, then the rating change plus
+// deltaBase, and the experience.
+const (
+	lastIDWidth    = 12
+	lastDeltaWidth = 4
+	lastXPWidth    = 10
+
+	lastIDAt      = 0
+	lastFormatAt  = lastIDAt + lastIDWidth
+	lastLengthAt  = lastFormatAt + 1
+	lastOutcomeAt = lastLengthAt + 1
+	lastRankedAt  = lastOutcomeAt + 1
+	lastDeltaAt   = lastRankedAt + 1
+	lastXPAt      = lastDeltaAt + lastDeltaWidth
+	lastWidth     = lastXPAt + lastXPWidth
+
 	deltaBase int64 = 5000
 )
 
 func encodeProfile(p profile) string {
-	s := pad(p.xp, 12) + pad(p.matches, 8) + pad(p.wins, 8) + pad(int64(p.avatar), 2) + pad(int64(p.race), 1)
+	s := codec.Pad(p.xp, xpWidth) + codec.Pad(p.matches, matchesWidth) + codec.Pad(p.wins, winsWidth) +
+		codec.Pad(int64(p.avatar), avatarWidth) + codec.Pad(int64(p.race), raceWidth)
 	for b := 0; b < numBoards; b++ {
 		if p.in[b] {
 			s += "1"
@@ -66,29 +98,29 @@ func encodeProfile(p profile) string {
 // decodeProfile reads encodeProfile; this realm wrote it.
 func decodeProfile(s string) profile {
 	p := profile{
-		xp:      int64(atou(s[0:12])),
-		matches: int64(atou(s[12:20])),
-		wins:    int64(atou(s[20:28])),
-		avatar:  int(atou(s[28:30])),
-		race:    int(atou(s[30:31])),
+		xp:      int64(codec.Atou(s[xpAt:matchesAt])),
+		matches: int64(codec.Atou(s[matchesAt:winsAt])),
+		wins:    int64(codec.Atou(s[winsAt:avatarAt])),
+		avatar:  int(codec.Atou(s[avatarAt:raceAt])),
+		race:    int(codec.Atou(s[raceAt:inAt])),
 		last:    s[profileHead:],
 	}
 	for b := 0; b < numBoards; b++ {
-		p.in[b] = s[31+b] == '1'
+		p.in[b] = s[inAt+b] == '1'
 	}
 	return p
 }
 
 // profileOf returns a player's profile, empty for a player who never played.
 func profileOf(id uint64) profile {
-	if s, ok := profiles.Get(idKey(id)); ok {
+	if s, ok := profiles.Get(codec.IDKey(id)); ok {
 		return decodeProfile(s)
 	}
 	return profile{}
 }
 
 func saveProfile(id uint64, p profile) {
-	profiles.Set(idKey(id), encodeProfile(p))
+	profiles.Set(codec.IDKey(id), encodeProfile(p))
 }
 
 // gain adds a match to profile p: the experience xp the game server counted,
@@ -115,8 +147,8 @@ func (p *profile) remember(r *result, pl resultPlayer) {
 	if r.ranked {
 		ranked = "1"
 	}
-	entry := pad(int64(r.id), 12) + strconv.Itoa(r.format) + strconv.Itoa(r.length) + outcome + ranked +
-		pad(pl.eloDelta+deltaBase, 4) + pad(pl.xp, 10)
+	entry := codec.Pad(int64(r.id), lastIDWidth) + strconv.Itoa(r.format) + strconv.Itoa(r.length) + outcome + ranked +
+		codec.Pad(pl.eloDelta+deltaBase, lastDeltaWidth) + codec.Pad(pl.xp, lastXPWidth)
 	p.last = entry + p.last
 	if len(p.last) > lastKept*lastWidth {
 		p.last = p.last[:lastKept*lastWidth]
@@ -139,8 +171,13 @@ func (p profile) lastMatches() []lastMatch {
 	for at := 0; at+lastWidth <= len(p.last); at += lastWidth {
 		e := p.last[at : at+lastWidth]
 		out = append(out, lastMatch{
-			id: atou(e[0:12]), format: int(e[12] - '0'), length: int(e[13] - '0'), outcome: int(e[14]-'0') - 1,
-			ranked: e[15] == '1', eloDelta: int64(atou(e[16:20])) - deltaBase, xp: int64(atou(e[20:30])),
+			id:       codec.Atou(e[lastIDAt:lastFormatAt]),
+			format:   int(e[lastFormatAt] - '0'),
+			length:   int(e[lastLengthAt] - '0'),
+			outcome:  int(e[lastOutcomeAt]-'0') - 1,
+			ranked:   e[lastRankedAt] == '1',
+			eloDelta: int64(codec.Atou(e[lastDeltaAt:lastXPAt])) - deltaBase,
+			xp:       int64(codec.Atou(e[lastXPAt:lastWidth])),
 		})
 	}
 	return out
@@ -153,7 +190,7 @@ func (p profile) lastMatches() []lastMatch {
 // server key can call it. An address the chain has never seen becomes a
 // player.
 func CarryXP(cur realm, addr address, xp int64) {
-	if server := players.Server(); server == "" || cur.Previous().Address() != server {
+	if server := serverKey(); server == "" || cur.Previous().Address() != server {
 		panic("game: only the game server carries experience")
 	}
 	carry(cross(cur), addr, xp)
@@ -243,14 +280,14 @@ func frameOf(level int64) string {
 func ProfileJSON(playerID uint64) string {
 	p := profileOf(playerID)
 	level, into, next := progress(p.xp)
-	return jObj(
-		jField("playerId", jUint(playerID)),
-		jField("xp", jInt(p.xp)),
-		jField("level", jInt(level)),
-		jField("levelXp", jInt(into)),
-		jField("nextLevelXp", jInt(next)),
-		jField("title", jStr(titleOf(level))),
-		jField("frame", jStr(frameOf(level))),
+	return codec.Obj(
+		codec.Field("playerId", codec.Uint(playerID)),
+		codec.Field("xp", codec.Int(p.xp)),
+		codec.Field("level", codec.Int(level)),
+		codec.Field("levelXp", codec.Int(into)),
+		codec.Field("nextLevelXp", codec.Int(next)),
+		codec.Field("title", codec.Str(titleOf(level))),
+		codec.Field("frame", codec.Str(frameOf(level))),
 	)
 }
 

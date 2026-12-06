@@ -1,6 +1,6 @@
 import type { ChallengesView, PlayerCard, PlayerProfile } from "@kingofthemine/core";
 import { Avatar } from "../ui/Avatar.tsx";
-import { frameClass } from "../ui/Looks.tsx";
+import { frameClass } from "../ui/Rewards.tsx";
 import { SoundToggle, ViewToggle } from "../ui/SoundToggle.tsx";
 import { playerPage } from "../lib/chainLinks.ts";
 import { signOut, type Account } from "../lib/session.ts";

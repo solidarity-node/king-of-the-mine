@@ -14,13 +14,13 @@ import {
   ServiceUnavailableException,
   UseGuards,
 } from "@nestjs/common";
-import { EmailAccounts } from "../accounts/accounts.ts";
 import { ChainIds } from "../accounts/chainIds.ts";
 import { Caller, SessionGuard } from "../auth/session.guard.ts";
 import { Games } from "../game/games.ts";
 import { type MatchChoice, MatchChoiceBody, positiveId } from "../http/pipes.ts";
 import { Get, Post } from "../http/routes.ts";
 import { Rankings } from "../players/ranking.ts";
+import { SignIns } from "../players/signIns.ts";
 import { type FriendViewDeps, Friends, Presence, friendsView } from "./friends.ts";
 
 /** Who a friend request is for: a name, or a player's number on chain. */
@@ -57,7 +57,7 @@ export class FriendsController {
     @Inject(Games) private readonly games: Games,
     @Inject(Rankings) private readonly rankings: Rankings,
     @Inject(ChainIds) private readonly chainIds: ChainIds,
-    @Inject(EmailAccounts) private readonly accounts: EmailAccounts,
+    @Inject(SignIns) private readonly signIns: SignIns,
   ) {
     this.viewDeps = {
       friends,
@@ -77,7 +77,7 @@ export class FriendsController {
   /** Asks a player to be friends, by `name` or `playerId`; accepts their request if they had sent one. */
   @Post("friends/add")
   async add(@Caller() me: string, @Body(FriendTargetBody) target: FriendTarget) {
-    const id = await this.signedIn(me);
+    const id = await this.myChainPlayerId(me);
     let other: number | null;
     if ("name" in target) {
       other = await this.chainIds.ofName(target.name).catch(() => {
@@ -96,14 +96,14 @@ export class FriendsController {
 
   @Post("friends/accept")
   async accept(@Caller() me: string, @Body("playerId", PlayerId) playerId: number) {
-    this.friends.accept(await this.signedIn(me), playerId);
+    this.friends.accept(await this.myChainPlayerId(me), playerId);
     return this.view(me);
   }
 
   /** Declines a request, cancels one sent, or removes a friend. */
   @Post("friends/drop")
   async drop(@Caller() me: string, @Body("playerId", PlayerId) playerId: number) {
-    this.friends.drop(await this.signedIn(me), playerId);
+    this.friends.drop(await this.myChainPlayerId(me), playerId);
     return this.view(me);
   }
 
@@ -114,7 +114,7 @@ export class FriendsController {
     @Body(MatchChoiceBody) choice: MatchChoice,
     @Body("playerId", PlayerId) friend: number,
   ) {
-    const id = await this.signedIn(me);
+    const id = await this.myChainPlayerId(me);
     if (!this.friends.areFriends(id, friend))
       throw new ConflictException("invite a friend: this player is not one yet");
     const [mine, theirs] = await Promise.all([
@@ -134,7 +134,7 @@ export class FriendsController {
   /** Says no to an invite: the inviter sees it, and may play a bot instead. */
   @Post("friends/decline")
   async decline(@Caller() me: string, @Body("matchId", MatchId) matchId: number) {
-    this.games.declineInvite(matchId, await this.signedIn(me));
+    this.games.declineInvite(matchId, await this.myChainPlayerId(me));
     return this.view(me);
   }
 
@@ -144,16 +144,13 @@ export class FriendsController {
       throw chainDown();
     });
     if (id !== null) this.presence.mark(id, me);
-    const signedIn =
-      this.accounts.pendingOf(me) !== null ||
-      (id !== null && !!(await this.rankings.card(id).catch(() => null))?.ranked);
-    if (!signedIn) return { id, need: "signin" };
+    if (!(await this.signIns.signedIn(me, id))) return { id, need: "signin" };
     if (id === null) return { id, need: "match" };
     return { id, need: null };
   }
 
   /** The player of the chain of a session who can have friends; refuses the others, saying why. */
-  private async signedIn(me: string): Promise<number> {
+  private async myChainPlayerId(me: string): Promise<number> {
     const { id, need } = await this.whoIs(me);
     if (need === "match") throw new ForbiddenException("play one match first: then the chain knows you");
     if (need === "signin" || id === null) throw new ForbiddenException("sign in to have friends");

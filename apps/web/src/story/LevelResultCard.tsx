@@ -1,5 +1,5 @@
 import { Goal, type MatchCampaign } from "@kingofthemine/core";
-import { Nugget } from "../ui/Looks.tsx";
+import { Nugget } from "../ui/Rewards.tsx";
 import { gems } from "../lib/names.ts";
 import { goalProgress, goalText, inSentence, secondGoal } from "./goals.ts";
 import { Stars } from "./Stars.tsx";

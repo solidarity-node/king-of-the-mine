@@ -1,5 +1,12 @@
 import type {
+  AttackKind,
+  Boost,
   BotLevel,
+  Building,
+  Craft,
+  Fork,
+  Hero,
+  Upgrade,
   CampaignView,
   ChallengesView,
   Format,
@@ -44,20 +51,20 @@ export interface Identity {
 /** One move of a player: what the server applies, all or none when several go together. */
 export type Move =
   | { kind: "mine"; gems: number }
-  | { kind: "build"; building: number }
-  | { kind: "upgrade"; upgrade: number }
-  | { kind: "craft"; craft: number }
-  | { kind: "boost"; boost: number }
-  | { kind: "attack"; target: number; attack: number; setting?: number }
+  | { kind: "build"; building: Building }
+  | { kind: "upgrade"; upgrade: Upgrade }
+  | { kind: "craft"; craft: Craft }
+  | { kind: "boost"; boost: Boost }
+  | { kind: "attack"; target: number; attack: AttackKind; setting?: number }
   | { kind: "chase"; attack: number; intruder: number; hits: number }
   | { kind: "send"; to: number; gems: number; convoy?: boolean; decoy?: boolean }
   | { kind: "intercept"; convoy: number }
   | { kind: "troll"; hits: number }
   | { kind: "emote"; emote: number }
-  | { kind: "hire"; hero: number }
-  | { kind: "levelUp"; hero: number }
-  | { kind: "path"; fork: number; path: number }
-  | { kind: "useHero"; hero: number; target: number }
+  | { kind: "hire"; hero: Hero }
+  | { kind: "levelUp"; hero: Hero }
+  | { kind: "path"; fork: Fork; path: number }
+  | { kind: "useHero"; hero: Hero; target: number }
   | { kind: "surrender" };
 
 /** A refusal from the game server: a move the rules refuse, or a bad request. Its message is for the player. */
@@ -154,7 +161,7 @@ export class GameServer implements MatchReader {
   }
 
   /** Starts story level n, as `race`, against its bot; returns the match. */
-  async playLevel(level: number, race: number): Promise<number> {
+  async playLevel(level: number, race: Race): Promise<number> {
     const out = await this.request<{ id: number }>("POST", "/campaign/play", { level, race });
     return out.id;
   }
@@ -224,7 +231,6 @@ export class GameServer implements MatchReader {
     return this.request("POST", "/shop/wear", { category, item });
   }
 
-  /** Asks for a match against players who want the same format and length; bots fill the seats after a while. */
   /** The session's friends, requests and invites; asking also tells the server the player is in the app. */
   friends(): Promise<FriendsView> {
     return this.request("GET", "/friends");
@@ -255,6 +261,7 @@ export class GameServer implements MatchReader {
     return this.request("POST", "/friends/decline", { matchId });
   }
 
+  /** Asks for a match against players who want the same format and length; bots fill the seats after a while. */
   findPlayer(format: Format, length: Length, race: Race): Promise<QueueStatus> {
     return this.request("POST", "/queue", { format, length, race });
   }
@@ -300,16 +307,16 @@ export class GameServer implements MatchReader {
     return out.playerId;
   }
 
-  async createMatch(format: number, length: number, race: number): Promise<number> {
+  async createMatch(format: Format, length: Length, race: Race): Promise<number> {
     const out = await this.request<{ id: number }>("POST", "/matches", { format, length, race });
     return out.id;
   }
 
-  joinMatch(id: number, race: number, team: number): Promise<unknown> {
+  joinMatch(id: number, race: Race, team: number): Promise<unknown> {
     return this.request("POST", `/matches/${id}/join`, { race, team });
   }
 
-  changeRace(id: number, race: number): Promise<unknown> {
+  changeRace(id: number, race: Race): Promise<unknown> {
     return this.request("POST", `/matches/${id}/race`, { race });
   }
 

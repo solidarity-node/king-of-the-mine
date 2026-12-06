@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { emoteOf, emotes, type KeyValueStorage } from "@kingofthemine/core";
-import { Challenges, chestNuggets, dailyPool, lookDefs, minNuggets } from "../../src/progress/challenges.ts";
+import { dailyPool, lookDefs } from "../../src/progress/challengeDefs.ts";
+import { Challenges, chestNuggets, minNuggets } from "../../src/progress/challenges.ts";
+import { diamondPacks, shopItems, winterEnds } from "../../src/shop/items.ts";
 import {
   Shop,
   ShopError,
@@ -8,14 +10,11 @@ import {
   dealOff,
   dealPrice,
   demoPerDay,
-  diamondPacks,
-  shopItems,
   traderPicks,
-  winterEnds,
   type ChainCatalog,
   type ShopChain,
 } from "../../src/shop/shop.ts";
-import { Stat, numStats } from "../../src/game/match.ts";
+import { Stat, NumStats } from "../../src/game/match.ts";
 
 let kv = new Map<string, string>();
 const store: KeyValueStorage = {
@@ -110,7 +109,7 @@ const newShop = (demo = true) =>
   });
 /** Gives alice nuggets the way the game does: a match that earns the bronze and silver medals of Bouncer, Raider and Troll Slayer. */
 function earnNuggets() {
-  const tally = new Array<number>(numStats).fill(0);
+  const tally = new Array<number>(NumStats).fill(0);
   tally[Stat.Chased] = 250;
   tally[Stat.Stolen] = 10_000_000;
   challenges().count("alice", 1, 20_000, {

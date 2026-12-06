@@ -5,6 +5,7 @@ import {
   Goal,
   intrusionsIn,
   OpenPickaxe,
+  trollAt,
   Upgrade,
   type MatchView,
   type SeatView,
@@ -58,7 +59,7 @@ function tipFor(view: MatchView, me: SeatView, t: number, done: string[]): Tip |
     },
     {
       id: "troll",
-      when: (view.trolls ?? []).some((x) => !x.over && x.hp > 0 && x.at <= t && t < x.until),
+      when: trollAt(view, t) !== null,
       text: "A troll blocks the tunnel: tap it! Its chest goes to those who hit it.",
     },
     {
@@ -119,8 +120,7 @@ export function storyGuide(view: MatchView, me: SeatView, t: number): GuideStep 
   const prospectors = me.buildings[Building.Prospector] ?? 0;
   const nextProspector = me.nextCost[Building.Prospector];
 
-  if ((view.trolls ?? []).some((troll) => !troll.over && troll.hp > 0 && troll.at <= t && t < troll.until))
-    return { text: "A troll blocks the bridge: tap it! Its chest goes to those who hit it." };
+  if (trollAt(view, t)) return { text: "A troll blocks the tunnel: tap it! Its chest goes to those who hit it." };
   if (intrusionsIn(view, me.seat, t).length > 0) {
     if (!noChase) return { text: "Intruders in your mine: tap them to chase them out!" };
     if (opens(1 << Building.GuardPost) && affords(me.nextCost[Building.GuardPost]))
@@ -130,18 +130,8 @@ export function storyGuide(view: MatchView, me: SeatView, t: number): GuideStep 
   if ((view.incoming ?? []).some((attack) => attack.to === me.seat && attack.arriveAt > t))
     return { text: "An attack is on its way: when it lands, tap the intruders." };
 
-  // With two goals: the first until it is reached (a duel's win comes last), then the second.
-  const firstDone =
-    campaign.goal !== Goal.Win &&
-    campaign.goal !== Goal.WinWithHero &&
-    (campaign.goal === Goal.RaidLoss ? false : campaign.value >= campaign.target);
-  const goal = second && (firstDone || campaign.goal === Goal.Win) ? { ...campaign, ...second } : campaign;
-  const tapOr = (text: string) =>
-    noTap
-      ? text
-          .replace("Tap the crystal to pay", "Your buildings mine for you: wait to pay")
-          .replace("Tap and build", "Build")
-      : text;
+  // With two goals: the first until the server says it is reached (a duel's win comes last), then the second.
+  const goal = second && (campaign.reached || campaign.goal === Goal.Win) ? { ...campaign, ...second } : campaign;
   switch (goal.goal) {
     case Goal.HandMined:
       // Tapping first: the rest once a quarter of the goal is mined by hand.
@@ -149,7 +139,7 @@ export function storyGuide(view: MatchView, me: SeatView, t: number): GuideStep 
         return {
           text: `Tap the big crystal: every tap mines gems. ${gems(goal.value)} of ${gems(goal.target)} by hand.`,
         };
-      if (goal.value >= goal.target) return { text: "Goal reached! Keep mining: a bigger hoard brings more stars." };
+      if (goal.reached) return { text: "Goal reached! Keep mining: a bigger hoard brings more stars." };
       if (opens(1 << Building.Prospector) && prospectors === 0 && affords(nextProspector))
         return {
           text: "You can pay a Prospector: open Build. It mines for you while you tap, and brings more stars.",
@@ -161,15 +151,17 @@ export function storyGuide(view: MatchView, me: SeatView, t: number): GuideStep 
         text: `Tap the big crystal: every tap counts. ${gems(goal.value)} of ${gems(goal.target)} gems by hand.`,
       };
     case Goal.Prospectors:
-      if (prospectors >= goal.target) return { text: "Goal reached! Keep mining: a bigger hoard brings more stars." };
+      if (goal.reached) return { text: "Goal reached! Keep mining: a bigger hoard brings more stars." };
       if (affords(nextProspector))
         return { text: `Open Build and buy a Prospector: ${prospectors} of ${goal.target}.`, dock: "build" };
-      return { text: tapOr(`Tap the crystal to pay for your next Prospector: ${gems(nextProspector ?? 0)} gems.`) };
+      return {
+        text: `${noTap ? "Your buildings mine for you: wait to pay" : "Tap the crystal to pay"} for your next Prospector: ${gems(nextProspector ?? 0)} gems.`,
+      };
     case Goal.WinWithHero:
       if (goal.value === 0)
         return affords(me.hireCost)
           ? { text: "Open Heroes and hire one: this level is won with a hero.", dock: "heroes" }
-          : { text: tapOr(`Tap and build: a hero costs ${gems(me.hireCost)} gems.`) };
+          : { text: `${noTap ? "Build" : "Tap and build"}: a hero costs ${gems(me.hireCost)} gems.` };
       return { text: "Your hero is hired: now hold more gems than them at the end." };
     case Goal.Chase:
       if (noChase)
@@ -189,7 +181,7 @@ export function storyGuide(view: MatchView, me: SeatView, t: number): GuideStep 
         };
       return { text: "When thieves land, tap them before they reach the bridge." };
     case Goal.Trolls:
-      return { text: "Trolls will block the bridge: tap them as soon as they come." };
+      return { text: "Trolls will block the tunnel: tap them as soon as they come." };
     default:
       return opens(1 << Building.Prospector) && affords(nextProspector) && prospectors < 5
         ? { text: "Out-mine them: open Build, every building mines for you until the end.", dock: "build" }

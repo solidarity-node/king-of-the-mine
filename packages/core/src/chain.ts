@@ -1,6 +1,7 @@
 import { base64ToBytes, bytesToBase64, utf8 } from "./base64.ts";
+import { ChainError } from "./errors.ts";
 import { qevalString, qevalValues } from "./gnovalue.ts";
-import type { MatchView, OpenMatch, PlayerMatch } from "./types.ts";
+import { rpcRequest } from "./rpc.ts";
 
 export interface ChainConfig {
   /** JSON-RPC endpoint of a Gno node, e.g. http://127.0.0.1:26657 */
@@ -10,8 +11,6 @@ export interface ChainConfig {
   /** Package path of the players realm. */
   playersPath: string;
 }
-
-export class ChainError extends Error {}
 
 /**
  * Reads the game without transactions, through the vm/qeval query. It only
@@ -26,33 +25,16 @@ export class ChainReader {
   /** Evaluates a read-only expression in a package and returns the raw result. */
   async qeval(pkgPath: string, expression: string): Promise<string> {
     const data = bytesToBase64(utf8.encode(`${pkgPath}.${expression}`));
-    const res = await this.fetchFn(this.config.rpcUrl, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "abci_query", params: { path: "vm/qeval", data } }),
-    });
-    if (!res.ok) throw new ChainError(`node answered ${res.status}`);
-    const json = (await res.json()) as {
-      error?: { message?: string; data?: string };
-      result?: { response?: { ResponseBase?: QueryBase } & QueryBase };
-    };
-    if (json.error) throw new ChainError(json.error.data || json.error.message || "query failed");
-    const response = json.result?.response;
+    const result = await rpcRequest<{ response?: { ResponseBase?: QueryBase } & QueryBase }>(
+      this.config.rpcUrl,
+      "abci_query",
+      { path: "vm/qeval", data },
+      this.fetchFn,
+    );
+    const response = result?.response;
     const base = response?.ResponseBase ?? response;
     if (base?.Error) throw new ChainError(cleanError(base.Log || JSON.stringify(base.Error)));
     return base?.Data ? utf8.decode(base64ToBytes(base.Data)) : "";
-  }
-
-  async match(id: number): Promise<MatchView> {
-    return readJSON(this, this.config.gamePath, `GetMatchJSON(${id})`);
-  }
-
-  async openMatches(): Promise<OpenMatch[]> {
-    return readJSON(this, this.config.gamePath, "OpenMatchesJSON()");
-  }
-
-  async playerMatches(playerId: number): Promise<PlayerMatch[]> {
-    return readJSON(this, this.config.gamePath, `PlayerMatchesJSON(${playerId})`);
   }
 
   /** The id of the player holding an address, or null. */
@@ -88,7 +70,7 @@ interface QueryBase {
 
 /** Extracts the realm's panic message from a node error, if any. */
 export function cleanError(message: string): string {
-  const m = message.match(/\b(game|players): [^"\\\n]+/);
+  const m = message.match(/\b(game|players|shop|campaign): [^"\\\n]+/);
   if (m) return m[0];
   // The JS client reports a refused storage deposit only by its error type.
   if (/insufficient coins|abci\.StringError/.test(message)) {

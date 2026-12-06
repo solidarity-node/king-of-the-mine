@@ -2,7 +2,7 @@
 // convoys, rats, the raid, the trap and its setting, the cave-in, and the
 // workshop's quake.
 import { AttackKind, type ArtName, type SeatView } from "@kingofthemine/core";
-import { gems, perSecond, percent, seconds, trapNames } from "../../lib/names.ts";
+import { countWord, gems, perSecond, percent, seconds, trapNames } from "../../lib/names.ts";
 import {
   closedAttack,
   seatName,
@@ -15,10 +15,12 @@ import {
 
 /** Why a raid cannot be sent besides its price: the target's raid shield, or thieves that cannot cross before the end. */
 function raidBlocked(arrive: number, target: SeatView, endAt: number): string | null {
-  if (arrive < target.raidShieldUntil) return "Shield";
+  if (arrive < target.raidShieldUntil) return "Raid shield";
   if (arrive + target.thievesRun >= endAt) return "Too late";
   return null;
 }
+
+const capitalized = (word: string) => word.charAt(0).toUpperCase() + word.slice(1);
 
 /** What is left of an effect that lasts `lasts` seconds once it lands at `arrive`, cut by the end of the match. */
 const timeLeftFrom = (lasts: number, arrive: number, endAt: number) => Math.max(0, Math.min(lasts, endAt - arrive));
@@ -27,7 +29,10 @@ export function attackRows(props: ActionProps, cant: Cant, trap: TrapChoice): Ac
   const { view, me, target, t } = props;
   const { client } = props.session;
   if (!target || target.team === me.team || target.surrendered) return [];
-  const busy = me.inFlight >= 2 ? "2 on the way" : null;
+  const busy = me.inFlight >= view.maxInFlight ? `${view.maxInFlight} on the way` : null;
+  /** How many intruders an attack of `kind` brings, in words for a sentence's start: "Six". */
+  const intruders = (kind: AttackKind) => capitalized(countWord(view.intruders[kind] ?? 0));
+  const refund = percent(view.caveInRefundBP);
   const targetName = seatName(view, target.seat);
   /** The button of an attack, with why it cannot leave now. */
   const launch = (
@@ -59,10 +64,10 @@ export function attackRows(props: ActionProps, cant: Cant, trap: TrapChoice): Ac
     name: "Cave-in",
     what: shut
       ? `−${perSecond(shut)} for them for ${seconds(caveLasts)} · lands in ${seconds(me.attackTravel[AttackKind.CaveIn])}`
-      : "They have no mine to hit: half your gems come back",
+      : `They have no mine to hit: ${refund} of your gems come back`,
     help:
       `Rocks fall on ${targetName}'s best building and land in ${seconds(me.attackTravel[AttackKind.CaveIn])}: it stops mining for ${seconds(view.caveInDuration)}, ${perSecond(shut)} less for them. ` +
-      "It brings you nothing, but in a race for the biggest hoard, what they lose counts too. They clear the rocks by tapping, and every tap is one they do not mine. With no mine to hit, half your gems come back.",
+      `It brings you nothing, but in a race for the biggest hoard, what they lose counts too. They clear the rocks by tapping, and every tap is one they do not mine. With no mine to hit, ${refund} of your gems come back.`,
     buttons: [launch(AttackKind.CaveIn, "Cave-in", me.attackCost[AttackKind.CaveIn], caveArrive, null)],
   };
   const interceptions: ActionRow[] = (view.incoming ?? [])
@@ -73,8 +78,8 @@ export function attackRows(props: ActionProps, cant: Cant, trap: TrapChoice): Ac
         key: `intercept${convoy.id}`,
         art: "raid" as ArtName,
         name: `Intercept ${seatName(view, convoy.from)}'s convoy`,
-        what: `Steal half: ${gems(Math.floor((convoy.gems ?? 0) / 2))} gems · lands in ${seconds(me.interceptTravel)}, the convoy in ${seconds(convoy.arriveAt - t)}`,
-        help: `${seatName(view, convoy.from)} is sending ${gems(convoy.gems ?? 0)} gems to ${seatName(view, convoy.to)}. An interception that gets there first steals half of them.`,
+        what: `Steal ${percent(view.interceptShareBP)}: ${gems(convoy.interceptGems ?? 0)} gems · lands in ${seconds(me.interceptTravel)}, the convoy in ${seconds(convoy.arriveAt - t)}`,
+        help: `${seatName(view, convoy.from)} is sending ${gems(convoy.gems ?? 0)} gems to ${seatName(view, convoy.to)}. An interception that gets there first steals ${percent(view.interceptShareBP)} of them.`,
         buttons: [
           {
             label: `Intercept · ${gems(me.interceptCost)}`,
@@ -96,8 +101,8 @@ export function attackRows(props: ActionProps, cant: Cant, trap: TrapChoice): Ac
       name: "Send rats",
       what: `−${perSecond(drain)} for them, ≈ ${gems(drain * ratsLasts)} for you · lands in ${seconds(me.attackTravel[AttackKind.Rats])}`,
       help:
-        `Six rats run to ${targetName} and land in ${seconds(me.attackTravel[AttackKind.Rats])}. Then, for up to ${seconds(view.ratsDuration)}, they eat ${perSecond(drain)} of their mining and bring it to you. ` +
-        "They see the rats coming and chase them by tapping: each rat chased stops eating, and every tap is one they do not mine. You can have 2 attacks on the way at once.",
+        `${intruders(AttackKind.Rats)} rats run to ${targetName} and land in ${seconds(me.attackTravel[AttackKind.Rats])}. Then, for up to ${seconds(view.ratsDuration)}, they eat ${perSecond(drain)} of their mining and bring it to you. ` +
+        `They see the rats coming and chase them by tapping: each rat chased stops eating, and every tap is one they do not mine. You can have ${view.maxInFlight} attacks on the way at once.`,
       buttons: [launch(AttackKind.Rats, "Send", me.attackCost[AttackKind.Rats], ratsArrive, null)],
     },
     {
@@ -106,7 +111,7 @@ export function attackRows(props: ActionProps, cant: Cant, trap: TrapChoice): Ac
       name: "Raid",
       what: `Steal ≈ ${gems(me.raidLoot[target.seat] ?? 0)} gems · ${me.wallwalk ? "Wallwalk armed" : `lands in ${seconds(me.attackTravel[AttackKind.Raid])}`}`,
       help:
-        `Five thieves run to ${targetName} and land in ${seconds(me.attackTravel[AttackKind.Raid])}. They grab part of the gems there, about ${gems(me.raidLoot[target.seat] ?? 0)} now, and run back over the bridge: what gets across is yours. ` +
+        `${intruders(AttackKind.Raid)} thieves run to ${targetName} and land in ${seconds(me.attackTravel[AttackKind.Raid])}. They grab part of the gems there, about ${gems(me.raidLoot[target.seat] ?? 0)} now, and run back over the bridge: what gets across is yours. ` +
         `${targetName} catches thieves by tapping them, and their strongboxes keep part of their gems safe. Thieves must cross before the end. After a raid lands, they cannot be raided for ${seconds(view.raidShieldDuration)}.`,
       buttons: [
         launch(
@@ -142,7 +147,7 @@ function trapRowOf(
   const most = Math.max(1, ...taps);
   const arrive = t + me.trapTravel;
   const lasts = timeLeftFrom(setting.lasts, arrive, view.endAt);
-  const cut = Math.floor((target.rate * setting.cutBP) / 10_000);
+  const cut = me.trapLoss[target.seat]?.[chosen] ?? 0;
   const settingList = settings
     .map(
       (option, i) =>
@@ -201,7 +206,7 @@ function quakeBlocked(arrive: number, endAt: number, cut: number): string | null
   return cut === 0 ? "No mine" : null;
 }
 
-/** The workshop's attack: four tremors cut half of what the target's buildings mine while they stay. */
+/** The workshop's attack: tremors cut part of what the target's buildings mine while they stay. */
 function quakeRow(props: ActionProps, cant: Cant, busy: string | null): ActionRow {
   const { view, me, target, t } = props;
   const { client } = props.session;
@@ -216,7 +221,7 @@ function quakeRow(props: ActionProps, cant: Cant, busy: string | null): ActionRo
       ? `−${perSecond(cut)} for them for ${seconds(lasts)} · lands in ${seconds(me.quakeTravel)}`
       : "Their buildings mine nothing yet",
     help:
-      `The ground shakes under ${target ? seatName(view, target.seat) : "them"}'s mine: four tremors land in ${seconds(me.quakeTravel)} and cut half of what their buildings mine, ${perSecond(cut)}, for up to ${seconds(me.quakeLasts)}. ` +
+      `The ground shakes under ${target ? seatName(view, target.seat) : "them"}'s mine: ${countWord(view.intruders[AttackKind.Quake] ?? 0)} tremors land in ${seconds(me.quakeTravel)} and cut ${perSecond(cut)} of what their buildings mine, for up to ${seconds(me.quakeLasts)}. ` +
       "It brings you nothing, but what they lose counts in the race for the biggest hoard. They chase the tremors by tapping. In matches of 5 minutes and more.",
     buttons: [
       {

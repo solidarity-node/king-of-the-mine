@@ -11,9 +11,6 @@ import {
   type Status,
 } from "@kingofthemine/core";
 
-/** The lengths offered on the home page: the long one stays closed while there are few players. */
-export const lengths = [Length.Short, Length.Medium];
-
 export const statusText: Record<Status, string> = {
   lobby: "waiting for players",
   starting: "about to start",
@@ -32,8 +29,6 @@ export const lengthHints: Record<number, string> = {
   [Length.Medium]: "Time to grow your mines",
   [Length.Long]: "A long war of economies",
 };
-
-export const botLevelNames = ["Easy", "Normal", "Hard"];
 
 /** What each bots' level means, under its choice. */
 export const botHints: Record<number, string> = {

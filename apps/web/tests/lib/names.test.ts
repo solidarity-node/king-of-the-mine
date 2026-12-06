@@ -12,6 +12,7 @@ import {
   races,
   seconds,
   shortAddress,
+  wholePercent,
 } from "../../src/lib/names.ts";
 
 describe("names", () => {
@@ -25,6 +26,8 @@ describe("names", () => {
   it("writes a share in basis points as a percent", () => {
     expect(percent(5000)).toBe("50 %");
     expect(percent(1250)).toBe("12.5 %");
+    expect(wholePercent(1250)).toBe("13 %");
+    expect(wholePercent(2000)).toBe("20 %");
   });
 
   it("names formats and lengths", () => {
@@ -57,5 +60,6 @@ describe("names", () => {
     expect(seconds(-3)).toBe("0 s");
     expect(seconds(75)).toBe("1:15");
     expect(seconds(600)).toBe("10:00");
+    expect(seconds(125)).toBe("2:05"); // a story level's length
   });
 });

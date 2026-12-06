@@ -3,13 +3,9 @@
 
 import { type ArgumentsHost, Catch, type ExceptionFilter, HttpException, HttpStatus } from "@nestjs/common";
 import type { Response } from "express";
-import { FriendError } from "../friends/friends.ts";
-import { NotFound, isGameError } from "../game/games.ts";
-import { CampaignError } from "../progress/campaign.ts";
-import { ChallengeError } from "../progress/challenges.ts";
-import { ShopError } from "../shop/shop.ts";
+import { DomainError, Forbidden, Invalid, LimitReached, NotFound, Unauthenticated, Unavailable } from "../errors.ts";
 
-/** A limit reached: per player, or per network. NestJS has a class for the other statuses the server answers. */
+/** A limit reached, per network, in a controller. NestJS has a class for the other statuses the server answers. */
 export class TooManyRequestsException extends HttpException {
   constructor(message: string) {
     super(message, HttpStatus.TOO_MANY_REQUESTS);
@@ -44,16 +40,21 @@ function answerTo(err: unknown): { status: number; message: string } {
     if (status === 500) return { status, message: "server error" };
     return { status, message: err.message };
   }
-  if (err instanceof NotFound) return { status: 404, message: err.message };
-  // A move the rules refuse, a challenge, a purchase or a level that cannot be done now, a full lobby, no bot free.
-  if (
-    isGameError(err) ||
-    err instanceof ChallengeError ||
-    err instanceof ShopError ||
-    err instanceof CampaignError ||
-    err instanceof FriendError ||
-    (err instanceof Error && /bot|lobby/.test(err.message))
-  )
-    return { status: 409, message: (err as Error).message };
+  if (err instanceof DomainError) return { status: statusOf(err), message: err.message };
   return { status: 500, message: "server error" };
+}
+
+/** The status of each kind of domain error (errors.ts). */
+const statuses: ReadonlyArray<readonly [typeof DomainError, number]> = [
+  [Invalid, 400],
+  [Unauthenticated, 401],
+  [Forbidden, 403],
+  [NotFound, 404],
+  [LimitReached, 429],
+  [Unavailable, 503],
+];
+
+/** A move the rules refuse, a challenge, a purchase or a level that cannot be done now, a full lobby, no bot free: 409. */
+function statusOf(err: DomainError): number {
+  return statuses.find(([kind]) => err instanceof kind)?.[1] ?? 409;
 }

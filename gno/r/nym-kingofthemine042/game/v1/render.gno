@@ -10,7 +10,7 @@ import (
 
 const (
 	recentOnHome = 20
-	mg           = 1000 // milli-gems in a gem
+	milliPerGem  = 1000
 )
 
 // Render shows the results in gnoweb: "" for the latest matches,
@@ -45,7 +45,7 @@ func renderHome() string {
 	b.WriteString("# King of the Mine\n\n")
 	b.WriteString(columns([]string{
 		picture("goblin-raider") + "\n\n" + picture("gnome-tinkerer"),
-		"**Two gem mines. 3 minutes. The biggest hoard wins.**\n\n" +
+		"**Two gem mines. 3, 5 or 15 minutes. The biggest hoard wins.**\n\n" +
 			"A competitive economy game of cave creatures and gem mines: dig your mine, raid your rivals, send rats and cave-ins, guard your gems. " +
 			"The game server referees each match, so playing costs nothing; the result, the ratings and the levels are kept here, on chain.\n\n" +
 			count(int(resultCount), "match", "matches") + " on record · " + count(boards[levelBoard].Size(), "ranked player", "ranked players") + "\n\n" +
@@ -159,8 +159,8 @@ func outcome(r *result) string {
 		}
 	}
 	text := strings.Join(winners, " and ") + " won"
-	if r.forfeitTeam >= 0 {
-		text += ": team " + strconv.Itoa(r.forfeitTeam+1) + " surrendered"
+	if r.surrenderTeam >= 0 {
+		text += ": team " + strconv.Itoa(r.surrenderTeam+1) + " surrendered"
 	}
 	return text
 }
@@ -177,11 +177,8 @@ func seatLink(p resultPlayer) string {
 }
 
 func seatName(p resultPlayer, link bool) string {
-	switch p.kind {
-	case guestSeat:
-		return "a guest"
-	case botSeat:
-		return "a bot"
+	if p.kind != onChain {
+		return "a " + p.kind.String()
 	}
 	if link {
 		return playerLink(p.playerID)
@@ -202,12 +199,13 @@ func displayName(id uint64) string {
 	return "Player #" + strconv.FormatUint(id, 10)
 }
 
-func gems(mc int64) string {
+// gems writes milli-gems as gems, with one decimal.
+func gems(milliGems int64) string {
 	sign := ""
-	if mc < 0 {
-		sign, mc = "-", -mc
+	if milliGems < 0 {
+		sign, milliGems = "-", -milliGems
 	}
-	return sign + strconv.FormatInt(mc/mg, 10) + "." + strconv.FormatInt(mc%mg/100, 10)
+	return sign + strconv.FormatInt(milliGems/milliPerGem, 10) + "." + strconv.FormatInt(milliGems%milliPerGem/100, 10)
 }
 
 func count(n int, one, many string) string {

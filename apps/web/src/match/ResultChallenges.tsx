@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ArtName, MatchChallenges } from "@kingofthemine/core";
 import { Art } from "../ui/Art.tsx";
-import { Medal, Nugget } from "../ui/Looks.tsx";
+import { Medal, Nugget } from "../ui/Rewards.tsx";
 import { count } from "../lib/names.ts";
 import type { Session } from "../lib/session.ts";
 

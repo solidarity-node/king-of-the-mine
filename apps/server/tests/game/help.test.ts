@@ -1,20 +1,14 @@
 import { describe, expect, test } from "vitest";
-import { Building, Race } from "@kingofthemine/core";
-import {
-  MaxClicksPerSecond,
-  MaxHeroes,
-  buildingCost,
-  helpFacts,
-  offeredLengths,
-  secondsOf,
-} from "../../src/game/rules.ts";
+import { Building, Length, MG, Race } from "@kingofthemine/core";
+import { buildingCost, helpFacts } from "../../src/game/rules.ts";
 
 describe("the numbers of How to play", () => {
   test("come from the rules", () => {
     const f = helpFacts();
-    expect(f.lengths).toEqual(offeredLengths.map(secondsOf));
-    expect(f.tapsPerSecond).toBe(MaxClicksPerSecond);
-    expect(f.maxHeroes).toBe(MaxHeroes);
+    // The values of, written out: matches of 3 and 5 minutes, 6 taps a second, 3 heroes at most.
+    expect(f.lengths).toEqual([180, 300]);
+    expect(f.tapsPerSecond).toBe(6);
+    expect(f.maxHeroes).toBe(3);
     expect(f.milestones).toEqual([10, 25, 50]);
     expect(f.trollsPerMatch).toBe(2);
     expect(f.buildings.map((b) => b.building)).toEqual([
@@ -24,7 +18,8 @@ describe("the numbers of How to play", () => {
       Building.CrystalForge,
     ]);
     // The price of a first Prospector for a race without a price change, and no hero.
-    expect(f.buildings[1]!.cost).toBe(buildingCost(Building.Prospector, 0, Race.Gnome, [0, 0, 0, 0, 0, 0]));
+    expect(f.buildings[1]!.cost).toBe(60 * MG);
+    expect(buildingCost(Building.Prospector, 0, Race.Gnome, [0, 0, 0, 0, 0, 0])).toBe(60 * MG);
     // And in each length offered: 40 % in 3 minutes, 80 % in 5.
     expect(f.buildings.map((b) => b.costs)).toEqual([
       [0, 0],
@@ -32,5 +27,17 @@ describe("the numbers of How to play", () => {
       [160_000, 320_000],
       [1_200_000, 2_400_000],
     ]);
+    // The long length stays closed while there are few players.
+    expect(f.offered).toEqual([Length.Short, Length.Medium]);
+  });
+
+  test("the races' perks are worded from the values the rules apply", () => {
+    const perks = Object.fromEntries(helpFacts().races.map((entry) => [entry.race, entry.perks]));
+    expect(perks[Race.Gnome]).toBe("Buildings mine 3 % more. Attacks cost 25 % more.");
+    expect(perks[Race.Goblin]).toBe(
+      "Raids steal 50 % more, attacks land 30 % sooner, thieves reach the bridge 8 % sooner, and the Quake costs 50 % less.",
+    );
+    expect(perks[Race.Dwarf]).toBe("Strongboxes protect 20 % more. Taps on intruders count 30 % more.");
+    expect(perks[Race.Sprite]).toBe("Clicks give 6.5 % more. Buildings cost 7 % more.");
   });
 });

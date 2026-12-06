@@ -7,6 +7,7 @@
 import { useEffect, useRef } from "react";
 import type { LogEntry, MatchView } from "@kingofthemine/core";
 import { play, type Sound } from "../lib/sound.ts";
+import { logKey } from "./logLines.ts";
 
 /** What lands in the player's mine, by the line of the match's log. */
 const landing: Partial<Record<LogEntry["what"], Sound>> = {
@@ -16,8 +17,6 @@ const landing: Partial<Record<LogEntry["what"], Sound>> = {
   cave_in: "caveIn",
 };
 
-/** A line of the log, as a key to find it in the previous read. */
-const key = (entry: LogEntry) => `${entry.at}/${entry.what}/${entry.from}/${entry.to}/${entry.amount}`;
 const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
 
 /** The sound of a settled match: won, drawn (no winner), or lost. */
@@ -55,9 +54,9 @@ export function useMatchSounds(view: MatchView | null, mySeat: number | null, my
       else if (attack.to === mySeat) play("incoming");
     }
 
-    const logged = new Set((prev.log ?? []).map(key));
+    const logged = new Set((prev.log ?? []).map(logKey));
     for (const entry of view.log ?? []) {
-      if (logged.has(key(entry))) continue;
+      if (logged.has(logKey(entry))) continue;
       if (entry.what === "troll_up") play("trollUp");
       else if (entry.what === "troll_down") play("trollDown");
       else if (

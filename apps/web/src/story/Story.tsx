@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { messageOf, type CampaignView, type LevelDef, type Race } from "@kingofthemine/core";
 import { CaveScene } from "../ui/CaveScene.tsx";
-import { Nugget } from "../ui/Looks.tsx";
+import { Nugget } from "../ui/Rewards.tsx";
 import type { Session } from "../lib/session.ts";
 import { Descent } from "./Descent.tsx";
 import { levelState } from "./goals.ts";

@@ -1,4 +1,4 @@
-// The words of the match screen: who leads, the title, the time left.
+// The words of the match screen: who leads, the title, the time left, the countdown and the end.
 import type { MatchInvite, MatchView } from "@kingofthemine/core";
 import { formatName, gems, lengthName, seconds } from "../lib/names.ts";
 
@@ -33,6 +33,18 @@ export function timeLeft(view: MatchView, t: number): string {
   return "0 s";
 }
 
+/**
+ * The seconds left before the start while the countdown shows, or null: from
+ * the moment the start is known, then below zero for the second of "Go!".
+ */
+export function countdownAt(view: MatchView, t: number): number | null {
+  const startsIn = view.startAt - t;
+  return view.status === "starting" || (view.status === "running" && startsIn > -1) ? startsIn : null;
+}
+
+/** What is stamped at the end, while the last gems are counted: a surrender ends the match early. */
+export const endText = (view: MatchView) => (view.surrenderTeam >= 0 ? "Game over!" : "Time's up!");
+
 /** Whether the clock shows red: the last 30 seconds of the match. */
 export const hurry = (view: MatchView, t: number) => view.status === "running" && view.endAt - t < 30;
 
@@ -46,7 +58,7 @@ export function clockText(view: MatchView, t: number): string {
     case "running":
       return `⏱ ${seconds(view.endAt - t)}`;
     case "ended":
-      return view.forfeitTeam >= 0 ? "Game over" : "Time is up";
+      return endText(view);
     case "settled":
       return "Finished";
     default:

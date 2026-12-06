@@ -1,59 +1,17 @@
-import { AttackKind, Building, Format, type Length, Race, Upgrade } from "@kingofthemine/core";
+import { AttackKind, Format, type Length, Race } from "@kingofthemine/core";
 
-export const races: Array<{ race: Race; name: string; style: string; perks: string; color: string }> = [
-  {
-    race: Race.Gnome,
-    name: "Crystal Growers",
-    style: "Economy",
-    perks: "Buildings mine 3 % more. Attacks cost 25 % more.",
-    color: "var(--primary-dark)",
-  },
-  {
-    race: Race.Goblin,
-    name: "Gem Slimes",
-    style: "Attack",
-    perks: "Raids steal 50 % more, attacks land 30 % sooner, thieves run faster, and the Quake costs half.",
-    color: "var(--danger)",
-  },
-  {
-    race: Race.Dwarf,
-    name: "Rock Golems",
-    style: "Defense",
-    perks: "Strongboxes protect 20 % more. Taps on intruders count 50 % more.",
-    color: "var(--info)",
-  },
-  {
-    race: Race.Sprite,
-    name: "Spark Wisps",
-    style: "Clicks",
-    perks: "Clicks give 6.5 % more. Buildings cost 7 % more.",
-    color: "var(--success-dark)",
-  },
+/** The four races as the app shows them; what each does differently comes from the server's help facts (useHelpFacts). */
+export const races: Array<{ race: Race; name: string; style: string; color: string }> = [
+  { race: Race.Gnome, name: "Crystal Growers", style: "Economy", color: "var(--primary-dark)" },
+  { race: Race.Goblin, name: "Gem Slimes", style: "Attack", color: "var(--danger)" },
+  { race: Race.Dwarf, name: "Rock Golems", style: "Defense", color: "var(--info)" },
+  { race: Race.Sprite, name: "Spark Wisps", style: "Clicks", color: "var(--success-dark)" },
 ];
 
 /** A race's name; `fallback` when the race is not one of the four, as while the lobby keeps it secret. */
 export function raceName(race: number, fallback = "Hidden"): string {
   return races.find((r) => r.race === race)?.name ?? fallback;
 }
-
-export const buildings: Array<{ building: Building; name: string; about: string }> = [
-  { building: Building.Prospector, name: "Prospector", about: "Mines gems for you every second, until the end." },
-  { building: Building.MineShaft, name: "Mine Shaft", about: "A bigger mine: many more gems per second." },
-  {
-    building: Building.CrystalForge,
-    name: "Crystal Forge",
-    about: "Huge output, but expensive: best in long matches.",
-  },
-];
-
-export const upgrades: Array<{ upgrade: Upgrade; name: string; about: string }> = [
-  { upgrade: Upgrade.Pickaxe, name: "Pickaxe", about: "+0.5 gem per click." },
-  {
-    upgrade: Upgrade.Instinct,
-    name: "Instinct",
-    about: "Each click also mines 3 % of what your buildings mine each second.",
-  },
-];
 
 export const attackNames: Record<AttackKind, string> = {
   [AttackKind.Rats]: "Rats",
@@ -70,6 +28,9 @@ export function percent(bp: number): string {
   return `${bp % 100 === 0 ? bp / 100 : (bp / 100).toFixed(1)} %`;
 }
 
+/** A share in basis points as a whole percent, rounded: "25 %", where a decimal would only clutter a short line. */
+export const wholePercent = (bp: number) => `${Math.round(bp / 100)} %`;
+
 /** The trap settings, by setting: strong and short, in between, weak and long. */
 export const trapNames = ["Jaw trap", "Glue trap", "Brambles"];
 
@@ -80,6 +41,14 @@ export function formatName(f: Format): string {
 export function lengthName(l: Length): string {
   return ["3 min", "5 min", "15 min"][l] ?? "?";
 }
+
+/** How well the bots play, by BotLevel; a story level's bot (`LevelDef.bot`) too. */
+export const botLevelNames = ["Easy", "Normal", "Hard"];
+
+const numberWords = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+
+/** A small count in words, for sentences: 6 → "six"; digits from 11 on. */
+export const countWord = (n: number) => numberWords[n] ?? String(n);
 
 /** A whole number with its thousands: "1,250". */
 export const count = (n: number) => n.toLocaleString("en-US");

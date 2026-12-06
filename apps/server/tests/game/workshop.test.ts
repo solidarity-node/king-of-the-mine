@@ -147,12 +147,19 @@ describe("the workshop", () => {
     M.hireHero(m, "alice", Hero.Foreman, now);
     M.useHero(m, "alice", Hero.Foreman, -1, now); // Overtime: the buildings doubled
     expect(seat(m, 0).boostGain[Boost.Overdrive]).toBe(0);
+    // The view says until when the other one blocks it, so the app needs no rule to grey the button.
+    const overtime = seat(m, 0).heroes[Hero.Foreman]!.until;
+    expect(overtime).toBeGreaterThan(now);
+    expect(seat(m, 0).boosts[Boost.Overdrive]!.blockedUntil).toBe(overtime);
     expect(() => M.boost(m, "alice", Boost.Overdrive, now)).toThrow("Overtime already doubles your buildings");
     wait(70); // Overtime over (9 s) and recharged (68 s)
+    expect(seat(m, 0).boosts[Boost.Overdrive]!.blockedUntil).toBe(0);
     M.boost(m, "alice", Boost.Overdrive, now);
     expect(seat(m, 0).heroes[Hero.Foreman]!.value).toBe(0);
+    expect(seat(m, 0).heroes[Hero.Foreman]!.blockedUntil).toBe(seat(m, 0).boosts[Boost.Overdrive]!.until);
     expect(() => M.useHero(m, "alice", Hero.Foreman, -1, now)).toThrow("Overdrive already doubles your buildings");
     wait(15);
+    expect(seat(m, 0).heroes[Hero.Foreman]!.blockedUntil).toBe(0);
     M.useHero(m, "alice", Hero.Foreman, -1, now);
   });
 

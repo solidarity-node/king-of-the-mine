@@ -7,15 +7,16 @@ import { gems, perSecond, playerName } from "../lib/names.ts";
 import { play, tapSound } from "../lib/sound.ts";
 import { afterMatch, countMatch } from "../lib/ads.ts";
 import type { Session } from "../lib/session.ts";
-import { useProfile } from "../profile/Progress.tsx";
+import { useProfile } from "../profile/useProfile.ts";
 import { ActionDock } from "./ActionDock.tsx";
 import type { Act, ActionProps } from "./actions/rows.ts";
 import { ArenaHud } from "./ArenaHud.tsx";
-import { ArenaMoment, ArenaView } from "./ArenaView.tsx";
+import { ArenaView } from "./ArenaView.tsx";
 import { Coach, StoryGuide, storyGuide } from "./Coach.tsx";
+import { ArenaMoment } from "./Countdown.tsx";
 import { Crystal } from "./Crystal.tsx";
 import { EmoteBubbles, EmoteRow } from "./Emotes.tsx";
-import { HeroQuick } from "./HeroTiles.tsx";
+import { HeroQuick } from "./HeroQuick.tsx";
 import { LeaveDialog } from "./LeaveDialog.tsx";
 import { MatchLobby } from "./MatchLobby.tsx";
 import { MatchMenu } from "./MatchMenu.tsx";
@@ -27,7 +28,7 @@ import { StoryGoalChip } from "./StoryGoalChip.tsx";
 import { TargetPicker } from "./TargetPicker.tsx";
 import { Threats } from "./Threats.tsx";
 import { useClickSaving } from "./useClickSaving.ts";
-import { canGiveUp, useGiveUp } from "./useGiveUp.ts";
+import { canSurrender, useSurrender } from "./useSurrender.ts";
 import { useMatchSounds } from "./matchSounds.ts";
 import { useUnseen } from "./useUnseen.ts";
 
@@ -57,13 +58,12 @@ export function MatchScreen({
   before.current ??= profile;
   const unseen = useUnseen(batcher);
   const myId = session.playerId;
-  const seated = live.view?.players?.find((p) => p.playerId === session.playerId) ?? null;
-  useMatchSounds(
-    live.view,
-    seated?.seat ?? null,
-    seated?.team ?? live.view?.summary?.find((p) => p.playerId === session.playerId)?.team ?? null,
-    clock + live.offset,
-  );
+  const view = live.view;
+  const t = clock + live.offset; // estimated server time
+  // My seat, while I play in the match; a settled match lists its players in its summary only.
+  const me = view?.players?.find((p) => p.playerId === myId) ?? null;
+  const mySummary = view?.summary?.find((p) => p.playerId === myId) ?? null;
+  useMatchSounds(view, me?.seat ?? null, me?.team ?? mySummary?.team ?? null, t);
   const [error, setError] = useState<string | null>(null);
   const [targetSeat, setTargetSeat] = useState<number | null>(null);
   const [menu, setMenu] = useState(false);
@@ -71,32 +71,28 @@ export function MatchScreen({
   /** The forks the player left for later: they wait in the Build or Click sheet. */
   const [later, setLater] = useState<number[]>([]);
   const [starting, setStarting] = useState(false);
-  const { quitting, setQuitting, givingUp, giveUp } = useGiveUp({
+  const { quitting, setQuitting, surrendering, surrender } = useSurrender({
     client,
     onLeave,
     onError: setError,
     refresh: live.refresh,
   });
   // A read tells what the server credited for the taps in all: what was sent beyond it still shows.
-  const minedInRead = seated?.mined;
+  const minedInRead = me?.mined;
   // biome-ignore lint/correctness/useExhaustiveDependencies: each read of the match (readAt) tells the batcher again, even when the total is the same
   useEffect(() => {
     if (minedInRead !== undefined) batcher.viewRead(minedInRead);
   }, [batcher, minedInRead, live.readAt]);
   // The device holds the server's limit of taps a second.
-  const tapLimit = live.view?.maxClicksPerSecond;
+  const tapLimit = view?.maxClicksPerSecond;
   useEffect(() => {
     if (tapLimit) batcher.limit(tapLimit);
   }, [batcher, tapLimit]);
 
-  const view = live.view;
-  const t = clock + live.offset; // estimated server time
-  const me = view?.players?.find((p) => p.playerId === myId) ?? null;
   const running = view?.status === "running";
   const settled = view?.status === "settled";
   // A match the player finished counts toward the ad break.
-  // A settled match lists its players in its summary.
-  const played = me !== null || !!view?.summary?.some((p) => p.playerId === myId);
+  const played = me !== null || mySummary !== null;
   useEffect(() => {
     if (settled && played) countMatch(id);
   }, [settled, played, id]);
@@ -115,7 +111,7 @@ export function MatchScreen({
     id,
     batcher,
     running,
-    endAt: live.view?.endAt ?? 0,
+    endAt: view?.endAt ?? 0,
     offset: live.offset,
     refresh: live.refresh,
   });
@@ -149,22 +145,24 @@ export function MatchScreen({
   // The match itself: the arena, then the scores, the alerts and the dock.
   if (playing && me && actions) {
     const stockOf = (seat: SeatView) => (seat.seat === me.seat ? myStock : stockAt(view, seat, t));
-    const team = (inMine: boolean) =>
-      players.filter((seat) => (seat.team === me.team) === inMine).reduce((sum, seat) => sum + stockOf(seat), 0);
-    const ours = team(true);
-    const theirs = team(false);
+    /** The stocks of my team, or of the other team, added up as displayed. */
+    const teamStock = (myTeam: boolean) =>
+      players.filter((seat) => (seat.team === me.team) === myTeam).reduce((sum, seat) => sum + stockOf(seat), 0);
+    const ours = teamStock(true);
+    const theirs = teamStock(false);
     const weLead = ours >= theirs;
     const rival = target ? playerName(target) : "Them";
-    const open = running && t < view.endAt;
-    const mine =
-      open && me.allowed?.tap !== false
+    const mineOpen = running && t < view.endAt;
+    /** A tap on the crystal: false when above the rate limit; null while the crystal mines nothing. */
+    const onTap =
+      mineOpen && me.allowed?.tap !== false
         ? () => {
             const counted = batcher.click(me.clickGain);
             if (counted) play(tapSound(me.decorations?.tap));
             return counted;
           }
         : null;
-    const mayGiveUp = canGiveUp(view, me);
+    const maySurrender = canSurrender(view, me);
     return (
       <div className={`match cave arena-mode with-dock ${me.workshop ? "with-quick" : ""}`}>
         <CaveScene />
@@ -172,7 +170,7 @@ export function MatchScreen({
           props={actions}
           theirStock={target ? stockAt(view, target, t) : 0}
           weLead={weLead}
-          mine={mine}
+          onTap={onTap}
           fallback={
             <>
               <Crystal
@@ -181,7 +179,7 @@ export function MatchScreen({
                 mySeat={me.seat}
                 stock={myStock}
                 gain={me.clickGain}
-                onMine={mine ?? undefined}
+                onMine={onTap ?? undefined}
               />
               <HeroQuick {...actions} />
             </>
@@ -190,10 +188,10 @@ export function MatchScreen({
           <ArenaHud
             view={view}
             t={t}
-            canGiveUp={mayGiveUp}
+            canSurrender={maySurrender}
             saying={saying}
-            onBack={() => (mayGiveUp ? setQuitting("leave") : onLeave())}
-            onSay={() => setSaying((open) => !open)}
+            onBack={() => (maySurrender ? setQuitting("leave") : onLeave())}
+            onSay={() => setSaying((shown) => !shown)}
             onMenu={() => setMenu(true)}
           />
           {saying && (
@@ -244,7 +242,7 @@ export function MatchScreen({
           open={menu}
           onClose={() => setMenu(false)}
           onSurrender={
-            mayGiveUp
+            maySurrender
               ? () => {
                   setMenu(false);
                   setQuitting("surrender");
@@ -252,15 +250,15 @@ export function MatchScreen({
               : null
           }
         />
-        {quitting && mayGiveUp && (
+        {quitting && maySurrender && (
           <LeaveDialog
             view={view}
             me={me}
             mate={mate}
             leave={quitting === "leave"}
-            busy={givingUp}
+            busy={surrendering}
             onStay={() => setQuitting(null)}
-            onGo={() => giveUp(view.id, quitting === "leave")}
+            onGo={() => surrender(view.id, quitting === "leave")}
           />
         )}
       </div>

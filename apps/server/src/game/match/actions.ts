@@ -23,30 +23,17 @@ import { addToTally, record, Stat } from "./log.ts";
 import { accrue } from "./production.ts";
 import { resolveUntil } from "./resolution.ts";
 import { buildingPriceOf, buildingsRateOf, craftsOf, pathsOf, rateOf } from "./seat.ts";
-import {
-  ACTION_CAVEIN,
-  ACTION_DECOY,
-  ACTION_INTERCEPT,
-  ACTION_QUAKE,
-  ACTION_RAID,
-  ACTION_RATS,
-  ACTION_SEND,
-  ACTION_TRAP,
-  fail,
-  type EventState,
-  type MatchState,
-  type SeatState,
-} from "./state.ts";
+import { CooldownSlot, fail, zeros, type EventState, type MatchState, type SeatState } from "./state.ts";
 import { assertAttack, assertOpen, assertWorkshop, closedByLevel } from "./story.ts";
 import { callerSeat, end, pace, seatIndex, settleableAt, start, status, timings } from "./time.ts";
 
 /** The cooldown slot of each attack a player sends with `attack`. */
 const attackAction: Partial<Record<number, number>> = {
-  [AttackKind.Rats]: ACTION_RATS,
-  [AttackKind.Raid]: ACTION_RAID,
-  [AttackKind.CaveIn]: ACTION_CAVEIN,
-  [AttackKind.Trap]: ACTION_TRAP,
-  [AttackKind.Quake]: ACTION_QUAKE,
+  [AttackKind.Rats]: CooldownSlot.Rats,
+  [AttackKind.Raid]: CooldownSlot.Raid,
+  [AttackKind.CaveIn]: CooldownSlot.CaveIn,
+  [AttackKind.Trap]: CooldownSlot.Trap,
+  [AttackKind.Quake]: CooldownSlot.Quake,
 };
 
 /** Checks that the match is running, finds the player's seat and brings the match up to t. */
@@ -218,8 +205,8 @@ export function boost(m: MatchState, address: string, b: number, t: number) {
   const s = begin(m, address, t);
   if (!Number.isInteger(b) || b < 0 || b >= R.NumBoosts) fail("unknown boost");
   assertWorkshop(m);
-  const readyAt = s.boostReadyAt ?? [0, 0, 0];
-  const until = s.boostUntil ?? [0, 0, 0];
+  const readyAt = s.boostReadyAt ?? zeros(R.NumBoosts);
+  const until = s.boostUntil ?? zeros(R.NumBoosts);
   if (t < (readyAt[b] ?? 0)) fail("this boost is recharging");
   const lasts = R.boostLasts(b);
   let extra = 0;
@@ -243,15 +230,15 @@ export function attack(m: MatchState, address: string, target: number, kind: num
   if (kind === AttackKind.Trap && (!Number.isInteger(setting) || setting < 0 || setting >= R.NumTrapSettings))
     fail("unknown trap setting");
   if (t < (s.cooldowns[slot] ?? 0)) fail("this attack is cooling down");
-  launch(m, s, target, kind, R.attackCost(kind, s.race, rateOf(s, t)), t, setting);
+  launch(m, s, target, kind, R.attackCost(kind, s.race, rateOf(s, t)), t, { setting });
   s.cooldowns[slot] = t + timings(m).attackCooldown;
 }
 
 /**
  * Sends an attack from seat s to the seat `target`, as strong as one that
- * cost `cost` (its loot cap, its intruders). `free` sends it without paying:
- * the Rat Tamer's Pack. A raid carries the Pilferer's Wallwalk when it is
- * armed, and is then free too.
+ * cost `cost` (its loot cap, its intruders); a trap with its `setting`.
+ * `free` sends it without paying: the Rat Tamer's Pack. A raid carries the
+ * Pilferer's Wallwalk when it is armed, and is then free too.
  */
 export function launch(
   m: MatchState,
@@ -260,8 +247,7 @@ export function launch(
   kind: AttackKind,
   cost: number,
   t: number,
-  setting = 0,
-  free = false,
+  { setting = 0, free = false }: { setting?: number; free?: boolean } = {},
 ) {
   if (!Number.isInteger(target) || target < 0 || target >= m.seats.length) fail("unknown target");
   if (m.seats[target]!.team === s.team) fail("attack an opponent");
@@ -295,6 +281,41 @@ function insertEvent(m: MatchState, event: EventState) {
   m.events.sort((a, b) => a.arrive - b.arrive || a.id - b.id);
 }
 
+/** Seat `to`, the teammate of seat s a send or a convoy goes to; refuses any other seat. */
+function teammateOf(m: MatchState, s: SeatState, to: number): SeatState {
+  if (!Number.isInteger(to) || to < 0 || to >= m.seats.length) fail("unknown teammate");
+  const mate = m.seats[to]!;
+  if (mate === s || mate.team !== s.team) fail("send only to a teammate");
+  return mate;
+}
+
+/** When a convoy that seat s sends at t arrives; refuses one that would arrive after the end. */
+function convoyArrival(m: MatchState, s: SeatState, t: number): number {
+  const arrive = t + R.travel(AttackKind.Convoy, s.race, pace(m));
+  if (arrive >= end(m)) fail("the convoy would arrive after the end");
+  return arrive;
+}
+
+/** Puts a convoy of seat s on its way to seat `to`, carrying `gems`; a fake one only shows them. */
+function sendConvoy(
+  m: MatchState,
+  s: SeatState,
+  convoy: { to: number; gems: number; t: number; arrive: number; decoy?: boolean },
+) {
+  m.nextEventId++;
+  insertEvent(m, {
+    id: m.nextEventId,
+    kind: AttackKind.Convoy,
+    from: seatIndex(m, s),
+    to: convoy.to,
+    cost: convoy.gems,
+    launched: convoy.t,
+    arrive: convoy.arrive,
+    wallwalk: false,
+    ...(convoy.decoy ? { decoy: true } : {}),
+  });
+}
+
 /**
  * Sends gems, in MG, to a teammate at once (the express send of): the
  * fee is destroyed, the teammate receives the rest. Returns what they
@@ -304,34 +325,21 @@ function insertEvent(m: MatchState, event: EventState) {
  */
 export function send(m: MatchState, address: string, to: number, gems: number, t: number, convoy = false): number {
   const s = begin(m, address, t);
-  if (!Number.isInteger(to) || to < 0 || to >= m.seats.length) fail("unknown teammate");
-  const mate = m.seats[to]!;
-  if (mate === s || mate.team !== s.team) fail("send only to a teammate");
-  if (!Number.isInteger(gems) || gems < R.MG) fail("send 1 gem at least");
-  if (t < (s.cooldowns[ACTION_SEND] ?? 0)) fail("sending is cooling down");
+  const mate = teammateOf(m, s, to);
+  if (!Number.isInteger(gems) || gems < R.MinSend) fail("send 1 gem at least");
+  if (t < (s.cooldowns[CooldownSlot.Send] ?? 0)) fail("sending is cooling down");
   if (convoy) {
-    const arrive = t + R.travel(AttackKind.Convoy, s.race, pace(m));
-    if (arrive >= end(m)) fail("the convoy would arrive after the end");
+    const arrive = convoyArrival(m, s, t);
     pay(s, gems);
     const carried = R.convoyCarries(gems);
-    m.nextEventId++;
-    insertEvent(m, {
-      id: m.nextEventId,
-      kind: AttackKind.Convoy,
-      from: seatIndex(m, s),
-      to,
-      cost: carried,
-      launched: t,
-      arrive,
-      wallwalk: false,
-    });
-    s.cooldowns[ACTION_SEND] = t + timings(m).sendCooldown;
+    sendConvoy(m, s, { to, gems: carried, t, arrive });
+    s.cooldowns[CooldownSlot.Send] = t + timings(m).sendCooldown;
     return carried;
   }
   pay(s, gems);
   const received = R.sendReceived(gems);
   mate.stock += received;
-  s.cooldowns[ACTION_SEND] = t + timings(m).sendCooldown;
+  s.cooldowns[CooldownSlot.Send] = t + timings(m).sendCooldown;
   record(m, t, "send", seatIndex(m, s), to, received);
   return received;
 }
@@ -345,29 +353,15 @@ export function send(m: MatchState, address: string, to: number, gems: number, t
  */
 export function decoy(m: MatchState, address: string, to: number, gems: number, t: number): number {
   const s = begin(m, address, t);
-  if (!Number.isInteger(to) || to < 0 || to >= m.seats.length) fail("unknown teammate");
-  const mate = m.seats[to]!;
-  if (mate === s || mate.team !== s.team) fail("send only to a teammate");
-  if (!Number.isInteger(gems) || gems < R.MG) fail("send 1 gem at least");
+  teammateOf(m, s, to);
+  if (!Number.isInteger(gems) || gems < R.MinSend) fail("send 1 gem at least");
   if (gems > s.stock) fail("a fake convoy cannot show more than you hold");
-  if (t < (s.cooldowns[ACTION_DECOY] ?? 0)) fail("fake convoys are cooling down");
-  const arrive = t + R.travel(AttackKind.Convoy, s.race, pace(m));
-  if (arrive >= end(m)) fail("the convoy would arrive after the end");
+  if (t < (s.cooldowns[CooldownSlot.Decoy] ?? 0)) fail("fake convoys are cooling down");
+  const arrive = convoyArrival(m, s, t);
   pay(s, R.decoyCost(rateOf(s, t)));
   const shown = R.convoyCarries(gems);
-  m.nextEventId++;
-  insertEvent(m, {
-    id: m.nextEventId,
-    kind: AttackKind.Convoy,
-    from: seatIndex(m, s),
-    to,
-    cost: shown,
-    launched: t,
-    arrive,
-    wallwalk: false,
-    decoy: true,
-  });
-  s.cooldowns[ACTION_DECOY] = t + timings(m).sendCooldown;
+  sendConvoy(m, s, { to, gems: shown, t, arrive, decoy: true });
+  s.cooldowns[CooldownSlot.Decoy] = t + timings(m).sendCooldown;
   return shown;
 }
 
@@ -383,7 +377,7 @@ export function intercept(m: MatchState, address: string, convoyId: number, t: n
     fail("no such convoy on its way");
   if (m.seats[convoy.to]!.team === s.team) fail("intercept the other team's convoys");
   assertAttack(m, s, AttackKind.Intercept);
-  if (t < (s.cooldowns[ACTION_INTERCEPT] ?? 0)) fail("interceptions are cooling down");
+  if (t < (s.cooldowns[CooldownSlot.Intercept] ?? 0)) fail("interceptions are cooling down");
   if (s.inFlight >= R.MaxInFlight) fail("too many attacks in flight");
   const arrive = t + R.travel(AttackKind.Intercept, s.race, pace(m));
   if (arrive >= convoy.arrive) fail("too late to catch this convoy");
@@ -402,7 +396,7 @@ export function intercept(m: MatchState, address: string, convoyId: number, t: n
     wallwalk: false,
     convoy: convoyId,
   });
-  s.cooldowns[ACTION_INTERCEPT] = t + timings(m).attackCooldown;
+  s.cooldowns[CooldownSlot.Intercept] = t + timings(m).attackCooldown;
 }
 
 /** Says one of the fixed emotes, or one bought in the shop, at most one every 3 seconds. */
@@ -434,5 +428,5 @@ export function surrender(m: MatchState, address: string, t: number) {
   record(m, t, "surrender", seatIndex(m, s), seatIndex(m, s), 0);
   if (m.seats.some((o) => o.team === s.team && !o.surrendered && !o.bot)) return;
   m.endedAt = t;
-  m.forfeitTeam = s.team;
+  m.surrenderTeam = s.team;
 }

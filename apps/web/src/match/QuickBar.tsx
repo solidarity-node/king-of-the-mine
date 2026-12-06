@@ -1,4 +1,4 @@
-import { Boost, Hero, type ArtName, type SeatView } from "@kingofthemine/core";
+import { Boost, type ArtName, type SeatView } from "@kingofthemine/core";
 import { Art } from "../ui/Art.tsx";
 import { gems, seconds } from "../lib/names.ts";
 import type { ActionProps } from "./actions/rows.ts";
@@ -37,8 +37,8 @@ function boostWhy(
   if (state.until > t) return "Working";
   if (state.readyAt > t) return `Ready in ${seconds(state.readyAt - t)}`;
   if (boost === Boost.Overdrive) {
-    // Overdrive does not add up with the Foreman's Overtime: one doubles the buildings at a time.
-    if ((me.heroes[Hero.Foreman]?.until ?? 0) > t) return "Overtime on";
+    // Overdrive does not add up with the Foreman's Overtime: the server says until when Overtime holds it back.
+    if (state.blockedUntil > t) return "Overtime on";
     if ((me.boostGain[Boost.Overdrive] ?? 0) === 0) return "Build first";
   }
   if (stock < state.cost) return `Need ${gems(state.cost - stock)}`;

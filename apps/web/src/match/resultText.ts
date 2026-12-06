@@ -1,6 +1,6 @@
 // The words of the end of a match: who won, by how much, and the rating won
 // or lost. Everything comes from the settled match (summary, winner,
-// forfeitTeam); these only say it.
+// surrenderTeam); these only say it.
 import type { MatchView, SummaryPlayer } from "@kingofthemine/core";
 import { gems, playerName } from "../lib/names.ts";
 
@@ -48,7 +48,7 @@ export function resultWords(view: MatchView, myId: number | null): ResultWords {
   let ourName = `Team ${myTeam + 1}`;
   if (mine) ourName = "You";
   else if (ourOnly) ourName = playerName(ourOnly);
-  const gaveUp = view.forfeitTeam >= 0;
+  const gaveUp = view.surrenderTeam >= 0;
 
   const words = (title: string, line: string): ResultWords => ({
     outcome,
@@ -67,7 +67,7 @@ export function resultWords(view: MatchView, myId: number | null): ResultWords {
       if (margin === 0) return words("Victory!", "Same gems, but you mined more.");
       return words("Victory!", `You hoarded ${gems(margin)} more gems than ${theirs}.`);
     case "defeat":
-      if (gaveUp && view.forfeitTeam === myTeam) return words("Defeat", "You gave up.");
+      if (gaveUp && view.surrenderTeam === myTeam) return words("Defeat", "You gave up.");
       if (margin === 0) return words("Defeat", `Same gems, but ${theirs} mined more.`);
       return words("Defeat", `${theirName} hoarded ${gems(margin)} more gems.`);
     case "draw":

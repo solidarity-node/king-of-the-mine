@@ -66,6 +66,11 @@ export function resolveUntil(m: MatchState, t: number) {
   }
 }
 
+/** How many trolls seat `seat` helped knock out: the ones that fell after a hit of theirs. */
+export function trollsKnockedOut(m: MatchState, seat: number): number {
+  return (m.trolls ?? []).filter((troll) => troll.over && troll.hp <= 0 && (troll.damage[seat] ?? 0) > 0).length;
+}
+
 /** The next time a troll comes out or leaves. */
 function nextTroll(m: MatchState): { at: number; troll: TrollState | null } {
   const startAt = start(m);

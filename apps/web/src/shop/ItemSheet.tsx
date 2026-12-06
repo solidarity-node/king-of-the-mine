@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { premiumEmotes, type ShopItem, type ShopView } from "@kingofthemine/core";
-import type { CharacterKind } from "../arena/models.ts";
+import { minerOf, raceMiner } from "../arena/mascots.ts";
 import { Avatar } from "../ui/Avatar.tsx";
-import { Diamond, Nugget } from "../ui/Looks.tsx";
+import { Diamond, Nugget } from "../ui/Rewards.tsx";
 import { RaceArt } from "../ui/RaceArt.tsx";
 import { ItemArt } from "./ShopArt.tsx";
 import { lastDay, ownedNote } from "./shopText.ts";
@@ -10,9 +10,6 @@ import { Stage } from "./Stage.tsx";
 import { TapSample } from "./TapSample.tsx";
 import { showsIn3D, triedOn } from "./tryOn.ts";
 import { count } from "../lib/names.ts";
-
-/** The mascot of each race in 3D (raceMiner in arena/characters.ts, kept here so three.js loads only with the stage). */
-const miners: CharacterKind[] = ["grower", "slime", "golem", "wisps"];
 
 interface ItemHandlers {
   onBuy: (item: ShopItem) => void;
@@ -99,14 +96,9 @@ function ItemPreview({
     const emote = item.kind === "emote" ? premiumEmotes.find((e) => e.id === item.id) : undefined;
     return (
       <>
-        <Stage
-          skins={skins}
-          decorations={decorations}
-          gesture={emote?.gesture ?? null}
-          miner={miners[race] ?? "grower"}
-        />
+        <Stage skins={skins} decorations={decorations} gesture={emote?.gesture ?? null} miner={minerOf(race)} />
         <div className="fit-races" role="radiogroup" aria-label="Race shown">
-          {miners.map((miner, r) => (
+          {raceMiner.map((miner, r) => (
             <button
               type="button"
               key={miner}
@@ -126,14 +118,14 @@ function ItemPreview({
   if (item.slot === "tap" || item.slot === "numbers")
     return (
       <TapSample
-        tap={item.slot === "tap" ? item.look : decorations.tap}
-        numbers={item.slot === "numbers" ? item.look : decorations.numbers}
+        tap={item.slot === "tap" ? item.variant : decorations.tap}
+        numbers={item.slot === "numbers" ? item.variant : decorations.numbers}
         hear={item.slot === "tap"}
       />
     );
   if (item.slot === "card")
     return (
-      <div className={`mcard-face mcard-front item-card bg-${item.look}`}>
+      <div className={`mcard-face mcard-front item-card bg-${item.variant}`}>
         <Avatar index={0} size={64} />
         <b>Your card</b>
       </div>

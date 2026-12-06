@@ -1,15 +1,16 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { Building, Format, Hero, Length, Race } from "@kingofthemine/core";
-import { Games, NotFound, type GameStore } from "../../src/game/games.ts";
+import { NotFound } from "../../src/errors.ts";
+import { MemoryGameStore } from "../../src/db/games.ts";
+import { Games } from "../../src/game/games.ts";
 
 let now = 0;
-let saved: string | null = null;
-const store: GameStore = { load: () => saved, save: (json) => (saved = json) };
+let store = new MemoryGameStore();
 const newGames = () => new Games(store, () => now);
 
 beforeEach(() => {
   now = 1_000_000;
-  saved = null;
+  store = new MemoryGameStore();
 });
 
 describe("games", () => {
@@ -84,8 +85,8 @@ describe("games", () => {
 
   test("one match at a time: a new seat leaves the lobbies, and a match that starts or runs refuses another", () => {
     const g = newGames();
-    const holders = new Map([["alice-laptop", "alice"]]);
-    g.holderOf = (a) => holders.get(a) ?? a;
+    const homes = new Map([["alice-laptop", "alice"]]);
+    g.homeOf = (a) => homes.get(a) ?? a;
     g.player("flint", true, "Flint (bot)");
     const a = g.create("alice", Format.Duel, Length.Short, Race.Gnome);
     const b = g.create("alice", Format.Duel, Length.Short, Race.Gnome);
@@ -110,11 +111,11 @@ describe("games", () => {
 
   test("giving up a ranked match closes Find a player for 5 minutes, on every key", () => {
     const g = newGames();
-    const holders = new Map([["alice-laptop", "alice"]]);
-    g.holderOf = (a) => holders.get(a) ?? a;
+    const homes = new Map([["alice-laptop", "alice"]]);
+    g.homeOf = (a) => homes.get(a) ?? a;
     const ranked = g.create("alice", Format.Duel, Length.Short, Race.Gnome);
     g.join(ranked, "bob", Race.Goblin);
-    g.recordOnChain(ranked); // found by the queue, between ranked players
+    g.markOnChain(ranked); // found by the queue, between ranked players
     const friendly = g.create("carol", Format.Duel, Length.Short, Race.Gnome);
     g.join(friendly, "dave", Race.Goblin);
     expect(g.view(ranked).leaveWait).toBe(300); // what the app tells before the player leaves
@@ -161,7 +162,7 @@ describe("games", () => {
     const g = newGames();
     const id = g.create("alice", Format.Duel, Length.Short, Race.Gnome);
     g.join(id, "bob", Race.Gnome);
-    g.recordOnChain(id); // a ranked match found by the queue
+    g.markOnChain(id); // a ranked match found by the queue
     const friendly = g.create("carol", Format.Duel, Length.Short, Race.Gnome);
     g.join(friendly, "dave", Race.Gnome);
     now += 10 + 180;
@@ -190,6 +191,11 @@ describe("games", () => {
     g.flush();
     const again = newGames();
     expect(again.view(id)).toEqual(g.view(id));
+    // The journal comes back too, kept out of the match state.
+    expect("journal" in again.match(id)).toBe(false);
+    now += 400;
+    again.sweep();
+    expect(again.journal(id)!.lines).toEqual([`${now - 400} 0 {"kind":"build","building":${Building.Prospector}}`]);
     expect(again.player("carol").id).toBe(3);
     expect(again.create("carol", Format.Duel, Length.Short, Race.Gnome)).toBe(id + 1);
   });
@@ -198,7 +204,7 @@ describe("games", () => {
     const g = newGames();
     const id = g.create("alice", Format.Duel, Length.Short, Race.Gnome);
     g.join(id, "bob", Race.Gnome);
-    g.recordOnChain(id);
+    g.markOnChain(id);
     now += 400;
     g.sweep();
     now += 8 * 24 * 3600;
@@ -249,8 +255,7 @@ describe("levels", () => {
 
   test("a full lobby notes each seat's player on chain, and a key stays in its match until the result is on chain", () => {
     let now = 1_000_000;
-    let saved: string | null = null;
-    const store: GameStore = { load: () => saved, save: (json) => (saved = json) };
+    const store = new MemoryGameStore();
     const g = new Games(store, () => now);
     const full: number[] = [];
     g.onFull = (m) => full.push(m.id);
@@ -262,7 +267,7 @@ describe("levels", () => {
     g.freezeChainId(id, "bob", 7);
     g.freezeChainId(id, "bob", 8); // noted once
     expect(g.match(id).seats[1]!.chainId).toBe(7);
-    g.recordOnChain(id);
+    g.markOnChain(id);
     // A match that stays on the server holds its keys only while it is played.
     const friendly = g.create("carol", Format.Duel, Length.Short, Race.Gnome);
     g.join(friendly, "dave", Race.Goblin);

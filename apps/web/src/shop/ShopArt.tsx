@@ -309,10 +309,10 @@ function bubble(text: string) {
 }
 
 /** A decoration's drawing (no background). */
-function decorArt(slot: string, look: string): string {
+function decorArt(slot: string, variant: string): string {
   switch (slot) {
     case "hat":
-      return slime(40, 78, 0.92, look);
+      return slime(40, 78, 0.92, variant);
     case "front":
     case "back": {
       const at: Record<string, [number, number, number]> = {
@@ -322,22 +322,22 @@ function decorArt(slot: string, look: string): string {
         minecart: [40, 66, 0.85],
         snowman: [40, 72, 1.15],
       };
-      const [x, y, k] = at[look] ?? [40, 70, 1];
-      return `<g transform="translate(${x} ${y}) scale(${k})">${PROPS[look] ?? ""}</g>`;
+      const [x, y, k] = at[variant] ?? [40, 70, 1];
+      return `<g transform="translate(${x} ${y}) scale(${k})">${PROPS[variant] ?? ""}</g>`;
     }
     case "tap": {
-      const c = { pop: "#ff8fc8", coin: "#f2c14e", bell: "#7fd3ff", crunch: "#d9a874" }[look] ?? "#f2c14e";
+      const c = { pop: "#ff8fc8", coin: "#f2c14e", bell: "#7fd3ff", crunch: "#d9a874" }[variant] ?? "#f2c14e";
       return `<path d="M14 32 h10 l14 -12 v40 l-14 -12 h-10z" fill="${c}" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/><path d="M45 30 q6 10 0 20 M53 23 q11 17 0 34" stroke="${c}" stroke-width="3.5" fill="none" stroke-linecap="round"/><circle cx="62" cy="62" r="6.5" fill="${c}" stroke="${INK}" stroke-width="2"/>`;
     }
     case "numbers":
-      if (look === "comic")
+      if (variant === "comic")
         return `<path d="M18 26 l6 6 M62 24 l-6 7 M16 56 l7 -4 M64 58 l-7 -4" stroke="#ffd86b" stroke-width="3" stroke-linecap="round"/><text x="40" y="50" text-anchor="middle" font-family="Lilita One, sans-serif" font-size="26" fill="#ff8fc8" stroke="${INK}" stroke-width="5" paint-order="stroke" transform="rotate(-9 40 44)">+1.0</text>`;
-      if (look === "pixel")
+      if (variant === "pixel")
         return `<text x="40" y="50" text-anchor="middle" font-family="'Courier New', monospace" font-weight="900" font-size="23" fill="#7fd3ff" stroke="${INK}" stroke-width="4" paint-order="stroke">+1.0</text><path d="M14 24 h4 v4 h-4z M62 20 h4 v4 h-4z M58 60 h4 v4 h-4z" fill="#7fd3ff"/>`;
       return `<circle cx="40" cy="42" r="26" fill="#ffd86b" opacity="0.16"/><defs><linearGradient id="shop-gold-leaf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7c9"/><stop offset="0.55" stop-color="#f2c14e"/><stop offset="1" stop-color="#b9822a"/></linearGradient></defs><text x="40" y="51" text-anchor="middle" font-family="Lilita One, sans-serif" font-size="27" fill="url(#shop-gold-leaf)" stroke="${INK}" stroke-width="4.5" paint-order="stroke">+1.0</text><path d="M63 22 q1.5 5 6 6 q-4.5 1 -6 6 q-1.5 -5 -6 -6 q4.5 -1 6 -6z" fill="#fff7c9" stroke="${INK}" stroke-width="1.2"/>`;
     case "card": {
       const face =
-        look === "stars"
+        variant === "stars"
           ? `<rect x="14" y="8" width="52" height="64" rx="7" fill="#11193d" stroke="${INK}" stroke-width="2.5"/>${[
               [22, 18],
               [56, 16],
@@ -425,19 +425,19 @@ export function jewelerArt(): string {
 }
 
 /** The colour behind a decoration's drawing: blue for the taps, dark for the props, icy for the winter hat. */
-function decorBackground(slot: string, look: string): string {
+function decorBackground(slot: string, variant: string): string {
   if (slot === "tap") return "#1f3350";
   if (slot === "front" || slot === "back") return "#2c2140";
-  return look === "winter" ? "#18324a" : "#2a1b40";
+  return variant === "winter" ? "#18324a" : "#2a1b40";
 }
 
 /** The drawing of one item, in a rounded square of its theme's colour. */
-export function itemArt(item: Pick<ShopItem, "id" | "kind" | "category" | "theme" | "slot" | "look">): string {
+export function itemArt(item: Pick<ShopItem, "id" | "kind" | "category" | "theme" | "slot" | "variant">): string {
   const t = item.theme ?? "base";
   let body = "";
-  if (item.kind === "decor" && item.slot && item.look) {
-    const bg = decorBackground(item.slot, item.look);
-    return `<svg viewBox="0 0 80 80" aria-hidden="true"><rect x="2" y="2" width="76" height="76" rx="16" fill="${bg}"/>${decorArt(item.slot, item.look)}</svg>`;
+  if (item.kind === "decor" && item.slot && item.variant) {
+    const bg = decorBackground(item.slot, item.variant);
+    return `<svg viewBox="0 0 80 80" aria-hidden="true"><rect x="2" y="2" width="76" height="76" rx="16" fill="${bg}"/>${decorArt(item.slot, item.variant)}</svg>`;
   }
   if (item.kind === "perk")
     // No ads: a screen with a play button, struck through.
@@ -472,14 +472,14 @@ export function ItemArt({
   item,
   size = 64,
 }: {
-  item: Pick<ShopItem, "id" | "kind" | "category" | "theme" | "slot" | "look">;
+  item: Pick<ShopItem, "id" | "kind" | "category" | "theme" | "slot" | "variant">;
   size?: number;
 }) {
   return (
     <span
       className="item-art"
       style={{ width: size, height: size }}
-      // biome-ignore lint/security/noDangerouslySetInnerHtml: itemArt() writes only numbers and constants of this file and of core's premiumEmotes; the item's id, theme, slot, look and category only pick among them
+      // biome-ignore lint/security/noDangerouslySetInnerHtml: itemArt() writes only numbers and constants of this file and of core's premiumEmotes; the item's id, theme, slot, variant and category only pick among them
       dangerouslySetInnerHTML={{ __html: itemArt(item) }}
     />
   );

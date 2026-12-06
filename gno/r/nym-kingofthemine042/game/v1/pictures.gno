@@ -88,7 +88,7 @@ func podium(board int) string {
 // can send from gnoweb: their name in r/players, and each avatar here.
 func profileLinks() string {
 	var b strings.Builder
-	b.WriteString("## Your miner\n\n")
+	b.WriteString("## Your card\n\n")
 	b.WriteString("> [!TIP] Signed in with a wallet?\n")
 	b.WriteString("> These links open a transaction for your wallet. Players who signed in by email change their name and avatar on their card, in the game.\n\n")
 	b.WriteString(button(playersPath+"$help&func=SetName", "Choose your name") + "\n\n")

@@ -22,26 +22,34 @@ import type {
   SummaryPlayer,
 } from "@kingofthemine/core";
 import * as R from "../rules.ts";
+import { DomainError } from "../../errors.ts";
 
 /** What every player owns when a match starts, in MG. */
 export const StartingStock = 100 * R.MG;
 
 /** A move the rules refuse; its message is shown to the player. */
-export class GameError extends Error {}
+export class GameError extends DomainError {}
 
 export const fail = (message: string): never => {
   throw new GameError(message);
 };
 
-// The slots of a seat's cooldowns, by action. Slots 2 and 5 are unused; they stay free so that stored seats keep their places.
-export const ACTION_RATS = 0;
-export const ACTION_RAID = 1;
-export const ACTION_CAVEIN = 3;
-export const ACTION_SEND = 4;
-export const ACTION_INTERCEPT = 6;
-export const ACTION_TRAP = 7;
-export const ACTION_QUAKE = 8;
-export const ACTION_DECOY = 9;
+/** A list of n zeros: a seat's counts by building, hero, craft…, sized by the rules' counts. */
+export const zeros = (n: number): number[] => new Array<number>(n).fill(0);
+
+/** The slots of a seat's cooldowns, by action. Slots 2 and 5 are unused; they stay free so that stored seats keep their places. */
+export const CooldownSlot = {
+  Rats: 0,
+  Raid: 1,
+  CaveIn: 3,
+  Send: 4,
+  Intercept: 6,
+  Trap: 7,
+  Quake: 8,
+  Decoy: 9,
+} as const;
+/** The cooldowns of a new seat: one per slot, the unused ones included. */
+export const NumCooldownSlots = Math.max(...Object.values(CooldownSlot)) + 1;
 
 export interface SeatState {
   address: string;
@@ -62,7 +70,7 @@ export interface SeatState {
   produced: number; // MG produced during the match (tie-break)
   buildings: number[];
   effects: R.Effect[];
-  /** When each action is available again, by slot (ACTION_RATS…); a slot past the end of the list reads as 0. */
+  /** When each action is available again, by CooldownSlot; a slot past the end of the list reads as 0 (stored seats have fewer). */
   cooldowns: number[];
   raidShieldUntil: number;
   inFlight: number;
@@ -141,7 +149,7 @@ export interface MatchState {
   settled: boolean;
   winner: number; // winning team after the settlement, -1 for a draw
   endedAt: number; // set when a team surrenders
-  forfeitTeam: number;
+  surrenderTeam: number;
   seats: SeatState[];
   events: EventState[]; // attacks in flight, sorted by (arrive, id)
   /** The attacks that landed, as intruders in a mine, until a while after they are gone. */
@@ -155,8 +163,7 @@ export interface MatchState {
   trolls?: TrollState[];
   /** What the players said, the last ones. */
   emotes?: EmoteEntry[];
-  /** The moves applied, one line each (games.ts), and after the settlement their sha256. */
-  journal?: string[];
+  /** After the settlement, the sha256 of the journal of moves, which Games keeps apart. */
   proof?: string;
   /** A story level: its length in seconds instead of the format's, the stock each player starts with, and its rules. */
   seconds?: number;

@@ -2,6 +2,8 @@ import { Format, Length, type MatchInvite, type MatchView } from "@kingofthemine
 import { describe, expect, it } from "vitest";
 import {
   clockText,
+  countdownAt,
+  endText,
   hurry,
   inviteText,
   leadText,
@@ -11,7 +13,7 @@ import {
 } from "../../src/match/matchText.ts";
 
 const match = (fields: Partial<MatchView>) =>
-  ({ id: 4, format: Format.Duel, length: Length.Short, status: "running", forfeitTeam: -1, ...fields }) as MatchView;
+  ({ id: 4, format: Format.Duel, length: Length.Short, status: "running", surrenderTeam: -1, ...fields }) as MatchView;
 
 describe("leadText", () => {
   it("says who leads and by how many gems", () => {
@@ -49,10 +51,23 @@ describe("the match's title and clock", () => {
     expect(clockText(match({ status: "lobby", lobbyDeadline: 110 }), 100)).toBe("Lobby closes in 10 s");
     expect(clockText(match({ status: "starting", startAt: 103 }), 100)).toBe("Starts in 3 s");
     expect(clockText(match({ status: "running", endAt: 160 }), 100)).toBe("⏱ 1:00");
-    expect(clockText(match({ status: "ended", forfeitTeam: 1 }), 100)).toBe("Game over");
-    expect(clockText(match({ status: "ended" }), 100)).toBe("Time is up");
+    expect(clockText(match({ status: "ended", surrenderTeam: 1 }), 100)).toBe("Game over!");
+    expect(clockText(match({ status: "ended" }), 100)).toBe("Time's up!");
     expect(clockText(match({ status: "settled" }), 100)).toBe("Finished");
     expect(clockText(match({ status: "cancelled" }), 100)).toBe("");
+  });
+
+  it("counts down from the moment the start is known, then shows Go! for a second", () => {
+    expect(countdownAt(match({ status: "lobby", startAt: 0 }), 100)).toBeNull();
+    expect(countdownAt(match({ status: "starting", startAt: 103 }), 100)).toBe(3);
+    expect(countdownAt(match({ status: "running", startAt: 99.5 }), 100)).toBe(-0.5);
+    expect(countdownAt(match({ status: "running", startAt: 99 }), 100)).toBeNull();
+    expect(countdownAt(match({ status: "ended", startAt: 100 }), 100)).toBeNull();
+  });
+
+  it("stamps one end on the arena, the crystal and the clock", () => {
+    expect(endText(match({ status: "ended" }))).toBe("Time's up!");
+    expect(endText(match({ status: "ended", surrenderTeam: 0 }))).toBe("Game over!");
   });
 
   it("reads whether a match is ranked from the chain, once it has the result", () => {

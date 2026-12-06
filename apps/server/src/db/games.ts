@@ -3,42 +3,43 @@
 // writes only what changed since: new or changed players, the matches whose
 // state changed, the list of results still to record, and the counters.
 
-import type { GameStore } from "../game/games.ts";
+import type { GameStore, SavedGames, SavedMatch } from "../game/games.ts";
 import type { Sql, Writer } from "./pg.ts";
 
-interface Saved {
-  nextMatchId: number;
-  nextPlayerId: number;
-  players: Array<{ id: number; address: string; name: string; bot: boolean }>;
-  matches: Array<{ id: number; createdAt: number; settled: boolean; cancelled: boolean } & Record<string, unknown>>;
-  unrecorded: number[];
-}
-
-function statusOf(m: Saved["matches"][number]): "settled" | "cancelled" | "open" {
+function statusOf(m: SavedMatch): "settled" | "cancelled" | "open" {
   if (m.settled) return "settled";
   if (m.cancelled) return "cancelled";
   return "open";
 }
 
+/** A save, written out at once: Games changes its matches right after it saves. */
+interface Snapshot {
+  players: Array<{ id: number; address: string; name: string; bot: boolean; json: string }>;
+  matches: Array<{ id: number; status: string; createdAt: number; json: string }>;
+  unrecorded: number[];
+  unrecordedJson: string;
+  counters: { nextMatchId: number; nextPlayerId: number };
+}
+
 export class PgGameStore implements GameStore {
   /** The last save, waiting to be written. */
-  private latest: Saved | null = null;
+  private latest: Snapshot | null = null;
   /** What the tables hold, as far as this server knows. */
   private players = new Map<number, string>();
   private matches = new Map<number, string>();
   private unrecorded = "[]";
   private counters = { nextMatchId: 0, nextPlayerId: 0 };
-  private loaded: Saved | null = null;
+  private loaded: SavedGames | null = null;
 
   constructor(private readonly writer: Writer) {}
 
   /** Reads the tables, once, at start. */
   async read(sql: Sql) {
     const players = (await sql.query("SELECT id, address, name, bot FROM game_players ORDER BY id"))
-      .rows as Saved["players"];
-    const matches = (
-      await sql.query<{ state: Saved["matches"][number] }>("SELECT state FROM matches ORDER BY id")
-    ).rows.map((r) => r.state);
+      .rows as SavedGames["players"];
+    const matches = (await sql.query<{ state: SavedMatch }>("SELECT state FROM matches ORDER BY id")).rows.map(
+      (r) => r.state,
+    );
     const unrecorded = (
       await sql.query<{ match_id: number }>("SELECT match_id FROM unrecorded_matches ORDER BY position")
     ).rows.map((r) => r.match_id);
@@ -59,57 +60,80 @@ export class PgGameStore implements GameStore {
     }
   }
 
-  load(): string | null {
-    return this.loaded ? JSON.stringify(this.loaded) : null;
+  /** What the tables held at start, given once: the referee owns it then, and this store keeps no copy. */
+  load(): SavedGames | null {
+    const loaded = this.loaded;
+    this.loaded = null;
+    return loaded;
   }
 
-  save(json: string): void {
-    this.latest = JSON.parse(json) as Saved;
+  save(saved: SavedGames): void {
+    this.latest = {
+      players: saved.players.map((p) => ({ ...p, json: JSON.stringify(p) })),
+      matches: saved.matches.map((m) => ({
+        id: m.id,
+        status: statusOf(m),
+        createdAt: m.createdAt,
+        json: JSON.stringify(m),
+      })),
+      unrecorded: [...saved.unrecorded],
+      unrecordedJson: JSON.stringify(saved.unrecorded),
+      counters: { nextMatchId: saved.nextMatchId, nextPlayerId: saved.nextPlayerId },
+    };
     this.writer.put("games", async (sql) => {
       const s = this.latest;
       if (!s) return;
       const players = new Map<number, string>();
       const matches = new Map<number, string>();
       for (const p of s.players) {
-        const j = JSON.stringify(p);
-        players.set(p.id, j);
-        if (this.players.get(p.id) === j) continue;
+        players.set(p.id, p.json);
+        if (this.players.get(p.id) === p.json) continue;
         await sql.query(
           "INSERT INTO game_players (id, address, name, bot) VALUES ($1, $2, $3, $4) ON CONFLICT (id) DO UPDATE SET address = EXCLUDED.address, name = EXCLUDED.name, bot = EXCLUDED.bot",
           [p.id, p.address, p.name, p.bot],
         );
       }
       for (const m of s.matches) {
-        const j = JSON.stringify(m);
-        matches.set(m.id, j);
-        if (this.matches.get(m.id) === j) continue;
+        matches.set(m.id, m.json);
+        if (this.matches.get(m.id) === m.json) continue;
         await sql.query(
           "INSERT INTO matches (id, status, created_at, state) VALUES ($1, $2, $3, $4) ON CONFLICT (id) DO UPDATE SET status = EXCLUDED.status, state = EXCLUDED.state",
-          [m.id, statusOf(m), m.createdAt, j],
+          [m.id, m.status, m.createdAt, m.json],
         );
       }
       for (const id of this.matches.keys())
         if (!matches.has(id)) await sql.query("DELETE FROM matches WHERE id = $1", [id]);
-      const unrecorded = JSON.stringify(s.unrecorded);
-      if (unrecorded !== this.unrecorded) {
+      if (s.unrecordedJson !== this.unrecorded) {
         await sql.query("DELETE FROM unrecorded_matches");
         for (const [i, id] of s.unrecorded.entries())
           await sql.query("INSERT INTO unrecorded_matches (match_id, position) VALUES ($1, $2)", [id, i]);
       }
       for (const name of ["nextMatchId", "nextPlayerId"] as const) {
-        if (s[name] === this.counters[name]) continue;
+        if (s.counters[name] === this.counters[name]) continue;
         await sql.query(
           "INSERT INTO counters (name, value) VALUES ($1, $2) ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value",
-          [`games.${name}`, s[name]],
+          [`games.${name}`, s.counters[name]],
         );
       }
-      const counters = { nextMatchId: s.nextMatchId, nextPlayerId: s.nextPlayerId };
       return () => {
         this.players = players;
         this.matches = matches;
-        this.unrecorded = unrecorded;
-        this.counters = counters;
+        this.unrecorded = s.unrecordedJson;
+        this.counters = s.counters;
       };
     });
+  }
+}
+
+/** The matches kept in memory, copied in and out as Postgres would: for the tests. */
+export class MemoryGameStore implements GameStore {
+  private saved: SavedGames | null = null;
+
+  load(): SavedGames | null {
+    return this.saved && structuredClone(this.saved);
+  }
+
+  save(saved: SavedGames): void {
+    this.saved = structuredClone(saved);
   }
 }

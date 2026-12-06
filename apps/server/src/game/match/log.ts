@@ -26,7 +26,8 @@ export enum Stat {
   /** Gems that thieves carried over the bridge from the player's mine. */
   RaidLost,
 }
-export const numStats = 8;
+/** The number of Stats: the length of a tally. */
+export const NumStats = Object.values(Stat).filter((v) => typeof v === "number").length;
 
 /** The log keeps this many entries, the latest. */
 const maxLog = 20;
@@ -34,7 +35,7 @@ const maxLog = 20;
 /** Adds n to seat s's tally of `stat`; nothing for a missing seat or n ≤ 0. */
 export function addToTally(s: SeatState | undefined, stat: Stat, n: number) {
   if (!s || n <= 0) return;
-  s.tally ??= new Array<number>(numStats).fill(0);
+  s.tally ??= new Array<number>(NumStats).fill(0);
   s.tally[stat] = (s.tally[stat] ?? 0) + n;
 }
 

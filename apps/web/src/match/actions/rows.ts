@@ -1,6 +1,7 @@
 // The rows of the action sheets: their shape, and what every row needs. Every
-// number comes from the match as the server computed it; the rows only compare
-// times and stocks.
+// value of the rules comes from the match as the server computed it; the rows
+// compare times and stocks, and apply the view's shares with core's integer
+// arithmetic.
 import type { ArtName, AttackKind, MatchView, SeatView } from "@kingofthemine/core";
 import { gems, playerName, seconds } from "../../lib/names.ts";
 import type { Session } from "../../lib/session.ts";
@@ -83,9 +84,6 @@ export interface TrapChoice {
   chosen: number;
   pick: (i: number) => void;
 }
-
-/** A share in basis points as a whole percent: "25 %". */
-export const wholePercent = (bp: number) => `${Math.round(bp / 100)} %`;
 
 /** The name of the player in a seat, or "?". */
 export function seatName(view: MatchView, seat: number): string {

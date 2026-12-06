@@ -16,7 +16,10 @@ import { resolveUntil } from "./resolution.ts";
 import { seatView } from "./seatView.ts";
 import type { IntrusionState, MatchState } from "./state.ts";
 import { levelView } from "./story.ts";
-import { end, start, status, teamSize, timings } from "./time.ts";
+import { end, pace, start, status, teamSize, timings } from "./time.ts";
+
+/** The attack kinds, AttackKind.Rats to AttackKind.Quake. */
+const numAttackKinds = AttackKind.Quake + 1;
 
 /** The match as it stands at t, every arrived attack applied, without changing the stored state. */
 export function view(stored: MatchState, t: number): MatchView {
@@ -36,16 +39,23 @@ export function view(stored: MatchState, t: number): MatchView {
     endAt: end(m),
     ranked: m.ranked,
     ...(m.onChain ? { onChain: true, leaveWait: R.RankedLeaveWait } : {}),
-    forfeitTeam: m.forfeitTeam,
+    surrenderTeam: m.surrenderTeam,
     ratsDuration: timing.ratsDuration,
     finalRushSeconds: R.FinalRushSeconds,
     ...(m.level ? { campaign: levelView(m) } : {}),
     ...(m.invite ? { invite: { ...structuredClone(m.invite), pending: invitesPending(m) } } : {}),
-    chaseShareBP: R.chaseShareBP,
-    trapSettings: Array.from({ length: R.NumTrapSettings }, (_, setting) => R.trapSetting(setting, m.length)),
+    chaseShareBP: R.ChaseShareBP,
+    trapSettings: Array.from({ length: R.NumTrapSettings }, (_, setting) => R.trapSetting(setting, pace(m))),
     raidShieldDuration: timing.raidShield,
     caveInDuration: timing.caveInDuration,
     sendFeeBP: R.SendFeeBP,
+    minSend: R.MinSend,
+    interceptShareBP: R.InterceptShareBP,
+    trollLootBP: R.TrollLootBP,
+    craftMineBP: R.CraftMineBP,
+    caveInRefundBP: R.CaveInRefundBP,
+    maxInFlight: R.MaxInFlight,
+    intruders: Array.from({ length: numAttackKinds }, (_, kind) => intruderCount(kind)),
     trolls: (m.trolls ?? []).map((troll) => ({
       at: start(m) + troll.offset,
       until: start(m) + troll.offset + troll.duration,
@@ -78,7 +88,9 @@ export function view(stored: MatchState, t: number): MatchView {
       id: event.id,
       kind: event.kind,
       ...(event.setting !== undefined ? { setting: event.setting } : {}),
-      ...(event.kind === AttackKind.Convoy ? { gems: event.cost } : {}),
+      ...(event.kind === AttackKind.Convoy
+        ? { gems: event.cost, interceptGems: R.applyBP(event.cost, R.InterceptShareBP) }
+        : {}),
       ...(event.convoy !== undefined ? { convoy: event.convoy } : {}),
       from: event.from,
       to: event.to,
@@ -89,6 +101,11 @@ export function view(stored: MatchState, t: number): MatchView {
   out.intrusions = (m.intrusions ?? []).map((intrusion) => intrusionView(m, intrusion, t, urgencyOf(m, intrusion)));
   out.log = m.log.map((entry) => ({ ...entry }));
   return out;
+}
+
+/** How many intruders an attack of this kind brings into a mine; 0 for the kinds that bring none. */
+function intruderCount(kind: number): number {
+  return kind === AttackKind.Convoy || kind === AttackKind.Intercept ? 0 : R.intruderSpec(kind).count;
 }
 
 /** An intrusion's place in the order its mine's intrusions are chased in (chaseOrder), 0 first. */

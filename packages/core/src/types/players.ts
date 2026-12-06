@@ -1,0 +1,94 @@
+// Players as the chain keeps them: experience and
+// level, ratings and rankings, names, and the "Find a player" queue.
+import type { Format, Length } from "./game.ts";
+
+/** A player's experience and level, as the chain keeps them. */
+export interface Profile {
+  xp: number;
+  level: number;
+  /** Experience gained within the current level. */
+  levelXp: number;
+  /** Experience the next level costs. */
+  nextLevelXp: number;
+  /** Earned from level 10: "Tunneler", "Gem Hunter", "Gem Baron", "Mountain King"; "" before. */
+  title: string;
+  /** The frame around the level: "bronze", "silver", "gold", "crystal", or "". */
+  frame: string;
+}
+
+/** The rankings of the chain: the rating of each format, then the level. */
+export enum RankingBoard {
+  Duel = 0, // 1v1 rating
+  Teams = 1, // 2v2 rating
+  Level = 2,
+}
+
+/** A player as the rankings show them. */
+export interface RankedPlayer {
+  playerId: number;
+  /** The pseudonym, "" when the player has none. */
+  name: string;
+  /** The rating in each format, by Format. */
+  ratings: number[];
+  xp: number;
+  level: number;
+  /** Experience gained within the level, and what the next level costs. */
+  levelXp: number;
+  nextLevelXp: number;
+  title: string;
+  frame: string;
+  /** The avatar the player chose (avatarArt), -1 before any. */
+  avatar: number;
+  /** The race of the player's last match, -1 before any. */
+  race: number;
+  matches: number;
+  wins: number;
+}
+
+export interface RankingRow extends RankedPlayer {
+  rank: number;
+}
+
+/** A player's card: who they are, and their place in every ranking. */
+export interface PlayerCard extends RankedPlayer {
+  /** The rank in each board, by RankingBoard; 0 outside it. */
+  ranks: number[];
+  /** Whether the player can enter the rankings, and choose a name and an avatar: signed in by email or with a wallet. */
+  ranked: boolean;
+  /** When the chain first saw the player, in Unix seconds. */
+  since: number;
+}
+
+/** Where the player of a session stands in the "Find a player" queue. */
+export type QueueStatus =
+  | { status: "none" }
+  | { status: "waiting"; since: number; botsAt: number; format: Format; length: Length }
+  | { status: "found"; matchId: number };
+/** Whether a name can be chosen; reason says why not. */
+export interface NameCheck {
+  ok: boolean;
+  reason: string;
+}
+
+/** The top of a ranking, and the player of the session when the chain knows them. */
+export interface Ranking {
+  board: RankingBoard;
+  /** The number of players in the ranking. */
+  total: number;
+  players: RankingRow[];
+  you: PlayerCard | null;
+}
+
+/** The player of a session: who they are, their level, and what each level unlocks. */
+export interface PlayerProfile extends Profile {
+  playerId: number;
+  address: string;
+  /** The level that unlocks each race, by Race. */
+  raceLevels: number[];
+  /** The level that unlocks each hero, by Hero. */
+  heroLevels: number[];
+  /** The level that unlocks each avatar, by its number in avatarArt. */
+  avatarLevels: number[];
+  /** The level a signed-in player needs for a ranked match. */
+  rankedLevel: number;
+}

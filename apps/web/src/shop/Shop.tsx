@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { skinCategories, type ChallengesView, type DiamondPack, type ShopItem } from "@kingofthemine/core";
 import { useCaveColors } from "../ui/CaveScene.tsx";
-import { DiamondChip, Nugget, NuggetChip } from "../ui/Looks.tsx";
+import { DiamondChip, Nugget, NuggetChip } from "../ui/Rewards.tsx";
 import type { Session } from "../lib/session.ts";
 import { buyDiamondsWithWallet } from "../lib/wallet.ts";
 import { categories, type Part } from "./categories.ts";

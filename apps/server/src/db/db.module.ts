@@ -1,5 +1,5 @@
 // Postgres, given to every module: the matches
-// (GamesModule) and one key-value store for the rest.
+// (GAME_STORE, for GamesModule) and one key-value store for the rest (STORE).
 
 import { Global, Inject, Module, type OnApplicationShutdown } from "@nestjs/common";
 import { Config } from "../config/config.ts";
@@ -9,6 +9,8 @@ import { openStorage, type Storage } from "./open.ts";
 export const STORAGE = "storage";
 /** The token of the key-value store: sessions, accounts, homes, challenges, the story, the shop, profiles, bots, clicks. */
 export const STORE = "store";
+/** The token of the store of the matches (GameStore). */
+export const GAME_STORE = "gameStore";
 
 @Global()
 @Module({
@@ -22,8 +24,9 @@ export const STORE = "store";
       },
     },
     { provide: STORE, inject: [STORAGE], useFactory: (storage: Storage) => storage.kv },
+    { provide: GAME_STORE, inject: [STORAGE], useFactory: (storage: Storage) => storage.games },
   ],
-  exports: [STORAGE, STORE],
+  exports: [STORAGE, STORE, GAME_STORE],
 })
 export class DbModule implements OnApplicationShutdown {
   constructor(@Inject(STORAGE) private readonly storage: Storage) {}

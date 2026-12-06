@@ -63,7 +63,7 @@ export class Config {
   readonly demoBuysPerIpPerHour = dev ? 1000 : 20;
   readonly fillsPerIpPerHour = dev ? 1000 : 20;
   readonly topUpsPerIpPerDay = dev ? 1000 : 10;
-  /** The GNOT sent to keys for their cards (players/cards.ts), all keys together, in ugnot a day. */
+  /** The GNOT sent to keys for their cards (cards/cards.ts), all keys together, in ugnot a day. */
   readonly topUpBudgetPerDay = Number(env.TOPUP_UGNOT_PER_DAY ?? 5_000_000);
 }
 

@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"gno.land/p/nym-kingofthemine042/codec/v1"
 	"gno.land/p/nym-kingofthemine042/packed/v1"
 )
 
@@ -24,6 +25,7 @@ const (
 	MaxAddresses = 16
 	// MaxFormats bounds the format ids a rating can be stored under.
 	MaxFormats = 16
+	// MinNameLen and MaxNameLen bound the length of a name.
 	MinNameLen = 3
 	MaxNameLen = 16
 )
@@ -83,22 +85,9 @@ func init(cur realm) {
 	gameRealm = InitialGameRealm
 }
 
-const zeros = "00000000000000000000"
-
-func idKey(id uint64) string {
-	s := strconv.FormatUint(id, 10)
-	return zeros[:20-len(s)] + s
-}
-
-// atou reads a number written by this realm: digits only. It is cheaper
-// than strconv.ParseUint.
-func atou(s string) uint64 {
-	var v uint64
-	for i := 0; i < len(s); i++ {
-		v = v*10 + uint64(s[i]-'0')
-	}
-	return v
-}
+// idKey is the key of player id in records and ratings: its id in
+// codec.IDKeyWidth digits, so that the players sort by id.
+func idKey(id uint64) string { return codec.IDKey(id) }
 
 func pendingKey(key address, id uint64) string {
 	return key.String() + "/" + idKey(id)
@@ -184,7 +173,7 @@ func eloOf(id uint64, format uint8) int64 {
 	if !ok || at+ratingWidth > len(s) {
 		return DefaultElo
 	}
-	return int64(atou(s[at:at+ratingWidth])) - ratingBase
+	return int64(codec.Atou(s[at:at+ratingWidth])) - ratingBase
 }
 
 // setElo sets the rating of player id in format; the ratings of the formats
@@ -205,8 +194,7 @@ func setElo(id uint64, format uint8, value int64) {
 }
 
 func encodeRating(value int64) string {
-	d := strconv.FormatInt(value+ratingBase, 10)
-	return zeros[:ratingWidth-len(d)] + d
+	return codec.Pad(value+ratingBase, ratingWidth)
 }
 
 // encodeKey writes what the realm knows of an address: its mark as one
@@ -220,7 +208,7 @@ func keyOf(addr address) (id uint64, m Mark) {
 	if !ok {
 		return 0, Unmarked
 	}
-	return atou(s[1:]), Mark(s[0] - '0')
+	return codec.Atou(s[1:]), Mark(s[0] - '0')
 }
 
 func setKey(addr address, id uint64, m Mark) {
@@ -339,11 +327,12 @@ func clearName(p *player) {
 	}
 }
 
-// ValidateName checks a player name: 3 to 16 characters among a-z, 0-9 and _.
-// It returns an empty string when the name is valid, or the reason otherwise.
+// ValidateName checks a player name: MinNameLen to MaxNameLen characters
+// among a-z, 0-9 and _. It returns an empty string when the name is valid, or
+// the reason otherwise.
 func ValidateName(name string) string {
 	if len(name) < MinNameLen || len(name) > MaxNameLen {
-		return "players: a name has 3 to 16 characters"
+		return "players: a name has " + strconv.Itoa(MinNameLen) + " to " + strconv.Itoa(MaxNameLen) + " characters"
 	}
 	for i := 0; i < len(name); i++ {
 		c := name[i]

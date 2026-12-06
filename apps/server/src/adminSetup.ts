@@ -3,7 +3,7 @@
 //
 //   read -rs ADMIN_MNEMONIC && export ADMIN_MNEMONIC
 //   SERVER_ADDRESS=g1… RPC_URL=https://rpc.onyx.testnets.gno.land:443 \
-//     pnpm --filter @kingofthemine/server exec tsx src/admin-setup.ts
+//     pnpm --filter @kingofthemine/server exec tsx src/adminSetup.ts
 
 import { ChainReader, KeySigner, messageOf } from "@kingofthemine/core";
 import { ensureCampaign, ensureCatalogue, ensureServerKey, realmPaths, type Admin } from "./chain/setup.ts";

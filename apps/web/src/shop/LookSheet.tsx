@@ -1,5 +1,5 @@
 import type { ChallengesView, Look } from "@kingofthemine/core";
-import { Nugget } from "../ui/Looks.tsx";
+import { Nugget } from "../ui/Rewards.tsx";
 import { LookArt } from "./LookArt.tsx";
 import { count } from "../lib/names.ts";
 

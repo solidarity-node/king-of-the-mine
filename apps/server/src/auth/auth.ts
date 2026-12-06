@@ -7,7 +7,9 @@ import { encodeSecp256k1Pubkey, pubkeyToAddress } from "@cosmjs/amino";
 import { Secp256k1, Secp256k1Signature, sha256 } from "@cosmjs/crypto";
 import { randomBytes } from "node:crypto";
 import { base64ToBytes, sessionMessage, utf8, type KeyValueStorage } from "@kingofthemine/core";
+import { Unauthenticated } from "../errors.ts";
 
+/** A gno.land address: g1, then 38 letters and digits of bech32 (no 1, b, i or o). */
 export const addressPattern = /^g1[02-9ac-hj-np-z]{38}$/;
 
 /** A signed session text is accepted this long, in seconds, either side of the server's clock. */
@@ -26,16 +28,16 @@ export class Sessions {
     private readonly clock: () => number = () => Math.floor(Date.now() / 1000),
   ) {}
 
-  /** Opens a session for a signed request; returns its token and address, or the reason it is refused. */
-  async open(body: Record<string, unknown>): Promise<{ token: string; address: string } | { error: string }> {
+  /** Opens a session for a signed request; returns its token and address. Throws Unauthenticated with the reason it is refused. */
+  async open(body: Record<string, unknown>): Promise<{ token: string; address: string }> {
     const address = String(body.address ?? "");
     const at = Number(body.at);
-    if (!addressPattern.test(address)) return { error: "invalid address" };
+    if (!addressPattern.test(address)) throw new Unauthenticated("invalid address");
     if (!Number.isInteger(at) || Math.abs(this.clock() - at) > maxSkew) {
-      return { error: "the device clock is off: set it to the right time and reload" };
+      throw new Unauthenticated("the device clock is off: set it to the right time and reload");
     }
     if (!(await signedBy(address, sessionMessage(address, at), body.pubKey, body.signature))) {
-      return { error: "the session is not signed by this address" };
+      throw new Unauthenticated("the session is not signed by this address");
     }
     const token = randomBytes(24).toString("base64url");
     const stored: Stored = { address, expires: this.clock() + sessionLength };

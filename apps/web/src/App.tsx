@@ -4,7 +4,8 @@ import { AdBreak } from "./shop/AdBreak.tsx";
 import { configureAds } from "./lib/ads.ts";
 import { avatarIndex } from "./ui/Avatar.tsx";
 import { CardScreen } from "./profile/Card.tsx";
-import { ChallengesScreen, useChallenges } from "./profile/Challenges.tsx";
+import { ChallengesScreen } from "./profile/Challenges.tsx";
+import { useChallenges } from "./profile/useChallenges.ts";
 import { Header } from "./profile/Header.tsx";
 import { ShopScreen } from "./shop/Shop.tsx";
 import { Lobby } from "./home/Lobby.tsx";
@@ -18,22 +19,37 @@ type Phase =
   | { kind: "error"; message: string }
   | { kind: "ready"; session: Session };
 
+/**
+ * The screen under the header, one at a time: the home page, the
+ * welcome page (`signInFirst` when it opens at the sign-in), a miner's card
+ * (the session's own, null, or another player's), the notice board of
+ * the challenges, the shop, the story map, or a match.
+ */
+type Route =
+  | { to: "home" }
+  | { to: "welcome"; signInFirst: boolean }
+  | { to: "card"; playerId: number | null }
+  | { to: "challenges" | "shop" | "story" }
+  | { to: "match"; id: number };
+
+const home: Route = { to: "home" };
+
+/** Where the app goes when no screen is asked for: home, or the welcome page on a device that never went past it. */
+const homeOrWelcome = (): Route => (welcomed() ? home : { to: "welcome", signInFirst: false });
+
+/** The route of the page's address: the match it names, so a reload comes back to it. */
+function firstRoute(): Route {
+  const id = Number(new URLSearchParams(location.search).get("match"));
+  return id > 0 ? { to: "match", id } : homeOrWelcome();
+}
+
 export function App() {
   const [phase, setPhase] = useState<Phase>({ kind: "loading", text: "Opening your account…" });
-  // The welcome page: shown on the first visit, and opened at the sign-in from the top bar.
-  const [welcome, setWelcome] = useState<"none" | "intro" | "signin">(() => (welcomed() ? "none" : "intro"));
+  const [route, setRoute] = useState<Route>(firstRoute);
   const [signInError, setSignInError] = useState<string | null>(null);
-  // The miner's card on screen: the session's own (null), or another player's, by their number on the chain.
-  const [cardOf, setCardOf] = useState<{ playerId: number | null } | null>(null);
   const [myCard, setMyCard] = useState<PlayerCard | null>(null);
-  // The notice board of the challenges, the shop and the story map.
-  const [screen, setScreen] = useState<"challenges" | "shop" | "story" | null>(null);
   /** The race picked on the home page, played in the story levels. */
   const [storyRace, setStoryRace] = useState<Race>(Race.Gnome);
-  const [matchId, setMatchId] = useState<number | null>(() => {
-    const id = Number(new URLSearchParams(location.search).get("match"));
-    return id > 0 ? id : null;
-  });
 
   useEffect(() => {
     void (async () => {
@@ -44,10 +60,10 @@ export function App() {
         setPhase({ kind: "loading", text: "Signing you in…" });
         try {
           await finishEmailSignIn(token);
-          setWelcome("none");
+          setRoute((current) => (current.to === "welcome" ? home : current));
         } catch (e) {
           setSignInError(messageOf(e));
-          setWelcome("signin");
+          setRoute((current) => (current.to === "match" ? current : { to: "welcome", signInFirst: true }));
         }
       }
       try {
@@ -58,18 +74,22 @@ export function App() {
     })();
   }, []);
 
-  const open = (id: number | null) => {
-    setMatchId(id);
-    history.replaceState(null, "", id ? `?match=${id}` : location.pathname);
+  /** Opens a match, with its number in the address. */
+  const openMatch = (id: number) => {
+    setRoute({ to: "match", id });
+    history.replaceState(null, "", `?match=${id}`);
   };
+  /** Leaves the match for `then`, and its number leaves the address. */
+  const leaveMatch = (then: Route) => {
+    setRoute(then);
+    history.replaceState(null, "", location.pathname);
+  };
+  const signIn = () => setRoute({ to: "welcome", signInFirst: true });
 
   const session = phase.kind === "ready" ? phase.session : null;
-  const showWelcome = session !== null && welcome !== "none" && matchId === null;
-  const showCard = session !== null && cardOf !== null && !showWelcome && matchId === null;
-  const showScreen =
-    session !== null && screen !== null && !showWelcome && !showCard && matchId === null ? screen : null;
-  /** The home page: none of the other screens is open. */
-  const home = session !== null && matchId === null && !showWelcome && !showCard && !showScreen;
+  const matchId = route.to === "match" ? route.id : null;
+  const screen = route.to === "challenges" || route.to === "shop" || route.to === "story" ? route.to : null;
+  const cardOpen = route.to === "card";
   const challenges = useChallenges(session);
   const reloadChallenges = challenges.reload;
   // Read again after each match, and when a screen opens or closes.
@@ -81,12 +101,12 @@ export function App() {
   // The player of the header; read again after each match, which may change the race shown, and when a
   // screen closes: a save of the card or a purchase may have put a new email account on chain.
   useEffect(() => {
-    if (!session || matchId !== null || screen !== null || cardOf !== null) return;
+    if (!session || matchId !== null || screen !== null || cardOpen) return;
     session.server
       .card()
       .then(setMyCard)
       .catch(() => undefined);
-  }, [session, matchId, screen, cardOf]);
+  }, [session, matchId, screen, cardOpen]);
   // Which ads play, and whether the player owns No ads; a purchase in the shop updates it too.
   useEffect(() => {
     session?.server
@@ -94,105 +114,91 @@ export function App() {
       .then(configureAds)
       .catch(() => undefined);
   }, [session]);
-  const openCard = (playerId: number) => setCardOf({ playerId: playerId === myCard?.playerId ? null : playerId });
+  const openCard = (playerId: number) =>
+    setRoute({ to: "card", playerId: playerId === myCard?.playerId ? null : playerId });
 
-  /** The screen under the header: the welcome page, a card, a screen of the home page, the home page itself, or a match. */
+  /** The screen under the header. */
   const mainScreen = (current: Session) => {
-    if (showWelcome)
-      return (
-        <Welcome
-          session={current}
-          error={signInError}
-          signInFirst={welcome === "signin"}
-          onHome={() => setWelcome("none")}
-          onOpen={(id) => {
-            setWelcome("none");
-            open(id);
-          }}
-        />
-      );
-    if (showCard)
-      return (
-        <CardScreen
-          session={current}
-          playerId={cardOf.playerId}
-          onBack={() => setCardOf(null)}
-          onSignIn={() => {
-            setCardOf(null);
-            setWelcome("signin");
-          }}
-          onSaved={setMyCard}
-          onShop={() => {
-            setCardOf(null);
-            setScreen("shop");
-          }}
-          onOpen={(id) => {
-            setCardOf(null);
-            open(id);
-          }}
-        />
-      );
-    if (showScreen === "challenges")
-      return (
-        <ChallengesScreen
-          session={current}
-          view={challenges.view}
-          onChange={challenges.setView}
-          onBack={() => setScreen(null)}
-          onShop={() => setScreen("shop")}
-        />
-      );
-    if (showScreen === "story")
-      return (
-        <StoryScreen
-          session={current}
-          race={storyRace}
-          nuggets={challenges.view?.nuggets ?? null}
-          onBack={() => setScreen(null)}
-          onOpen={(id) => {
-            setScreen(null);
-            open(id);
-          }}
-        />
-      );
-    if (showScreen === "shop")
-      return (
-        <ShopScreen
-          session={current}
-          view={challenges.view}
-          avatar={myCard ? avatarIndex(myCard) : 0}
-          onChange={challenges.setView}
-          onBack={() => setScreen(null)}
-        />
-      );
-    if (matchId === null)
-      return (
-        <Lobby
-          session={current}
-          onOpen={open}
-          onSignIn={() => setWelcome("signin")}
-          onPlayer={openCard}
-          challenges={challenges.view}
-          onChallenges={() => setScreen("challenges")}
-          onStory={(race) => {
-            setStoryRace(race);
-            setScreen("story");
-          }}
-        />
-      );
-    return (
-      <MatchScreen
-        key={matchId}
-        session={current}
-        id={matchId}
-        onLeave={() => open(null)}
-        onOpen={open}
-        onStory={() => {
-          open(null);
-          setScreen("story");
-        }}
-      />
-    );
+    switch (route.to) {
+      case "welcome":
+        return (
+          <Welcome
+            session={current}
+            error={signInError}
+            signInFirst={route.signInFirst}
+            onHome={() => setRoute(home)}
+            onOpen={openMatch}
+          />
+        );
+      case "card":
+        return (
+          <CardScreen
+            session={current}
+            playerId={route.playerId}
+            onBack={() => setRoute(home)}
+            onSignIn={signIn}
+            onSaved={setMyCard}
+            onShop={() => setRoute({ to: "shop" })}
+            onOpen={openMatch}
+          />
+        );
+      case "challenges":
+        return (
+          <ChallengesScreen
+            session={current}
+            view={challenges.view}
+            onChange={challenges.setView}
+            onBack={() => setRoute(home)}
+            onShop={() => setRoute({ to: "shop" })}
+          />
+        );
+      case "story":
+        return (
+          <StoryScreen
+            session={current}
+            race={storyRace}
+            nuggets={challenges.view?.nuggets ?? null}
+            onBack={() => setRoute(home)}
+            onOpen={openMatch}
+          />
+        );
+      case "shop":
+        return (
+          <ShopScreen
+            session={current}
+            view={challenges.view}
+            avatar={myCard ? avatarIndex(myCard) : 0}
+            onChange={challenges.setView}
+            onBack={() => setRoute(home)}
+          />
+        );
+      case "home":
+        return (
+          <Lobby
+            session={current}
+            onOpen={openMatch}
+            onSignIn={signIn}
+            onPlayer={openCard}
+            challenges={challenges.view}
+            onChallenges={() => setRoute({ to: "challenges" })}
+            onStory={(race) => {
+              setStoryRace(race);
+              setRoute({ to: "story" });
+            }}
+          />
+        );
+      case "match":
+        return (
+          <MatchScreen
+            key={route.id}
+            session={current}
+            id={route.id}
+            onLeave={() => leaveMatch(homeOrWelcome())}
+            onOpen={openMatch}
+            onStory={() => leaveMatch({ to: "story" })}
+          />
+        );
+    }
   };
 
   // On a laptop the app shows inside a phone frame, so it looks and plays
@@ -201,15 +207,15 @@ export function App() {
     <div className="phone">
       <div className="app">
         {/* The header of the home page: you on the left, the shop on the right. A match keeps the whole screen for the arena. */}
-        {home && (
+        {session && route.to === "home" && (
           <Header
             session={session}
             card={myCard}
             challenges={challenges.view}
-            onCard={() => setCardOf({ playerId: null })}
-            onChallenges={() => setScreen("challenges")}
-            onShop={() => setScreen("shop")}
-            onSignIn={() => setWelcome("signin")}
+            onCard={() => setRoute({ to: "card", playerId: null })}
+            onChallenges={() => setRoute({ to: "challenges" })}
+            onShop={() => setRoute({ to: "shop" })}
+            onSignIn={signIn}
           />
         )}
 

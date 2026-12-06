@@ -1,9 +1,15 @@
+/* Every stylesheet of the app, in cascade order: at equal specificity the
+   later file wins, so the list is not sorted by folder. Before moving a file,
+   check which rules of other files it overrides. The overrides of a same selector
+   are noted at the later file; most others are a screen's `.x button.on` over
+   the shared `.segmented`, `.dock` and `.setting` buttons. */
 @import "./base.css";
 @import "../match/match-screen.css";
 @import "../match/threats.css";
 @import "../match/crystal.css";
 @import "../match/hero-tiles.css";
 @import "../match/dock.css";
+/* After the match screen, the threats and the dock: the cave skin restyles them. */
 @import "../ui/cave.css";
 @import "../match/quick-bar.css";
 @import "../match/action-help.css";
@@ -17,8 +23,10 @@
 @import "../ui/logo.css";
 @import "../home/lobby.css";
 @import "../match/arena.css";
+/* After the cave: on a desktop, the phone frame replaces the cave background (`html.in-cave`). */
 @import "./phone-frame.css";
 @import "../profile/progress.css";
+/* After the logo: sets the welcome logo's layer (`.vs-logo`). */
 @import "../home/welcome.css";
 @import "../ui/avatar.css";
 @import "../profile/card.css";
@@ -27,6 +35,7 @@
 @import "../ui/frames.css";
 @import "../shop/shop.css";
 @import "../home/board-sign.css";
+/* After the challenges board: its reduced-motion rule stops the board's stamp, flight and chest. */
 @import "../match/results-challenges.css";
 @import "../shop/fitting-room.css";
 @import "../profile/header.css";
@@ -34,6 +43,7 @@
 @import "../shop/ad-break.css";
 @import "../home/friends.css";
 @import "../ui/sound-toggle.css";
+/* After the results: its reduced-motion rule stops `.result-wiggle`. */
 @import "../shop/trader.css";
 @import "../shop/diamonds.css";
 @import "../home/how-to-play.css";

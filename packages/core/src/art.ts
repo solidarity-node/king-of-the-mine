@@ -1,5 +1,5 @@
 import { artSvg } from "./art.generated.ts";
-import { AttackKind, Building, Hero, Race } from "./types.ts";
+import { Building, Hero, Race } from "./types.ts";
 
 export { artSvg };
 export type ArtName = keyof typeof artSvg;
@@ -57,14 +57,4 @@ export const heroArt: Record<Hero, ArtName> = {
   [Hero.Pilferer]: "hero-pilferer",
   [Hero.Sentinel]: "hero-sentinel",
   [Hero.FerretBreeder]: "hero-ferret-breeder",
-};
-
-export const attackArt: Record<AttackKind, ArtName> = {
-  [AttackKind.Rats]: "rats",
-  [AttackKind.Raid]: "raid",
-  [AttackKind.CaveIn]: "cave-in",
-  [AttackKind.Intercept]: "raid",
-  [AttackKind.Convoy]: "gem",
-  [AttackKind.Trap]: "traps",
-  [AttackKind.Quake]: "cave-in", // its own drawing is still to be made
 };

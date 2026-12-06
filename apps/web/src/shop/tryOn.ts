@@ -33,10 +33,10 @@ export function triedOn(shop: ShopView, item: ShopItem): { skins: Skins; decorat
   if (item.kind === "pack") skins = { ...skins, crystal: "founder" };
   const decorations: Decorations = Object.fromEntries(
     decorSlots.flatMap((slot) => {
-      const look = byId(shop.decorations[slot])?.look;
-      return look ? [[slot, look]] : [];
+      const variant = byId(shop.decorations[slot])?.variant;
+      return variant ? [[slot, variant]] : [];
     }),
   );
-  if (item.slot && item.look) decorations[item.slot] = item.look;
+  if (item.slot && item.variant) decorations[item.slot] = item.variant;
   return { skins, decorations };
 }

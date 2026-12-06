@@ -1,0 +1,275 @@
+// The shop's catalogue: the premium skins of the
+// Lava Forge and Frost Cave collections, the packs of diamonds, and the
+// items bought with nuggets (the Moss collection, gestures, phrases and
+// decorations). The shop (shop.ts) sells them; premium ids and prices must
+// match the shop realm.
+
+import {
+  type DecorSlot,
+  noAdsItem,
+  premiumEmotes,
+  type ShopItem,
+  type SkinCategory,
+  skinCategories,
+} from "@kingofthemine/core";
+
+/** One item of the catalogue. Premium items carry a price in diamonds, the same as on chain; the others a price in nuggets. */
+export interface ItemDef {
+  id: string;
+  name: string;
+  kind: ShopItem["kind"];
+  category?: SkinCategory;
+  theme?: string;
+  /** A decoration: its slot and its variant there. */
+  slot?: DecorSlot;
+  variant?: string;
+  /** A seasonal item: on sale until then (unix seconds). */
+  until?: number;
+  what: string;
+  diamonds?: number;
+  nuggets?: number;
+  contents?: string[];
+  /** Given by a pack, never sold alone. */
+  packOnly?: boolean;
+}
+
+const themes = [
+  { id: "lava", name: "Lava", collection: "Lava Forge" },
+  { id: "frost", name: "Frost", collection: "Frost Cave" },
+];
+const categoryNames: Record<SkinCategory, string> = {
+  crystal: "crystal",
+  burst: "tap burst",
+  island: "island",
+  mascot: "mascot",
+  pickaxe: "pickaxe",
+  attacks: "raiders",
+  buildings: "buildings",
+  heroes: "heroes",
+};
+const categoryWhat: Record<SkinCategory, string> = {
+  crystal: "The crystal you tap.",
+  burst: "What flies from the crystal when you tap it.",
+  island: "The ground of your mine.",
+  mascot: "Your miner, by the crystal.",
+  pickaxe: "The pickaxe in your miner's hands. Only a look: it mines no more than another.",
+  attacks: "Your Rats, raid sacks and Ferret: they stay rats and sacks, so everyone knows what comes.",
+  buildings: "Prospectors, Mine Shafts, the Forge and the Strongbox.",
+  heroes: "A look for the heroes you hire; everyone still knows who is who.",
+};
+// The prices in diamonds: 100 diamonds for $0.99.
+const skinDiamonds: Record<SkinCategory, number> = {
+  crystal: 150,
+  burst: 100,
+  island: 100,
+  mascot: 100,
+  pickaxe: 100,
+  attacks: 100,
+  buildings: 100,
+  heroes: 100,
+};
+
+/**
+ * The packs of diamonds: the bigger, the more diamonds per dollar.
+ * Ids, diamonds and prices must match the shop realm (ensureCatalogue adds
+ * them on a local chain).
+ */
+export const diamondPacks: ReadonlyArray<{ id: string; name: string; diamonds: number; cents: number }> = [
+  { id: "pouch", name: "Pouch", diamonds: 400, cents: 390 },
+  { id: "sack", name: "Sack", diamonds: 1100, cents: 890 },
+  { id: "chest", name: "Chest", diamonds: 2800, cents: 2090 },
+  { id: "minecart", name: "Minecart", diamonds: 6000, cents: 4090 },
+];
+const mossNuggets: Record<SkinCategory, number> = {
+  crystal: 500,
+  burst: 300,
+  island: 600,
+  mascot: 400,
+  pickaxe: 400,
+  attacks: 500,
+  buildings: 700,
+  heroes: 800,
+};
+
+/** The end of the Winter season: its items leave the shop on 7 January 2027, 00:00 UTC; those who have them keep them. */
+export const winterEnds = 1_799_280_000;
+const propWhat = "A prop at the rim of your island. Everyone sees it; it never hides an intruder.";
+const hatWhat = "A hat for your mascot, whatever your race.";
+const cardWhat = "The background of your miner's card: in the ranking and for your friends.";
+function decor(
+  id: string,
+  slot: DecorSlot,
+  variant: string,
+  name: string,
+  nuggets: number,
+  what: string,
+  until?: number,
+): ItemDef {
+  return { id, name, kind: "decor", slot, variant, what, nuggets, ...(until !== undefined ? { until } : {}) };
+}
+
+/** The catalogue. Premium ids and prices must match the shop realm (ensureCatalog adds them on a local chain). */
+export const shopItems: readonly ItemDef[] = [
+  ...themes.flatMap((t) => [
+    ...skinCategories.map(
+      (c): ItemDef => ({
+        id: `${t.id}-${c}`,
+        name: `${t.name} ${categoryNames[c]}`,
+        kind: "skin",
+        category: c,
+        theme: t.id,
+        what: categoryWhat[c],
+        diamonds: skinDiamonds[c],
+      }),
+    ),
+    {
+      id: `${t.id}-gesture`,
+      name: premiumEmotes.find((e) => e.id === `${t.id}-gesture`)!.name,
+      kind: "emote",
+      theme: t.id,
+      what: "A gesture of your mascot, on your island.",
+      diamonds: 100,
+    } as ItemDef,
+  ]),
+  ...themes.map(
+    (t): ItemDef => ({
+      id: `${t.id}-set`,
+      name: `${t.collection} collection`,
+      kind: "set",
+      theme: t.id,
+      what: "Every item of the theme. It costs only what you are missing.",
+      diamonds: 500,
+      contents: [...skinCategories.map((c) => `${t.id}-${c}`), `${t.id}-gesture`],
+    }),
+  ),
+  {
+    id: "founder",
+    name: "Founder pack",
+    kind: "pack",
+    what: "The title Founder, an animated frame and the Founder crystal. On sale during Season 1 only: from the mainnet launch until 3 months after.",
+    diamonds: 400,
+    contents: ["founder", "founder-frame", "founder-crystal"],
+  },
+  {
+    id: noAdsItem,
+    name: "No ads",
+    kind: "perk",
+    what: "No more video ads between matches, on every device you sign in with. It changes nothing in a match.",
+    diamonds: 700,
+  },
+  {
+    id: "founder-crystal",
+    name: "Founder crystal",
+    kind: "skin",
+    category: "crystal",
+    theme: "founder",
+    what: "Gold and violet, from the Founder pack.",
+    packOnly: true,
+  },
+  ...["phrase-is-that-all", "phrase-gem-rain", "phrase-too-slow", "gesture-dance", "gesture-laugh"].map(
+    (id): ItemDef => ({
+      id,
+      name: premiumEmotes.find((e) => e.id === id)!.name,
+      kind: "emote",
+      what: id.startsWith("phrase")
+        ? "An emote: a line you can say in a match."
+        : "A gesture of your mascot, on your island.",
+      diamonds: 100,
+    }),
+  ),
+  ...skinCategories.map(
+    (c): ItemDef => ({
+      id: `moss-${c}`,
+      name: `Moss ${categoryNames[c]}`,
+      kind: "skin",
+      category: c,
+      theme: "moss",
+      what: categoryWhat[c],
+      nuggets: mossNuggets[c],
+    }),
+  ),
+  { id: "gesture-wave", name: "Wave", kind: "emote", what: "A gesture of your mascot, on your island.", nuggets: 300 },
+  {
+    id: "gesture-fist",
+    name: "Fist up",
+    kind: "emote",
+    what: "A gesture of your mascot, on your island.",
+    nuggets: 400,
+  },
+  // Small looks for nuggets: none under minNuggets, two full days of challenges. Only the deal of the day goes under it.
+  ...(
+    [
+      ["phrase-rematch", 300],
+      ["phrase-shiny", 300],
+      ["phrase-hold-my-pickaxe", 350],
+      ["phrase-not-my-gems", 350],
+    ] as const
+  ).map(
+    ([id, nuggets]): ItemDef => ({
+      id,
+      name: premiumEmotes.find((e) => e.id === id)!.name,
+      kind: "emote",
+      what: "An emote: a line you can say in a match.",
+      nuggets,
+    }),
+  ),
+  decor("tap-pop", "tap", "pop", "Pop taps", 300, "A pop on every tap of your crystal. Only you hear it."),
+  decor("tap-coin", "tap", "coin", "Coin taps", 350, "A coin on every tap of your crystal. Only you hear it."),
+  decor("tap-bell", "tap", "bell", "Bell taps", 350, "A bell on every tap of your crystal. Only you hear it."),
+  decor(
+    "tap-crunch",
+    "tap",
+    "crunch",
+    "Crunch taps",
+    350,
+    "A crunch of rock on every tap of your crystal. Only you hear it.",
+  ),
+  decor(
+    "numbers-comic",
+    "numbers",
+    "comic",
+    "Comic numbers",
+    300,
+    "The gems that fly from your crystal, in comic letters. They say the same number.",
+  ),
+  decor(
+    "numbers-pixel",
+    "numbers",
+    "pixel",
+    "Pixel numbers",
+    300,
+    "The gems that fly from your crystal, in pixel letters. They say the same number.",
+  ),
+  decor(
+    "numbers-gold",
+    "numbers",
+    "gold",
+    "Gold leaf numbers",
+    400,
+    "The gems that fly from your crystal, in gold leaf. They say the same number.",
+  ),
+  decor("prop-mushrooms", "front", "mushrooms", "Mushrooms", 350, propWhat),
+  decor("prop-lantern", "back", "lantern", "Lantern", 400, propWhat),
+  decor("prop-banner", "back", "banner", "Race banner", 400, propWhat),
+  decor("prop-minecart", "front", "minecart", "Minecart", 450, propWhat),
+  decor("prop-snowman", "front", "snowman", "Snowman", 450, `${propWhat} Winter: on sale until 6 January.`, winterEnds),
+  decor("hat-party", "hat", "party", "Party hat", 400, hatWhat),
+  decor("hat-helmet", "hat", "helmet", "Miner's helmet", 400, hatWhat),
+  decor("hat-crown", "hat", "crown", "Flower crown", 450, hatWhat),
+  decor("hat-winter", "hat", "winter", "Winter hat", 500, `${hatWhat} Winter: on sale until 6 January.`, winterEnds),
+  decor("card-stars", "card", "stars", "Starry card", 350, cardWhat),
+  decor("card-vein", "card", "vein", "Gold vein card", 400, cardWhat),
+  decor(
+    "victory-wiggle",
+    "victory",
+    "wiggle",
+    "Victory wiggle",
+    600,
+    "Your mascot celebrates on the results screen when you win.",
+  ),
+];
+
+/** What a premium pack gives beyond itself: the Founder crystal. */
+export const packSkins: Record<string, string[]> = { founder: ["founder-crystal"] };
+/** Looks of the challenges' shop that come with a pack. */
+export const packLooks: Record<string, string[]> = { founder: ["founder-frame", "founder"] };

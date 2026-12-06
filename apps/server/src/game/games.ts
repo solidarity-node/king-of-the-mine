@@ -18,9 +18,10 @@ import {
   type Skins,
   type Decorations,
 } from "@kingofthemine/core";
-import { heroLocks, raceLocked } from "../players/progression.ts";
+import { heroLocks, raceLocked } from "./unlocks.ts";
 import * as M from "./match.ts";
-import { offeredLengths, RankedLeaveWait, RuleError, seatsOf } from "./rules.ts";
+import { offeredLengths, RankedLeaveWait, seatsOf } from "./rules.ts";
+import { NotFound } from "../errors.ts";
 
 export interface PlayerRecord {
   id: number;
@@ -43,29 +44,33 @@ export interface Recorded {
   xp: number[];
 }
 
-interface Saved {
+/** A match as saved: its state, and the journal of its moves that Games keeps apart in memory. */
+export type SavedMatch = M.MatchState & { journal?: string[] };
+
+/** Everything the referee saves. */
+export interface SavedGames {
   nextMatchId: number;
   nextPlayerId: number;
   players: PlayerRecord[];
-  matches: M.MatchState[];
+  matches: SavedMatch[];
   /** Settled matches whose result goes on chain and is not there yet, oldest first. */
   unrecorded: number[];
 }
 
+/**
+ * Where the referee saves its state. `save` receives the live objects: the
+ * store copies what it keeps before it returns, since the matches change
+ * right after.
+ */
 export interface GameStore {
-  load(): string | null;
-  save(json: string): void;
+  load(): SavedGames | null;
+  save(saved: SavedGames): void;
 }
-
-export class NotFound extends Error {}
-
-/** A move the rules refuse, or a malformed one: its message is for the player. */
-export const isGameError = (err: unknown) => err instanceof M.GameError || err instanceof RuleError;
 
 const maxOpenListed = 20;
 const maxPlayerListed = 10;
 /** Moves sent together at most: a batch of taps names each intruder tapped, and an attack brings up to six. */
-const maxMoves = 16;
+export const maxMoves = 16;
 /** Moves the journal of a match keeps at most: far more than a 15-minute match plays. */
 const maxJournal = 100_000;
 /** Settled and cancelled matches are forgotten after a week; their results stay on chain. */
@@ -76,19 +81,25 @@ export class Games {
   private nextPlayerId = 0;
   private players = new Map<string, PlayerRecord>(); // by address
   private matches = new Map<number, M.MatchState>();
+  /**
+   * The journal of each match, by id: kept out of the match state, which is
+   * copied on every move and every read, while a journal holds up to
+   * maxJournal lines.
+   */
+  private journals = new Map<number, string[]>();
   private unrecorded: number[] = [];
   private saveTimer: ReturnType<typeof setTimeout> | null = null;
 
-  /** Called once for every match settled, before its result goes to the chain: the challenges count it there. */
+  /** Called once for every match settled, before its result goes to the chain: Settlement (progress/settlement.ts) counts it there. */
   onSettle: ((m: M.MatchState) => void) | null = null;
   /** Called when a lobby fills: the server notes then each seat's player on chain (freezeChainId). */
   onFull: ((m: M.MatchState) => void) | null = null;
   /**
-   * The holder of a key: every key of a player gives the same holder (their
-   * home, homes.ts), so that a player plays one match at a time on all their
-   * devices. Without it, each key is its own holder.
+   * The home of a key (homes.ts): every key of a player has the same home,
+   * so that a player plays one match at a time on all their devices.
+   * Without it, each key is its own home.
    */
-  holderOf: (address: string) => string = (address) => address;
+  homeOf: (address: string) => string = (address) => address;
   /** What a player brings into a match from the shop: the skins and decorations they wear and the emotes they own. */
   seatExtras: ((address: string) => { skins?: Skins; decorations?: Decorations; emotesOwned?: number[] }) | null = null;
   /** A player's level, which unlocks races and heroes; every level is open without it. */
@@ -98,13 +109,17 @@ export class Games {
     private readonly store: GameStore,
     readonly clock: () => number = () => Math.floor(Date.now() / 1000),
   ) {
-    const raw = store.load();
-    if (!raw) return;
-    const saved = JSON.parse(raw) as Saved;
+    const saved = store.load();
+    if (!saved) return;
     this.nextMatchId = saved.nextMatchId;
     this.nextPlayerId = saved.nextPlayerId;
     for (const p of saved.players) this.players.set(p.address, p);
-    for (const m of saved.matches) this.matches.set(m.id, m);
+    for (const { journal, ...m } of saved.matches) {
+      // Former saves name the team that surrendered forfeitTeam.
+      m.surrenderTeam ??= (m as { forfeitTeam?: number }).forfeitTeam ?? -1;
+      this.matches.set(m.id, m);
+      if (journal) this.journals.set(m.id, journal);
+    }
     this.unrecorded = saved.unrecorded;
   }
 
@@ -161,7 +176,7 @@ export class Games {
    * only ranked players in it. The chain keeps only these matches,
    * the ones that change the ratings.
    */
-  recordOnChain(id: number) {
+  markOnChain(id: number) {
     this.match(id).onChain = true;
     this.changed();
   }
@@ -242,14 +257,14 @@ export class Games {
    */
   private freeFor(address: string, except?: number) {
     if (this.player(address).bot) return;
-    const holder = this.holderOf(address);
+    const home = this.homeOf(address);
     const t = this.clock();
     for (const m of this.matches.values()) {
       if (m.id === except) continue;
       const matchStatus = M.status(m, t);
       if (matchStatus !== "lobby" && matchStatus !== "starting" && matchStatus !== "running") continue;
       for (const s of [...m.seats]) {
-        if (s.bot || this.holderOf(s.address) !== holder) continue;
+        if (s.bot || this.homeOf(s.address) !== home) continue;
         if (matchStatus !== "lobby") throw new M.GameError("you are playing a match already: finish it first");
         M.leave(m, s.address, t);
         this.changed();
@@ -259,12 +274,12 @@ export class Games {
 
   /** Whether a player has a match that starts or runs, on any of their keys. */
   busy(address: string): boolean {
-    const holder = this.holderOf(address);
+    const home = this.homeOf(address);
     const t = this.clock();
     for (const m of this.matches.values()) {
       const matchStatus = M.status(m, t);
       const playing = matchStatus === "starting" || matchStatus === "running";
-      if (playing && m.seats.some((s) => !s.bot && this.holderOf(s.address) === holder)) return true;
+      if (playing && m.seats.some((s) => !s.bot && this.homeOf(s.address) === home)) return true;
     }
     return false;
   }
@@ -275,13 +290,13 @@ export class Games {
    * they may queue now.
    */
   queueWait(address: string): number {
-    const holder = this.holderOf(address);
+    const home = this.homeOf(address);
     const t = this.clock();
     let until = 0;
     for (const m of this.matches.values()) {
       if (!m.onChain) continue;
       for (const s of m.seats) {
-        if (s.bot || s.surrenderedAt === undefined || this.holderOf(s.address) !== holder) continue;
+        if (s.bot || s.surrenderedAt === undefined || this.homeOf(s.address) !== home) continue;
         until = Math.max(until, s.surrenderedAt + RankedLeaveWait);
       }
     }
@@ -319,10 +334,10 @@ export class Games {
       const out = moves.map((move) => applyMove(m, address, move, t));
       // The journal of the match: every move applied, in order; its sha256 goes to the chain with the result.
       const seat = m.seats.findIndex((s) => s.address === address);
-      m.journal ??= [];
+      const journal = this.journals.get(id) ?? [];
+      this.journals.set(id, journal);
       for (const move of moves)
-        if (move.kind !== "emote" && m.journal.length < maxJournal)
-          m.journal.push(`${t} ${seat} ${JSON.stringify(move)}`);
+        if (move.kind !== "emote" && journal.length < maxJournal) journal.push(`${t} ${seat} ${JSON.stringify(move)}`);
       this.changed();
       return out;
     } catch (err) {
@@ -343,7 +358,7 @@ export class Games {
   journal(id: number): { proof: string; lines: string[] } | null {
     const m = this.match(id);
     if (!m.settled) return null;
-    return { proof: m.proof ?? "", lines: [...(m.journal ?? [])] };
+    return { proof: m.proof ?? "", lines: [...(this.journals.get(id) ?? [])] };
   }
 
   /** The match as everyone sees it: a player sees the same as the others, races aside while the lobby is open. */
@@ -433,18 +448,29 @@ export class Games {
     for (const m of this.matches.values()) {
       const matchStatus = M.status(m, t);
       if (matchStatus === "ended" && t >= M.settleableAt(m)) {
-        M.settle(m, t);
-        this.onSettle?.(m);
-        // Only a match of ranked players found by the queue goes on chain.
-        // The others stay here: their experience is final at once,
-        // and reaches the chain with the player's next result there.
-        if (m.onChain && !m.level && m.seats.every((s) => !s.bot)) this.unrecorded.push(m.id);
-        else if (!m.level) for (const [seat, p] of (m.summary ?? []).entries()) p.xp = m.seats[seat]!.xp ?? 0;
+        M.settle(m, t, this.journals.get(m.id));
+        // Only a match of ranked players found by the queue goes on chain,
+        // and it is queued first, so that a failing hook cannot keep
+        // its result off the chain.
+        const toChain = m.onChain && !m.level && m.seats.every((s) => !s.bot);
+        if (toChain) this.unrecorded.push(m.id);
+        try {
+          this.onSettle?.(m);
+        } catch (err) {
+          // The match stays settled and the server keeps running; only what the hook adds for it is lost.
+          console.error(`settling #${m.id}:`, err);
+        }
+        // The others stay here: their experience is final at once, and
+        // reaches the chain with the player's next result there.
+        if (!toChain && !m.level) for (const [seat, p] of (m.summary ?? []).entries()) p.xp = m.seats[seat]!.xp ?? 0;
         settled.push(m.id);
       }
       const over = matchStatus === "settled" || matchStatus === "cancelled";
       const since = m.settled ? M.end(m) : m.lobbyDeadline;
-      if (over && t - since > keepFor && !this.unrecorded.includes(m.id)) this.matches.delete(m.id);
+      if (over && t - since > keepFor && !this.unrecorded.includes(m.id)) {
+        this.matches.delete(m.id);
+        this.journals.delete(m.id);
+      }
     }
     if (settled.length > 0) this.changed();
     return settled;
@@ -481,14 +507,18 @@ export class Games {
   flush() {
     if (this.saveTimer) clearTimeout(this.saveTimer);
     this.saveTimer = null;
-    const saved: Saved = {
+    const matches: SavedMatch[] = [];
+    for (const m of this.matches.values()) {
+      const journal = this.journals.get(m.id);
+      matches.push(journal ? { ...m, journal } : m);
+    }
+    this.store.save({
       nextMatchId: this.nextMatchId,
       nextPlayerId: this.nextPlayerId,
       players: [...this.players.values()],
-      matches: [...this.matches.values()],
+      matches,
       unrecorded: this.unrecorded,
-    };
-    this.store.save(JSON.stringify(saved));
+    });
   }
 }
 

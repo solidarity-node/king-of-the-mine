@@ -8,7 +8,7 @@ import { CardBack } from "./CardBack.tsx";
 import { CardFriendActions } from "./CardFriendActions.tsx";
 import { CardFront } from "./CardFront.tsx";
 import { cardName, friendLink } from "./cardText.ts";
-import { useProfile } from "./Progress.tsx";
+import { useProfile } from "./useProfile.ts";
 import { useCardEditor } from "./useCardEditor.ts";
 import { count } from "../lib/names.ts";
 

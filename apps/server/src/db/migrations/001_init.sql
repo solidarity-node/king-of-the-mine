@@ -10,7 +10,7 @@ CREATE TABLE sessions (
 );
 CREATE INDEX sessions_address ON sessions (address);
 
--- A player's profile as last read on chain, for when the chain does not answer (progression.ts).
+-- A player's profile as last read on chain, for when the chain does not answer (profiles.ts).
 CREATE TABLE profiles (
   address text PRIMARY KEY,
   player_id integer,
@@ -22,7 +22,7 @@ CREATE TABLE profiles (
   frame text NOT NULL
 );
 
--- The level of the bots of each match (bot/pool.ts). The bots' keys are secrets: they stay in the
+-- The level of the bots of each match (bots/pool.ts). The bots' keys are secrets: they stay in the
 -- server's data folder, never here.
 CREATE TABLE bot_levels (
   match_id integer PRIMARY KEY,

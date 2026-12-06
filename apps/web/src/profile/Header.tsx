@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { ChallengesView, PlayerCard } from "@kingofthemine/core";
 import { Avatar, avatarIndex } from "../ui/Avatar.tsx";
-import { Diamond, Nugget } from "../ui/Looks.tsx";
+import { Diamond, Nugget } from "../ui/Rewards.tsx";
 import type { Session } from "../lib/session.ts";
 import { BagIcon } from "./HeaderIcons.tsx";
 import { HeaderMenu } from "./HeaderMenu.tsx";
 import { levelShare, myName, shopLabel } from "./headerText.ts";
-import { useProfile } from "./Progress.tsx";
+import { useProfile } from "./useProfile.ts";
 
 // The header of the home page: on the left, the
 // player, whose pill opens a menu with their card, the challenges and their

@@ -10,22 +10,28 @@ import (
 	"gno.land/p/nt/testutils/v0"
 	"gno.land/p/nt/uassert/v0"
 	"gno.land/p/nym-kingofthemine042/packed/v1"
+	"gno.land/r/nym-kingofthemine042/players"
 )
 
 const shopPath = "gno.land/r/nym-kingofthemine042/shop/v1"
 
 var (
-	adminAddr = testutils.TestAddress("admin")
-	alice     = testutils.TestAddress("alice")
-	bob       = testutils.TestAddress("bob")
-	stranger  = testutils.TestAddress("stranger")
+	adminAddr  = testutils.TestAddress("admin")
+	serverAddr = testutils.TestAddress("server")
+	alice      = testutils.TestAddress("alice")
+	bob        = testutils.TestAddress("bob")
+	stranger   = testutils.TestAddress("stranger")
 )
 
 // reset puts the realm in a known state: three skins of a collection and two
-// packs, at the default rate. testing.SetRealm applies to the frame that
-// calls it, so each test calls it directly rather than through a helper.
+// packs, at the default rate, and serverAddr as the game server's key. In
+// gno test, r/players has no admin (its init has no deployer) to name a
+// server key, so reset names it through serverKey. testing.SetRealm applies
+// to the frame that calls it, so each test calls it directly rather than
+// through a helper.
 func reset() {
 	admin = adminAddr
+	serverKey = func() address { return serverAddr }
 	rate = DefaultRate
 	owned = packed.Map{}
 	balances = packed.Map{}
@@ -173,23 +179,40 @@ func TestGrantDiamonds(cur realm, t *testing.T) {
 	uassert.AbortsWithMessage(t, cur, "shop: only the game server can do this", func() {
 		GrantDiamonds(cross(cur), bob, "sack", 1)
 	})
+	uassert.Equal(t, int64(0), DiamondsOf(bob))
 
-	grantDiamonds(bob, "sack", 1)
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
+	GrantDiamonds(cross(cur), bob, "sack", 1)
 	uassert.Equal(t, int64(1100), DiamondsOf(bob))
 	uassert.True(t, strings.Contains(CatalogJSON(""), `"lastPayment":1,`))
-	uassert.PanicsWithMessage(t, cur, "shop: this payment was already used", func() {
-		grantDiamonds(alice, "pouch", 1)
+	uassert.AbortsWithMessage(t, cur, "shop: this payment was already used", func() {
+		GrantDiamonds(cross(cur), alice, "pouch", 1)
 	})
-	uassert.PanicsWithMessage(t, cur, "shop: this payment was already used", func() {
-		grantDiamonds(alice, "pouch", 0)
+	uassert.AbortsWithMessage(t, cur, "shop: this payment was already used", func() {
+		GrantDiamonds(cross(cur), alice, "pouch", 0)
 	})
-	uassert.PanicsWithMessage(t, cur, "shop: unknown pack", func() {
-		grantDiamonds(alice, "nope", 2)
+	uassert.AbortsWithMessage(t, cur, "shop: unknown pack", func() {
+		GrantDiamonds(cross(cur), alice, "nope", 2)
 	})
+	uassert.AbortsWithMessage(t, cur, "shop: invalid address", func() {
+		GrantDiamonds(cross(cur), "nope", "pouch", 2)
+	})
+	packs[0].cents = 0
+	uassert.AbortsWithMessage(t, cur, "shop: this pack is not for sale", func() {
+		GrantDiamonds(cross(cur), alice, "pouch", 2)
+	})
+	packs[0].cents = 390
 	uassert.Equal(t, int64(1), lastPayment, "a refused grant keeps its number free")
 	// Numbers may skip: a payment refused on the server never reached the chain.
-	grantDiamonds(alice, "pouch", 7)
+	GrantDiamonds(cross(cur), alice, "pouch", 7)
 	uassert.Equal(t, int64(400), DiamondsOf(alice))
+	uassert.Equal(t, int64(7), lastPayment)
+
+	// While r/players names no server key, nobody grants.
+	serverKey = func() address { return players.Server() }
+	uassert.AbortsWithMessage(t, cur, "shop: only the game server can do this", func() {
+		GrantDiamonds(cross(cur), alice, "pouch", 8)
+	})
 }
 
 func TestBuy(cur realm, t *testing.T) {
@@ -246,11 +269,35 @@ func TestBuyFor(cur realm, t *testing.T) {
 	uassert.AbortsWithMessage(t, cur, "shop: only the game server can do this", func() {
 		BuyFor(cross(cur), bob, "lava-crystal")
 	})
+	// Bob himself goes through Buy: BuyFor is the server's.
+	testing.SetRealm(testing.NewUserRealm(bob))
+	uassert.AbortsWithMessage(t, cur, "shop: only the game server can do this", func() {
+		BuyFor(cross(cur), bob, "lava-crystal")
+	})
 	uassert.Equal(t, int64(200), DiamondsOf(bob))
 
-	spend(bob, "lava-crystal")
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
+	BuyFor(cross(cur), bob, "lava-crystal")
 	uassert.Equal(t, `["lava-crystal"]`, OwnedJSON(bob))
 	uassert.Equal(t, int64(50), DiamondsOf(bob))
+	uassert.Equal(t, "[]", OwnedJSON(serverAddr), "the item is bob's, not the server's")
+	uassert.AbortsWithMessage(t, cur, "shop: you have it already", func() {
+		BuyFor(cross(cur), bob, "lava-crystal")
+	})
+	uassert.AbortsWithMessage(t, cur, "shop: it costs 100 diamonds; you have 50", func() {
+		BuyFor(cross(cur), bob, "lava-burst")
+	})
+	uassert.AbortsWithMessage(t, cur, "shop: invalid address", func() {
+		BuyFor(cross(cur), "nope", "lava-burst")
+	})
+}
+
+// A JSON reader cannot be fooled by an id: ids are checked when added, and
+// the JSON escapes them anyway.
+func TestCatalogEscapes(cur realm, t *testing.T) {
+	reset()
+	items = append(items, item{id: `x","owned":true,"y":"`, diamonds: 100})
+	uassert.True(t, strings.Contains(CatalogJSON(""), `{"id":"x\",\"owned\":true,\"y\":\"","diamonds":100,"forSale":true,"owned":false,`))
 }
 
 // What a player owns and their diamonds follow them: what an address had

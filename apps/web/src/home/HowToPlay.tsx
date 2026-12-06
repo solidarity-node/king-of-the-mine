@@ -4,6 +4,7 @@ import { Art } from "../ui/Art.tsx";
 import { racePortrait } from "../ui/RaceArt.tsx";
 import { count } from "../lib/names.ts";
 import type { Session } from "../lib/session.ts";
+import { useHelpFacts } from "../lib/useHelpFacts.ts";
 
 // How to play, as cards to swipe: one idea per
 // card, a big picture and two sentences, Back and Next, and the last card
@@ -164,15 +165,9 @@ export function HowToPlay({
   onClose: () => void /** Starts a match against bots. */;
   onPlay: () => void;
 }) {
-  const [facts, setFacts] = useState<HelpFacts | null>(null);
+  const facts = useHelpFacts(session.server);
   const [at, setAt] = useState(0);
   const track = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    session.server
-      .help()
-      .then(setFacts)
-      .catch(() => undefined); // without them, the cards say it without numbers
-  }, [session]);
   const cards = cardsOf(facts);
   const last = cards.length - 1;
   const go = (k: number) => {

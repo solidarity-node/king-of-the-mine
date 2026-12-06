@@ -194,6 +194,24 @@ describe("lobby and lifecycle", () => {
   });
 });
 
+describe("the values of the rules in the view", () => {
+  test("the view carries every limit and share the app shows, so the app copies no rule", () => {
+    const v = view(duel(Race.Gnome, Race.Goblin));
+    expect(v).toMatchObject({
+      minSend: R.MinSend,
+      interceptShareBP: R.InterceptShareBP,
+      trollLootBP: R.TrollLootBP,
+      craftMineBP: R.CraftMineBP,
+      caveInRefundBP: R.CaveInRefundBP,
+      maxInFlight: R.MaxInFlight,
+    });
+    expect(v.intruders[AttackKind.Rats]).toBe(R.intruderSpec(AttackKind.Rats).count);
+    expect(v.intruders[AttackKind.Raid]).toBe(R.intruderSpec(AttackKind.Raid).count);
+    expect(v.intruders[AttackKind.Convoy]).toBe(0); // a convoy brings no intruder
+    expect(v.intruders[AttackKind.Intercept]).toBe(0);
+  });
+});
+
 describe("mining and upgrades", () => {
   test("the clicking bank", () => {
     const m = duel(Race.Sprite, Race.Dwarf);
@@ -504,6 +522,12 @@ describe("traps and Guard posts", () => {
     expect(view(m).incoming![0]).toMatchObject({ kind: AttackKind.Trap, setting: 0, arriveAt: now + 12 });
     // What alice's next trap would take bob to clear, by setting; nothing for her own seat.
     expect(view(m).players![0]!.trapTaps).toEqual([[], [12, 24, 36]]);
+    // What it would cut from bob's production, by setting, from his rate now; the app shows it as is.
+    expect(view(m).players![0]!.trapLoss).toEqual([
+      [],
+      [0, 1, 2].map((setting) => R.applyBP(1_000, R.trapSetting(setting, Length.Short).cutBP)),
+    ]);
+    expect(view(m).players![0]!.trapLoss[1]![0]).toBe(600);
     wait(12);
     expect([seat(m, 0).rate, seat(m, 1).rate]).toEqual([1_000, 400]); // −60 %, and nothing for alice
     expect(log(m).at(-1)).toMatchObject({ what: "trap", from: 0, to: 1, amount: 600 });
@@ -612,7 +636,14 @@ describe("team play", () => {
     give(m, 2, 1_000);
     expect(M.send(m, "a1", 1, 500_000, now, true)).toBe(460_000); // 8 % lost
     const convoy = M.view(m, now).incoming![0]!;
-    expect(convoy).toMatchObject({ kind: AttackKind.Convoy, from: 0, to: 1, gems: 460_000, arriveAt: now + 15 }); // everyone sees it
+    expect(convoy).toMatchObject({
+      kind: AttackKind.Convoy,
+      from: 0,
+      to: 1,
+      gems: 460_000,
+      interceptGems: 230_000, // what an interception would steal
+      arriveAt: now + 15,
+    }); // everyone sees it
     expect(() => M.intercept(m, "a2", convoy.id, now)).toThrow("intercept the other team's convoys");
     M.intercept(m, "b1", convoy.id, now); // as much as a raid: 40 + 12 s × 1 g/s
     expect(seat(m, 2).stock).toBe(948_000);
@@ -678,7 +709,7 @@ describe("surrender", () => {
     wait(10);
     surrender(m, "bob"); // bob leads with 150 gems, but gives up
     expect(view(m).status).toBe("ended");
-    expect(view(m).forfeitTeam).toBe(1);
+    expect(view(m).surrenderTeam).toBe(1);
     expect(() => build(m, "alice", Building.Prospector)).toThrow("the match is not running");
     wait(30);
     settle(m);
@@ -711,7 +742,7 @@ describe("surrender", () => {
     expect(view(m).status).toBe("running");
     expect(() => surrender(m, "b1")).toThrow("already surrendered");
     surrender(m, "b2");
-    expect(view(m).forfeitTeam).toBe(1);
+    expect(view(m).surrenderTeam).toBe(1);
     wait(10);
     settle(m);
     expect(view(m).winner).toBe(0);
@@ -726,7 +757,7 @@ describe("surrender", () => {
     wait(10);
     surrender(m, "alice");
     expect(view(m).status).toBe("ended");
-    expect(view(m).forfeitTeam).toBe(0);
+    expect(view(m).surrenderTeam).toBe(0);
     expect(m.seats[0]!.surrenderedAt).toBe(now);
     expect(m.seats[1]!.surrendered).toBe(false); // flint followed without a vote of its own
     expect(view(m).players!.map((p) => !!p.bot)).toEqual([false, true, true, true]); // the app tells who votes
@@ -769,6 +800,7 @@ describe("heroes", () => {
     // Before hiring, a hero shows its level-1 values: the Foreman's Overtime.
     expect(me.heroes[0]).toEqual({
       level: 0,
+      blockedUntil: 0,
       readyAt: 0,
       until: 0,
       levelCost: 0,
@@ -988,6 +1020,10 @@ describe("story levels", () => {
     expect(seat(m, 0).allowed).toEqual({ open: def.open, attacks: 0, tap: true, chase: true });
     expect(seat(m, 1).allowed).toEqual({ open: def.open, attacks: 1 << AttackKind.Rats, tap: true, chase: true });
     expect(view(m).trolls).toEqual([]);
+    // Traps last as long as the engine makes them last in a level (the story's pace), not by the level's length.
+    expect(view(m).trapSettings.map((trap) => trap.lasts)).toEqual(
+      [0, 1, 2].map((setting) => R.trapSetting(setting, R.StoryPace).lasts),
+    );
     expect(() => build(m, "alice", Building.MineShaft)).toThrow("not open in this level");
     expect(() => M.upgrade(m, "alice", Upgrade.Instinct, now)).toThrow("not open in this level");
     expect(() => hire(m, "alice", Hero.Foreman)).toThrow("not open in this level");
@@ -1014,6 +1050,8 @@ describe("story levels", () => {
       wait(10 + 20); // 20 s of clicking in hand
       mine(m, "alice", mined * MG);
       expect(view(m).campaign!.value).toBe(mined * MG);
+      // A goal counted as it goes is reached as soon as the value gets there.
+      expect(view(m).campaign!.reached).toBe(mined * MG >= def.target);
       wait(100 + R.MineGrace);
       settle(m);
       return m.level!.result!;
@@ -1021,6 +1059,16 @@ describe("story levels", () => {
     // 50 gems to start, the mined gems, and 120 s of the Burrow.
     expect(play(30)).toEqual({ cleared: true, stars: 2, hoard: 200 * MG, value: 30 * MG });
     expect(play(10)).toEqual({ cleared: false, stars: 0, hoard: 180 * MG, value: 10 * MG });
+    // A goal decided at the end, as a win, is not reached before the end, whatever the hoard.
+    const win = M.newLevelMatch(1, now, player("alice", Race.Gnome), { ...def, goal: Goal.Win, target: 0 });
+    M.join(win, bot(Race.Gnome), -1, now);
+    wait(10);
+    give(win, 0, 1_000);
+    expect(view(win).campaign!.reached).toBe(false);
+    wait(120 + R.MineGrace);
+    settle(win);
+    expect(win.level!.result!.cleared).toBe(true);
+    expect(view(win).campaign!.reached).toBe(true);
     // Two trolls at a quarter and three quarters of the level.
     const m = M.newLevelMatch(1, now, player("alice", Race.Gnome), { ...def, trolls: 2 });
     expect(m.trolls!.map((x) => x.offset)).toEqual([30, 90]);

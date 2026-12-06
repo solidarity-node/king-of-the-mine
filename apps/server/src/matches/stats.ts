@@ -1,5 +1,6 @@
-import type { KeyValueStorage } from "@kingofthemine/core";
-import { MaxClicksPerSecond } from "../game/rules.ts";
+import { Length, type KeyValueStorage } from "@kingofthemine/core";
+import { Forbidden, Invalid } from "../errors.ts";
+import { MaxClicksPerSecond, secondsOf } from "../game/rules.ts";
 
 // Click statistics: how many times each player clicked in each match. The
 // match only counts the gems the clicks mined; the app reports the count
@@ -8,10 +9,7 @@ import { MaxClicksPerSecond } from "../game/rules.ts";
 // limit, in memory.
 
 /** The most clicks a second over the longest match, with a margin. */
-const maxClicks = MaxClicksPerSecond * 900 + 60;
-
-/** The count kept, or why the report is refused, with the HTTP status to answer. */
-type Result = { clicks: number } | { error: string; status: number };
+const maxClicks = MaxClicksPerSecond * secondsOf(Length.Long) + 60;
 
 export class ClickStats {
   constructor(
@@ -20,14 +18,13 @@ export class ClickStats {
     private readonly plays: (matchId: number, address: string) => boolean,
   ) {}
 
-  /** Records the clicks a player reports for a match. Reports are cumulative, so the highest count wins. */
-  record(address: string, report: Record<string, unknown>): Result {
+  /** Records the clicks a player reports for a match; returns the count kept. Reports are cumulative, so the highest count wins. */
+  record(address: string, report: Record<string, unknown>): { clicks: number } {
     const matchId = Number(report.matchId);
     const clicks = Number(report.clicks);
-    if (!Number.isInteger(matchId) || matchId <= 0) return { error: "invalid match id", status: 400 };
-    if (!Number.isInteger(clicks) || clicks < 0 || clicks > maxClicks)
-      return { error: "invalid click count", status: 400 };
-    if (!this.plays(matchId, address)) return { error: "you do not play in this match", status: 403 };
+    if (!Number.isInteger(matchId) || matchId <= 0) throw new Invalid("invalid match id");
+    if (!Number.isInteger(clicks) || clicks < 0 || clicks > maxClicks) throw new Invalid("invalid click count");
+    if (!this.plays(matchId, address)) throw new Forbidden("you do not play in this match");
     const counts = this.forMatch(matchId);
     counts[address] = Math.max(counts[address] ?? 0, clicks);
     this.store.set(key(matchId), JSON.stringify(counts));

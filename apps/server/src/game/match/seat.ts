@@ -72,24 +72,36 @@ export function instinctBase(s: SeatState, t: number): number {
   return Math.max(0, rate);
 }
 
+/** What a tap of seat s depends on at t (R.Tap): its upgrades, the mining its Instinct shares, its paths and its level's multiplier on the crystal; neither the Final Rush nor Gem Fever. */
+export function tapOf(s: SeatState, t: number): R.Tap {
+  return {
+    pickaxe: s.upgrades[Upgrade.Pickaxe]!,
+    instinct: s.upgrades[Upgrade.Instinct]!,
+    rate: instinctBase(s, t),
+    paths: pathsOf(s),
+    tapBP: modsOf(s).tapBP,
+  };
+}
+
 /**
- * What a tap of seat s mines at t; with `rush`, what lasts a few seconds
- * counts: the Final Rush in the last seconds, Gem Fever while it
- * works. Intruders' health leaves them out, and a story level's
- * multiplier on the crystal: a chase takes the same taps.
+ * What a tap of seat s mines at t. With `rush` (the default), what lasts a
+ * few seconds counts: the Final Rush in the last seconds, Gem Fever
+ * while it works. With `onCrystal` (the default), a story level's
+ * multiplier on the crystal counts. Intruders' health leaves both
+ * out: a chase takes the same taps.
  */
-export function clickGain(m: MatchState, s: SeatState, t: number, rush = true, onCrystal = true): number {
-  const inRush = rush && t >= end(m) - R.FinalRushSeconds;
-  return R.clickGain(
-    s.race,
-    s.upgrades[Upgrade.Pickaxe]!,
-    s.upgrades[Upgrade.Instinct]!,
-    instinctBase(s, t),
-    pathsOf(s),
-    inRush,
-    rush && inFever(s, t),
-    onCrystal ? modsOf(s).tapBP : R.BP,
-  );
+export function clickGain(
+  m: MatchState,
+  s: SeatState,
+  t: number,
+  { rush = true, onCrystal = true }: { rush?: boolean; onCrystal?: boolean } = {},
+): number {
+  return R.clickGain(s.race, {
+    ...tapOf(s, t),
+    rush: rush && t >= end(m) - R.FinalRushSeconds,
+    fever: rush && inFever(s, t),
+    tapBP: onCrystal ? modsOf(s).tapBP : R.BP,
+  });
 }
 
 /** The copies of each building that cave-ins disable in seat s's mine at t. */

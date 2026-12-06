@@ -5,6 +5,8 @@ import (
 	"chain/banker"
 	"strconv"
 	"strings"
+
+	"gno.land/p/nym-kingofthemine042/codec/v1"
 )
 
 func assertAdmin(cur realm) {
@@ -20,8 +22,8 @@ func assertAdmin(cur realm) {
 // taken off sale.
 func AddItem(cur realm, id string, diamonds int64, contents string) {
 	assertAdmin(cur)
-	if !isID(id) {
-		panic("shop: an item id is 1 to 32 lowercase letters, digits and hyphens")
+	if !codec.IsID(id) {
+		panic("shop: an item id is 1 to " + strconv.Itoa(codec.MaxIDLen) + " lowercase letters, digits and hyphens")
 	}
 	if _, ok := lookupItem(id); ok {
 		panic("shop: this item exists already")
@@ -75,8 +77,8 @@ func SetPrice(cur realm, id string, diamonds int64) {
 // yet). There are at most MaxPacks packs, never removed, only taken off sale.
 func AddPack(cur realm, id string, diamonds, cents int64) {
 	assertAdmin(cur)
-	if !isID(id) {
-		panic("shop: a pack id is 1 to 32 lowercase letters, digits and hyphens")
+	if !codec.IsID(id) {
+		panic("shop: a pack id is 1 to " + strconv.Itoa(codec.MaxIDLen) + " lowercase letters, digits and hyphens")
 	}
 	if _, ok := lookupPack(id); ok {
 		panic("shop: this pack exists already")
