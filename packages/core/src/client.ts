@@ -3,7 +3,18 @@ import { heroActive } from "./heroes.ts";
 import { TxQueue } from "./queue.ts";
 import type { GameServer, Move } from "./server.ts";
 import type { KeyValueStorage } from "./storage.ts";
-import { AttackKind, Boost, Building, Craft, Fork, Format, Hero, Length, Race, Upgrade } from "./types.ts";
+import {
+  AttackKind,
+  Boost,
+  Building,
+  Craft,
+  type Fork,
+  type Format,
+  Hero,
+  type Length,
+  type Race,
+  Upgrade,
+} from "./types.ts";
 
 /**
  * The game as one player sees it. Moves go to the game server, which
@@ -38,7 +49,7 @@ export class GameClient {
 
   /** The race chosen for a match on this device, if any: the others see it only once the lobby is full. */
   chosenRace(id: number): Race | null {
-    const raw = this.storage.get(`clickerwars.race.${id}`);
+    const raw = this.storage.get(`kingofthemine.race.${id}`);
     return raw === null ? null : (Number(raw) as Race);
   }
 
@@ -51,8 +62,13 @@ export class GameClient {
     let b = this.batchers.get(id);
     if (!b) {
       // The click count survives a reload of the page: it is kept on the device.
-      const key = `clickerwars.clicks.${id}`;
-      const batcher = new ClickBatcher((gems) => this.mine(id, gems), 6, () => Date.now(), Number(this.storage.get(key) ?? 0));
+      const key = `kingofthemine.clicks.${id}`;
+      const batcher = new ClickBatcher(
+        (gems) => this.mine(id, gems),
+        6,
+        () => Date.now(),
+        Number(this.storage.get(key) ?? 0),
+      );
       let saved = batcher.clicks;
       batcher.subscribe(() => {
         if (batcher.clicks === saved) return;
@@ -67,7 +83,11 @@ export class GameClient {
 
   /** Saves gems mined by hand, in milli-gems, on their own, quietly; returns what the server credited. */
   async mine(id: number, gems: number): Promise<number> {
-    const [credited] = await this.queue.enqueue("Save mined gems", () => this.server.play(id, [{ kind: "mine", gems: Math.floor(gems) }]), true);
+    const [credited] = await this.queue.enqueue(
+      "Save mined gems",
+      () => this.server.play(id, [{ kind: "mine", gems: Math.floor(gems) }]),
+      true,
+    );
     return credited ?? 0;
   }
 
@@ -104,11 +124,24 @@ export class GameClient {
   }
   /** Sends an attack, a trap with its setting: everyone sees it on its way. */
   attack(id: number, targetSeat: number, kind: AttackKind, setting?: number) {
-    return this.spend(id, AttackKind[kind], { kind: "attack", target: targetSeat, attack: kind, ...(setting === undefined ? {} : { setting }) });
+    return this.spend(id, AttackKind[kind], {
+      kind: "attack",
+      target: targetSeat,
+      attack: kind,
+      ...(setting === undefined ? {} : { setting }),
+    });
   }
   /** Taps intruders in the player's mine: taps taken from the same reserve as mining. Several intruders go in one request. */
   chase(id: number, hits: Array<{ attack: number; intruder: number; hits: number }>) {
-    return this.queue.enqueue("Chase", () => this.server.play(id, hits.map((h) => ({ kind: "chase" as const, ...h }))), true);
+    return this.queue.enqueue(
+      "Chase",
+      () =>
+        this.server.play(
+          id,
+          hits.map((h) => ({ kind: "chase" as const, ...h })),
+        ),
+      true,
+    );
   }
   /** Sends gems, in MG, to a teammate's seat, at once or by convoy: the fee is destroyed, the teammate receives the rest. */
   send(id: number, toSeat: number, gems: number, convoy = false) {
@@ -149,6 +182,6 @@ export class GameClient {
   }
 
   private saveRace(id: number, race: Race) {
-    this.storage.set(`clickerwars.race.${id}`, String(race));
+    this.storage.set(`kingofthemine.race.${id}`, String(race));
   }
 }

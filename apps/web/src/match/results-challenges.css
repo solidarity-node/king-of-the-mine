@@ -1,0 +1,63 @@
+/* The end of a match: what it did for the challenges. */
+.result-challenge {
+  display: grid;
+  grid-template-columns: 34px 1fr auto;
+  gap: 4px 10px;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.result-challenge .art {
+  grid-row: span 2;
+}
+
+.result-challenge b {
+  font-size: 0.9rem;
+}
+
+.result-challenge small {
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: right;
+}
+
+.result-challenge .board-prog {
+  grid-column: 2 / 4;
+  background: rgba(127, 110, 150, 0.25);
+}
+
+.result-badge {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 12px 0 10px 8px;
+}
+
+.result-badge b {
+  display: block;
+}
+
+.result-badge small {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.result-challenge-sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-stamp,
+  .board-fly,
+  .candle.lit i::before {
+    animation: none;
+  }
+
+  .chest-lid,
+  .board-prog span {
+    transition: none;
+  }
+}

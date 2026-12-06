@@ -1,0 +1,44 @@
+// The referee: every match, played by the rules of this
+// folder and kept in Postgres.
+//
+// Games has hooks the other modules fill in their onModuleInit: who holds a
+// key (AccountsModule), a player's level (PlayersModule), what a settled
+// match counts for (ProgressModule), what a seat wears (ShopModule). Their
+// services need Games, so Games cannot need them when it is made.
+
+import { ChainReader } from "@kingofthemine/core";
+import { type BeforeApplicationShutdown, Inject, Module, type OnModuleInit } from "@nestjs/common";
+import { STORAGE } from "../db/db.module.ts";
+import type { Storage } from "../db/open.ts";
+import { Games } from "./games.ts";
+
+@Module({
+  providers: [{ provide: Games, inject: [STORAGE], useFactory: (storage: Storage) => new Games(storage.games) }],
+  exports: [Games],
+})
+export class GamesModule implements OnModuleInit, BeforeApplicationShutdown {
+  constructor(
+    @Inject(Games) private readonly games: Games,
+    @Inject(ChainReader) private readonly reader: ChainReader,
+  ) {}
+
+  onModuleInit(): void {
+    // Once a lobby is full, each seat keeps the player the chain knows for its
+    // key: a loser who detaches the key during the match (RevokeKey) cannot
+    // move the result away. A chain that does not answer leaves the
+    // seats as they are.
+    this.games.onFull = (m) =>
+      void (async () => {
+        for (const s of m.seats) {
+          if (s.bot || s.chainId !== undefined) continue;
+          const id = await this.reader.playerIdOf(s.address).catch(() => null);
+          if (id !== null) this.games.freezeChainId(m.id, s.address, id);
+        }
+      })();
+  }
+
+  /** Saves the matches before the database closes (DbModule). */
+  beforeApplicationShutdown(): void {
+    this.games.flush();
+  }
+}

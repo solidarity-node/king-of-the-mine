@@ -1,0 +1,6 @@
+/* ── The home page (Lobby.tsx): its column ── */
+.home {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}

@@ -5,13 +5,13 @@ SHELL := /bin/bash
 GNODEV ?= $(HOME)/go/bin/gnodev
 GNOBIN ?= $(HOME)/go/bin
 COMPOSE := docker compose
-REALMS := ./p/nym-clickerwars042/packed/v1 ./r/nym-clickerwars042/players ./r/nym-clickerwars042/clickerwars/v1 ./r/nym-clickerwars042/shop/v1 \
-	./r/nym-clickerwars042/campaign/v1 ./p/nym-clickerwars042/elo/v1 ./p/nym-clickerwars042/art/v1
+REALMS := ./p/nym-kingofthemine042/packed/v1 ./r/nym-kingofthemine042/players ./r/nym-kingofthemine042/game/v1 ./r/nym-kingofthemine042/shop/v1 \
+	./r/nym-kingofthemine042/campaign/v1 ./p/nym-kingofthemine042/elo/v1 ./p/nym-kingofthemine042/art/v1
 # The local database of docker-compose.yml; a hosted server sets its own.
-export DATABASE_URL ?= postgres://clickerwars:clickerwars@localhost:$(or $(DB_PORT),5432)/clickerwars
+export DATABASE_URL ?= postgres://kingofthemine:kingofthemine@localhost:$(or $(DB_PORT),5432)/kingofthemine
 
 .DEFAULT_GOAL := help
-.PHONY: help install dev chain server web db db-stop db-reset db-psql db-import test test-server test-core test-gno typecheck lint-gno tlin sim story-check up down logs image
+.PHONY: help install dev chain server web db db-stop db-reset db-psql db-import test test-server test-core test-web test-gno typecheck lint format lint-gno tlin sim story-check up down logs image
 
 help: ## Lists the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
@@ -26,10 +26,10 @@ chain: ## Starts the local chain (gnodev) with the realms
 	cd gno && $(GNODEV) local -no-watch -empty-blocks -empty-blocks-interval 2 $(REALMS)
 
 server: db ## Starts the game server on the local chain, with gnodev's test key
-	DEV=1 pnpm --filter @clickerwars/server dev
+	DEV=1 pnpm --filter @kingofthemine/server dev
 
 web: ## Starts the web app (Vite), on http://localhost:5173
-	pnpm --filter @clickerwars/web dev
+	pnpm --filter @kingofthemine/web dev
 
 db: ## Starts Postgres in Docker and waits until it answers
 	$(COMPOSE) up -d --wait db
@@ -42,26 +42,35 @@ db-reset: ## Deletes the local database and its volume, then starts an empty one
 	$(MAKE) db
 
 db-psql: ## Opens a SQL prompt on the local database
-	$(COMPOSE) exec db psql -U clickerwars clickerwars
+	$(COMPOSE) exec db psql -U kingofthemine kingofthemine
 
 db-import: db ## Copies the server's former JSON files (apps/server/.data) into Postgres, once
-	pnpm --filter @clickerwars/server db:import
+	pnpm --filter @kingofthemine/server db:import
 
-test: test-server test-core test-gno ## Runs every test: server (on Postgres too), core and Gno
+test: test-server test-core test-web test-gno ## Runs every test: server (on Postgres too), core, web app and Gno
 
 test-server: db
-	pnpm --filter @clickerwars/server test
+	pnpm --filter @kingofthemine/server test
 
 test-core:
-	pnpm --filter @clickerwars/core test
+	pnpm --filter @kingofthemine/core test
+
+test-web:
+	pnpm --filter @kingofthemine/web test
 
 test-gno:
 	cd gno && PATH="$(GNOBIN):$$PATH" gno test ./...
 
 typecheck: ## Checks the TypeScript of the server, the web app and core
-	pnpm --filter @clickerwars/server typecheck
-	pnpm --filter @clickerwars/core typecheck
-	cd apps/web && npx tsc --noEmit -p .
+	pnpm --filter @kingofthemine/server typecheck
+	pnpm --filter @kingofthemine/core typecheck
+	pnpm --filter @kingofthemine/web typecheck
+
+lint: ## Checks the format and the lint of the TypeScript and the CSS (Biome)
+	pnpm lint
+
+format: ## Formats the TypeScript and the CSS (Biome)
+	pnpm format
 
 lint-gno: ## Lints the Gno code and checks its format
 	cd gno && PATH="$(GNOBIN):$$PATH" gno lint ./... && PATH="$(GNOBIN):$$PATH" gno fmt -diff ./...
@@ -75,13 +84,13 @@ tlin: ## Runs tlin, Gno's extra linter, on the Gno code
 	cd gno && $(GNOBIN)/tlin .
 
 sim: ## Runs the balance simulator (make sim ARGS="story 40")
-	pnpm --filter @clickerwars/server sim $(ARGS)
+	pnpm --filter @kingofthemine/server sim $(ARGS)
 
 story-check: ## Checks that every story level holds its floors (make story-check ARGS="40 13-16"); ~15 minutes for all
-	pnpm --filter @clickerwars/server sim story check $(ARGS)
+	pnpm --filter @kingofthemine/server sim story check $(ARGS)
 
 image: ## Builds the server's Docker image
-	docker build -f apps/server/Dockerfile -t clickerwars-server .
+	docker build -f apps/server/Dockerfile -t kingofthemine-server .
 
 up: ## Starts Postgres and the server in Docker; the chain stays on the host
 	DEV=1 $(COMPOSE) --profile app up -d --build --wait

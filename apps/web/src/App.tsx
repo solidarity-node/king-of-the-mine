@@ -1,21 +1,22 @@
 import { useEffect, useState } from "react";
-import { Race, type PlayerCard } from "@clickerwars/core";
-import { AdBreak } from "./AdBreak.tsx";
-import { configureAds } from "./ads.ts";
-import { avatarIndex } from "./Avatar.tsx";
-import { CardScreen } from "./Card.tsx";
-import { ChallengesScreen, useChallenges } from "./Challenges.tsx";
-import { Header } from "./Header.tsx";
-import { ShopScreen } from "./Shop.tsx";
-import { Lobby } from "./Lobby.tsx";
-import { MatchScreen } from "./MatchScreen.tsx";
-import { StoryScreen } from "./Story.tsx";
-import { finishEmailSignIn, openSession, welcomed, type Session } from "./session.ts";
-import { Welcome } from "./Welcome.tsx";
+import { Race, messageOf, type PlayerCard } from "@kingofthemine/core";
+import { AdBreak } from "./shop/AdBreak.tsx";
+import { configureAds } from "./lib/ads.ts";
+import { avatarIndex } from "./ui/Avatar.tsx";
+import { CardScreen } from "./profile/Card.tsx";
+import { ChallengesScreen, useChallenges } from "./profile/Challenges.tsx";
+import { Header } from "./profile/Header.tsx";
+import { ShopScreen } from "./shop/Shop.tsx";
+import { Lobby } from "./home/Lobby.tsx";
+import { MatchScreen } from "./match/MatchScreen.tsx";
+import { StoryScreen } from "./story/Story.tsx";
+import { finishEmailSignIn, openSession, welcomed, type Session } from "./lib/session.ts";
+import { Welcome } from "./home/Welcome.tsx";
 
-type Phase = { kind: "loading"; text: string } | { kind: "error"; message: string } | { kind: "ready"; session: Session };
-
-const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+type Phase =
+  | { kind: "loading"; text: string }
+  | { kind: "error"; message: string }
+  | { kind: "ready"; session: Session };
 
 export function App() {
   const [phase, setPhase] = useState<Phase>({ kind: "loading", text: "Opening your account…" });
@@ -25,7 +26,7 @@ export function App() {
   // The miner's card on screen: the session's own (null), or another player's, by their number on the chain.
   const [cardOf, setCardOf] = useState<{ playerId: number | null } | null>(null);
   const [myCard, setMyCard] = useState<PlayerCard | null>(null);
-  // The notice board of the challenges, and the nugget shop.
+  // The notice board of the challenges, the shop and the story map.
   const [screen, setScreen] = useState<"challenges" | "shop" | "story" | null>(null);
   /** The race picked on the home page, played in the story levels. */
   const [storyRace, setStoryRace] = useState<Race>(Race.Gnome);
@@ -45,14 +46,14 @@ export function App() {
           await finishEmailSignIn(token);
           setWelcome("none");
         } catch (e) {
-          setSignInError(message(e));
+          setSignInError(messageOf(e));
           setWelcome("signin");
         }
       }
       try {
         setPhase({ kind: "ready", session: await openSession() });
       } catch (e) {
-        setPhase({ kind: "error", message: message(e) });
+        setPhase({ kind: "error", message: messageOf(e) });
       }
     })();
   }, []);
@@ -65,12 +66,14 @@ export function App() {
   const session = phase.kind === "ready" ? phase.session : null;
   const showWelcome = session !== null && welcome !== "none" && matchId === null;
   const showCard = session !== null && cardOf !== null && !showWelcome && matchId === null;
-  const showScreen = session !== null && screen !== null && !showWelcome && !showCard && matchId === null ? screen : null;
+  const showScreen =
+    session !== null && screen !== null && !showWelcome && !showCard && matchId === null ? screen : null;
   /** The home page: none of the other screens is open. */
   const home = session !== null && matchId === null && !showWelcome && !showCard && !showScreen;
   const challenges = useChallenges(session);
   const reloadChallenges = challenges.reload;
   // Read again after each match, and when a screen opens or closes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `screen` is not read, but a screen that opens or closes reads the challenges again
   useEffect(() => {
     if (matchId === null) reloadChallenges();
   }, [matchId, screen, reloadChallenges]);
@@ -93,8 +96,107 @@ export function App() {
   }, [session]);
   const openCard = (playerId: number) => setCardOf({ playerId: playerId === myCard?.playerId ? null : playerId });
 
+  /** The screen under the header: the welcome page, a card, a screen of the home page, the home page itself, or a match. */
+  const mainScreen = (current: Session) => {
+    if (showWelcome)
+      return (
+        <Welcome
+          session={current}
+          error={signInError}
+          signInFirst={welcome === "signin"}
+          onHome={() => setWelcome("none")}
+          onOpen={(id) => {
+            setWelcome("none");
+            open(id);
+          }}
+        />
+      );
+    if (showCard)
+      return (
+        <CardScreen
+          session={current}
+          playerId={cardOf.playerId}
+          onBack={() => setCardOf(null)}
+          onSignIn={() => {
+            setCardOf(null);
+            setWelcome("signin");
+          }}
+          onSaved={setMyCard}
+          onShop={() => {
+            setCardOf(null);
+            setScreen("shop");
+          }}
+          onOpen={(id) => {
+            setCardOf(null);
+            open(id);
+          }}
+        />
+      );
+    if (showScreen === "challenges")
+      return (
+        <ChallengesScreen
+          session={current}
+          view={challenges.view}
+          onChange={challenges.setView}
+          onBack={() => setScreen(null)}
+          onShop={() => setScreen("shop")}
+        />
+      );
+    if (showScreen === "story")
+      return (
+        <StoryScreen
+          session={current}
+          race={storyRace}
+          nuggets={challenges.view?.nuggets ?? null}
+          onBack={() => setScreen(null)}
+          onOpen={(id) => {
+            setScreen(null);
+            open(id);
+          }}
+        />
+      );
+    if (showScreen === "shop")
+      return (
+        <ShopScreen
+          session={current}
+          view={challenges.view}
+          avatar={myCard ? avatarIndex(myCard) : 0}
+          onChange={challenges.setView}
+          onBack={() => setScreen(null)}
+        />
+      );
+    if (matchId === null)
+      return (
+        <Lobby
+          session={current}
+          onOpen={open}
+          onSignIn={() => setWelcome("signin")}
+          onPlayer={openCard}
+          challenges={challenges.view}
+          onChallenges={() => setScreen("challenges")}
+          onStory={(race) => {
+            setStoryRace(race);
+            setScreen("story");
+          }}
+        />
+      );
+    return (
+      <MatchScreen
+        key={matchId}
+        session={current}
+        id={matchId}
+        onLeave={() => open(null)}
+        onOpen={open}
+        onStory={() => {
+          open(null);
+          setScreen("story");
+        }}
+      />
+    );
+  };
+
   // On a laptop the app shows inside a phone frame, so it looks and plays
-  // the same everywhere (styles.css, "The phone frame").
+  // the same everywhere (styles/phone-frame.css).
   return (
     <div className="phone">
       <div className="app">
@@ -119,84 +221,7 @@ export function App() {
               <p>{phase.message}</p>
             </div>
           )}
-          {session &&
-            (showWelcome ? (
-              <Welcome
-                session={session}
-                error={signInError}
-                signInFirst={welcome === "signin"}
-                onHome={() => setWelcome("none")}
-                onOpen={(id) => {
-                  setWelcome("none");
-                  open(id);
-                }}
-              />
-            ) : showCard ? (
-              <CardScreen
-                session={session}
-                playerId={cardOf.playerId}
-                onBack={() => setCardOf(null)}
-                onSignIn={() => {
-                  setCardOf(null);
-                  setWelcome("signin");
-                }}
-                onSaved={setMyCard}
-                onShop={() => {
-                  setCardOf(null);
-                  setScreen("shop");
-                }}
-                onOpen={(id) => {
-                  setCardOf(null);
-                  open(id);
-                }}
-              />
-            ) : showScreen === "challenges" ? (
-              <ChallengesScreen session={session} view={challenges.view} onChange={challenges.setView} onBack={() => setScreen(null)} onShop={() => setScreen("shop")} />
-            ) : showScreen === "story" ? (
-              <StoryScreen
-                session={session}
-                race={storyRace}
-                nuggets={challenges.view?.nuggets ?? null}
-                onBack={() => setScreen(null)}
-                onOpen={(id) => {
-                  setScreen(null);
-                  open(id);
-                }}
-              />
-            ) : showScreen === "shop" ? (
-              <ShopScreen
-                session={session}
-                view={challenges.view}
-                avatar={myCard ? avatarIndex(myCard) : 0}
-                onChange={challenges.setView}
-                onBack={() => setScreen(null)}
-              />
-            ) : matchId === null ? (
-              <Lobby
-                session={session}
-                onOpen={open}
-                onSignIn={() => setWelcome("signin")}
-                onPlayer={openCard}
-                challenges={challenges.view}
-                onChallenges={() => setScreen("challenges")}
-                onStory={(race) => {
-                  setStoryRace(race);
-                  setScreen("story");
-                }}
-              />
-            ) : (
-              <MatchScreen
-                key={matchId}
-                session={session}
-                id={matchId}
-                onLeave={() => open(null)}
-                onOpen={open}
-                onStory={() => {
-                  open(null);
-                  setScreen("story");
-                }}
-              />
-            ))}
+          {session && mainScreen(session)}
         </main>
         <AdBreak />
       </div>

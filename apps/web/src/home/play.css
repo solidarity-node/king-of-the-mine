@@ -1,0 +1,226 @@
+/* ── Play (PlayModes.tsx, MatchPanel.tsx, StoryPanel.tsx): three modes as
+   tiles, then a panel with only what the chosen mode needs, and its button. ── */
+.home-modes {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+  width: 100%;
+  margin-top: 2px;
+}
+
+.home-mode-tile {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 10px 6px 9px;
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  color: var(--ink);
+  font: inherit;
+  box-shadow: 0 4px 0 var(--ink);
+  cursor: pointer;
+}
+
+.home-mode-tile:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+.home-mode-tile.mode-story {
+  background: linear-gradient(#b9f3d2, #6ccf9c);
+}
+
+.home-mode-tile.mode-online {
+  background: linear-gradient(#d6bdff, var(--secondary));
+}
+
+.home-mode-tile.mode-bots {
+  background: linear-gradient(#c9f0ff, #5ec2f2);
+}
+
+.home-mode-tile.on {
+  outline: 4px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.home-mode-tile:focus-visible {
+  outline: 4px solid #fff;
+  outline-offset: 2px;
+}
+
+.home-mode-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 50px;
+}
+
+.home-mode-art .race-art + .race-art {
+  margin-left: -14px;
+}
+
+.home-mode-tile b {
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.home-mode-tile small {
+  font-weight: 700;
+  font-size: 0.68rem;
+  opacity: 0.85;
+}
+
+.home-play {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px;
+  border: 2px solid color-mix(in srgb, var(--primary) 30%, transparent);
+  border-radius: 18px;
+  background: var(--panel);
+  text-align: left;
+}
+
+.home-play-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.home-play-head b {
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size: 1.15rem;
+  color: var(--primary);
+}
+
+.home-badge {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-align: right;
+}
+
+.home-badge.ranked {
+  background: color-mix(in srgb, var(--success) 18%, transparent);
+  color: var(--success);
+}
+
+.home-seg-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+/* A choice of the play panel: its name above, what the picked option means below. */
+.home-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.home-field-label {
+  padding-left: 6px;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.home-field-hint {
+  padding-left: 6px;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.home-seg {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.home-seg button {
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.home-seg button.on {
+  background: var(--primary-dark);
+  color: var(--ink);
+}
+
+.home-seg button:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 1px;
+}
+
+/* The story's chapter: its levels as stones on a path, the next one in gold. */
+.home-map {
+  display: flex;
+  align-items: center;
+}
+
+.home-map-step {
+  display: flex;
+  flex: 1;
+  align-items: center;
+}
+
+.home-map-step:first-child {
+  flex: 0 0 auto;
+}
+
+.home-map-step i {
+  flex: 1;
+  height: 4px;
+  margin: 0 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.home-map-step span {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: #3a2a52;
+  color: var(--text-muted);
+  font-weight: 700;
+  font-size: 0.8rem;
+}
+
+.home-map-step span.done {
+  background: #6ccf9c;
+  color: var(--ink);
+}
+
+.home-map-step span.here {
+  background: var(--primary-dark);
+  color: var(--ink);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 30%, transparent);
+}

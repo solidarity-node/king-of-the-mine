@@ -10,6 +10,11 @@
     "test:gno": "cd gno && gno test ./...",
     "lint:gno": "cd gno && gno lint ./... && gno fmt -diff ./...",
     "fmt:gno": "cd gno && gno fmt -w ./...",
-    "gen:art": "node scripts/gen-art.mjs"
+    "gen:art": "node scripts/gen-art.mjs",
+    "lint": "biome check",
+    "format": "biome format --write"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10"
   }
 }

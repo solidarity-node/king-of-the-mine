@@ -1,0 +1,82 @@
+/* The frames of the shop, around an avatar: the card's ring, the top bar, the shop. */
+.mcard-ring.look-moss,
+.hdr-frame.look-moss,
+.shop-frame.look-moss {
+  box-shadow:
+    0 0 0 4px #5fb86a,
+    0 0 0 8px #2f6a3a,
+    0 0 0 11px var(--ink);
+}
+
+.mcard-ring.look-lava,
+.hdr-frame.look-lava,
+.shop-frame.look-lava {
+  box-shadow:
+    0 0 0 5px #e0572b,
+    0 0 0 8px var(--ink),
+    0 0 0 11px #ffb02e,
+    0 0 18px 10px rgba(224, 87, 43, 0.45);
+}
+
+.mcard-ring.look-frost,
+.hdr-frame.look-frost,
+.shop-frame.look-frost {
+  box-shadow:
+    0 0 0 4px #9fe6ff,
+    0 0 0 7px var(--info),
+    0 0 0 10px var(--ink),
+    0 0 16px 8px rgba(159, 230, 255, 0.35);
+}
+
+.mcard-ring.look-lantern,
+.hdr-frame.look-lantern,
+.shop-frame.look-lantern {
+  box-shadow:
+    0 0 0 4px #ffb02e,
+    0 0 0 7px var(--ink),
+    0 0 22px 8px rgba(255, 176, 46, 0.5);
+}
+
+.mcard-ring.look-troll-horn,
+.hdr-frame.look-troll-horn,
+.shop-frame.look-troll-horn {
+  box-shadow:
+    0 0 0 5px #7a8a5a,
+    0 0 0 8px var(--ink),
+    0 0 0 12px #c9b87a;
+}
+
+.mcard-ring.look-iron-jaw,
+.hdr-frame.look-iron-jaw,
+.shop-frame.look-iron-jaw {
+  box-shadow:
+    0 0 0 5px #8a8f9a,
+    0 0 0 8px var(--ink),
+    0 0 0 11px #c4c9d4,
+    0 0 0 14px var(--ink);
+}
+
+.mcard-title em {
+  color: var(--success);
+  font-style: normal;
+}
+
+.mcard-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+  margin: 10px 0 4px;
+}
+
+.mcard-badges small {
+  flex-basis: 100%;
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.mcard-shop {
+  margin-top: 4px;
+}

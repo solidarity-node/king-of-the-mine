@@ -1,0 +1,17 @@
+/* ── The view on a big screen (lib/view.ts):
+   on a laptop, a tablet standing up instead of the phone, as wide as the
+   screen's height allows; on a real tablet (a touch screen), no frame, and
+   the tablet view makes the column wider. The frame's rules above only apply
+   with a mouse or a trackpad (pointer: fine). ── */
+@media (min-width: 640px) and (min-height: 600px) and (pointer: fine) {
+  html.view-tablet .phone {
+    width: min(620px, calc((100dvh - 40px) * 0.74), calc(100vw - 40px));
+    border-radius: 40px;
+  }
+}
+
+@media (min-width: 640px) and (min-height: 600px) and (pointer: coarse) {
+  html.view-tablet .app {
+    max-width: 720px;
+  }
+}

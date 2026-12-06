@@ -1,4 +1,4 @@
-// A small simulation of a Clicker Wars match, shared by the three mockups.
+// A small simulation of a King of the Mine match, shared by the three mockups.
 // Numbers follow the real rules closely enough to feel right; it is not the
 // game engine, which lives on chain.
 
@@ -229,7 +229,7 @@ export function topbar(el, g, current) {
     </div>
     <div class="topbar card">
       <img src="${art("gem")}" width="36" height="36" alt="">
-      <span class="title">Clicker Wars · 1v1 · 5 min</span>
+      <span class="title">King of the Mine · 1v1 · 5 min</span>
       <div class="versus">
         <span class="side me"><img src="${art(g.me.raceArt)}" width="26" height="26" alt=""> You <b data-me-gems></b></span>
         vs

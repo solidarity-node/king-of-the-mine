@@ -1,0 +1,126 @@
+/* ── Experience and levels (Progress.tsx) ── */
+.level-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 6px;
+  padding: 3px 10px 3px 4px;
+  border: 2px solid var(--primary-dark);
+  border-radius: 999px;
+  background: rgba(20, 12, 34, 0.75);
+  color: var(--text);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.level-chip b {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #3a2660;
+  color: #ffe29a;
+  font-family: var(--font-title);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+}
+
+/* The frame around the level grows with it: bronze from 10, silver from 25, gold from 50, crystal from 100. */
+.level-chip.bronze b {
+  background: #8a5a35;
+  box-shadow: 0 0 0 2px #c98a52;
+}
+.level-chip.silver b {
+  background: #6f7685;
+  box-shadow: 0 0 0 2px #d8dde6;
+}
+.level-chip.gold b {
+  background: #a87a12;
+  box-shadow: 0 0 0 2px var(--primary);
+}
+.level-chip.crystal b {
+  background: var(--secondary-dark);
+  box-shadow:
+    0 0 0 2px #c8a8ff,
+    0 0 10px #b48cff;
+}
+
+.level-title {
+  color: var(--primary);
+}
+
+.xp-bar {
+  display: inline-block;
+  width: 56px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.15);
+  overflow: hidden;
+}
+
+.xp-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--secondary), var(--primary));
+  transition: width 0.8s ease;
+}
+
+.race.locked {
+  cursor: not-allowed;
+  opacity: 0.55;
+  filter: grayscale(0.7);
+}
+
+.xp-gained {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 10px;
+  margin: 8px 0 0;
+  color: var(--text);
+}
+
+.xp-gained > b {
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size: 1.2rem;
+  color: #b48cff;
+}
+
+.xp-levelup {
+  padding: 2px 12px;
+  border: 2px solid #000;
+  border-radius: 999px;
+  background: var(--primary);
+  color: #2a1c40;
+  font-family: var(--font-title);
+  animation: level-pop 0.6s ease-out;
+}
+
+.xp-unlocked {
+  flex-basis: 100%;
+  text-align: center;
+  font-weight: 700;
+  color: #ffe29a;
+}
+
+@keyframes level-pop {
+  0% {
+    transform: scale(0.4);
+  }
+  70% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xp-levelup {
+    animation: none;
+  }
+  .xp-bar span {
+    transition: none;
+  }
+}

@@ -8,10 +8,10 @@
 // writes what is left before it exits. One server process owns the
 // database: a second one would not see the first one's changes.
 
+import { messageOf } from "@kingofthemine/core";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import pg from "pg";
-import { messageOf } from "../errors.ts";
 
 // bigint columns hold gem counts and times in seconds: all within JavaScript's safe integers.
 pg.types.setTypeParser(pg.types.builtins.INT8, (v) => Number(v));
@@ -20,7 +20,11 @@ export type Db = pg.Pool;
 export type Sql = pg.PoolClient | pg.Pool;
 
 export function openDb(url: string, options: { schema?: string } = {}): Db {
-  const pool = new pg.Pool({ connectionString: url, max: 4, ...(options.schema ? { options: `-c search_path=${options.schema}` } : {}) });
+  const pool = new pg.Pool({
+    connectionString: url,
+    max: 4,
+    ...(options.schema ? { options: `-c search_path=${options.schema}` } : {}),
+  });
   pool.on("error", (err) => console.warn(`postgres: ${err.message}`));
   return pool;
 }
@@ -33,10 +37,16 @@ export async function migrate(db: Db): Promise<string[]> {
   try {
     // One server migrates at a time.
     await client.query("SELECT pg_advisory_lock(4242)");
-    await client.query("CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())");
-    const done = new Set((await client.query<{ name: string }>("SELECT name FROM schema_migrations")).rows.map((r) => r.name));
+    await client.query(
+      "CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())",
+    );
+    const done = new Set(
+      (await client.query<{ name: string }>("SELECT name FROM schema_migrations")).rows.map((r) => r.name),
+    );
     const applied: string[] = [];
-    for (const name of readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort()) {
+    for (const name of readdirSync(migrationsDir)
+      .filter((f) => f.endsWith(".sql"))
+      .sort()) {
       if (done.has(name)) continue;
       await client.query("BEGIN");
       try {
@@ -60,7 +70,7 @@ export async function migrate(db: Db): Promise<string[]> {
  * A write waiting to be sent: the latest one for a key replaces the one
  * before. It may return what to do once its transaction is committed.
  */
-export type Write = (sql: pg.PoolClient) => Promise<(() => void) | void>;
+export type Write = (sql: pg.PoolClient) => Promise<(() => void) | undefined>;
 
 /**
  * Saves changes in the background. Each change has a key (a row, or a group
@@ -119,7 +129,7 @@ export class Writer {
         if (after) done.push(after);
       }
       await client.query("COMMIT");
-      done.forEach((f) => f());
+      for (const after of done) after();
       this.failures = 0;
     } catch (err) {
       await client.query("ROLLBACK").catch(() => undefined);
@@ -132,10 +142,14 @@ export class Writer {
   /** Puts a failed batch back, behind nothing newer, and tries again later. */
   private retry(batch: Map<string, Write>, err: Error) {
     this.failures++;
-    if (this.failures === 1 || this.failures % 50 === 0) console.warn(`postgres: ${batch.size} changes wait (${err.message})`);
+    if (this.failures === 1 || this.failures % 50 === 0)
+      console.warn(`postgres: ${batch.size} changes wait (${err.message})`);
     for (const [k, w] of batch) if (!this.waiting.has(k)) this.waiting.set(k, w);
     if (!this.timer) {
-      this.timer = setTimeout(() => void this.flush().catch(() => undefined), Math.min(5000, this.everyMs * 2 ** Math.min(this.failures, 5)));
+      this.timer = setTimeout(
+        () => void this.flush().catch(() => undefined),
+        Math.min(5000, this.everyMs * 2 ** Math.min(this.failures, 5)),
+      );
       this.timer.unref?.();
     }
   }

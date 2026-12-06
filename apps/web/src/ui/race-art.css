@@ -1,0 +1,5 @@
+/* A race's portrait (RaceArt.tsx): a square cut from the race to riches, rounded. */
+.race-art {
+  border-radius: 22%;
+  object-fit: cover;
+}

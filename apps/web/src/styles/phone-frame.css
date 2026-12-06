@@ -1,0 +1,64 @@
+/* ── The phone frame (App.tsx) ──
+   On a laptop the app shows inside a phone, so it looks and plays as on a
+   phone: one column, the dock at the bottom. No camera island: nothing
+   hides the top of the screen. The frame is a size container
+   (the cqw and cqh units above; without a frame they fall back to the
+   screen) and, with its transform, the containing block of the fixed dock,
+   sheet and cave scene: they stay inside it while its screen scrolls. */
+@media (min-width: 640px) and (min-height: 600px) and (pointer: fine) {
+  :root,
+  html.in-cave {
+    background: radial-gradient(ellipse at 50% 35%, #3b2759 0%, #1d1430 55%, #120b1e 100%);
+  }
+
+  body,
+  html.in-cave body {
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    background: transparent;
+  }
+
+  #root {
+    display: grid;
+    place-items: center;
+    height: 100%;
+  }
+
+  .phone {
+    position: relative;
+    width: 414px;
+    height: min(896px, calc(100dvh - 40px));
+    border: 12px solid #0b0712;
+    border-radius: 56px;
+    background:
+      radial-gradient(circle at 12% 18%, #ded3c2 0 2px, transparent 3px) 0 0 / 46px 46px,
+      var(--cream);
+    box-shadow:
+      0 0 0 2px #4a3668,
+      0 0 0 5px #0b0712,
+      0 30px 80px rgba(0, 0, 0, 0.55);
+    /* clip, not hidden: a hidden box can still be scrolled sideways, by
+       focus, when something overflows it (the torches' glow). */
+    overflow: clip;
+    transform: translateZ(0);
+    container-type: size;
+  }
+
+  html.in-cave .phone {
+    background: var(--ink);
+  }
+
+  .phone > .app {
+    height: 100%;
+    max-width: none;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+
+  .phone > .app::-webkit-scrollbar {
+    display: none;
+  }
+}

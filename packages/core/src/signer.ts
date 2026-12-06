@@ -2,6 +2,7 @@ import { GnoJSONRPCProvider, GnoWallet, MsgCall, decodeTxMessages } from "@gnola
 import { ResponseDeliverTx, TransactionEndpoint, Tx, type BroadcastTxCommitResult } from "@gnolang/tm2-js-client";
 import { base64ToBytes, bytesToBase64, utf8 } from "./base64.ts";
 import { cleanError, ChainError } from "./chain.ts";
+import { messageOf } from "./errors.ts";
 import type { KeyValueStorage } from "./storage.ts";
 
 export interface CallOptions {
@@ -93,11 +94,19 @@ export class KeySigner implements GameSigner {
     const gasWanted = options.gasWanted ?? this.fees.defaultGasWanted;
     const fee = { gas_wanted: BigInt(gasWanted), gas_fee: `${Math.ceil(gasWanted * this.fees.feePerGas)}ugnot` };
     const funds = options.sendUgnot ? new Map([["ugnot", options.sendUgnot]]) : undefined;
-    let res;
+    let res: BroadcastTxCommitResult;
     try {
-      res = await this.wallet.callMethod(pkgPath, func, args, TransactionEndpoint.BROADCAST_TX_COMMIT, funds, undefined, fee);
+      res = await this.wallet.callMethod(
+        pkgPath,
+        func,
+        args,
+        TransactionEndpoint.BROADCAST_TX_COMMIT,
+        funds,
+        undefined,
+        fee,
+      );
     } catch (err) {
-      throw new ChainError(cleanError(err instanceof Error ? err.message : String(err)));
+      throw new ChainError(cleanError(messageOf(err)));
     }
     return this.result(res);
   }
@@ -109,20 +118,27 @@ export class KeySigner implements GameSigner {
     const tx = (gas: number): Tx => ({
       messages: calls.map((c) => ({
         type_url: "/vm.m_call",
-        value: MsgCall.encode({ caller, send: "", max_deposit: "", pkg_path: c.pkgPath ?? pkgPath, func: c.func, args: c.args }).finish(),
+        value: MsgCall.encode({
+          caller,
+          send: "",
+          max_deposit: "",
+          pkg_path: c.pkgPath ?? pkgPath,
+          func: c.func,
+          args: c.args,
+        }).finish(),
       })),
       fee: { gas_wanted: BigInt(gas), gas_fee: `${Math.ceil(gas * this.fees.feePerGas)}ugnot` },
       memo: "",
       signatures: [],
     });
-    let res;
+    let res: BroadcastTxCommitResult;
     try {
       // The run may use up to twice gasWanted; the fee is then on what it used.
       if (options.simulate) gasWanted = await this.gasFor(tx(2 * gasWanted));
       const signed = await this.wallet.signTransaction(tx(gasWanted), decodeTxMessages);
       res = await this.broadcast(signed);
     } catch (err) {
-      throw new ChainError(cleanError(err instanceof Error ? err.message : String(err)));
+      throw new ChainError(cleanError(messageOf(err)));
     }
     return this.result(res);
   }
@@ -136,18 +152,27 @@ export class KeySigner implements GameSigner {
    */
   private async gasFor(tx: Tx): Promise<number> {
     const signed = await this.wallet.signTransaction(tx, decodeTxMessages);
-    const params = { path: ".app/simulate", data: bytesToBase64(Tx.encode(signed).finish()), height: "0", prove: false };
+    const params = {
+      path: ".app/simulate",
+      data: bytesToBase64(Tx.encode(signed).finish()),
+      height: "0",
+      prove: false,
+    };
     const response = await fetch(this.rpcUrl, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "abci_query", params }),
     });
     if (!response.ok) throw new Error(`node answered ${response.status}`);
-    type Answer = { result?: { response?: { ResponseBase?: { Error?: unknown; Log?: string }; Value?: string } }; error?: { message?: string; data?: string } };
+    type Answer = {
+      result?: { response?: { ResponseBase?: { Error?: unknown; Log?: string }; Value?: string } };
+      error?: { message?: string; data?: string };
+    };
     const out = (await response.json()) as Answer;
     const res = out.result?.response;
     if (!res) throw new Error(out.error?.data || out.error?.message || "the node gave no answer");
-    if (res.ResponseBase?.Error || !res.Value) throw new Error(res.ResponseBase?.Log || JSON.stringify(res.ResponseBase?.Error ?? "no result"));
+    if (res.ResponseBase?.Error || !res.Value)
+      throw new Error(res.ResponseBase?.Log || JSON.stringify(res.ResponseBase?.Error ?? "no result"));
     const run = ResponseDeliverTx.decode(base64ToBytes(res.Value));
     if (run.response_base?.error) throw new Error(run.response_base.log || run.response_base.error.type_url);
     return Math.ceil(Number(run.gas_used) * 1.1) + 1_000_000;
@@ -160,10 +185,22 @@ export class KeySigner implements GameSigner {
    * name is taken").
    */
   private async broadcast(signed: Tx): Promise<BroadcastTxCommitResult> {
-    const body = { jsonrpc: "2.0", id: 1, method: "broadcast_tx_commit", params: { tx: bytesToBase64(Tx.encode(signed).finish()) } };
-    const response = await fetch(this.rpcUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const body = {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "broadcast_tx_commit",
+      params: { tx: bytesToBase64(Tx.encode(signed).finish()) },
+    };
+    const response = await fetch(this.rpcUrl, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
     if (!response.ok) throw new Error(`node answered ${response.status}`);
-    const out = (await response.json()) as { result?: BroadcastTxCommitResult; error?: { message?: string; data?: string } };
+    const out = (await response.json()) as {
+      result?: BroadcastTxCommitResult;
+      error?: { message?: string; data?: string };
+    };
     if (!out.result) throw new Error(out.error?.data || out.error?.message || "the node gave no result");
     return out.result;
   }
@@ -208,7 +245,7 @@ export class KeyIdentity {
   }
 }
 
-const guestKeyName = "clickerwars.guestKey";
+const guestKeyName = "kingofthemine.guestKey";
 
 /** A new random private key, in hex. */
 export function newPrivateKey(): string {

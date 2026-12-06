@@ -1,6 +1,6 @@
 # The game server's image. Built from the root of
 # the repository, since the server uses the shared module packages/core:
-#   docker build -f apps/server/Dockerfile -t clickerwars-server .
+#   docker build -f apps/server/Dockerfile -t kingofthemine-server .
 FROM node:24-alpine
 
 WORKDIR /app
@@ -10,7 +10,7 @@ RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/core/package.json packages/core/
 COPY apps/server/package.json apps/server/
-RUN pnpm install --frozen-lockfile --filter @clickerwars/server...
+RUN pnpm install --frozen-lockfile --filter @kingofthemine/server...
 
 COPY packages/core packages/core
 COPY apps/server apps/server
@@ -20,4 +20,4 @@ RUN mkdir -p apps/server/.data && chown node:node apps/server/.data
 ENV NODE_ENV=production PORT=8787
 EXPOSE 8787
 USER node
-CMD ["pnpm", "--filter", "@clickerwars/server", "start"]
+CMD ["pnpm", "--filter", "@kingofthemine/server", "start"]

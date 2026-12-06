@@ -1,4 +1,4 @@
-// Types of the JSON returned by the game realm (clickerwars/v1). Amounts are
+// Types of the JSON the game server returns. Amounts are
 // milli-gems (MG), rates MG per second, times Unix seconds, and players
 // are designated by seat index.
 
@@ -10,8 +10,8 @@ export enum Format {
 }
 
 export enum Length {
-  Short = 0, // 3 minutes (4 before 2 December)
-  Medium = 1, // 5 minutes (6 from 2 December, 8 before)
+  Short = 0, // 3 minutes
+  Medium = 1, // 5 minutes
   Long = 2, // 15 minutes
 }
 
@@ -51,7 +51,7 @@ export enum Craft {
 
 /** The workshop's boosts: used for a few seconds, then they recharge; priced on production, like the attacks. */
 export enum Boost {
-  /** Taps mine three times as much. */
+  /** Taps mine twice as much. */
   GemFever = 0,
   /** Buildings mine twice as much. */
   Overdrive = 1,
@@ -95,7 +95,7 @@ export enum AttackKind {
 /** The heroes of the tavern. */
 export enum Hero {
   Foreman = 0, // buildings produce more; Overtime doubles them for a while
-  Engineer = 1, // buildings cost less; Automaton clicks 3 times per second
+  Engineer = 1, // buildings cost less; Automaton taps twice a second
   RatTamer = 2, // Rats divert more; Pack sends a free wave of Rats
   Pilferer = 3, // raids steal more; Wallwalk: the next raid ignores Strongboxes
   Sentinel = 4, // thieves take longer to reach the bridge; Return to Sender reflects the next attack
@@ -141,7 +141,16 @@ export interface Effect {
 }
 
 /** What a skin dresses: each category is worn on its own, and themes mix. */
-export const skinCategories = ["crystal", "burst", "island", "mascot", "pickaxe", "attacks", "buildings", "heroes"] as const;
+export const skinCategories = [
+  "crystal",
+  "burst",
+  "island",
+  "mascot",
+  "pickaxe",
+  "attacks",
+  "buildings",
+  "heroes",
+] as const;
 export type SkinCategory = (typeof skinCategories)[number];
 /** The theme each category wears: "base" for the look of the game, or "lava", "frost", "moss", "founder". */
 export type Skins = Record<SkinCategory, string>;
@@ -336,6 +345,12 @@ export interface IntrusionView {
   /** What it took from the mine so far, in MG, and what it would have taken left alone. */
   taken: number;
   potential: number;
+  /**
+   * Its place in the order its mine's intrusions are chased in, 0
+   * first: the Guard posts and the Chase button take them in that order. It
+   * stays true until the next read, whatever is chased meanwhile.
+   */
+  urgency: number;
 }
 
 /** What a player can say in a match: a fixed list, so nobody can write anything hurtful. */
@@ -356,7 +371,7 @@ export const premiumEmotes: ReadonlyArray<{ id: string; text?: string; gesture?:
   { id: "gesture-fist", gesture: "fist", name: "Fist up" },
   { id: "lava-gesture", gesture: "stomp", name: "Lava stomp" },
   { id: "frost-gesture", gesture: "shiver", name: "Frost shiver" },
-  // Bought with nuggets, since 2 December. Always added at the end: an emote's number must not move.
+  // Bought with nuggets. Always added at the end: an emote's number must not move.
   { id: "phrase-rematch", text: "Rematch?", name: "“Rematch?”" },
   { id: "phrase-shiny", text: "Shiny!", name: "“Shiny!”" },
   { id: "phrase-hold-my-pickaxe", text: "Hold my pickaxe", name: "“Hold my pickaxe”" },
@@ -538,7 +553,17 @@ export type LevelRules = Pick<LevelDef, "you" | "tapBP" | "buildBP" | "prodBP" |
 
 /** A level's rules and second goal when it adds none; the bot's stock is the player's. */
 export function neutralRules(stock: number): LevelRules & Pick<LevelDef, "goal2" | "target2"> {
-  return { you: AnyRace, tapBP: NeutralBP, buildBP: NeutralBP, prodBP: NeutralBP, botProdBP: NeutralBP, botStock: stock, flags: 0, goal2: NoGoal, target2: 0 };
+  return {
+    you: AnyRace,
+    tapBP: NeutralBP,
+    buildBP: NeutralBP,
+    prodBP: NeutralBP,
+    botProdBP: NeutralBP,
+    botStock: stock,
+    flags: 0,
+    goal2: NoGoal,
+    target2: 0,
+  };
 }
 
 /** The story mode for a player: the chapters and levels, and the stars won at each level (0 before it is cleared). */

@@ -1,5 +1,5 @@
 {
-  "name": "@clickerwars/server",
+  "name": "@kingofthemine/server",
   "version": "0.1.0",
   "private": true,
   "description": "King of the Mine game server: referees the matches, plays the bots, records the results on chain",
@@ -21,7 +21,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "@clickerwars/core": "workspace:*",
+    "@kingofthemine/core": "workspace:*",
     "@cosmjs/amino": "0.39.0",
     "@cosmjs/crypto": "0.39.0",
     "@gnolang/gno-js-client": "3.1.0",

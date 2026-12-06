@@ -1,27 +1,43 @@
 // The bot's decisions: one action per turn, from the match as the referee
-// (game/match.ts) computed it. The referee stays the only judge of the
+// (game/match/view.ts) computed it. The referee stays the only judge of the
 // rules: the bot reads its estimates (raid loot, production rats would
 // divert or a cave-in disable, what a hero's active would give) and only
 // weighs them against costs, as a player reading the screen would.
 
-import { AttackKind, Boost, BotLevel, Building, Craft, Fork, Goal, Hero, OpenHeroes, OpenInstinct, OpenPickaxe, Race, Upgrade, type IntrusionView, type MatchView, type SeatView } from "@clickerwars/core";
+import {
+  AttackKind,
+  Boost,
+  BotLevel,
+  Building,
+  Craft,
+  Fork,
+  Goal,
+  Hero,
+  intrusionsIn,
+  OpenHeroes,
+  OpenInstinct,
+  OpenPickaxe,
+  Race,
+  Upgrade,
+  type IncomingAttack,
+  type IntrusionView,
+  type MatchView,
+  type Move,
+  type SeatView,
+} from "@kingofthemine/core";
 
+/** The taps on one intruder: a "chase" move without its kind. */
+type ChaseHit = Omit<Extract<Move, { kind: "chase" }>, "kind">;
+
+/**
+ * The bot's action for a turn: one of the moves a player sends (Move, in
+ * packages/core), except that its taps on intruders come in one "chase"
+ * that names each intruder (toMoves, in pool.ts, makes one move of each),
+ * and "wait" does nothing. A bot never surrenders.
+ */
 export type BotAction =
-  | { kind: "mine"; gems: number }
-  | { kind: "build"; building: Building }
-  | { kind: "upgrade"; upgrade: Upgrade }
-  | { kind: "craft"; craft: Craft }
-  | { kind: "boost"; boost: Boost }
-  | { kind: "attack"; target: number; attack: AttackKind; setting?: number }
-  | { kind: "chase"; hits: Array<{ attack: number; intruder: number; hits: number }> }
-  | { kind: "send"; to: number; gems: number; decoy?: boolean }
-  | { kind: "intercept"; convoy: number }
-  | { kind: "troll"; hits: number }
-  | { kind: "emote"; emote: number }
-  | { kind: "hire"; hero: Hero }
-  | { kind: "levelUp"; hero: Hero }
-  | { kind: "useHero"; hero: Hero; target: number }
-  | { kind: "path"; fork: Fork; path: number }
+  | Exclude<Move, { kind: "chase" } | { kind: "surrender" }>
+  | { kind: "chase"; hits: ChaseHit[] }
   | { kind: "wait" };
 
 /**
@@ -67,9 +83,45 @@ const styles: Record<
     chaseAll?: boolean;
   }
 > = {
-  [BotLevel.Easy]: { tapping: 0.45, margin: 3, answers: 0.4, react: 4, chase: 6, calmFor: 60, heroes: 1, levels: false, troll: 0.35, traps: false, guards: false },
-  [BotLevel.Normal]: { tapping: 0.65, margin: 2, answers: 0.7, react: 2.5, chase: 10, calmFor: 20, heroes: 2, levels: true, troll: 0.6, traps: true, guards: true },
-  [BotLevel.Hard]: { tapping: 1, margin: attackMargin, answers: 1, react: 0.5, chase: 18, calmFor: 0, heroes: 3, levels: true, troll: 0.7, traps: true, guards: true },
+  [BotLevel.Easy]: {
+    tapping: 0.45,
+    margin: 3,
+    answers: 0.4,
+    react: 4,
+    chase: 6,
+    calmFor: 60,
+    heroes: 1,
+    levels: false,
+    troll: 0.35,
+    traps: false,
+    guards: false,
+  },
+  [BotLevel.Normal]: {
+    tapping: 0.65,
+    margin: 2,
+    answers: 0.7,
+    react: 2.5,
+    chase: 10,
+    calmFor: 20,
+    heroes: 2,
+    levels: true,
+    troll: 0.6,
+    traps: true,
+    guards: true,
+  },
+  [BotLevel.Hard]: {
+    tapping: 1,
+    margin: attackMargin,
+    answers: 1,
+    react: 0.5,
+    chase: 18,
+    calmFor: 0,
+    heroes: 3,
+    levels: true,
+    troll: 0.7,
+    traps: true,
+    guards: true,
+  },
 };
 export type BotStyle = (typeof styles)[BotLevel];
 
@@ -94,11 +146,13 @@ function levelStyle(view: MatchView, me: SeatView): Partial<BotStyle> {
   if (!me.allowed?.attacks) return heroes;
   const goals = [view.campaign?.goal, view.campaign?.goal2];
   const defend = goals.includes(Goal.Chase) || goals.includes(Goal.RaidLoss);
-  return defend ? { margin: 0, calmFor: 15, traps: mayAttack(me, AttackKind.Trap) } : { ...heroes, traps: mayAttack(me, AttackKind.Trap) };
+  return defend
+    ? { margin: 0, calmFor: 15, traps: mayAttack(me, AttackKind.Trap) }
+    : { ...heroes, traps: mayAttack(me, AttackKind.Trap) };
 }
 
 /** A number in [0, 1) that changes every second and from seat to seat: the bot's mood. */
-const mood = (t: number, seat: number) => ((Math.sin(t * 12.9898 + seat * 78.233) * 43758.5453) % 1 + 1) % 1;
+const mood = (t: number, seat: number) => (((Math.sin(t * 12.9898 + seat * 78.233) * 43758.5453) % 1) + 1) % 1;
 
 /** The three heroes the bot hires for each race, in order: its style. */
 export const heroPlan: Record<Race, [Hero, Hero, Hero]> = {
@@ -109,11 +163,18 @@ export const heroPlan: Record<Race, [Hero, Hero, Hero]> = {
 };
 
 /** One action for the bot in seat `me`. `tweak` changes its style: the simulator gives each bot reflexes of its own. */
-export function decide(view: MatchView, me: SeatView, level: BotLevel = BotLevel.Hard, tweak?: Partial<BotStyle>): BotAction {
+export function decide(
+  view: MatchView,
+  me: SeatView,
+  level: BotLevel = BotLevel.Hard,
+  tweak?: Partial<BotStyle>,
+): BotAction {
   const t = view.now;
   const style = { ...(styles[level] ?? styles[BotLevel.Hard]), ...levelStyle(view, me), ...tweak };
-  const paced = (a: BotAction | null): BotAction | null =>
-    a?.kind === "mine" ? { kind: "mine", gems: Math.max(1000, Math.floor((a.gems * style.tapping) / 1000) * 1000) } : a;
+  const paced = (action: BotAction | null): BotAction | null =>
+    action?.kind === "mine"
+      ? { kind: "mine", gems: Math.max(1000, Math.floor((action.gems * style.tapping) / 1000) * 1000) }
+      : action;
   switch (view.status) {
     case "ended":
       // The last mined gems can still be saved for a few seconds; then the server settles.
@@ -122,7 +183,7 @@ export function decide(view: MatchView, me: SeatView, level: BotLevel = BotLevel
         if (save) return save;
       }
       // A good sport: "Good game!" once the time is up.
-      if (!view.emotes?.some((e) => e.seat === me.seat)) return { kind: "emote", emote: 0 };
+      if (!view.emotes?.some((said) => said.seat === me.seat)) return { kind: "emote", emote: 0 };
       return { kind: "wait" };
     case "running":
       break;
@@ -135,7 +196,7 @@ export function decide(view: MatchView, me: SeatView, level: BotLevel = BotLevel
     if (defense) return defense;
   }
   // A troll in the tunnel: part of the taps go to it, so as not to be the one it robs.
-  const troll = view.trolls?.find((x) => !x.over && x.hp > 0 && x.at <= t && t < x.until);
+  const troll = view.trolls?.find((it) => !it.over && it.hp > 0 && it.at <= t && t < it.until);
   if (troll && mood(t + 0.5, me.seat) < style.troll) {
     const taps = mineNow(view, me, t);
     if (taps?.kind === "mine") {
@@ -209,8 +270,10 @@ function pickPath(view: MatchView, me: SeatView, t: number, style: BotStyle): Bo
   return { kind: "path", fork, path: second > first ? 2 : 1 };
 }
 
-/** The bot mines by hand at the maximum rate, and saves the gems every few
- * seconds, as the app does, and a last time once time is up. */
+/**
+ * The bot mines by hand at the maximum rate, and saves the gems every few
+ * seconds, as the app does, and a last time once time is up.
+ */
 function mineNow(view: MatchView, me: SeatView, t: number, last = false): BotAction | null {
   const until = Math.min(t, view.endAt);
   const since = Math.max(me.minedAt, view.startAt);
@@ -220,16 +283,13 @@ function mineNow(view: MatchView, me: SeatView, t: number, last = false): BotAct
   return { kind: "mine", gems: seconds * view.maxClicksPerSecond * me.clickGain };
 }
 
+/** Whether a hero of the bot is hired and its active ready at t. */
 function ready(me: SeatView, hero: Hero, t: number): boolean {
-  const h = me.heroes[hero];
-  return !!h && h.level > 0 && h.readyAt <= t;
+  const state = me.heroes[hero];
+  return !!state && state.level > 0 && state.readyAt <= t;
 }
 
-/** The intrusions in seat `seat`'s mine at t that still have intruders in it. */
-export const intrusionsIn = (view: MatchView, seat: number, t: number) =>
-  (view.intrusions ?? []).filter((x) => x.to === seat && x.overAt === 0 && t < x.until && x.health.some((h) => h > 0));
-
-/** Taps the bot has in hand at t: its bank of clicking time, 3 taps a second of it. */
+/** Taps the bot has in hand at t: its bank of clicking time, maxClicksPerSecond taps a second of it. */
 function tapsInHand(view: MatchView, me: SeatView, t: number): number {
   if (me.minedAt < view.startAt) return Math.floor(Math.max(0, t - view.startAt) * view.maxClicksPerSecond);
   const bank = Math.min(view.mineWindow * 1000, me.mineBank + Math.max(0, t - me.minedAt) * 1000);
@@ -244,24 +304,35 @@ function tapsInHand(view: MatchView, me: SeatView, t: number): number {
  * then the rats, then rocks it can clear in time.
  */
 function defend(view: MatchView, me: SeatView, t: number, style: BotStyle): BotAction | null {
-  for (const a of view.incoming ?? []) {
-    if (a.to !== me.seat || a.arriveAt <= t || a.kind === AttackKind.Convoy || a.kind === AttackKind.Intercept) continue;
+  for (const incoming of view.incoming ?? []) {
+    if (
+      incoming.to !== me.seat ||
+      incoming.arriveAt <= t ||
+      incoming.kind === AttackKind.Convoy ||
+      incoming.kind === AttackKind.Intercept
+    )
+      continue;
     // The Sentinel sends back any attack that lands while the window is open.
     const sentinel = me.heroes[Hero.Sentinel];
-    if (sentinel && ready(me, Hero.Sentinel, t) && sentinel.until <= t && a.arriveAt < t + sentinel.duration) {
+    if (sentinel && ready(me, Hero.Sentinel, t) && sentinel.until <= t && incoming.arriveAt < t + sentinel.duration) {
       return { kind: "useHero", hero: Hero.Sentinel, target: -1 };
     }
     // The Crystal Shield: what lands while it works bounces off; worth it against a big raid or a Quake.
     const shield = me.boosts[Boost.CrystalShield];
-    if (me.workshop && shield && shield.cost > 0 && shield.readyAt <= t && shield.until <= t && me.stock >= shield.cost && a.arriveAt < t + shield.lasts) {
-      const from = view.players?.[a.from];
-      const harm =
-        a.kind === AttackKind.Raid ? (from?.raidLoot[me.seat] ?? 0) : a.kind === AttackKind.Quake ? (from?.quakeLoss[me.seat] ?? 0) * (from?.quakeLasts ?? 0) : 0;
-      if (harm > 1.5 * shield.cost) return { kind: "boost", boost: Boost.CrystalShield };
+    if (
+      me.workshop &&
+      shield &&
+      shield.cost > 0 &&
+      shield.readyAt <= t &&
+      shield.until <= t &&
+      me.stock >= shield.cost &&
+      incoming.arriveAt < t + shield.lasts
+    ) {
+      if (harmOf(view, me, incoming) > 1.5 * shield.cost) return { kind: "boost", boost: Boost.CrystalShield };
     }
     // In 2v2, part of the hoard moves to a teammate the raids leave alone.
-    if (a.kind === AttackKind.Raid && a.arriveAt >= me.raidShieldUntil) {
-      const evacuate = evacuation(view, me, t, view.players?.[a.from]?.raidLoot[me.seat] ?? 0);
+    if (incoming.kind === AttackKind.Raid && incoming.arriveAt >= me.raidShieldUntil) {
+      const evacuate = evacuation(view, me, t, view.players?.[incoming.from]?.raidLoot[me.seat] ?? 0);
       if (evacuate) return evacuate;
     }
   }
@@ -274,29 +345,64 @@ function defend(view: MatchView, me: SeatView, t: number, style: BotStyle): BotA
   if (!mayChase(me)) return null;
   let budget = Math.min(style.chase, tapsInHand(view, me, t));
   const tapCost = me.clickGain; // what a tap would have mined
-  const need = (h: number) => Math.ceil(h / Math.max(1, me.tapPower));
-  const hits: Array<{ attack: number; intruder: number; hits: number }> = [];
-  const order = (x: IntrusionView) => (x.kind === AttackKind.Raid ? 0 : x.kind === AttackKind.Trap || x.kind === AttackKind.Quake ? 1 : x.kind === AttackKind.Rats ? 2 : 3);
-  const noticed = mine.filter((x) => t - x.landedAt >= style.react).sort((a, b) => order(a) - order(b) || a.until - b.until);
-  for (const x of noticed) {
-    const left = x.until - t;
-    if (x.kind === AttackKind.CaveIn) {
+  const need = (health: number) => Math.ceil(health / Math.max(1, me.tapPower));
+  const hits: ChaseHit[] = [];
+  // In the order the server ranked them (urgency): thieves first, then traps and tremors, rats, rocks.
+  const noticed = mine
+    .filter((intrusion) => t - intrusion.landedAt >= style.react)
+    .sort((a, b) => a.urgency - b.urgency);
+  for (const intrusion of noticed) {
+    const left = intrusion.until - t;
+    if (intrusion.kind === AttackKind.CaveIn) {
       // Rocks free the building only when the last one goes: tap them all, or none.
-      const all = x.health.reduce((n, h) => n + need(h), 0);
-      if (all * tapCost > (x.loss ?? 0) * left) continue;
+      const all = intrusion.health.reduce((sum, health) => sum + need(health), 0);
+      if (all * tapCost > (intrusion.loss ?? 0) * left) continue;
     }
-    x.health.forEach((h, i) => {
-      if (h <= 0 || budget <= 0) return;
-      const n = need(h);
-      const worth =
-        x.kind === AttackKind.Raid ? 2 * x.share[i]! : x.kind === AttackKind.Rats ? 2 * x.share[i]! * left : x.kind === AttackKind.Trap || x.kind === AttackKind.Quake ? x.share[i]! * left : n * tapCost + 1;
-      if (worth < n * tapCost && !style.chaseAll) return;
-      const k = Math.min(n, budget);
-      budget -= k;
-      hits.push({ attack: x.id, intruder: i, hits: k });
-    });
+    for (const [intruder, health] of intrusion.health.entries()) {
+      if (health <= 0 || budget <= 0) continue;
+      const needed = need(health);
+      const worth = chaseWorth(intrusion, intruder, left, needed * tapCost);
+      if (worth < needed * tapCost && !style.chaseAll) continue;
+      const taps = Math.min(needed, budget);
+      budget -= taps;
+      hits.push({ attack: intrusion.id, intruder, hits: taps });
+    }
   }
   return hits.length > 0 ? { kind: "chase", hits } : null;
+}
+
+/** What an attack on its way would cost the bot if it landed, for the Crystal Shield: a raid its loot, a Quake what its tremors cut; 0 for the others. */
+function harmOf(view: MatchView, me: SeatView, incoming: IncomingAttack): number {
+  const from = view.players?.[incoming.from];
+  switch (incoming.kind) {
+    case AttackKind.Raid:
+      return from?.raidLoot[me.seat] ?? 0;
+    case AttackKind.Quake:
+      return (from?.quakeLoss[me.seat] ?? 0) * (from?.quakeLasts ?? 0);
+    default:
+      return 0;
+  }
+}
+
+/**
+ * What chasing an intruder is worth, `left` seconds before it would leave,
+ * against `tapsCost`, what the taps it needs would mine: a thief its sack
+ * (twice: kept, and not given), a rat twice what it eats until then, a trap
+ * or a tremor what it cuts until then. Rocks were judged together, as a
+ * whole cave-in (defend): just above their taps.
+ */
+function chaseWorth(intrusion: IntrusionView, intruder: number, left: number, tapsCost: number): number {
+  switch (intrusion.kind) {
+    case AttackKind.Raid:
+      return 2 * intrusion.share[intruder]!;
+    case AttackKind.Rats:
+      return 2 * intrusion.share[intruder]! * left;
+    case AttackKind.Trap:
+    case AttackKind.Quake:
+      return intrusion.share[intruder]! * left;
+    default:
+      return tapsCost + 1;
+  }
 }
 
 /**
@@ -305,8 +411,12 @@ function defend(view: MatchView, me: SeatView, t: number, style: BotStyle): BotA
  */
 function evacuation(view: MatchView, me: SeatView, t: number, loot: number): BotAction | null {
   if (loot < 20_000 || me.sendReadyAt > t) return null;
-  const raided = new Set((view.incoming ?? []).filter((a) => a.kind === AttackKind.Raid && a.arriveAt > t).map((a) => a.to));
-  const mate = (view.players ?? []).find((p) => p.team === me.team && p.seat !== me.seat && !p.surrendered && !raided.has(p.seat));
+  const raided = new Set(
+    (view.incoming ?? []).filter((a) => a.kind === AttackKind.Raid && a.arriveAt > t).map((a) => a.to),
+  );
+  const mate = (view.players ?? []).find(
+    (p) => p.team === me.team && p.seat !== me.seat && !p.surrendered && !raided.has(p.seat),
+  );
   const gems = Math.floor(Math.min(me.stock - 10_000, 4 * loot) / 1000) * 1000;
   if (!mate || gems < 1000) return null;
   return { kind: "send", to: mate.seat, gems };
@@ -318,7 +428,8 @@ function evacuation(view: MatchView, me: SeatView, t: number, loot: number): Bot
  * costs less than the interception it baits.
  */
 function fakeConvoy(view: MatchView, me: SeatView, t: number): BotAction | null {
-  if (me.decoyCost <= 0 || me.decoyReadyAt > t || me.stock < 3 * me.decoyCost || mood(t + 0.25, me.seat) > 0.04) return null;
+  if (me.decoyCost <= 0 || me.decoyReadyAt > t || me.stock < 3 * me.decoyCost || mood(t + 0.25, me.seat) > 0.04)
+    return null;
   if (t - view.startAt < 30 || view.endAt - t < view.convoyTravel + 10) return null;
   const mate = (view.players ?? []).find((p) => p.team === me.team && p.seat !== me.seat && !p.surrendered);
   const baited = (view.players ?? []).some((p) => p.team !== me.team && !p.surrendered && p.stock >= p.interceptCost);
@@ -333,9 +444,15 @@ function heroActive(view: MatchView, me: SeatView, t: number): BotAction | null 
     if (ready(me, hero, t) && (me.heroes[hero]?.value ?? 0) > 0) return { kind: "useHero", hero, target: -1 };
   }
   const enemies = (view.players ?? []).filter((p) => p.team !== me.team && !p.surrendered);
-  if (ready(me, Hero.RatTamer, t) && mayAttack(me, AttackKind.Rats) && me.inFlight < 2 && t + me.attackTravel[AttackKind.Rats] < view.endAt) {
+  if (
+    ready(me, Hero.RatTamer, t) &&
+    mayAttack(me, AttackKind.Rats) &&
+    me.inFlight < 2 &&
+    t + me.attackTravel[AttackKind.Rats] < view.endAt
+  ) {
     const target = enemies.sort((a, b) => (me.ratsLoss[b.seat] ?? 0) - (me.ratsLoss[a.seat] ?? 0))[0];
-    if (target && (me.ratsLoss[target.seat] ?? 0) > 0) return { kind: "useHero", hero: Hero.RatTamer, target: target.seat };
+    if (target && (me.ratsLoss[target.seat] ?? 0) > 0)
+      return { kind: "useHero", hero: Hero.RatTamer, target: target.seat };
   }
   // Wallwalk makes the next raid free, past the Strongboxes: armed just before it.
   if (ready(me, Hero.Pilferer, t) && !me.wallwalk && me.attackReadyAt[AttackKind.Raid] <= t + 5) {
@@ -348,7 +465,7 @@ function heroActive(view: MatchView, me: SeatView, t: number): BotAction | null 
 function nextHire(view: MatchView, me: SeatView, t: number, chosen?: Hero[]): BotAction | null {
   if (!isOpen(me, OpenHeroes) || me.hireCost <= 0 || me.stock < 1.2 * me.hireCost || view.endAt - t < 75) return null;
   const plan = chosen ?? heroPlan[(me.race in heroPlan ? me.race : Race.Gnome) as Race];
-  const hero = plan.find((h) => (me.heroes[h]?.level ?? 0) === 0);
+  const hero = plan.find((candidate) => (me.heroes[candidate]?.level ?? 0) === 0);
   return hero === undefined ? null : { kind: "hire", hero };
 }
 
@@ -357,8 +474,9 @@ function nextLevel(view: MatchView, me: SeatView, t: number, chosen?: Hero[]): B
   if (view.endAt - t < 90) return null;
   const plan = chosen ?? heroPlan[(me.race in heroPlan ? me.race : Race.Gnome) as Race];
   for (const hero of plan) {
-    const h = me.heroes[hero];
-    if (h && h.level > 0 && h.levelCost > 0 && me.stock >= 3 * h.levelCost) return { kind: "levelUp", hero };
+    const state = me.heroes[hero];
+    if (state && state.level > 0 && state.levelCost > 0 && me.stock >= 3 * state.levelCost)
+      return { kind: "levelUp", hero };
   }
   return null;
 }
@@ -369,11 +487,12 @@ function nextLevel(view: MatchView, me: SeatView, t: number, chosen?: Hero[]): B
  * any. A player who chases everything at once is not worth attacking.
  */
 export function guardOf(view: MatchView, seat: number): number {
-  let took = 0, could = 0;
-  for (const x of view.intrusions ?? []) {
-    if (x.to !== seat || x.overAt === 0) continue;
-    took += x.taken;
-    could += x.potential;
+  let took = 0;
+  let could = 0;
+  for (const intrusion of view.intrusions ?? []) {
+    if (intrusion.to !== seat || intrusion.overAt === 0) continue;
+    took += intrusion.taken;
+    could += intrusion.potential;
   }
   return could > 0 ? 1 - took / could : 0.5;
 }
@@ -396,53 +515,99 @@ function bestAttack(view: MatchView, me: SeatView, t: number, margin = attackMar
     // Raid: thieves take part of the unprotected stock; it counts only if they reach the bridge before the end.
     const raidCost = me.attackCost[AttackKind.Raid];
     const raidArrive = t + me.attackTravel[AttackKind.Raid];
-    if (mayAttack(me, AttackKind.Raid) && me.attackReadyAt[AttackKind.Raid] <= t && me.stock >= raidCost && raidArrive + enemy.thievesRun < view.endAt && raidArrive >= enemy.raidShieldUntil) {
-      consider(2 * (me.raidLoot[enemy.seat] ?? 0), raidCost, { kind: "attack", target: enemy.seat, attack: AttackKind.Raid });
+    if (
+      mayAttack(me, AttackKind.Raid) &&
+      me.attackReadyAt[AttackKind.Raid] <= t &&
+      me.stock >= raidCost &&
+      raidArrive + enemy.thievesRun < view.endAt &&
+      raidArrive >= enemy.raidShieldUntil
+    ) {
+      consider(2 * (me.raidLoot[enemy.seat] ?? 0), raidCost, {
+        kind: "attack",
+        target: enemy.seat,
+        attack: AttackKind.Raid,
+      });
     }
 
     // Cave-in: take a building out of the enemy's mine for a while; what they lose counts as much as a gain.
     const caveCost = me.attackCost[AttackKind.CaveIn];
     const caveArrive = t + me.attackTravel[AttackKind.CaveIn];
-    if (mayAttack(me, AttackKind.CaveIn) && me.attackReadyAt[AttackKind.CaveIn] <= t && me.stock >= caveCost && caveArrive < view.endAt) {
+    if (
+      mayAttack(me, AttackKind.CaveIn) &&
+      me.attackReadyAt[AttackKind.CaveIn] <= t &&
+      me.stock >= caveCost &&
+      caveArrive < view.endAt
+    ) {
       const lasts = Math.min(view.caveInDuration, view.endAt - caveArrive);
-      consider((me.caveInLoss[enemy.seat] ?? 0) * lasts, caveCost, { kind: "attack", target: enemy.seat, attack: AttackKind.CaveIn });
+      consider((me.caveInLoss[enemy.seat] ?? 0) * lasts, caveCost, {
+        kind: "attack",
+        target: enemy.seat,
+        attack: AttackKind.CaveIn,
+      });
     }
 
     // Rats: divert part of the enemy's production for a while; it swings twice what they bring.
     const ratsCost = me.attackCost[AttackKind.Rats];
     const ratsArrive = t + me.attackTravel[AttackKind.Rats];
-    if (mayAttack(me, AttackKind.Rats) && me.attackReadyAt[AttackKind.Rats] <= t && me.stock >= ratsCost && ratsArrive < view.endAt) {
+    if (
+      mayAttack(me, AttackKind.Rats) &&
+      me.attackReadyAt[AttackKind.Rats] <= t &&
+      me.stock >= ratsCost &&
+      ratsArrive < view.endAt
+    ) {
       const lasts = Math.min(view.ratsDuration, view.endAt - ratsArrive);
-      consider(2 * (me.ratsLoss[enemy.seat] ?? 0) * lasts, ratsCost, { kind: "attack", target: enemy.seat, attack: AttackKind.Rats });
+      consider(2 * (me.ratsLoss[enemy.seat] ?? 0) * lasts, ratsCost, {
+        kind: "attack",
+        target: enemy.seat,
+        attack: AttackKind.Rats,
+      });
     }
     // The Quake: its tremors cut half of what their buildings mine while they stay.
     const quakeArrive = t + me.quakeTravel;
-    if (me.workshop && me.quakeCost > 0 && me.quakeReadyAt <= t && me.stock >= me.quakeCost && quakeArrive < view.endAt) {
+    if (
+      me.workshop &&
+      me.quakeCost > 0 &&
+      me.quakeReadyAt <= t &&
+      me.stock >= me.quakeCost &&
+      quakeArrive < view.endAt
+    ) {
       const lasts = Math.min(me.quakeLasts, view.endAt - quakeArrive);
-      consider((me.quakeLoss[enemy.seat] ?? 0) * lasts, me.quakeCost, { kind: "attack", target: enemy.seat, attack: AttackKind.Quake });
+      consider((me.quakeLoss[enemy.seat] ?? 0) * lasts, me.quakeCost, {
+        kind: "attack",
+        target: enemy.seat,
+        attack: AttackKind.Quake,
+      });
     }
     // A trap: it cuts their mining while it stays. Strong ones are cleared sooner, long ones stay: the bot weighs its guess.
     const trapArrive = t + me.trapTravel;
-    if (traps && mayAttack(me, AttackKind.Trap) && me.trapReadyAt <= t && me.stock >= me.trapCost && trapArrive < view.endAt) {
+    if (
+      traps &&
+      mayAttack(me, AttackKind.Trap) &&
+      me.trapReadyAt <= t &&
+      me.stock >= me.trapCost &&
+      trapArrive < view.endAt
+    ) {
       const guard = 1 - through;
-      view.trapSettings.forEach((k, setting) => {
-        const lasts = Math.min(k.lasts, view.endAt - trapArrive);
-        const held = Math.min(0.95, guard * Math.sqrt(10_000 / k.tapsBP)); // fewer taps, cleared more
-        const cut = (enemy.rate * k.cutBP) / 10_000;
+      for (const [setting, trap] of view.trapSettings.entries()) {
+        const lasts = Math.min(trap.lasts, view.endAt - trapArrive);
+        const held = Math.min(0.95, guard * Math.sqrt(10_000 / trap.tapsBP)); // fewer taps, cleared more
+        const cut = (enemy.rate * trap.cutBP) / 10_000;
         const saved = through;
         through = 1 - held;
         consider(cut * lasts, me.trapCost, { kind: "attack", target: enemy.seat, attack: AttackKind.Trap, setting });
         through = saved;
-      });
+      }
     }
   }
   // Interception: half of a convoy of the other team, if the bot can get there first.
-  for (const c of view.incoming ?? []) {
-    const to = view.players?.[c.to];
-    if (c.kind !== AttackKind.Convoy || !to || to.team === me.team || !mayAttack(me, AttackKind.Intercept)) continue;
-    if (me.interceptReadyAt > t || me.stock < me.interceptCost || t + me.interceptTravel >= c.arriveAt) continue;
+  for (const convoy of view.incoming ?? []) {
+    const receiver = view.players?.[convoy.to];
+    if (convoy.kind !== AttackKind.Convoy || !receiver || receiver.team === me.team) continue;
+    if (!mayAttack(me, AttackKind.Intercept)) continue;
+    if (me.interceptReadyAt > t || me.stock < me.interceptCost || t + me.interceptTravel >= convoy.arriveAt) continue;
     through = 1; // nobody chases an interception
-    consider(2 * Math.floor((c.gems ?? 0) / 2), me.interceptCost, { kind: "intercept", convoy: c.id }); // stolen from them, gained by the bot
+    // Stolen from them, gained by the bot.
+    consider(2 * Math.floor((convoy.gems ?? 0) / 2), me.interceptCost, { kind: "intercept", convoy: convoy.id });
   }
   return best ? (best as { action: BotAction }).action : null;
 }
@@ -454,8 +619,15 @@ function bestAttack(view: MatchView, me: SeatView, t: number, margin = attackMar
 function guardPost(view: MatchView, me: SeatView, t: number): BotAction | null {
   const cost = me.nextCost[Building.GuardPost] ?? 0;
   const owned = me.buildings[Building.GuardPost] ?? 0;
-  const taken = (view.intrusions ?? []).filter((x) => x.to === me.seat).length;
-  if (!isOpen(me, 1 << Building.GuardPost) || cost <= 0 || owned >= Math.floor(taken / 3) || me.stock < 3 * cost || view.endAt - t < 90) return null;
+  const taken = (view.intrusions ?? []).filter((intrusion) => intrusion.to === me.seat).length;
+  if (
+    !isOpen(me, 1 << Building.GuardPost) ||
+    cost <= 0 ||
+    owned >= Math.floor(taken / 3) ||
+    me.stock < 3 * cost ||
+    view.endAt - t < 90
+  )
+    return null;
   return { kind: "build", building: Building.GuardPost };
 }
 
@@ -467,10 +639,14 @@ function guardPost(view: MatchView, me: SeatView, t: number): BotAction | null {
  */
 function boostNow(view: MatchView, me: SeatView, t: number, tapping: number): BotAction | null {
   if (!me.workshop) return null;
-  for (const [b, pace] of [[Boost.GemFever, tapping], [Boost.Overdrive, 1]] as const) {
-    const x = me.boosts[b];
-    if (!x || x.cost <= 0 || x.readyAt > t || x.until > t || me.stock < x.cost || view.endAt - t < x.lasts) continue;
-    if ((me.boostGain[b] ?? 0) * pace >= 1.3 * x.cost) return { kind: "boost", boost: b };
+  for (const [b, pace] of [
+    [Boost.GemFever, tapping],
+    [Boost.Overdrive, 1],
+  ] as const) {
+    const state = me.boosts[b];
+    if (!state || state.cost <= 0 || state.readyAt > t || state.until > t || me.stock < state.cost) continue;
+    if (view.endAt - t < state.lasts) continue;
+    if ((me.boostGain[b] ?? 0) * pace >= 1.3 * state.cost) return { kind: "boost", boost: b };
   }
   return null;
 }
@@ -490,7 +666,8 @@ function bestBuilding(view: MatchView, me: SeatView, t: number): BotAction | nul
   }
   // The workshop's crafts: a kind of mine mines 50 % more, once.
   if (me.workshop) {
-    for (const c of [Craft.Lanterns, Craft.Rails, Craft.Bellows]) consider(me.craftCost[c] ?? 0, me.craftGain[c] ?? 0, { kind: "craft", craft: c });
+    for (const c of [Craft.Lanterns, Craft.Rails, Craft.Bellows])
+      consider(me.craftCost[c] ?? 0, me.craftGain[c] ?? 0, { kind: "craft", craft: c });
   }
   // A click upgrade is worth its extra gems per click at the bot's clicking rate.
   for (const u of [Upgrade.Pickaxe, Upgrade.Instinct]) {
@@ -503,12 +680,26 @@ function bestBuilding(view: MatchView, me: SeatView, t: number): BotAction | nul
   // A strongbox once the hoard is worth protecting and nothing better is left.
   const boxCost = me.nextCost[Building.Strongbox] ?? 0;
   const enemiesCanRaid = (view.players ?? []).some((p) => p.team !== me.team);
-  if (enemiesCanRaid && isOpen(me, 1 << Building.Strongbox) && boxCost > 0 && me.stock >= 4 * boxCost && me.protection < 4_500 && remaining > 60) {
+  if (
+    enemiesCanRaid &&
+    isOpen(me, 1 << Building.Strongbox) &&
+    boxCost > 0 &&
+    me.stock >= 4 * boxCost &&
+    me.protection < 4_500 &&
+    remaining > 60
+  ) {
     return { kind: "build", building: Building.Strongbox };
   }
   // The Reinforced Strongboxes once the hoard is big: the last raids of a long match take the most.
   const reinforce = me.craftCost[Craft.ReinforcedStrongboxes] ?? 0;
-  if (me.workshop && enemiesCanRaid && reinforce > 0 && (me.buildings[Building.Strongbox] ?? 0) >= 2 && me.stock >= 4 * reinforce && remaining > 60) {
+  if (
+    me.workshop &&
+    enemiesCanRaid &&
+    reinforce > 0 &&
+    (me.buildings[Building.Strongbox] ?? 0) >= 2 &&
+    me.stock >= 4 * reinforce &&
+    remaining > 60
+  ) {
     return { kind: "craft", craft: Craft.ReinforcedStrongboxes };
   }
   return null;

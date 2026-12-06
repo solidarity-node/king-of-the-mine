@@ -3,10 +3,11 @@
 // sessions, challenges, the story's stars, the shop...); each kind of key
 // has its own table here, with real columns, and this file translates
 // between the two. Secrets have no table: the bots' keys stay in the data
-// folder (storage.ts), and a key with no table is refused. Everything is read into memory at start; a change is
-// written to its table in the background (Writer), and only what changed.
+// folder (fileStorage.ts), and a key with no table is refused. Everything is
+// read into memory at start; a change is written to its table in the
+// background (Writer), and only what changed.
 
-import type { KeyValueStorage } from "@clickerwars/core";
+import type { KeyValueStorage } from "@kingofthemine/core";
 import type pg from "pg";
 import type { Sql, Writer } from "./pg.ts";
 
@@ -26,7 +27,10 @@ function upsert(sql: pg.PoolClient, table: string, keys: string[], row: Row) {
   const cols = Object.keys(row);
   const set = cols.filter((c) => !keys.includes(c)).map((c) => `${c} = EXCLUDED.${c}`);
   const text = `INSERT INTO ${table} (${cols.join(", ")}) VALUES (${cols.map((_, i) => `$${i + 1}`).join(", ")}) ON CONFLICT (${keys.join(", ")}) ${set.length ? `DO UPDATE SET ${set.join(", ")}` : "DO NOTHING"}`;
-  return sql.query(text, cols.map((c) => row[c]));
+  return sql.query(
+    text,
+    cols.map((c) => row[c]),
+  );
 }
 
 /** A table with one row per key: `name/{id}` ↔ a row whose key column is the id. */
@@ -78,13 +82,16 @@ function entries<V>(opts: {
       const cols = [opts.owner?.column, opts.entry.column].filter(Boolean).join(", ");
       const { rows } = await sql.query<Row>(`SELECT * FROM ${opts.table} ORDER BY ${cols}`);
       const byOwner = new Map<string, Map<string, V>>();
-      for (const r of rows) {
-        const owner = opts.owner ? String(r[opts.owner.column]) : "";
-        let e = byOwner.get(owner);
-        if (!e) byOwner.set(owner, (e = new Map()));
-        e.set(String(r[opts.entry.column]), r[opts.value] as V);
+      for (const row of rows) {
+        const owner = opts.owner ? String(row[opts.owner.column]) : "";
+        let entries = byOwner.get(owner);
+        if (!entries) {
+          entries = new Map();
+          byOwner.set(owner, entries);
+        }
+        entries.set(String(row[opts.entry.column]), row[opts.value] as V);
       }
-      return [...byOwner].map(([owner, e]) => [opts.keyOf(owner), opts.join(e)]);
+      return [...byOwner].map(([owner, entries]) => [opts.keyOf(owner), opts.join(entries)]);
     },
     async write(sql, m, value, before) {
       const now = value === null ? new Map<string, V>() : opts.split(value);
@@ -93,12 +100,19 @@ function entries<V>(opts: {
       const keys = [...(opts.owner ? [opts.owner.column] : []), opts.entry.column];
       for (const [k, v] of now) {
         if (was.get(k) === v) continue;
-        await upsert(sql, opts.table, keys, { ...ownerCols, [opts.entry.column]: conv(k, opts.entry.numeric), [opts.value]: v });
+        await upsert(sql, opts.table, keys, {
+          ...ownerCols,
+          [opts.entry.column]: conv(k, opts.entry.numeric),
+          [opts.value]: v,
+        });
       }
       for (const k of was.keys()) {
         if (now.has(k)) continue;
         const where = keys.map((c, i) => `${c} = $${i + 1}`).join(" AND ");
-        await sql.query(`DELETE FROM ${opts.table} WHERE ${where}`, [...Object.values(ownerCols), conv(k, opts.entry.numeric)]);
+        await sql.query(`DELETE FROM ${opts.table} WHERE ${where}`, [
+          ...Object.values(ownerCols),
+          conv(k, opts.entry.numeric),
+        ]);
       }
     },
   };
@@ -150,7 +164,15 @@ const tables: Table[] = [
     table: "profiles",
     id: "address",
     // The realm's ProfileJSON names the player on chain too.
-    toRow: (v) => ({ player_id: v.playerId ?? null, xp: v.xp, level: v.level, level_xp: v.levelXp, next_level_xp: v.nextLevelXp, title: v.title, frame: v.frame }),
+    toRow: (v) => ({
+      player_id: v.playerId ?? null,
+      xp: v.xp,
+      level: v.level,
+      level_xp: v.levelXp,
+      next_level_xp: v.nextLevelXp,
+      title: v.title,
+      frame: v.frame,
+    }),
     fromRow: (r) => ({
       ...(r.player_id === null ? {} : { playerId: r.player_id }),
       xp: r.xp,
@@ -188,7 +210,12 @@ const tables: Table[] = [
     prefix: "account",
     table: "accounts",
     id: "email",
-    toRow: (v) => ({ chain_player_id: v.chainPlayerId, chain_address: v.chainAddress ?? "", home: v.home ?? null, created_at: v.createdAt }),
+    toRow: (v) => ({
+      chain_player_id: v.chainPlayerId,
+      chain_address: v.chainAddress ?? "",
+      home: v.home ?? null,
+      created_at: v.createdAt,
+    }),
     fromRow: (r) => ({
       chainPlayerId: r.chain_player_id as number,
       chainAddress: r.chain_address as string,
@@ -196,11 +223,48 @@ const tables: Table[] = [
       createdAt: r.created_at as number,
     }),
   }),
-  rows<string>({ prefix: "key", table: "account_keys", id: "address", plain: true, toRow: (email) => ({ email }), fromRow: (r) => r.email as string }),
-  rows<string>({ prefix: "player-email", table: "player_emails", id: "player_id", numeric: true, plain: true, toRow: (email) => ({ email }), fromRow: (r) => r.email as string }),
-  rows<string>({ prefix: "guest-email", table: "guest_emails", id: "address", plain: true, toRow: (email) => ({ email }), fromRow: (r) => r.email as string }),
-  rows<string>({ prefix: "home", table: "homes", id: "address", plain: true, toRow: (home) => ({ home }), fromRow: (r) => r.home as string }),
-  rows<string>({ prefix: "player-home", table: "player_homes", id: "player_id", numeric: true, plain: true, toRow: (home) => ({ home }), fromRow: (r) => r.home as string }),
+  rows<string>({
+    prefix: "key",
+    table: "account_keys",
+    id: "address",
+    plain: true,
+    toRow: (email) => ({ email }),
+    fromRow: (r) => r.email as string,
+  }),
+  rows<string>({
+    prefix: "player-email",
+    table: "player_emails",
+    id: "player_id",
+    numeric: true,
+    plain: true,
+    toRow: (email) => ({ email }),
+    fromRow: (r) => r.email as string,
+  }),
+  rows<string>({
+    prefix: "guest-email",
+    table: "guest_emails",
+    id: "address",
+    plain: true,
+    toRow: (email) => ({ email }),
+    fromRow: (r) => r.email as string,
+  }),
+  rows<string>({
+    prefix: "home",
+    table: "homes",
+    id: "address",
+    plain: true,
+    toRow: (home) => ({ home }),
+    fromRow: (r) => r.home as string,
+  }),
+  rows<string>({
+    prefix: "player-home",
+    table: "player_homes",
+    id: "player_id",
+    numeric: true,
+    plain: true,
+    toRow: (home) => ({ home }),
+    fromRow: (r) => r.home as string,
+  }),
   rows<ChallengeRow>({
     prefix: "challenges",
     table: "challenge_players",
@@ -240,14 +304,25 @@ const tables: Table[] = [
       reports: r.reports as unknown[],
     }),
   }),
-  rows<string>({ prefix: "chain-player", table: "chain_players", id: "player_id", numeric: true, plain: true, toRow: (address) => ({ address }), fromRow: (r) => r.address as string }),
+  rows<string>({
+    prefix: "chain-player",
+    table: "chain_players",
+    id: "player_id",
+    numeric: true,
+    plain: true,
+    toRow: (address) => ({ address }),
+    fromRow: (r) => r.address as string,
+  }),
   entries<number>({
     key: /^campaign\/(.+)$/,
     table: "campaign_stars",
     owner: { column: "home" },
     entry: { column: "level", numeric: true },
     value: "stars",
-    split: (v) => new Map((JSON.parse(v) as number[]).map((s, i) => [String(i + 1), s] as [string, number]).filter(([, s]) => s > 0)),
+    split: (v) =>
+      new Map(
+        (JSON.parse(v) as number[]).map((s, i) => [String(i + 1), s] as [string, number]).filter(([, s]) => s > 0),
+      ),
     join: (e) => {
       const best: number[] = [];
       for (const [level, stars] of e) {
@@ -288,7 +363,12 @@ const tables: Table[] = [
         byHome.set(p.home as string, list);
       }
       return players.map((r) => {
-        const v: ShopRow = { premium: r.premium as string[], owned: r.owned as string[], wearing: r.wearing as Record<string, string>, payments: (byHome.get(r.home as string) ?? []).slice(-paymentsShown) };
+        const v: ShopRow = {
+          premium: r.premium as string[],
+          owned: r.owned as string[],
+          wearing: r.wearing as Record<string, string>,
+          payments: (byHome.get(r.home as string) ?? []).slice(-paymentsShown),
+        };
         return [`shop/${String(r.home)}`, JSON.stringify(v)];
       });
     },
@@ -299,16 +379,31 @@ const tables: Table[] = [
         return;
       }
       const v = JSON.parse(value) as ShopRow;
-      await upsert(sql, "shop_players", ["home"], { home, premium: v.premium, owned: v.owned, wearing: JSON.stringify(v.wearing) });
+      await upsert(sql, "shop_players", ["home"], {
+        home,
+        premium: v.premium,
+        owned: v.owned,
+        wearing: JSON.stringify(v.wearing),
+      });
       // Payments are only ever added: the table keeps them all.
-      for (const p of v.payments) await upsert(sql, "shop_payments", ["payment_id"], { payment_id: p.id, n: p.n ?? null, hash: p.hash ?? null, home, item: p.item, at: p.at });
+      for (const p of v.payments)
+        await upsert(sql, "shop_payments", ["payment_id"], {
+          payment_id: p.id,
+          n: p.n ?? null,
+          hash: p.hash ?? null,
+          home,
+          item: p.item,
+          at: p.at,
+        });
     },
   },
   {
     // A player's friends and requests (friends.ts), one row per link; only the links that changed are written.
     key: /^friends\/(\d+)$/,
     async load(sql) {
-      const { rows } = await sql.query<Row>("SELECT player_id, friend_id, state, since FROM friends ORDER BY player_id, friend_id");
+      const { rows } = await sql.query<Row>(
+        "SELECT player_id, friend_id, state, since FROM friends ORDER BY player_id, friend_id",
+      );
       const byPlayer = new Map<number, Record<string, { state: string; since: number }>>();
       for (const r of rows) {
         const links = byPlayer.get(r.player_id as number) ?? {};
@@ -323,10 +418,16 @@ const tables: Table[] = [
       const was = (before === null ? {} : JSON.parse(before)) as Record<string, { state: string; since: number }>;
       for (const [friend, l] of Object.entries(now)) {
         if (JSON.stringify(was[friend]) === JSON.stringify(l)) continue;
-        await upsert(sql, "friends", ["player_id", "friend_id"], { player_id: id, friend_id: Number(friend), state: l.state, since: l.since });
+        await upsert(sql, "friends", ["player_id", "friend_id"], {
+          player_id: id,
+          friend_id: Number(friend),
+          state: l.state,
+          since: l.since,
+        });
       }
       for (const friend of Object.keys(was)) {
-        if (!(friend in now)) await sql.query("DELETE FROM friends WHERE player_id = $1 AND friend_id = $2", [id, Number(friend)]);
+        if (!(friend in now))
+          await sql.query("DELETE FROM friends WHERE player_id = $1 AND friend_id = $2", [id, Number(friend)]);
       }
     },
   },

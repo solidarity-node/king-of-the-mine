@@ -1,0 +1,84 @@
+/* A row's setting (a trap's): three options, each with how hard it cuts and how many taps clear it. */
+.setting {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.setting button {
+  display: grid;
+  gap: 2px;
+  min-height: 44px;
+  padding: 7px 4px;
+  border: 2px solid color-mix(in srgb, var(--ink) 25%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.setting button.on {
+  border-color: var(--ink);
+  background: var(--primary-dark);
+}
+
+.setting b {
+  font-size: 0.82rem;
+}
+
+.setting small {
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.meter {
+  display: inline-grid;
+  grid-template-columns: repeat(5, 6px);
+  gap: 2px;
+  margin-left: 4px;
+  vertical-align: middle;
+}
+
+.meter i {
+  height: 6px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+.meter.cut i.on {
+  background: #e0574a;
+}
+
+.meter.taps i.on {
+  background: #3a8fd0;
+}
+
+.cave .setting button {
+  border-color: rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.cave .setting button.on {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 16%, transparent);
+}
+
+.cave .setting small {
+  color: var(--text-muted);
+}
+
+.cave .meter i {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.cave .meter.cut i.on {
+  background: var(--danger-light);
+}
+
+.cave .meter.taps i.on {
+  background: #7fd3ff;
+}

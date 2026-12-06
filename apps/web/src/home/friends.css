@@ -1,0 +1,246 @@
+/* ── Friends: faces green when online, gold in a match; the strip of
+   the home page (FriendsStrip), the sheet, and the invite that arrives at the top. ── */
+.friend-face {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+}
+
+.friend-face .avatar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 3px solid #6f6488;
+  border-radius: 50%;
+  background: #2a1d42;
+  object-fit: cover;
+}
+
+.friend-face.online .avatar {
+  border-color: var(--success);
+}
+
+.friend-face.match .avatar {
+  border-color: var(--primary);
+}
+
+.friend-face.offline .avatar {
+  filter: saturate(0.45) brightness(0.8);
+}
+
+.friend-face i {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 28%;
+  height: 28%;
+  max-width: 15px;
+  max-height: 15px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: #6f6488;
+}
+
+.friend-face.online i {
+  background: var(--success);
+}
+
+.friend-face.match i {
+  background: var(--primary);
+}
+
+.friends-empty p,
+.friends-note {
+  margin: 8px 0 0;
+  color: #e3d6f5;
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+.friends-note.good {
+  color: #9bf5c8;
+}
+
+.friends-note.bad {
+  color: #ffb0a6;
+}
+
+.friends-btn {
+  padding: 6px 12px;
+  border: 2.5px solid var(--ink);
+  border-radius: 999px;
+  box-shadow: 0 3px 0 var(--ink);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.friends-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+.friends-btn:disabled {
+  filter: grayscale(0.7);
+  cursor: not-allowed;
+}
+
+.friends-btn.gold {
+  background: linear-gradient(var(--primary-light), #f2b43e);
+}
+
+.friends-btn.mint {
+  background: linear-gradient(#9bf5c8, #3fbf86);
+}
+
+.friends-btn.ghost {
+  border-color: color-mix(in srgb, var(--primary-dark) 60%, transparent);
+  background: color-mix(in srgb, var(--ink) 50%, transparent);
+  box-shadow: none;
+  color: var(--text);
+}
+
+/* An invite that arrives, at the top of the home page. */
+.friends-invite {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  background: linear-gradient(var(--primary-light), #f2b43e);
+  box-shadow: 0 4px 0 var(--ink);
+  color: var(--ink);
+  animation: friends-drop 0.35s ease-out;
+}
+
+.friends-invite-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.2;
+}
+
+.friends-invite b {
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size: 1.1rem;
+}
+
+.friends-invite small {
+  font-weight: 600;
+  font-size: 0.74rem;
+}
+
+.friends-x {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+
+@keyframes friends-drop {
+  from {
+    transform: translateY(-12px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .friends-invite {
+    animation: none;
+  }
+}
+
+/* The friends sheet. */
+.friends-tabs button {
+  position: relative;
+}
+
+.friends-count {
+  margin-left: 5px;
+  padding: 0 6px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--danger-light);
+  color: var(--ink);
+  font-size: 0.68rem;
+}
+
+.friends-add {
+  display: flex;
+  gap: 6px;
+  margin: 10px 0 4px;
+}
+
+.friends-add input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 2.5px solid color-mix(in srgb, var(--primary-dark) 70%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ink) 70%, transparent);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+}
+
+.friends-add input::placeholder {
+  color: #8a78a8;
+}
+
+.friend-row-who {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.cave .arow-text small.online {
+  color: #9bf5c8;
+}
+
+.cave .arow-text small.match {
+  color: var(--primary);
+}
+
+.friends-ranking .arow {
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+}
+
+.friends-rank,
+.friends-score {
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size: 1.1rem;
+}
+
+.friends-rank {
+  text-align: center;
+  color: var(--primary);
+}
+
+/* On a player's card: add them, answer them, invite them. */
+.mcard-friend {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+
+.mcard-friend p {
+  margin: 0;
+  font-weight: 600;
+  font-size: 0.86rem;
+}

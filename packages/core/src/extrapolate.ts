@@ -1,4 +1,4 @@
-import type { MatchView, SeatView } from "./types.ts";
+import type { IntrusionView, MatchView, SeatView } from "./types.ts";
 
 /**
  * The stock of a seat at time t (Unix seconds, fractional allowed), in MG,
@@ -19,4 +19,24 @@ export function needsRefresh(view: MatchView, t: number): boolean {
 /** Seconds left before a time, never negative. */
 export function secondsUntil(at: number, t: number): number {
   return Math.max(0, Math.ceil(at - t));
+}
+
+/** The intrusions in seat `seat`'s mine at t that still have intruders in it. */
+export function intrusionsIn(view: MatchView, seat: number, t: number): IntrusionView[] {
+  return (view.intrusions ?? []).filter(
+    (x) => x.to === seat && x.overAt === 0 && t < x.until && x.health.some((h) => h > 0),
+  );
+}
+
+/**
+ * The intruder to tap first in seat `seat`'s mine at t: the first one still
+ * there, in the order the server ranked the intrusions (urgency).
+ */
+export function nextToChase(view: MatchView, seat: number, t: number): { x: IntrusionView; i: number } | null {
+  const ranked = intrusionsIn(view, seat, t).sort((a, b) => a.urgency - b.urgency);
+  for (const x of ranked) {
+    const i = x.health.findIndex((h) => h > 0);
+    if (i >= 0) return { x, i };
+  }
+  return null;
 }

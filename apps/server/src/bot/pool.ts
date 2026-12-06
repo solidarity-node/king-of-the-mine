@@ -5,12 +5,24 @@
 // across restarts; the chain sees it only in the results, marked as a bot.
 
 import { randomBytes } from "node:crypto";
-import { BotLevel, KeyIdentity, Race, type KeyValueStorage } from "@clickerwars/core";
-import type { Games, Move } from "../game/games.ts";
+import { BotLevel, KeyIdentity, type KeyValueStorage, messageOf, type Move, type Race } from "@kingofthemine/core";
+import type { Games } from "../game/games.ts";
 import { decide, type BotAction } from "./brain.ts";
-import { messageOf } from "../errors.ts";
 
-const names = ["Flint", "Pebble", "Quartz", "Cobble", "Garnet", "Slate", "Ember", "Basalt", "Mica", "Jasper", "Onyx", "Shale"];
+const names = [
+  "Flint",
+  "Pebble",
+  "Quartz",
+  "Cobble",
+  "Garnet",
+  "Slate",
+  "Ember",
+  "Basalt",
+  "Mica",
+  "Jasper",
+  "Onyx",
+  "Shale",
+];
 
 interface Bot {
   address: string;
@@ -113,39 +125,14 @@ export class BotPool {
   }
 }
 
-export function toMoves(a: BotAction): Move[] {
-  switch (a.kind) {
-    case "mine":
-      return [{ kind: "mine", gems: a.gems }];
-    case "build":
-      return [{ kind: "build", building: a.building }];
-    case "upgrade":
-      return [{ kind: "upgrade", upgrade: a.upgrade }];
-    case "craft":
-      return [{ kind: "craft", craft: a.craft }];
-    case "boost":
-      return [{ kind: "boost", boost: a.boost }];
-    case "attack":
-      return [{ kind: "attack", target: a.target, attack: a.attack, ...(a.setting !== undefined ? { setting: a.setting } : {}) }];
+/** The moves of a bot's action: one "chase" per intruder of its batched taps, none for "wait", the move itself otherwise. */
+export function toMoves(action: BotAction): Move[] {
+  switch (action.kind) {
     case "chase":
-      return a.hits.map((h) => ({ kind: "chase" as const, attack: h.attack, intruder: h.intruder, hits: h.hits }));
-    case "send":
-      return [{ kind: "send", to: a.to, gems: a.gems, ...(a.decoy ? { decoy: true } : {}) }];
-    case "intercept":
-      return [{ kind: "intercept", convoy: a.convoy }];
-    case "troll":
-      return [{ kind: "troll", hits: a.hits }];
-    case "emote":
-      return [{ kind: "emote", emote: a.emote }];
-    case "hire":
-      return [{ kind: "hire", hero: a.hero }];
-    case "levelUp":
-      return [{ kind: "levelUp", hero: a.hero }];
-    case "useHero":
-      return [{ kind: "useHero", hero: a.hero, target: a.target }];
-    case "path":
-      return [{ kind: "path", fork: a.fork, path: a.path }];
+      return action.hits.map((hit) => ({ kind: "chase", ...hit }));
     case "wait":
       return [];
+    default:
+      return [action];
   }
 }

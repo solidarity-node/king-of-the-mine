@@ -3,18 +3,20 @@
 //
 //   read -rs ADMIN_MNEMONIC && export ADMIN_MNEMONIC
 //   SERVER_ADDRESS=g1… RPC_URL=https://rpc.onyx.testnets.gno.land:443 \
-//     pnpm --filter @clickerwars/server exec tsx src/admin-setup.ts
+//     pnpm --filter @kingofthemine/server exec tsx src/admin-setup.ts
 
-import { ChainReader, KeySigner } from "@clickerwars/core";
-import { messageOf } from "./errors.ts";
-import { ensureCampaign, ensureCatalogue, ensureServerKey, realmPaths, type Admin } from "./setup.ts";
+import { ChainReader, KeySigner, messageOf } from "@kingofthemine/core";
+import { ensureCampaign, ensureCatalogue, ensureServerKey, realmPaths, type Admin } from "./chain/setup.ts";
 
 const rpcUrl = process.env.RPC_URL ?? "https://rpc.onyx.testnets.gno.land:443";
 const serverAddress = process.env.SERVER_ADDRESS ?? "";
 
 async function main() {
   const mnemonic = process.env.ADMIN_MNEMONIC?.trim();
-  if (!mnemonic) throw new Error("set ADMIN_MNEMONIC, the admin key's seed phrase (read -rs ADMIN_MNEMONIC && export ADMIN_MNEMONIC)");
+  if (!mnemonic)
+    throw new Error(
+      "set ADMIN_MNEMONIC, the admin key's seed phrase (read -rs ADMIN_MNEMONIC && export ADMIN_MNEMONIC)",
+    );
   if (!/^g1[0-9a-z]{38}$/.test(serverAddress)) throw new Error("set SERVER_ADDRESS, the game server key's g1… address");
   const signer = await KeySigner.fromMnemonic(mnemonic, rpcUrl);
   const admin: Admin = {

@@ -57,16 +57,36 @@ export function unquoteGo(literal: string): string {
     }
     const e = body[++i];
     switch (e) {
-      case "a": bytes.push(7); break;
-      case "b": bytes.push(8); break;
-      case "f": bytes.push(12); break;
-      case "n": bytes.push(10); break;
-      case "r": bytes.push(13); break;
-      case "t": bytes.push(9); break;
-      case "v": bytes.push(11); break;
-      case "\\": bytes.push(92); break;
-      case '"': bytes.push(34); break;
-      case "'": bytes.push(39); break;
+      case "a":
+        bytes.push(7);
+        break;
+      case "b":
+        bytes.push(8);
+        break;
+      case "f":
+        bytes.push(12);
+        break;
+      case "n":
+        bytes.push(10);
+        break;
+      case "r":
+        bytes.push(13);
+        break;
+      case "t":
+        bytes.push(9);
+        break;
+      case "v":
+        bytes.push(11);
+        break;
+      case "\\":
+        bytes.push(92);
+        break;
+      case '"':
+        bytes.push(34);
+        break;
+      case "'":
+        bytes.push(39);
+        break;
       case "x":
         bytes.push(parseInt(body.slice(i + 1, i + 3), 16));
         i += 2;
@@ -94,6 +114,6 @@ export function unquoteGo(literal: string): string {
 /** The single string returned by an expression. */
 export function qevalString(raw: string): string {
   const [first] = qevalValues(raw);
-  if (!first || first[1] !== "string") throw new Error(`expected a string, got: ${raw.slice(0, 80)}`);
+  if (first?.[1] !== "string") throw new Error(`expected a string, got: ${raw.slice(0, 80)}`);
   return unquoteGo(first[0]);
 }

@@ -1,0 +1,424 @@
+/* ── The header of the home page (Header.tsx, HeaderMenu.tsx) ──
+   You on the left, in a pill that opens your menu; the shop on the right. */
+.hdr {
+  position: relative;
+  z-index: 40;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  color: var(--text);
+}
+
+.hdr-me {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 240px;
+  padding: 3px 12px 3px 3px;
+  border: 2px solid var(--primary-dark);
+  border-radius: 999px;
+  background: rgba(20, 12, 34, 0.85);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.hdr-ava {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 2px solid var(--primary-dark);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #4b2f7a, #241539);
+  overflow: hidden;
+}
+
+.hdr-name {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  text-align: left;
+}
+
+.hdr-name b {
+  overflow: hidden;
+  font-family: var(--font-title);
+  font-size: 0.98rem;
+  font-weight: 400;
+  line-height: 1.05;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hdr-level {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 16px;
+}
+
+.hdr-lv {
+  flex: 0 0 auto;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #3a2660;
+  color: #ffe29a;
+  font-family: var(--font-title);
+  font-size: 0.78rem;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+/* The level's frame, as on the level chip: bronze from 10, silver from 25, gold from 50, crystal from 100. */
+.hdr-lv.bronze {
+  background: #8a5a35;
+  box-shadow: 0 0 0 2px #c98a52;
+}
+.hdr-lv.silver {
+  background: #6f7685;
+  box-shadow: 0 0 0 2px #d8dde6;
+}
+.hdr-lv.gold {
+  background: #a87a12;
+  box-shadow: 0 0 0 2px var(--primary);
+}
+.hdr-lv.crystal {
+  background: var(--secondary-dark);
+  box-shadow:
+    0 0 0 2px #c8a8ff,
+    0 0 10px #b48cff;
+}
+
+.hdr-xp {
+  display: block;
+  width: 64px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.hdr-xp i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--primary), #f2a64e);
+}
+
+.hdr-chev {
+  flex: 0 0 auto;
+  color: var(--primary);
+}
+
+.hdr-me[aria-expanded="true"] .hdr-chev {
+  transform: rotate(180deg);
+}
+
+/* A guest has not signed in yet. */
+.hdr-dot {
+  position: absolute;
+  top: -2px;
+  left: 30px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--danger);
+}
+
+.hdr-shop {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px 5px 6px;
+  border: 2.5px solid var(--ink);
+  border-radius: 999px;
+  background: linear-gradient(var(--primary), #f2b43e);
+  box-shadow: 0 3px 0 var(--ink);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hdr-shop:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+
+.hdr-shop-label {
+  font-family: var(--font-title);
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.hdr-sep {
+  width: 2px;
+  height: 18px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--ink) 30%, transparent);
+}
+
+/* The nuggets and the diamonds, side by side in the shop's pill. */
+.hdr-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A nugget on the gold pill would vanish: a darker gold there. */
+.hdr-shop .nugget path:first-child {
+  fill: #d38f22;
+}
+
+/* On a narrow phone, the bag says "shop" alone: the counters keep their room. */
+@media (max-width: 389px) {
+  .hdr-shop-label {
+    display: none;
+  }
+}
+
+.hdr-me:focus-visible,
+.hdr-shop:focus-visible,
+.hdr-menu button:focus-visible,
+.hdr-menu a:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.hdr-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background: rgba(10, 6, 18, 0.55);
+}
+
+.hdr-menu {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  z-index: 1;
+  width: 300px;
+  max-width: calc(100cqw - 32px);
+  padding: 14px;
+  border: 2px solid var(--primary-dark);
+  border-radius: 20px;
+  background: #211534;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+  text-align: left;
+}
+
+.hdr-menu:focus {
+  outline: none;
+}
+
+/* The point toward the pill. */
+.hdr-menu::before {
+  content: "";
+  position: absolute;
+  top: -9px;
+  left: 22px;
+  width: 14px;
+  height: 14px;
+  border-top: 2px solid var(--primary-dark);
+  border-left: 2px solid var(--primary-dark);
+  background: #211534;
+  transform: rotate(45deg);
+}
+
+.hdr-who {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 4px 0 0 4px;
+}
+
+.hdr-who b {
+  display: block;
+  font-family: var(--font-title);
+  font-size: 1.25rem;
+  font-weight: 400;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.hdr-who small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* The avatar of the menu, in the frame the player wears (Looks.tsx, frameClass). */
+.hdr-frame {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 2px solid var(--primary-dark);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #4b2f7a, #241539);
+}
+
+.hdr-progress {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  margin: 14px 0 4px;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.hdr-progress .hdr-xp {
+  width: auto;
+}
+
+.hdr-list {
+  display: grid;
+  gap: 2px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hdr-list button,
+.hdr-list a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 10px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.hdr-list button:hover,
+.hdr-list a:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.hdr-list svg {
+  flex: 0 0 auto;
+}
+
+.hdr-list span {
+  flex: 1;
+}
+
+.hdr-list small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.hdr-badge {
+  flex: 0 0 auto;
+  padding: 1px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--ink);
+  font-size: 0.75rem;
+}
+
+.hdr-account {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 12px;
+  border: 2px dashed color-mix(in srgb, var(--primary) 35%, transparent);
+  border-radius: 16px;
+}
+
+.hdr-account p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.hdr-account p b {
+  color: var(--text);
+}
+
+.hdr-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.hdr-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 2.5px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: 0 3px 0 var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hdr-btn.gold {
+  background: linear-gradient(var(--primary), #f2b43e);
+  color: var(--ink);
+}
+
+.hdr-btn.red {
+  background: var(--danger);
+  color: #fff;
+}
+
+.hdr-btn.out {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  box-shadow: none;
+  color: #ffb1a8;
+}
+
+.hdr-btn.ghost {
+  border-color: rgba(255, 255, 255, 0.25);
+  background: none;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hdr-menu {
+    animation: hdr-drop 0.16s ease-out;
+  }
+
+  .hdr-chev {
+    transition: transform 0.15s;
+  }
+}
+
+@keyframes hdr-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}

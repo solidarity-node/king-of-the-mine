@@ -11,16 +11,16 @@ services:
   db:
     image: postgres:17-alpine
     environment:
-      POSTGRES_USER: clickerwars
-      POSTGRES_PASSWORD: clickerwars
-      POSTGRES_DB: clickerwars
+      POSTGRES_USER: kingofthemine
+      POSTGRES_PASSWORD: kingofthemine
+      POSTGRES_DB: kingofthemine
     # On this machine only: the password above is for local use.
     ports:
       - "127.0.0.1:${DB_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U clickerwars -d clickerwars"]
+      test: ["CMD-SHELL", "pg_isready -U kingofthemine -d kingofthemine"]
       interval: 2s
       timeout: 3s
       retries: 30
@@ -31,7 +31,7 @@ services:
       context: .
       dockerfile: apps/server/Dockerfile
     environment:
-      DATABASE_URL: postgres://clickerwars:clickerwars@db:5432/clickerwars
+      DATABASE_URL: postgres://kingofthemine:kingofthemine@db:5432/kingofthemine
       RPC_URL: ${RPC_URL:-http://host.docker.internal:26657}
       # make up sets DEV=1 for the local chain; never on a hosted server (.env.example).
       DEV: ${DEV:-0}

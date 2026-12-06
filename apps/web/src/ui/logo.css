@@ -1,0 +1,25 @@
+/* The name of the game (Logo.tsx): at the bottom of the race to riches on the home page,
+   at the top of the welcome page (.vs-logo). */
+.home-logo,
+.vs-logo {
+  position: absolute;
+  left: 50%;
+  z-index: 1;
+  margin: 0;
+  line-height: 0;
+  transform: translateX(-50%) rotate(-2deg);
+}
+
+.home-logo {
+  bottom: 5%;
+  width: 84%;
+}
+
+.home-logo svg,
+.vs-logo svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 0 16px color-mix(in srgb, var(--secondary) 60%, transparent));
+}

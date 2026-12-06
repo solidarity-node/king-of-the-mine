@@ -1,0 +1,46 @@
+/* ── Avatars (Avatar.tsx): the level avatars are tinted drawings ── */
+img.tint-bronze {
+  filter: sepia(0.85) saturate(1.6) hue-rotate(-12deg);
+}
+
+img.tint-silver {
+  filter: grayscale(1) brightness(1.25) contrast(1.05);
+}
+
+img.tint-gold {
+  filter: sepia(1) saturate(3.2) hue-rotate(8deg) brightness(1.08);
+}
+
+img.tint-crystal {
+  filter: hue-rotate(185deg) saturate(1.6) brightness(1.1);
+}
+
+.ranking-hit:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.ranking li.hit {
+  display: block;
+  padding: 0;
+}
+
+.ranking-hit {
+  display: grid;
+  grid-template-columns: 34px 36px 1fr auto;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ranking-hit:hover {
+  background: rgba(255, 255, 255, 0.05);
+}

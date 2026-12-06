@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { Decorations, Skins } from "@clickerwars/core";
+import type { Decorations, Skins } from "@kingofthemine/core";
 import { createKit, type Character, type CharacterKind } from "./models.ts";
 import { baseSkins, themeOf } from "./themes.ts";
 
@@ -19,7 +19,8 @@ export class Showcase {
   private readonly kit = createKit(11);
   private readonly clock = new THREE.Clock();
   private readonly resize: ResizeObserver;
-  private readonly reduced = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  private readonly reduced =
+    typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   private island: THREE.Group | null = null;
   private crystal: THREE.Group | null = null;
   private miner: Character | null = null;
@@ -59,8 +60,8 @@ export class Showcase {
     this.gesture = gesture;
     const angle = this.island?.rotation.y ?? -0.5;
     if (this.island) this.scene.remove(this.island);
-    const k = this.kit;
-    const island = k.island(2.5, "#54467c", "#ffd86b", themeOf(skins.island));
+    const kit = this.kit;
+    const island = kit.island(2.5, "#54467c", "#ffd86b", themeOf(skins.island));
     const put = <T extends THREE.Object3D>(obj: T, x: number, z: number, s = 1, ry = 0) => {
       obj.position.set(x, 0.3, z);
       obj.rotation.y = ry;
@@ -69,25 +70,34 @@ export class Showcase {
       return obj;
     };
     const building = themeOf(skins.buildings);
-    this.crystal = put(k.crystalCluster(true, themeOf(skins.crystal)), 0.2, -0.5, 1);
-    put(k.prospector(building), -1.6, 0.4, 1.3, 0.4);
-    put(k.mineShaft(building), 1.5, -0.9, 1.1, -0.4);
-    put(k.strongbox(building), 1.6, 0.8, 1.2, -0.6);
-    put(k.crystalForge(building), -1.2, -1.3, 0.9, 0.3);
-    this.miner = put(k.character(miner, themeOf(skins.mascot), themeOf(skins.pickaxe), decorations?.hat), -0.6, 0.6, 1.25, 0.3);
+    this.crystal = put(kit.crystalCluster(true, themeOf(skins.crystal)), 0.2, -0.5, 1);
+    put(kit.prospector(building), -1.6, 0.4, 1.3, 0.4);
+    put(kit.mineShaft(building), 1.5, -0.9, 1.1, -0.4);
+    put(kit.strongbox(building), 1.6, 0.8, 1.2, -0.6);
+    put(kit.crystalForge(building), -1.2, -1.3, 0.9, 0.3);
+    this.miner = put(
+      kit.character(miner, themeOf(skins.mascot), themeOf(skins.pickaxe), decorations?.hat),
+      -0.6,
+      0.6,
+      1.25,
+      0.3,
+    );
     // The props at free spots of the rim: the low one at the front left, the tall one at the back right.
-    for (const [look, x, z, ry] of [[decorations?.front, -1.1, 1.9, -0.3], [decorations?.back, 0.95, -1.95, 0.4]] as const) {
-      const p = look ? k.prop(look) : null;
+    for (const [look, x, z, ry] of [
+      [decorations?.front, -1.1, 1.9, -0.3],
+      [decorations?.back, 0.95, -1.95, 0.4],
+    ] as const) {
+      const p = look ? kit.prop(look) : null;
       if (p) put(p, x, z, 1.1, ry);
     }
-    const base = put(k.pedestal(), 0.75, 1.25, 1.05, -0.2);
-    const hero = k.character("foreman", themeOf(skins.heroes));
+    const base = put(kit.pedestal(), 0.75, 1.25, 1.05, -0.2);
+    const hero = kit.character("foreman", themeOf(skins.heroes));
     hero.position.y = 0.15;
     base.add(hero);
     this.hero = hero;
-    put(k.ferret(themeOf(skins.attacks)), 0.2, 1.9, 1.3, 0.8);
-    put(k.rat(themeOf(skins.attacks)), -1.9, -0.4, 1.1, 2.2);
-    put(k.raidSack(themeOf(skins.attacks)), -2.0, 0.9, 1.2);
+    put(kit.ferret(themeOf(skins.attacks)), 0.2, 1.9, 1.3, 0.8);
+    put(kit.rat(themeOf(skins.attacks)), -1.9, -0.4, 1.1, 2.2);
+    put(kit.raidSack(themeOf(skins.attacks)), -2.0, 0.9, 1.2);
     island.rotation.y = angle;
     this.island = island;
     this.scene.add(island);
@@ -106,14 +116,22 @@ export class Showcase {
       const g = this.kit.mesh(b.geo, b.mat, { cast: false }) as Burst;
       g.position.copy(origin);
       const a = Math.random() * Math.PI * 2;
-      g.userData = { v: new THREE.Vector3(Math.cos(a) * (0.8 + Math.random() * 1.2), 3 + Math.random() * 2, Math.sin(a) * (0.8 + Math.random() * 1.2)), life: 1 };
+      g.userData = {
+        v: new THREE.Vector3(
+          Math.cos(a) * (0.8 + Math.random() * 1.2),
+          3 + Math.random() * 2,
+          Math.sin(a) * (0.8 + Math.random() * 1.2),
+        ),
+        life: 1,
+      };
       this.scene.add(g);
       this.bursts.push(g);
     }
   }
 
   private fit() {
-    const w = Math.max(1, this.container.clientWidth), h = Math.max(1, this.container.clientHeight);
+    const w = Math.max(1, this.container.clientWidth),
+      h = Math.max(1, this.container.clientHeight);
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
@@ -124,7 +142,9 @@ export class Showcase {
     const dt = Math.min(0.05, this.clock.getDelta());
     const time = this.clock.elapsedTime;
     if (this.island && !this.reduced) this.island.rotation.y += dt * 0.22;
-    if (this.crystal) (this.crystal.userData.mat as THREE.MeshStandardMaterial).emissiveIntensity = 1.2 + (this.reduced ? 0 : Math.sin(time * 2) * 0.2);
+    if (this.crystal)
+      (this.crystal.userData.mat as THREE.MeshStandardMaterial).emissiveIntensity =
+        1.2 + (this.reduced ? 0 : Math.sin(time * 2) * 0.2);
     // A burst now and then, so the tap effect shows without a tap.
     this.nextBurst -= dt;
     if (this.nextBurst <= 0 && !this.reduced) {
@@ -148,33 +168,33 @@ export class Showcase {
   };
 
   private playGesture(time: number) {
-    const m = this.miner;
-    if (!m || this.reduced) return;
-    const u = m.userData as Character["userData"] & { armLz?: number };
+    const miner = this.miner;
+    if (!miner || this.reduced) return;
+    const u = miner.userData as Character["userData"] & { armLz?: number };
     if (u.armL) u.armLz ??= u.armL.rotation.z;
-    m.position.set(-0.6, u.flying ? 0.3 + Math.sin(time * 2) * 0.12 : 0.3, 0.6);
-    m.rotation.y = 0.3;
+    miner.position.set(-0.6, u.flying ? 0.3 + Math.sin(time * 2) * 0.12 : 0.3, 0.6);
+    miner.rotation.y = 0.3;
     if (u.armL && u.armLz !== undefined) u.armL.rotation.z = u.armLz;
-    const g = this.gesture;
+    const gesture = this.gesture;
     // A slime squashes and stretches as it moves.
     u.squish?.scale.set(1, 1, 1);
-    const squash = g === "dance" || g === "laugh" || g === "stomp";
+    const squash = gesture === "dance" || gesture === "laugh" || gesture === "stomp";
     if (u.squish && squash) {
-      const k = Math.abs(Math.sin(time * (g === "laugh" ? 16 : 9)));
+      const k = Math.abs(Math.sin(time * (gesture === "laugh" ? 16 : 9)));
       u.squish.scale.set(1 + k * 0.1, 1 - k * 0.16, 1 + k * 0.1);
     }
     // The slime's jelly sways, livelier while it dances.
     u.idle?.(time, 0, squash ? 2.4 : 1);
-    if (g === "dance") {
-      m.rotation.y = 0.3 + Math.sin(time * 9) * 0.7;
-      m.position.y += Math.abs(Math.sin(time * 9)) * 0.18;
-    } else if (g === "laugh") m.position.y += Math.abs(Math.sin(time * 16)) * 0.1;
-    else if (g === "stomp") m.position.y += Math.abs(Math.sin(time * 6)) * 0.35;
-    else if (g === "shiver") m.position.x += Math.sin(time * 45) * 0.04;
-    else if (g === "wave" && u.armL) u.armL.rotation.z = -2.5 + Math.sin(time * 10) * 0.35;
-    else if (g === "fist") {
+    if (gesture === "dance") {
+      miner.rotation.y = 0.3 + Math.sin(time * 9) * 0.7;
+      miner.position.y += Math.abs(Math.sin(time * 9)) * 0.18;
+    } else if (gesture === "laugh") miner.position.y += Math.abs(Math.sin(time * 16)) * 0.1;
+    else if (gesture === "stomp") miner.position.y += Math.abs(Math.sin(time * 6)) * 0.35;
+    else if (gesture === "shiver") miner.position.x += Math.sin(time * 45) * 0.04;
+    else if (gesture === "wave" && u.armL) u.armL.rotation.z = -2.5 + Math.sin(time * 10) * 0.35;
+    else if (gesture === "fist") {
       if (u.armR) u.armR.rotation.x = -3.0;
-      m.position.y += Math.abs(Math.sin(time * 5)) * 0.12;
+      miner.position.y += Math.abs(Math.sin(time * 5)) * 0.12;
     } else if (u.armR) u.armR.rotation.x = -0.4 - Math.abs(Math.sin(time * 1.8)) * 1.2;
   }
 

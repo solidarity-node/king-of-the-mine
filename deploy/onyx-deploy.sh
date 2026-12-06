@@ -14,7 +14,7 @@ set -eu
 KEY=${1:?usage: deploy/onyx-deploy.sh <admin key name in gnokey>}
 RPC=${RPC:-https://rpc.onyx.testnets.gno.land:443}
 CHAIN=${CHAIN:-onyx-1}
-NS=nym-clickerwars042
+NS=nym-kingofthemine042
 cd "$(dirname "$0")/../gno"
 
 # Whether a package is on chain: its files can be listed.
@@ -29,7 +29,7 @@ else
     echo "(Register failed: if the namespace is yours already, carry on)"
 fi
 
-for pkg in "p/$NS/packed/v1" "p/$NS/elo/v1" "p/$NS/art/v1" "r/$NS/players" "r/$NS/clickerwars/v1" "r/$NS/shop/v1" "r/$NS/campaign/v1"; do
+for pkg in "p/$NS/packed/v1" "p/$NS/elo/v1" "p/$NS/art/v1" "r/$NS/players" "r/$NS/game/v1" "r/$NS/shop/v1" "r/$NS/campaign/v1"; do
   if exists "$pkg"; then
     echo "$pkg: on chain already"
     continue

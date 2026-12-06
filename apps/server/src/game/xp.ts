@@ -4,11 +4,11 @@
 // half as much again for a win, and 100 more for the first win of the day
 // (UTC) in a match of two minutes at least, plus what the player's challenges
 // earned. A level costs 50 XP more than the one before up to level
-// 10, then 500 XP each, with no last level. The realm clickerwars/v1 adds up
+// 10, then 500 XP each, with no last level. The realm game/v1 adds up
 // the experience of the players on chain, and draws the same curve
 // (progress, levels.gno): change both together.
 
-import type { Profile } from "@clickerwars/core";
+import type { Profile } from "@kingofthemine/core";
 
 export const xpPerMinute = 10;
 export const dailyWinXP = 100;

@@ -15,7 +15,11 @@ export default defineConfig({
     port: Number(env.WEB_PORT ?? 5173),
     proxy: {
       "/rpc": { target: "http://127.0.0.1:26657", changeOrigin: true, rewrite: (p) => p.replace(/^\/rpc/, "") },
-      "/api": { target: `http://127.0.0.1:${env.API_PORT ?? 8787}`, changeOrigin: true, rewrite: (p) => p.replace(/^\/api/, "") },
+      "/api": {
+        target: `http://127.0.0.1:${env.API_PORT ?? 8787}`,
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/api/, ""),
+      },
     },
   },
 });

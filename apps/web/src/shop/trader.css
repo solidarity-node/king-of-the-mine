@@ -1,0 +1,418 @@
+/* ── The shop as the Trader's stall: today's four picks, then the
+   nugget part and the premium part, each by category. ── */
+.trader-stall {
+  position: relative;
+  margin: 0 10px;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  border-radius: 22px;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.4);
+}
+
+.trader-stall svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.trader-say {
+  position: absolute;
+  left: 12px;
+  top: 30%;
+  margin: 0;
+  padding: 6px 10px;
+  border: 3px solid var(--ink);
+  border-radius: 14px 14px 14px 4px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.trader-say b {
+  font-family: var(--font-title);
+  font-weight: 400;
+  color: var(--danger);
+  font-variant-numeric: tabular-nums;
+}
+
+.shop-sub small {
+  margin-left: 4px;
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.trader-picks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 8px;
+  margin: 0 14px;
+}
+
+.trader-pick {
+  position: relative;
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 8px 8px;
+  border: 2px solid var(--primary-dark);
+  border-radius: 16px;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--primary-dark) 16%, transparent), rgba(20, 12, 34, 0.9));
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.trader-pick.deal {
+  border-color: var(--danger);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--danger) 30%, transparent), rgba(20, 12, 34, 0.9));
+}
+
+.trader-pick-name {
+  display: grid;
+  gap: 4px;
+}
+
+.trader-pick-name b {
+  font-size: 0.8rem;
+  line-height: 1.15;
+}
+
+.trader-tag {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  z-index: 1;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+
+.trader-tag.deal {
+  background: var(--danger);
+  color: #fff;
+}
+
+.trader-tag.season {
+  background: #dff6ff;
+  color: var(--ink);
+}
+
+.trader-price {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  justify-self: start;
+  padding: 2px 9px 2px 5px;
+  border-radius: 999px;
+  font-family: var(--font-title);
+  font-size: 0.88rem;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.trader-price s {
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  opacity: 0.7;
+}
+
+.trader-price.nug {
+  background: var(--primary-dark);
+  color: var(--ink);
+}
+
+.trader-price.nug .nugget path:first-child {
+  fill: #d38f22;
+}
+
+.trader-price.need {
+  background: #3a2a52;
+  color: #d9cdee;
+}
+
+.trader-price.prem {
+  padding-left: 9px;
+  background: #5ec2f2;
+  color: var(--ink);
+}
+
+.trader-price.yours {
+  padding-left: 9px;
+  border: 2px solid color-mix(in srgb, var(--success) 45%, transparent);
+  color: var(--success);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 0.78rem;
+}
+
+.trader-price.lock {
+  padding-left: 9px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text-muted);
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 0.72rem;
+}
+
+/* The two parts, then their categories, which stay on screen while the items scroll. */
+.trader-parts {
+  display: flex;
+  gap: 6px;
+  margin: 22px 14px 0;
+  padding: 4px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.trader-parts button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 6px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.trader-parts button.nuggets.on {
+  background: var(--primary-dark);
+  color: var(--ink);
+}
+
+.trader-parts button.nuggets.on .nugget path:first-child {
+  fill: #d38f22;
+}
+
+.trader-parts button.premium.on {
+  background: #5ec2f2;
+  color: var(--ink);
+}
+
+.trader-cats {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 10px 14px;
+  background: linear-gradient(#1a0f26 75%, rgba(26, 15, 38, 0));
+  scrollbar-width: none;
+}
+
+.trader-cats::-webkit-scrollbar {
+  display: none;
+}
+
+.trader-cats button {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border: 2px solid color-mix(in srgb, var(--primary) 30%, transparent);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text-muted);
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.trader-cats.nuggets button.on {
+  border-color: var(--primary-dark);
+  background: var(--primary-dark);
+  color: var(--ink);
+}
+
+.trader-cats.premium button {
+  border-color: rgba(127, 211, 255, 0.3);
+}
+
+.trader-cats.premium button.on {
+  border-color: #5ec2f2;
+  background: #5ec2f2;
+  color: var(--ink);
+}
+
+.trader-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px 8px;
+  margin: 2px 14px 0;
+}
+
+.trader-grid .hint {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.trader-item {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 5px;
+  padding: 10px 6px 8px;
+  border: 2px solid color-mix(in srgb, var(--primary) 30%, transparent);
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.trader-item.owned {
+  border-color: color-mix(in srgb, var(--success) 50%, transparent);
+}
+
+.trader-item > b {
+  display: grid;
+  place-items: center;
+  min-height: 2.3em;
+  font-size: 0.74rem;
+  line-height: 1.15;
+}
+
+.trader-item .trader-price {
+  justify-self: center;
+}
+
+.trader-item .shop-frame {
+  display: grid;
+  place-items: center;
+}
+
+.trader-item .fit-title-art {
+  height: 68px;
+  padding: 0 4px;
+}
+
+/* An item opened: tried on in 3D, heard, or seen. */
+.item-sheet {
+  max-height: 92vh;
+  overflow-y: auto;
+}
+
+.item-preview {
+  position: relative;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  background: #1a1029;
+}
+
+.item-preview .fit-3d {
+  height: 240px;
+}
+
+.item-flat,
+.item-victory,
+.item-tap {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 8px;
+  height: 220px;
+}
+
+.item-victory b {
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size: 1.4rem;
+  color: var(--primary);
+}
+
+.item-tap {
+  position: relative;
+}
+
+.item-tap-crystal {
+  width: 120px;
+  height: 120px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.item-tap-crystal:active {
+  transform: scale(0.94);
+}
+
+.item-tap-crystal svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.item-tap small {
+  color: var(--text-muted);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.item-card {
+  width: 170px;
+  height: 200px;
+  margin: 10px auto;
+  padding: 12px;
+}
+
+.item-card b {
+  font-family: var(--font-title);
+  font-weight: 400;
+  color: var(--primary);
+}
+
+/* Inside .fit-what, to win over .fit-what small without !important. */
+.fit-what .item-season {
+  display: block;
+  margin-top: 3px;
+  color: #bfefff;
+}
+
+.fit-price s {
+  font-family: var(--font-body);
+  font-size: 0.78rem;
+  opacity: 0.65;
+}
+
+.fit-title-art.big {
+  height: auto;
+  padding: 8px 14px;
+  border: 3px solid var(--ink);
+  border-radius: 10px;
+  background: var(--secondary-dark);
+  color: var(--primary);
+  font-size: 1.3rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .result-wiggle,
+  .result-wiggle::after {
+    animation: none;
+  }
+}
+
+/* A nugget on a gold button would vanish: a darker gold there. */
+.fit-price.nug .nugget path:first-child {
+  fill: #d38f22;
+}

@@ -1,0 +1,135 @@
+/* ── Diamonds, the premium currency: the chip in the shop's bar, and
+   the Jeweler's counter on top of the premium part, with its four packs. ── */
+.nugget-chip.diamond-chip {
+  margin-left: 6px;
+  padding-right: 4px;
+  border-color: #8fdcff;
+  color: #dff6ff;
+}
+
+.diamond-plus {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  margin-left: 2px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: #8fdcff;
+  color: var(--ink);
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.jeweler {
+  scroll-margin-top: 12px;
+  margin-bottom: 10px;
+}
+
+.jeweler-packs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 10px;
+  margin: 12px 10px 0;
+}
+
+.jeweler-pack {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 10px 8px 9px;
+  border: 2px solid rgba(143, 220, 255, 0.45);
+  border-radius: 18px;
+  background: linear-gradient(rgba(143, 220, 255, 0.12), rgba(20, 12, 34, 0.85));
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.jeweler-pack:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.jeweler-pack.best {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 25%, transparent);
+}
+
+.jeweler-pack:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.jeweler-pack-art {
+  display: block;
+  width: 104px;
+}
+
+.jeweler-pack-art.big {
+  flex: 0 0 auto;
+  width: 84px;
+}
+
+.jeweler-pack-art svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.jeweler-amount {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size: 1.2rem;
+  color: #dff6ff;
+}
+
+.jeweler-bonus {
+  padding: 0 8px;
+  border-radius: 999px;
+  background: var(--success);
+  color: var(--ink);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.trader-tag.best {
+  background: var(--primary-dark);
+  color: var(--ink);
+}
+
+.jeweler-pack .trader-price {
+  justify-self: center;
+}
+
+.trader-price.usd {
+  padding: 3px 12px;
+  background: linear-gradient(var(--primary-light), var(--primary-dark));
+  color: var(--ink);
+  font-size: 1rem;
+}
+
+.trader-price.need-dia {
+  padding-left: 9px;
+  background: #3a2a52;
+  color: #cdeeff;
+}
+
+.fit-price.need-dia {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-color: #0b0712;
+  background: #3a2a52;
+  color: #d9cdee;
+  box-shadow: 0 3px 0 #0b0712;
+}
+
+.fit-price.need-dia small {
+  flex-basis: 100%;
+  color: #8fdcff;
+}

@@ -1,5 +1,5 @@
 // Generates the art packages from the single source in art/*.svg:
-//   - gno/p/nym-clickerwars042/art/v1/art.gno: base64 data URLs for Render
+//   - gno/p/nym-kingofthemine042/art/v1/art.gno: base64 data URLs for Render
 //   - packages/core/src/art.generated.ts: SVG strings for the apps
 // Run with `pnpm gen:art`; `pnpm gen:art --check` fails if they are stale.
 
@@ -8,7 +8,7 @@ import { join } from "node:path";
 
 const root = new URL("..", import.meta.url).pathname;
 const artDir = join(root, "art");
-const gnoOut = join(root, "gno/p/nym-clickerwars042/art/v1/art.gno");
+const gnoOut = join(root, "gno/p/nym-kingofthemine042/art/v1/art.gno");
 const tsOut = join(root, "packages/core/src/art.generated.ts");
 
 function minify(svg) {

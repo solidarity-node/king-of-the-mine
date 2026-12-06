@@ -4,8 +4,8 @@
 // stay where they are; the bots' keys go to bots.json, beside them.
 
 import { existsSync, readFileSync } from "node:fs";
-import { FileStorage } from "../storage.ts";
-import { openStorage } from "./storage.ts";
+import { FileStorage } from "./fileStorage.ts";
+import { openStorage } from "./open.ts";
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -23,7 +23,7 @@ if (!force && (s.kv.keys().length > 0 || s.games.load() !== null)) {
 }
 
 let keys = 0;
-// Keys of former versions that the server no longer reads (the bots' own race and mark, before 1 December).
+// Keys of former versions that the server no longer reads: the bots' own race and mark.
 const skipped = new Map<string, number>();
 for (const file of ["state.json", "homes.json", "challenges.json", "campaign.json", "shop.json", "stats.json"]) {
   const path = `${dir}/${file}`;

@@ -1,0 +1,303 @@
+/* ── The glowing cave: the look of the match screen (CaveScene.tsx) ──
+   Dark stone, gold trims, a breathing purple light. */
+/* The page background goes behind the cave scene (z-index -1), so the
+   body must stay transparent. */
+html.in-cave {
+  background: var(--ink);
+}
+
+html.in-cave body {
+  background: transparent;
+}
+
+.cave-scene {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 42%, #4b3170 0%, #2a1c40 45%, var(--ink) 100%);
+  pointer-events: none;
+}
+
+.cave-top,
+.cave-bottom {
+  position: absolute;
+  left: 0;
+  width: 100%;
+}
+
+.cave-top {
+  top: 0;
+  height: 110px;
+}
+
+.cave-bottom {
+  bottom: 0;
+  height: 26cqh;
+}
+
+.torch {
+  position: absolute;
+  top: 56cqh;
+  width: 8px;
+  height: 40px;
+  background: #5c4129;
+}
+
+.torch.left {
+  left: 18px;
+}
+
+.torch.right {
+  right: 18px;
+}
+
+.torch::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -22px;
+  width: 16px;
+  height: 22px;
+  margin-left: -8px;
+  border-radius: 50% 50% 45% 45%;
+  background: #ffb347;
+  animation: torch-flicker 0.5s ease-in-out infinite alternate;
+}
+
+.torch::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -60px;
+  width: 110px;
+  height: 110px;
+  margin-left: -55px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 170, 70, 0.25), transparent 70%);
+}
+
+@keyframes torch-flicker {
+  to {
+    transform: scaleY(1.15) translateY(-2px);
+    opacity: 0.85;
+  }
+}
+
+.cave {
+  color: var(--text);
+}
+
+.cave .card {
+  background: rgba(20, 12, 34, 0.78);
+  border: 2px solid color-mix(in srgb, var(--primary-dark) 70%, transparent);
+  box-shadow: 0 3px 0 #000;
+  color: var(--text);
+}
+
+.cave .hint,
+.cave .sending {
+  color: var(--text-muted);
+}
+
+.cave .timer {
+  font-family: var(--font-title);
+  color: #ffe08a;
+  text-shadow: 0 2px 0 #000;
+}
+
+.cave .timer.hurry {
+  color: var(--danger-light);
+}
+
+/* Things that keep a light background keep dark text. */
+.cave .btn,
+.cave .chip,
+.cave .segmented button,
+.cave .race,
+.cave .results tr.me {
+  color: var(--ink);
+}
+
+.cave .btn.ghost {
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--primary-dark) 70%, transparent);
+}
+
+.cave .btn.primary {
+  color: var(--paper);
+}
+
+.cave .results th,
+.cave .results td {
+  border-bottom-color: color-mix(in srgb, var(--primary-dark) 40%, transparent);
+}
+
+/* Big numbers */
+.cave .crystal-stock {
+  font-family: var(--font-title);
+  letter-spacing: 0.02em;
+}
+
+.cave .crystal-stock {
+  color: #ffe08a;
+  text-shadow:
+    0 3px 0 #000,
+    0 0 18px rgba(255, 210, 110, 0.55);
+}
+
+.cave .crystal-hint {
+  color: var(--text-muted);
+}
+
+.cave .floater {
+  font-family: var(--font-title);
+  text-shadow: 0 3px 0 #000;
+}
+
+.cave .floater.gain {
+  color: #ffe08a;
+}
+
+.cave .floater.loss {
+  color: var(--danger-light);
+}
+
+.cave .floater.good {
+  color: var(--success);
+}
+
+/* Alerts */
+.cave .threat-bar {
+  border: 2px solid #000;
+  box-shadow: 0 3px 0 #000;
+}
+
+.cave .threat-bar.threat {
+  background: linear-gradient(#e2584c, #b63a30);
+  border-color: #ffb4a8;
+}
+
+.cave .threat-bar.safe {
+  background: #1f4a37;
+  border-color: var(--success);
+  color: #e6fff2;
+}
+
+.cave .threat-bar .buy:not(.off) {
+  background: #fff3c4;
+  color: var(--ink);
+  border-color: var(--ink);
+}
+
+/* Heroes under the crystal */
+.cave .hero-quick-ring {
+  background: conic-gradient(var(--ring, #7d6b95) var(--share, 100%), rgba(255, 255, 255, 0.12) 0);
+}
+
+.cave .hero-quick-btn.ready .hero-quick-ring {
+  --ring: var(--success);
+}
+
+.cave .hero-quick-btn.running .hero-quick-ring {
+  --ring: var(--primary-dark);
+}
+
+.cave .hero-quick-ring img {
+  background: #2a1c40;
+  border-color: var(--primary-dark);
+}
+
+.cave .hero-quick-btn .lv {
+  background: var(--primary-dark);
+  color: var(--ink);
+  border-color: #000;
+}
+
+.cave .hero-quick-btn {
+  color: var(--text);
+}
+
+.cave .hero-quick-btn small {
+  color: var(--text-muted);
+}
+
+.cave .hero-quick-btn.ready small {
+  color: var(--success);
+}
+
+/* Dock and sheet */
+.cave .dock {
+  background: linear-gradient(#3a2a52, #22172f);
+  border-top: 2px solid var(--primary-dark);
+}
+
+.cave .dock-inner {
+  gap: 6px;
+  padding: 8px 8px 0;
+}
+
+.cave .dock button {
+  border: 2px solid color-mix(in srgb, var(--primary-dark) 60%, transparent);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text);
+  padding: 6px 2px 5px;
+  margin-bottom: 8px;
+}
+
+.cave .dock button.on {
+  background: color-mix(in srgb, var(--primary-dark) 28%, transparent);
+}
+
+.cave .dock .ready {
+  background: var(--success);
+  color: #0e2a1d;
+  border-color: #000;
+}
+
+.cave .sheet {
+  background: #241833;
+  border: 2px solid var(--primary-dark);
+  border-bottom: 0;
+  color: var(--text);
+  bottom: calc(74px + env(safe-area-inset-bottom));
+}
+
+.cave .sheet .btn {
+  color: var(--ink);
+}
+
+.cave .arow {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: color-mix(in srgb, var(--primary-dark) 45%, transparent);
+}
+
+.cave .arow.best {
+  background: color-mix(in srgb, var(--primary-dark) 16%, transparent);
+}
+
+.cave .arow-text small,
+.cave .arows-title {
+  color: var(--text-muted);
+}
+
+.cave .arow .badge {
+  color: var(--ink);
+}
+
+.cave .buy {
+  border-color: #000;
+}
+
+.cave .buy.off {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text-muted);
+  border-color: rgba(255, 255, 255, 0.25);
+  box-shadow: none;
+}
+
+.cave .with-dock,
+.cave.with-dock {
+  padding-bottom: calc(96px + env(safe-area-inset-bottom));
+}

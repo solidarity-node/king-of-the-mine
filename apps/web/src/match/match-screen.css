@@ -1,0 +1,91 @@
+/* ── Match screen: header of the lobby and the end, journal, help ── */
+
+.btn.small {
+  padding: 6px 12px;
+  font-size: 0.9rem;
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+.match-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.match-title {
+  flex: 1;
+  font-size: 1.15rem;
+}
+
+.timer {
+  font-size: 1.6rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+
+.timer.hurry {
+  color: var(--danger);
+}
+
+.sending {
+  margin: -6px 0 12px;
+  color: var(--ink-muted);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.get-ready h2 {
+  font-size: 2rem;
+}
+
+.how-to ol {
+  margin: 0 0 12px;
+  padding-left: 22px;
+  display: grid;
+  gap: 6px;
+}
+
+@keyframes shake {
+  25% {
+    transform: translateX(-5px);
+  }
+  75% {
+    transform: translateX(5px);
+  }
+}
+
+.floater {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  font-weight: 900;
+  font-size: 1.3rem;
+  color: var(--secondary-dark);
+  text-shadow: 0 2px 0 var(--paper);
+  animation: float-up 0.8s ease-out forwards;
+}
+
+@keyframes float-up {
+  to {
+    transform: translate(-50%, -160%);
+    opacity: 0;
+  }
+}
+
+.floater.gain {
+  color: var(--secondary-dark);
+}
+
+.floater.loss {
+  color: var(--danger);
+}
+
+.floater.good {
+  color: #1f7a52;
+}
+
+.target-picker {
+  justify-content: center;
+  margin-bottom: 10px;
+}

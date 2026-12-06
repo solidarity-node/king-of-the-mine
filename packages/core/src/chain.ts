@@ -5,7 +5,7 @@ import type { MatchView, OpenMatch, PlayerMatch } from "./types.ts";
 export interface ChainConfig {
   /** JSON-RPC endpoint of a Gno node, e.g. http://127.0.0.1:26657 */
   rpcUrl: string;
-  /** Package path of the game realm, e.g. gno.land/r/nym-clickerwars042/clickerwars/v1 */
+  /** Package path of the game realm, e.g. gno.land/r/nym-kingofthemine042/game/v1 */
   gamePath: string;
   /** Package path of the players realm. */
   playersPath: string;
@@ -88,7 +88,7 @@ interface QueryBase {
 
 /** Extracts the realm's panic message from a node error, if any. */
 export function cleanError(message: string): string {
-  const m = message.match(/(clickerwars|players): [^"\\\n]+/);
+  const m = message.match(/\b(game|players): [^"\\\n]+/);
   if (m) return m[0];
   // The JS client reports a refused storage deposit only by its error type.
   if (/insufficient coins|abci\.StringError/.test(message)) {

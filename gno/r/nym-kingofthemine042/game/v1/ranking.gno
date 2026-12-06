@@ -1,0 +1,222 @@
+package game
+
+import (
+	"strconv"
+	"strings"
+
+	"gno.land/p/nym-kingofthemine042/packed/v1"
+	"gno.land/r/nym-kingofthemine042/players"
+)
+
+// The rankings: the ranked players, those who
+// signed in by email or with a wallet, by rating in each format and by
+// experience. A player enters or moves in a ranking when the server records
+// one of their matches: the rating of a format after a ranked match of that
+// format, the level after any match. Guests and bots stay out, and a player
+// who is no longer ranked leaves every ranking at their next match.
+//
+// Each ranking is a packed map whose keys sort the best player first, so the
+// position of a key is the rank. A player costs ~45 bytes in a ranking, where
+// an AVL tree took ~2 KB.
+
+const (
+	numBoards  = numFormats + 1 // the rating of each format, then the level
+	levelBoard = numFormats
+	// maxRankingListed bounds the rows of one read.
+	maxRankingListed = 50
+	rankedOnPage     = 20
+	// rankTop bounds the values a ranking sorts; ratings and experience stay far below.
+	rankTop int64 = 1 << 62
+)
+
+var boards [numBoards]packed.Map // rankKey(value, player) → ""
+
+// rankKey sorts the highest value first, then the oldest player.
+func rankKey(value int64, id uint64) string {
+	if value > rankTop {
+		value = rankTop
+	} else if value < -rankTop {
+		value = -rankTop
+	}
+	return idKey(uint64(rankTop-value)) + "/" + idKey(id)
+}
+
+// rankedID is the player of a key of rankKey.
+func rankedID(key string) uint64 {
+	return atou(key[21:])
+}
+
+// The value under which a player stands in a ranking is never stored: it
+// is their rating in the format, or their experience, which change only
+// with the matches this realm records, and move them in the rankings.
+
+// move moves player id, of profile p, from value from to value to in board
+// b, or puts them there; the caller saves p.
+func move(p *profile, id uint64, b int, from, to int64) {
+	if p.in[b] {
+		if from == to {
+			return
+		}
+		boards[b].Remove(rankKey(from, id))
+	}
+	boards[b].Set(rankKey(to, id), "")
+	p.in[b] = true
+}
+
+// rerank updates the rankings of player id, of profile p, after a match of
+// format: xpBefore was their experience before it, and when the match was
+// ranked, rating and newRating their rating before and after it. isRanked
+// tells whether the player can be in the rankings. The caller saves p.
+func rerank(p *profile, id uint64, format int, ranked, isRanked bool, rating, newRating, xpBefore int64) {
+	if !isRanked {
+		for b := range boards {
+			if p.in[b] {
+				boards[b].Remove(rankKey(standing(id, b, xpBefore), id))
+				p.in[b] = false
+			}
+		}
+		return
+	}
+	if ranked {
+		move(p, id, format, rating, newRating)
+	}
+	move(p, id, levelBoard, xpBefore, p.xp)
+}
+
+// standing is the value under which player id stands in board b, with
+// experience xp.
+func standing(id uint64, b int, xp int64) int64 {
+	if b == levelBoard {
+		return xp
+	}
+	return players.Elo(id, uint8(b))
+}
+
+// rankOf is the rank of player id, of profile p, in board b; 0 outside it.
+func rankOf(p profile, id uint64, b int) int {
+	if !p.in[b] {
+		return 0
+	}
+	i, ok := boards[b].IndexOf(rankKey(standing(id, b, p.xp), id))
+	if !ok {
+		return 0
+	}
+	return i + 1
+}
+
+// RankingJSON lists ranking board from rank offset+1: board 0 ranks the
+// rating in 1v1, 1 in 2v2, and 2 the level. It returns "total", the number
+// of players in the ranking, and "players", limit of them at most (50), each
+// with "rank" and the fields of playerFields.
+func RankingJSON(board, offset, limit int) string {
+	if board < 0 || board >= numBoards {
+		panic("game: unknown ranking")
+	}
+	if offset < 0 {
+		offset = 0
+	}
+	if limit > maxRankingListed {
+		limit = maxRankingListed
+	}
+	var rows []string
+	boards[board].IterateByOffset(offset, limit, func(key, _ string) bool {
+		id := rankedID(key)
+		rows = append(rows, jObj(append([]string{jField("rank", strconv.Itoa(offset+len(rows)+1))}, playerFields(id)...)...))
+		return false
+	})
+	return jObj(
+		jField("board", strconv.Itoa(board)),
+		jField("total", strconv.Itoa(boards[board].Size())),
+		jField("players", jArr(rows)),
+	)
+}
+
+// CardJSON is a player's card: "ranks", their
+// rank in each board as in RankingJSON, 0 outside a ranking; "ranked",
+// whether they can enter the rankings and choose a name and an avatar;
+// "since", when the chain first saw them; then the fields of a row of
+// RankingJSON.
+func CardJSON(playerID uint64) string {
+	p := profileOf(playerID)
+	ranks := make([]string, numBoards)
+	for b := range boards {
+		ranks[b] = strconv.Itoa(rankOf(p, playerID, b))
+	}
+	info, _ := players.Player(playerID)
+	fields := []string{
+		jField("ranks", jArr(ranks)),
+		jField("ranked", jBool(players.IsRanked(playerID))),
+		jField("since", jInt(info.CreatedAt)),
+	}
+	return jObj(append(fields, playerFields(playerID)...)...)
+}
+
+// playerFields describe a player: "playerId", "name", "ratings" by format,
+// "xp", "level", "levelXp", "nextLevelXp", "title", "frame", "avatar" (-1
+// before they choose one), "race" (that of their last match, -1 before
+// any), "matches" and "wins".
+func playerFields(id uint64) []string {
+	p := profileOf(id)
+	level, into, next := progress(p.xp)
+	ratings := make([]string, numFormats)
+	for f := range ratings {
+		ratings[f] = jInt(players.Elo(id, uint8(f)))
+	}
+	return []string{
+		jField("playerId", jUint(id)),
+		jField("name", jStr(playerName(id))),
+		jField("ratings", jArr(ratings)),
+		jField("xp", jInt(p.xp)),
+		jField("level", jInt(level)),
+		jField("levelXp", jInt(into)),
+		jField("nextLevelXp", jInt(next)),
+		jField("title", jStr(titleOf(level))),
+		jField("frame", jStr(frameOf(level))),
+		jField("avatar", strconv.Itoa(avatarOf(p))),
+		jField("race", strconv.Itoa(p.race-1)),
+		jField("matches", jInt(p.matches)),
+		jField("wins", jInt(p.wins)),
+	}
+}
+
+func renderRanking() string {
+	var b strings.Builder
+	b.WriteString("# Ranking\n\n")
+	b.WriteString("Players who signed in, by email or with a wallet, are ranked; guests and bots are not. A ranked match needs level 5 for every player.\n\n")
+	for board := 0; board < numBoards; board++ {
+		b.WriteString("## " + boardName(board) + "\n\n")
+		if boards[board].Size() == 0 {
+			b.WriteString("Nobody yet.\n\n")
+			continue
+		}
+		b.WriteString(podium(board))
+		if board == levelBoard {
+			b.WriteString("| # | Player | Level | XP |\n|---|---|---|---|\n")
+		} else {
+			b.WriteString("| # | Player | Rating | Level |\n|---|---|---|---|\n")
+		}
+		n := 0
+		boards[board].IterateByOffset(0, rankedOnPage, func(key, _ string) bool {
+			n++
+			id := rankedID(key)
+			level := strconv.FormatInt(levelOf(profileOf(id).xp), 10)
+			row := "| " + strconv.Itoa(n) + " | " + playerLink(id) + " | "
+			if board == levelBoard {
+				row += level + " | " + strconv.FormatInt(profileOf(id).xp, 10)
+			} else {
+				row += strconv.FormatInt(players.Elo(id, uint8(board)), 10) + " | " + level
+			}
+			b.WriteString(row + " |\n")
+			return false
+		})
+		b.WriteString("\n")
+	}
+	return b.String()
+}
+
+func boardName(board int) string {
+	if board == levelBoard {
+		return "Level"
+	}
+	return formatName(board) + " rating"
+}

@@ -12,7 +12,7 @@ RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY packages/core/package.json packages/core/
 COPY apps/web/package.json apps/web/
-RUN pnpm install --frozen-lockfile --filter @clickerwars/web...
+RUN pnpm install --frozen-lockfile --filter @kingofthemine/web...
 
 COPY packages/core packages/core
 COPY apps/web apps/web
@@ -23,7 +23,7 @@ COPY art art
 ARG VITE_CHAIN_ID=onyx-1
 ARG VITE_GNOWEB_URL=https://onyx.testnets.gno.land
 ENV VITE_CHAIN_ID=$VITE_CHAIN_ID VITE_GNOWEB_URL=$VITE_GNOWEB_URL
-RUN pnpm --filter @clickerwars/web build
+RUN pnpm --filter @kingofthemine/web build
 
 FROM caddy:2-alpine
 COPY --from=build /app/apps/web/dist /srv

@@ -14,7 +14,11 @@ interface Saved {
   unrecorded: number[];
 }
 
-const statusOf = (m: Saved["matches"][number]) => (m.settled ? "settled" : m.cancelled ? "cancelled" : "open");
+function statusOf(m: Saved["matches"][number]): "settled" | "cancelled" | "open" {
+  if (m.settled) return "settled";
+  if (m.cancelled) return "cancelled";
+  return "open";
+}
 
 export class PgGameStore implements GameStore {
   /** The last save, waiting to be written. */
@@ -30,14 +34,26 @@ export class PgGameStore implements GameStore {
 
   /** Reads the tables, once, at start. */
   async read(sql: Sql) {
-    const players = (await sql.query("SELECT id, address, name, bot FROM game_players ORDER BY id")).rows as Saved["players"];
-    const matches = (await sql.query<{ state: Saved["matches"][number] }>("SELECT state FROM matches ORDER BY id")).rows.map((r) => r.state);
-    const unrecorded = (await sql.query<{ match_id: number }>("SELECT match_id FROM unrecorded_matches ORDER BY position")).rows.map((r) => r.match_id);
-    const counters = new Map((await sql.query<{ name: string; value: number }>("SELECT name, value FROM counters WHERE name LIKE 'games.%'")).rows.map((r) => [r.name, r.value]));
+    const players = (await sql.query("SELECT id, address, name, bot FROM game_players ORDER BY id"))
+      .rows as Saved["players"];
+    const matches = (
+      await sql.query<{ state: Saved["matches"][number] }>("SELECT state FROM matches ORDER BY id")
+    ).rows.map((r) => r.state);
+    const unrecorded = (
+      await sql.query<{ match_id: number }>("SELECT match_id FROM unrecorded_matches ORDER BY position")
+    ).rows.map((r) => r.match_id);
+    const counters = new Map(
+      (
+        await sql.query<{ name: string; value: number }>("SELECT name, value FROM counters WHERE name LIKE 'games.%'")
+      ).rows.map((r) => [r.name, r.value]),
+    );
     for (const p of players) this.players.set(p.id, JSON.stringify(p));
     for (const m of matches) this.matches.set(m.id, JSON.stringify(m));
     this.unrecorded = JSON.stringify(unrecorded);
-    this.counters = { nextMatchId: counters.get("games.nextMatchId") ?? 0, nextPlayerId: counters.get("games.nextPlayerId") ?? 0 };
+    this.counters = {
+      nextMatchId: counters.get("games.nextMatchId") ?? 0,
+      nextPlayerId: counters.get("games.nextPlayerId") ?? 0,
+    };
     if (players.length > 0 || matches.length > 0 || this.counters.nextMatchId > 0) {
       this.loaded = { ...this.counters, players, matches, unrecorded };
     }
@@ -72,15 +88,20 @@ export class PgGameStore implements GameStore {
           [m.id, statusOf(m), m.createdAt, j],
         );
       }
-      for (const id of this.matches.keys()) if (!matches.has(id)) await sql.query("DELETE FROM matches WHERE id = $1", [id]);
+      for (const id of this.matches.keys())
+        if (!matches.has(id)) await sql.query("DELETE FROM matches WHERE id = $1", [id]);
       const unrecorded = JSON.stringify(s.unrecorded);
       if (unrecorded !== this.unrecorded) {
         await sql.query("DELETE FROM unrecorded_matches");
-        for (const [i, id] of s.unrecorded.entries()) await sql.query("INSERT INTO unrecorded_matches (match_id, position) VALUES ($1, $2)", [id, i]);
+        for (const [i, id] of s.unrecorded.entries())
+          await sql.query("INSERT INTO unrecorded_matches (match_id, position) VALUES ($1, $2)", [id, i]);
       }
       for (const name of ["nextMatchId", "nextPlayerId"] as const) {
         if (s[name] === this.counters[name]) continue;
-        await sql.query("INSERT INTO counters (name, value) VALUES ($1, $2) ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value", [`games.${name}`, s[name]]);
+        await sql.query(
+          "INSERT INTO counters (name, value) VALUES ($1, $2) ON CONFLICT (name) DO UPDATE SET value = EXCLUDED.value",
+          [`games.${name}`, s[name]],
+        );
       }
       const counters = { nextMatchId: s.nextMatchId, nextPlayerId: s.nextPlayerId };
       return () => {

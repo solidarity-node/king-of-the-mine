@@ -1,0 +1,109 @@
+/* The workshop's boosts, one tap away above the dock in matches of 5
+   minutes and more (QuickBar.tsx): Gem Fever, Overdrive
+   and the Crystal Shield, each with its price, a ring while it recharges, and
+   a glow while it works. The match keeps room for them. */
+.cave.with-dock.with-quick {
+  padding-bottom: calc(176px + env(safe-area-inset-bottom));
+}
+
+/* The arena gives up the quick bar's height: the scores stay above it. */
+.with-quick .arena {
+  height: clamp(320px, calc(100cqh - 274px), 720px);
+}
+
+.quick-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  z-index: 29;
+  display: flex;
+  justify-content: center;
+  gap: 40px;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  pointer-events: none;
+}
+
+.quick-bar .quick {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin-bottom: 28px;
+  padding: 0;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #4b3170, #241736);
+  box-shadow: 0 3px 0 #000;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.quick-bar .quick.ready {
+  border-color: var(--primary);
+}
+
+.quick-bar .quick.on {
+  border-color: var(--success);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--success) 35%, transparent),
+    0 3px 0 #000;
+}
+
+.quick-bar .quick.off {
+  cursor: not-allowed;
+}
+
+.quick-bar .quick.off .art {
+  opacity: 0.55;
+}
+
+.quick-bar .quick:active:not(.off) {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+
+.quick-bar .quick:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.quick-bar .quick small {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 0.62rem;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  color: var(--primary);
+  text-shadow: 0 1px 0 #000;
+}
+
+.quick-bar .quick-ring {
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  background: conic-gradient(rgba(10, 6, 18, 0.7) var(--left, 0%), transparent 0);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .quick-bar .quick.on {
+    animation: quick-glow 0.9s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes quick-glow {
+  to {
+    box-shadow:
+      0 0 0 7px color-mix(in srgb, var(--success) 15%, transparent),
+      0 3px 0 #000;
+  }
+}

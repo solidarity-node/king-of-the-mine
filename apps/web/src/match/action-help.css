@@ -1,0 +1,68 @@
+/* ── The "?" next to each action, and what it unfolds (HelpButton in ActionButtons.tsx) ── */
+.help-btn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-left: 6px;
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 900;
+  font-size: 0.78rem;
+  line-height: 1;
+  vertical-align: 1px;
+  cursor: pointer;
+}
+
+/* A bigger target for the finger than the circle. */
+.help-btn::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+}
+
+.help-btn.on {
+  background: var(--primary-dark);
+}
+
+.action-help {
+  grid-column: 1 / -1;
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  font-weight: 600;
+  font-size: 0.86rem;
+  line-height: 1.35;
+}
+
+.threat-bar {
+  flex-wrap: wrap;
+}
+
+.cave .help-btn {
+  border-color: color-mix(in srgb, var(--primary-dark) 85%, transparent);
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffe08a;
+}
+
+.cave .help-btn.on {
+  background: var(--primary-dark);
+  color: var(--ink);
+}
+
+.cave .threat-bar .help-btn {
+  border-color: #fff;
+  color: #fff;
+}
+
+.cave .action-help {
+  background: rgba(0, 0, 0, 0.32);
+  color: var(--text);
+}

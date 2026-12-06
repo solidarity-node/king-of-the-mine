@@ -97,7 +97,12 @@ export class GameServer implements MatchReader {
     const address = await identity.address();
     const at = Math.floor(Date.now() / 1000);
     const { pubKey, signature } = await identity.signText(sessionMessage(address, at));
-    const out = await this.request<{ token: string; playerId: number }>("POST", "/session", { address, at, pubKey, signature });
+    const out = await this.request<{ token: string; playerId: number }>("POST", "/session", {
+      address,
+      at,
+      pubKey,
+      signature,
+    });
     this.token = out.token;
     this.playerId = out.playerId;
     return { playerId: out.playerId, address };
@@ -335,7 +340,11 @@ export class GameServer implements MatchReader {
     if (this.token) headers.authorization = `Bearer ${this.token}`;
     let res: Response;
     try {
-      res = await this.fetchFn(`${this.baseUrl}${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+      res = await this.fetchFn(`${this.baseUrl}${path}`, {
+        method,
+        headers,
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
     } catch {
       throw new ServerError("The game server cannot be reached. Check your connection.", 0);
     }

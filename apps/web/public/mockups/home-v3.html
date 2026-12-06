@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Clicker Wars · Home pages around the race</title>
+<title>King of the Mine · Home pages around the race</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
@@ -168,7 +168,7 @@ const who = (r) => `<p class="crew-name">${races[r].name}<span class="style">${r
           <span class="row"><button class="ic" aria-label="Ranking">${icon.ranking}</button><button class="ic" aria-label="My matches">${icon.matches}</button><button class="ic" aria-label="How to play">${icon.help}</button><span class="pill shop">60</span></span></div>
         ${hero}
         <div class="fade"></div>
-        <h3 class="logo">Clicker Wars</h3>
+        <h3 class="logo">King of the Mine</h3>
       </div>
       <div class="pad">
         <div class="tokens">${races.map((x, i) => `<button class="tok ${i === r ? "on" : ""}" data-r="${i}" aria-label="${x.name}"><img src="${img(x.key)}" alt=""></button>`).join("")}</div>
@@ -231,7 +231,7 @@ const who = (r) => `<p class="crew-name">${races[r].name}<span class="style">${r
         <div class="top between"><span class="row"><button class="ic" data-open aria-label="Menu">${icon.menu}</button><span class="pill">Player · Lv 1</span></span><span class="pill shop">Shop · 60</span></div>
         <div class="fade"></div>
         <div class="over">
-          <h3 class="logo">Clicker Wars</h3>
+          <h3 class="logo">King of the Mine</h3>
           <p class="line">The richest crew wins.</p>
           <div class="carousel"><button class="arrow" data-r="-1" aria-label="Previous race">‹</button><span class="who"><img src="${img(races[r].key)}" alt=""><b>${races[r].name}</b></span><button class="arrow" data-r="1" aria-label="Next race">›</button></div>
         </div>

@@ -25,7 +25,7 @@ cd /tmp/tapwars-release
 deploy/onyx-deploy.sh tapwars-admin
 ```
 
-It registers `nym-clickerwars042`, then adds the seven packages in order, each signed by the admin key. A package whose import is not active yet fails in simulation, which costs nothing: wait a minute and run it again.
+It registers `nym-kingofthemine042`, then adds the seven packages in order, each signed by the admin key. A package whose import is not active yet fails in simulation, which costs nothing: wait a minute and run it again.
 
 ## 3. The admin setup (your computer, in the repository)
 
@@ -33,7 +33,7 @@ Makes the server key the server of `r/players`, and adds the shop's packs and it
 
 ```bash
 read -rs ADMIN_MNEMONIC && export ADMIN_MNEMONIC    # paste the admin seed phrase, then Enter
-SERVER_ADDRESS=g1… pnpm --filter @clickerwars/server exec tsx src/admin-setup.ts
+SERVER_ADDRESS=g1… pnpm --filter @kingofthemine/server exec tsx src/admin-setup.ts
 unset ADMIN_MNEMONIC
 ```
 
@@ -87,4 +87,4 @@ git archive --format=tar.gz HEAD | ssh <server> 'tar -xz -C /root/projects/tapwa
 ssh <server> 'cd /root/projects/tapwars/deploy && docker compose up -d --build'
 ```
 
-A change to a realm needs a new version of its path (`clickerwars/v2`…), deployed in step 2.
+A change to a realm needs a new version of its path (`game/v2`…), deployed in step 2.

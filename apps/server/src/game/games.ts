@@ -5,8 +5,20 @@
 // The state is saved half a second after a change (GameStore, in Postgres), so
 // that a restart loses at most the last second of play.
 
-import { Format, type FriendInvite, type Length, type LevelDef, type MatchView, type OpenMatch, type PlayerMatch, type Race, type Skins, type Decorations } from "@clickerwars/core";
-import { heroLocks, raceLocked } from "../progression.ts";
+import {
+  Format,
+  type FriendInvite,
+  type Length,
+  type LevelDef,
+  type MatchView,
+  type Move,
+  type OpenMatch,
+  type PlayerMatch,
+  type Race,
+  type Skins,
+  type Decorations,
+} from "@kingofthemine/core";
+import { heroLocks, raceLocked } from "../players/progression.ts";
 import * as M from "./match.ts";
 import { offeredLengths, RankedLeaveWait, RuleError, seatsOf } from "./rules.ts";
 
@@ -17,24 +29,12 @@ export interface PlayerRecord {
   bot: boolean;
 }
 
-/** One move of a player, as the app and the bots send it. Several moves sent together apply all or none. */
-export type Move =
-  | { kind: "mine"; gems: number }
-  | { kind: "build"; building: number }
-  | { kind: "upgrade"; upgrade: number }
-  | { kind: "craft"; craft: number }
-  | { kind: "boost"; boost: number }
-  | { kind: "attack"; target: number; attack: number; setting?: number }
-  | { kind: "chase"; attack: number; intruder: number; hits: number }
-  | { kind: "send"; to: number; gems: number; convoy?: boolean; decoy?: boolean }
-  | { kind: "intercept"; convoy: number }
-  | { kind: "troll"; hits: number }
-  | { kind: "emote"; emote: number }
-  | { kind: "hire"; hero: number }
-  | { kind: "levelUp"; hero: number }
-  | { kind: "path"; fork: number; path: number }
-  | { kind: "useHero"; hero: number; target: number }
-  | { kind: "surrender" };
+/**
+ * One move of a player, as the app and the bots send it: its shape is
+ * declared once, in packages/core (server.ts), for the app, the server and
+ * the bots. Several moves sent together apply all or none.
+ */
+export type { Move };
 
 /** What the chain said about a recorded match: whether it was ranked, and the rating change and experience of each seat. */
 export interface Recorded {
@@ -91,12 +91,12 @@ export class Games {
   holderOf: (address: string) => string = (address) => address;
   /** What a player brings into a match from the shop: the skins and decorations they wear and the emotes they own. */
   seatExtras: ((address: string) => { skins?: Skins; decorations?: Decorations; emotesOwned?: number[] }) | null = null;
+  /** A player's level, which unlocks races and heroes; every level is open without it. */
+  levelOf: (address: string) => number = () => Number.MAX_SAFE_INTEGER;
 
   constructor(
     private readonly store: GameStore,
     readonly clock: () => number = () => Math.floor(Date.now() / 1000),
-    /** A player's level, which unlocks races and heroes; every level is open without it. */
-    private readonly levelOf: (address: string) => number = () => Number.MAX_SAFE_INTEGER,
   ) {
     const raw = store.load();
     if (!raw) return;
@@ -134,7 +134,16 @@ export class Games {
     const locked = raceLocked(level, race);
     if (locked) throw new M.GameError(locked);
     const extras = p.bot ? null : (this.seatExtras?.(address) ?? null);
-    return { address, playerId: p.id, name: p.name, race, bot: p.bot, heroLocks: heroLocks(level), ...(extras ?? {}), ...(chainId !== undefined ? { chainId } : {}) };
+    return {
+      address,
+      playerId: p.id,
+      name: p.name,
+      race,
+      bot: p.bot,
+      heroLocks: heroLocks(level),
+      ...(extras ?? {}),
+      ...(chainId !== undefined ? { chainId } : {}),
+    };
   }
 
   create(address: string, format: Format, length: Length, race: Race, chainId?: number): number {
@@ -163,8 +172,15 @@ export class Games {
    * inviter's in a 2v2. Never listed; only they take the seats until each
    * came or said no.
    */
-  createInvite(address: string, format: Format, length: Length, race: Race, invite: { from: number; fromName: string; to: number[]; names: string[] }): number {
-    if (invite.to.length === 0 || invite.to.length >= seatsOf(format)) throw new M.GameError("invite one friend, or up to three in a 2v2");
+  createInvite(
+    address: string,
+    format: Format,
+    length: Length,
+    race: Race,
+    invite: { from: number; fromName: string; to: number[]; names: string[] },
+  ): number {
+    if (invite.to.length === 0 || invite.to.length >= seatsOf(format))
+      throw new M.GameError("invite one friend, or up to three in a 2v2");
     const id = this.create(address, format, length, race, invite.from);
     const m = this.match(id);
     m.invite = { ...invite, team: format === Format.Teams && invite.to.length === 1 ? 0 : 1, declined: [] };
@@ -182,7 +198,14 @@ export class Games {
       const inv = m.invite;
       if (!inv || M.status(m, t) !== "lobby" || !inv.to.includes(chainId) || inv.declined.includes(chainId)) continue;
       if (m.seats.some((s) => s.chainId === chainId)) continue;
-      out.push({ matchId: m.id, from: inv.from, fromName: inv.fromName, format: m.format, length: m.length, lobbyDeadline: m.lobbyDeadline });
+      out.push({
+        matchId: m.id,
+        from: inv.from,
+        fromName: inv.fromName,
+        format: m.format,
+        length: m.length,
+        lobbyDeadline: m.lobbyDeadline,
+      });
     }
     return out;
   }
@@ -223,11 +246,11 @@ export class Games {
     const t = this.clock();
     for (const m of this.matches.values()) {
       if (m.id === except) continue;
-      const st = M.status(m, t);
-      if (st !== "lobby" && st !== "starting" && st !== "running") continue;
+      const matchStatus = M.status(m, t);
+      if (matchStatus !== "lobby" && matchStatus !== "starting" && matchStatus !== "running") continue;
       for (const s of [...m.seats]) {
         if (s.bot || this.holderOf(s.address) !== holder) continue;
-        if (st !== "lobby") throw new M.GameError("you are playing a match already: finish it first");
+        if (matchStatus !== "lobby") throw new M.GameError("you are playing a match already: finish it first");
         M.leave(m, s.address, t);
         this.changed();
       }
@@ -239,8 +262,9 @@ export class Games {
     const holder = this.holderOf(address);
     const t = this.clock();
     for (const m of this.matches.values()) {
-      const st = M.status(m, t);
-      if ((st === "starting" || st === "running") && m.seats.some((s) => !s.bot && this.holderOf(s.address) === holder)) return true;
+      const matchStatus = M.status(m, t);
+      const playing = matchStatus === "starting" || matchStatus === "running";
+      if (playing && m.seats.some((s) => !s.bot && this.holderOf(s.address) === holder)) return true;
     }
     return false;
   }
@@ -279,9 +303,10 @@ export class Games {
   // ── Play ──
 
   /**
-   * Applies a player's moves in order, all or none, like the transaction
-   * that carried them on chain. Returns what each move gave: the gems
-   * credited for a "mine", 0 for the others.
+   * Applies a player's moves in order, all or none. Returns what each move
+   * gave: the gems credited for a "mine", received for a "send" (or carried
+   * by a convoy, shown by a fake one), the taps that counted for a "chase"
+   * or a "troll", 0 for the others.
    */
   play(id: number, address: string, moves: Move[]): number[] {
     if (!Array.isArray(moves) || moves.length === 0 || moves.length > maxMoves) {
@@ -291,11 +316,13 @@ export class Games {
     const backup = structuredClone(m);
     const t = this.clock();
     try {
-      const out = moves.map((move) => apply(m, address, move, t));
+      const out = moves.map((move) => applyMove(m, address, move, t));
       // The journal of the match: every move applied, in order; its sha256 goes to the chain with the result.
       const seat = m.seats.findIndex((s) => s.address === address);
       m.journal ??= [];
-      for (const move of moves) if (move.kind !== "emote" && m.journal.length < maxJournal) m.journal.push(`${t} ${seat} ${JSON.stringify(move)}`);
+      for (const move of moves)
+        if (move.kind !== "emote" && m.journal.length < maxJournal)
+          m.journal.push(`${t} ${seat} ${JSON.stringify(move)}`);
       this.changed();
       return out;
     } catch (err) {
@@ -321,9 +348,9 @@ export class Games {
 
   /** The match as everyone sees it: a player sees the same as the others, races aside while the lobby is open. */
   view(id: number): MatchView {
-    const v = M.view(this.match(id), this.clock());
-    if (v.summary) v.recorded = !this.unrecorded.includes(id);
-    return v;
+    const view = M.view(this.match(id), this.clock());
+    if (view.summary) view.recorded = !this.unrecorded.includes(id);
+    return view;
   }
 
   /** Open lobbies, oldest first. */
@@ -356,8 +383,9 @@ export class Games {
   playingNow(address: string): { id: number; endAt: number } | null {
     const t = this.clock();
     for (const m of this.matches.values()) {
-      const st = M.status(m, t);
-      if ((st === "starting" || st === "running") && M.seatOf(m, address)) return { id: m.id, endAt: M.end(m) };
+      const matchStatus = M.status(m, t);
+      if ((matchStatus === "starting" || matchStatus === "running") && M.seatOf(m, address))
+        return { id: m.id, endAt: M.end(m) };
     }
     return null;
   }
@@ -368,7 +396,7 @@ export class Games {
    * Does nothing for a seat that has one already.
    */
   freezeChainId(id: number, address: string, chainId: number) {
-    const s = this.matches.get(id)?.seats.find((x) => x.address === address);
+    const s = this.matches.get(id)?.seats.find((seat) => seat.address === address);
     if (!s || s.bot || s.chainId !== undefined) return;
     s.chainId = chainId;
     this.changed();
@@ -389,8 +417,8 @@ export class Games {
     const t = this.clock();
     const out: number[] = [];
     for (const m of this.matches.values()) {
-      const st = M.status(m, t);
-      if (st === "settled" || st === "cancelled") continue;
+      const matchStatus = M.status(m, t);
+      if (matchStatus === "settled" || matchStatus === "cancelled") continue;
       if (M.seatOf(m, address)) out.push(m.id);
     }
     return out;
@@ -403,18 +431,18 @@ export class Games {
     const t = this.clock();
     const settled: number[] = [];
     for (const m of this.matches.values()) {
-      const st = M.status(m, t);
-      if (st === "ended" && t >= M.settleableAt(m)) {
+      const matchStatus = M.status(m, t);
+      if (matchStatus === "ended" && t >= M.settleableAt(m)) {
         M.settle(m, t);
         this.onSettle?.(m);
         // Only a match of ranked players found by the queue goes on chain.
         // The others stay here: their experience is final at once,
         // and reaches the chain with the player's next result there.
         if (m.onChain && !m.level && m.seats.every((s) => !s.bot)) this.unrecorded.push(m.id);
-        else if (!m.level) m.summary?.forEach((p, i) => (p.xp = m.seats[i]!.xp ?? 0));
+        else if (!m.level) for (const [seat, p] of (m.summary ?? []).entries()) p.xp = m.seats[seat]!.xp ?? 0;
         settled.push(m.id);
       }
-      const over = st === "settled" || st === "cancelled";
+      const over = matchStatus === "settled" || matchStatus === "cancelled";
       const since = m.settled ? M.end(m) : m.lobbyDeadline;
       if (over && t - since > keepFor && !this.unrecorded.includes(m.id)) this.matches.delete(m.id);
     }
@@ -429,14 +457,14 @@ export class Games {
 
   /** Notes that a match's result is on chain, with the ratings the chain computed. */
   recorded(id: number, result: Recorded) {
-    this.unrecorded = this.unrecorded.filter((x) => x !== id);
+    this.unrecorded = this.unrecorded.filter((other) => other !== id);
     const m = this.matches.get(id);
     if (m) {
       m.ranked = result.ranked;
-      m.summary?.forEach((p, i) => {
-        p.eloDelta = result.eloDeltas[i] ?? 0;
-        p.xp = result.xp[i] ?? 0;
-      });
+      for (const [seat, p] of (m.summary ?? []).entries()) {
+        p.eloDelta = result.eloDeltas[seat] ?? 0;
+        p.xp = result.xp[seat] ?? 0;
+      }
     }
     this.changed();
   }
@@ -464,9 +492,11 @@ export class Games {
   }
 }
 
+/** A number sent in a move; anything else becomes NaN, which the rules refuse. */
 const int = (x: unknown) => (typeof x === "number" ? x : Number.NaN);
 
-function apply(m: M.MatchState, address: string, move: Move, t: number): number {
+/** Applies one move of a player to the match; returns what it gave (see Games.play). */
+function applyMove(m: M.MatchState, address: string, move: Move, t: number): number {
   switch (move?.kind) {
     case "mine":
       return M.mine(m, address, int(move.gems), t);

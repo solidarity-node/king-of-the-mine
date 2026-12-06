@@ -3,17 +3,24 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
-import type { Decorations, Skins } from "@clickerwars/core";
-import { createKit, type Character, type CharacterKind, type Hoard, type Kit, type Pedestal, type Torch } from "./models.ts";
+import type { Decorations, Skins } from "@kingofthemine/core";
+import {
+  createKit,
+  type Character,
+  type CharacterKind,
+  type Hoard,
+  type Kit,
+  type Pedestal,
+  type Torch,
+} from "./models.ts";
 import { skinsKey, themeOf } from "./themes.ts";
 
-// The arena of the match screen in real-time 3D (option 1 of
-// public/mockups/match-3d.html, "Your heroes up front"): your island close
-// up, your hired heroes in an arc in front of the crystal, the opponent's
-// island far off with their heroes, the bridge with the attacks in flight.
+// The arena of the match screen in real-time 3D: your island close up, your
+// hired heroes in an arc in front of the crystal, the opponent's island far
+// off with their heroes, the bridge with the attacks in flight.
 //
 // The arena only draws what it is given (ArenaState, computed from the match
-// as the realm returned it): no rule of the game lives here. Taps go back
+// as the server sent it): no rule of the game lives here. Taps go back
 // through ArenaCallbacks. It draws in its own animation loop, so React does
 // not render at every frame.
 
@@ -160,16 +167,39 @@ const MY_LAYOUT: Layout = {
   hoardSize: [1.0, 1.1, 240],
   miner: [1.2, -0.3, -0.35],
   minerScale: 1.45,
-  heroes: [[-1.55, 1.55, 0.25], [0.05, 2.25, 0], [1.6, 1.5, -0.25]],
+  heroes: [
+    [-1.55, 1.55, 0.25],
+    [0.05, 2.25, 0],
+    [1.6, 1.5, -0.25],
+  ],
   heroScale: 1.45,
-  prospector: [[-2.6, 0.6, 0.4], [-1.0, -2.4, -0.3], [-3.0, -0.4, 0.2], [-2.0, -2.3, 0.6], [0.0, -2.9, -0.2]],
-  shaft: [[2.0, -1.6, -0.4], [2.95, -0.45, -0.8]],
+  prospector: [
+    [-2.6, 0.6, 0.4],
+    [-1.0, -2.4, -0.3],
+    [-3.0, -0.4, 0.2],
+    [-2.0, -2.3, 0.6],
+    [0.0, -2.9, -0.2],
+  ],
+  shaft: [
+    [2.0, -1.6, -0.4],
+    [2.95, -0.45, -0.8],
+  ],
   forge: [[1.3, -2.6, -0.3]],
   box: [[2.75, 0.55, -0.5]],
-  guard: [[1.2, 2.75, -0.3], [-1.1, 2.8, 0.3], [-2.65, 1.45, 0.5]],
-  torches: [[-2.8, -1.7], [2.9, 1.6]],
+  guard: [
+    [1.2, 2.75, -0.3],
+    [-1.1, 2.8, 0.3],
+    [-2.65, 1.45, 0.5],
+  ],
+  torches: [
+    [-2.8, -1.7],
+    [2.9, 1.6],
+  ],
   exit: [1.0, -3.2],
-  thiefPath: [[-0.6, 2.1], [2.4, 1.3]],
+  thiefPath: [
+    [-0.6, 2.1],
+    [2.4, 1.3],
+  ],
   intruderScale: 1.35,
   // The front prop on the right, between the strongbox and the torch; the back one behind the far prospectors.
   front: [2.85, 1.2, 0.45],
@@ -183,16 +213,30 @@ const THEIR_LAYOUT: Layout = {
   hoardSize: [0.8, 0.9, 180],
   miner: [0.1, -0.2, -0.4],
   minerScale: 1.3,
-  heroes: [[-0.9, 1.4, 0.2], [0.4, 1.65, 0], [1.5, 1.0, -0.2]],
+  heroes: [
+    [-0.9, 1.4, 0.2],
+    [0.4, 1.65, 0],
+    [1.5, 1.0, -0.2],
+  ],
   heroScale: 1.15,
-  prospector: [[-1.8, 0.4, 0.5], [-1.9, -0.7, 0.2]],
+  prospector: [
+    [-1.8, 0.4, 0.5],
+    [-1.9, -0.7, 0.2],
+  ],
   shaft: [[1.8, -0.5, 0.3]],
   forge: [[1.0, -1.8, 0]],
   box: [[-0.6, -1.9, 0]],
-  guard: [[-1.85, 1.35, 0.4], [2.1, 0.3, -0.4], [-0.2, 0.8, 0]],
+  guard: [
+    [-1.85, 1.35, 0.4],
+    [2.1, 0.3, -0.4],
+    [-0.2, 0.8, 0],
+  ],
   torches: [[1.9, -1.6]],
   exit: [-0.7, 2.3],
-  thiefPath: [[-1.7, 0.5], [-1.4, 1.8]],
+  thiefPath: [
+    [-1.7, 0.5],
+    [-1.4, 1.8],
+  ],
   intruderScale: 1.05,
   // Their front rim is lined with the heroes' rings and the bridge: both props stand at the back.
   front: [-0.2, -2.45, 0],
@@ -224,6 +268,22 @@ interface IntruderModel {
 }
 
 /** One island with everything that can stand on it. */
+/** An intruder's size, against a rat's. */
+function intruderSize(kind: IntruderSpot["kind"]): number {
+  if (kind === "thief") return 0.62;
+  if (kind === "rock") return 2.1;
+  if (kind === "trap") return 1.15;
+  return 1;
+}
+
+/** How high above an intruder its taps (pips) float. */
+function pipHeight(kind: IntruderSpot["kind"], intruderScale: number): number {
+  if (kind === "thief") return 1.15 * intruderScale;
+  if (kind === "rock") return 0.75;
+  if (kind === "trap") return 0.55;
+  return 0.5;
+}
+
 class Side {
   readonly island: ReturnType<Kit["island"]>;
   readonly crystal: THREE.Group;
@@ -267,7 +327,15 @@ class Side {
     };
     this.shield = kit.mesh(
       new THREE.SphereGeometry(radius * 1.02, 40, 20, 0, Math.PI * 2, 0, Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: "#8fd3ff", emissive: "#4aa3df", emissiveIntensity: 0.7, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }),
+      new THREE.MeshStandardMaterial({
+        color: "#8fd3ff",
+        emissive: "#4aa3df",
+        emissiveIntensity: 0.7,
+        transparent: true,
+        opacity: 0.16,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
       { cast: false },
     );
     this.shield.position.y = 0.3;
@@ -275,9 +343,21 @@ class Side {
     this.sparkles = new THREE.Points(
       new THREE.BufferGeometry().setAttribute(
         "position",
-        new THREE.Float32BufferAttribute(Array.from({ length: 90 * 3 }, (_, i) => (i % 3 === 1 ? kit.rand() * 2.5 + 0.3 : (kit.rand() - 0.5) * radius * 1.8)), 3),
+        new THREE.Float32BufferAttribute(
+          Array.from({ length: 90 * 3 }, (_, i) =>
+            i % 3 === 1 ? kit.rand() * 2.5 + 0.3 : (kit.rand() - 0.5) * radius * 1.8,
+          ),
+          3,
+        ),
       ),
-      new THREE.PointsMaterial({ color: "#ffd86b", size: 0.12, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }),
+      new THREE.PointsMaterial({
+        color: "#ffd86b",
+        size: 0.12,
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
     );
     this.island.add(this.sparkles);
   }
@@ -291,10 +371,16 @@ class Side {
 
   /** A spot of the island to run to: away from the crystal, the miner and the props. */
   wanderSpot(): [number, number] {
-    const r = this.radius * 0.8, [cx, cz] = this.layout.crystal, [mx, mz] = this.layout.miner;
+    const r = this.radius * 0.8,
+      [cx, cz] = this.layout.crystal,
+      [mx, mz] = this.layout.miner;
     for (;;) {
-      const x = (this.kit.rand() * 2 - 1) * r, z = (this.kit.rand() * 2 - 1) * r;
-      const clear = Math.hypot(x - cx, z - cz) > 1.0 && Math.hypot(x - mx, z - mz) > 0.6 && this.props.every((p) => Math.hypot(x - p.position.x, z - p.position.z) > 0.9);
+      const x = (this.kit.rand() * 2 - 1) * r,
+        z = (this.kit.rand() * 2 - 1) * r;
+      const clear =
+        Math.hypot(x - cx, z - cz) > 1.0 &&
+        Math.hypot(x - mx, z - mz) > 0.6 &&
+        this.props.every((p) => Math.hypot(x - p.position.x, z - p.position.z) > 0.9);
       if (x * x + z * z < r * r && clear) return [x, z];
     }
   }
@@ -313,7 +399,7 @@ class Side {
         else if (spot.kind === "rock") obj = this.kit.boulder();
         else if (spot.kind === "trap") obj = this.kit.trap(spot.setting ?? 0);
         else obj = this.kit.thief(th);
-        const scale = this.layout.intruderScale * (spot.kind === "thief" ? 0.62 : spot.kind === "rock" ? 2.1 : spot.kind === "trap" ? 1.15 : 1);
+        const scale = this.layout.intruderScale * intruderSize(spot.kind);
         obj.scale.multiplyScalar(scale);
         obj.userData.scale = scale;
         const [ex, ez] = this.layout.exit;
@@ -329,7 +415,12 @@ class Side {
           obj.rotation.y = this.kit.rand() * 6;
         } else {
           const [bx, bz] = this.layout[spot.building ?? "prospector"][0] ?? [0, 0];
-          const around: Array<[number, number]> = [[-0.55, 0.5], [0.4, 0.55], [-0.6, -0.35], [0.3, -0.5]];
+          const around: Array<[number, number]> = [
+            [-0.55, 0.5],
+            [0.4, 0.55],
+            [-0.6, -0.35],
+            [0.3, -0.5],
+          ];
           const [ox, oz] = around[spot.index % around.length]!;
           obj.position.set(bx + ox, 0.3, bz + oz);
           obj.rotation.y = this.kit.rand() * 6;
@@ -352,9 +443,15 @@ class Side {
   }
 
   /** The intruders run, bounce and leave; the dots over mine follow them. */
-  animateIntruders(dt: number, time: number, project: (obj: THREE.Object3D, dy: number, el: HTMLElement) => void, reduced: boolean) {
+  animateIntruders(
+    dt: number,
+    time: number,
+    project: (obj: THREE.Object3D, dy: number, el: HTMLElement) => void,
+    reduced: boolean,
+  ) {
     for (const [key, m] of this.intruders) {
-      const o = m.obj, base = o.userData.scale as number;
+      const o = m.obj,
+        base = o.userData.scale as number;
       if (m.leaving > 0) {
         m.leaving -= dt * 2.5;
         o.scale.setScalar(Math.max(0.001, base * m.leaving));
@@ -370,7 +467,9 @@ class Side {
       m.bump = Math.max(0, m.bump - dt * 5);
       o.scale.setScalar(base * (1 + m.bump * 0.35));
       if (m.spot.kind === "rat") {
-        const dx = m.to[0] - o.position.x, dz = m.to[1] - o.position.z, d = Math.hypot(dx, dz);
+        const dx = m.to[0] - o.position.x,
+          dz = m.to[1] - o.position.z,
+          d = Math.hypot(dx, dz);
         if (d < 0.1) m.to = this.wanderSpot();
         else if (!reduced) {
           o.position.x += (dx / d) * 1.1 * dt;
@@ -379,11 +478,19 @@ class Side {
         }
       } else if (m.spot.kind === "thief") {
         m.progress = Math.min(1, m.progress + m.spot.speed * dt);
-        const p = m.progress, q = 1 - p, a = q * q * q, b = 3 * q * q * p, c = 3 * q * p * p, e = p * p * p;
-        const [[c1x, c1z], [c2x, c2z]] = this.layout.thiefPath, [ex, ez] = this.layout.exit;
+        const p = m.progress,
+          q = 1 - p,
+          a = q * q * q,
+          b = 3 * q * q * p,
+          c = 3 * q * p * p,
+          e = p * p * p;
+        const [[c1x, c1z], [c2x, c2z]] = this.layout.thiefPath,
+          [ex, ez] = this.layout.exit;
         const lane = Math.sin(Math.PI * Math.min(1, p * 1.3)) * ((m.spot.index % 5) - 2) * 0.35;
-        const nx = a * m.to[0] + b * c1x + c * c2x + e * ex + lane, nz = a * m.to[1] + b * c1z + c * c2z + e * ez;
-        if (Math.hypot(nx - o.position.x, nz - o.position.z) > 1e-4) o.rotation.y = Math.atan2(nx - o.position.x, nz - o.position.z);
+        const nx = a * m.to[0] + b * c1x + c * c2x + e * ex + lane,
+          nz = a * m.to[1] + b * c1z + c * c2z + e * ez;
+        if (Math.hypot(nx - o.position.x, nz - o.position.z) > 1e-4)
+          o.rotation.y = Math.atan2(nx - o.position.x, nz - o.position.z);
         o.position.set(nx, 0.3 + (reduced ? 0 : Math.abs(Math.sin(time * 14 + m.spot.index)) * 0.05), nz);
       }
       if (m.pip) {
@@ -396,7 +503,7 @@ class Side {
           (dots
             ? Array.from({ length: maxTaps }, (_, i) => `<i class="${i < taps ? "" : "off"}"></i>`).join("")
             : `<span class="track"><i style="width:${Math.round((100 * taps) / Math.max(1, maxTaps))}%"></i></span><b>${taps}</b>`);
-        project(o, kind === "thief" ? 1.15 * this.layout.intruderScale : kind === "rock" ? 0.75 : kind === "trap" ? 0.55 : 0.5, m.pip);
+        project(o, pipHeight(kind, this.layout.intruderScale), m.pip);
       }
     }
   }
@@ -414,15 +521,23 @@ class Side {
     const hat = state.decorations?.hat ?? "";
     if (state.miner !== this.minerKind || hat !== this.hat) {
       if (this.miner) this.island.remove(this.miner);
-      this.miner = this.place(this.kit.character(state.miner, themeOf(this.skins?.mascot), themeOf(this.skins?.pickaxe), hat), this.layout.miner, this.layout.minerScale);
+      this.miner = this.place(
+        this.kit.character(state.miner, themeOf(this.skins?.mascot), themeOf(this.skins?.pickaxe), hat),
+        this.layout.miner,
+        this.layout.minerScale,
+      );
       this.minerKind = state.miner;
       this.hat = hat;
     }
-    const front = state.decorations?.front ?? "", back = state.decorations?.back ?? "";
+    const front = state.decorations?.front ?? "",
+      back = state.decorations?.back ?? "";
     if (`${front},${back}` !== this.propKey) {
       for (const p of this.props) this.island.remove(p);
       this.props = [];
-      for (const [look, spot] of [[front, this.layout.front], [back, this.layout.back]] as const) {
+      for (const [look, spot] of [
+        [front, this.layout.front],
+        [back, this.layout.back],
+      ] as const) {
         const p = look ? this.kit.prop(look) : null;
         if (p) this.props.push(this.place(p, spot, this.layout.propScale));
       }
@@ -448,9 +563,13 @@ class Side {
       });
       this.heroKey = key;
     }
-    this.heroes.forEach((h, i) => (h.spot = state.heroes[i] ?? h.spot));
+    this.heroes.forEach((h, i) => {
+      h.spot = state.heroes[i] ?? h.spot;
+    });
     for (const [kind, list] of Object.entries(this.buildings) as Array<[keyof SideState["buildings"], THREE.Group[]]>) {
-      list.forEach((b, i) => (b.visible = i < state.buildings[kind]));
+      list.forEach((b, i) => {
+        b.visible = i < state.buildings[kind];
+      });
     }
   }
 }
@@ -474,7 +593,8 @@ export class Arena {
   private readonly raycaster = new THREE.Raycaster();
   private readonly clock = new THREE.Clock();
   private readonly resize: ResizeObserver;
-  private readonly reduced = typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  private readonly reduced =
+    typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   private state: ArenaState | null = null;
   private frameId = 0;
   private width = 1;
@@ -527,20 +647,38 @@ export class Arena {
 
     // The rope bridge.
     const [from, to] = BRIDGE;
-    this.curve = new THREE.CatmullRomCurve3([from, new THREE.Vector3().lerpVectors(from, to, 0.5).add(new THREE.Vector3(0, -0.55, 0)), to]);
+    this.curve = new THREE.CatmullRomCurve3([
+      from,
+      new THREE.Vector3().lerpVectors(from, to, 0.5).add(new THREE.Vector3(0, -0.55, 0)),
+      to,
+    ]);
     const plankMat = this.kit.mat("#a86b3c");
     const n = Math.round(from.distanceTo(to) / 0.3);
     for (let i = 0; i <= n; i++) {
-      const t = i / n, p = this.curve.getPointAt(t);
+      const t = i / n,
+        p = this.curve.getPointAt(t);
       const plank = this.kit.mesh(new THREE.BoxGeometry(0.62, 0.05, 0.17), plankMat, { receive: true });
       plank.position.copy(p);
       plank.lookAt(p.clone().add(this.curve.getTangentAt(t)));
       scene.add(plank);
     }
-    const side = new THREE.Vector3().subVectors(to, from).cross(new THREE.Vector3(0, 1, 0)).normalize().multiplyScalar(0.33);
+    const side = new THREE.Vector3()
+      .subVectors(to, from)
+      .cross(new THREE.Vector3(0, 1, 0))
+      .normalize()
+      .multiplyScalar(0.33);
     for (const s of [1, -1]) {
-      const pts = this.curve.getPoints(30).map((p) => p.clone().addScaledVector(side, s).add(new THREE.Vector3(0, 0.28, 0)));
-      scene.add(this.kit.mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.02, 5), this.kit.mat("#d9b38a"), { cast: false }));
+      const pts = this.curve.getPoints(30).map((p) =>
+        p
+          .clone()
+          .addScaledVector(side, s)
+          .add(new THREE.Vector3(0, 0.28, 0)),
+      );
+      scene.add(
+        this.kit.mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.02, 5), this.kit.mat("#d9b38a"), {
+          cast: false,
+        }),
+      );
     }
 
     // Dust in the air, far stalactites.
@@ -548,14 +686,28 @@ export class Arena {
     this.dust = new THREE.Points(
       new THREE.BufferGeometry().setAttribute(
         "position",
-        new THREE.Float32BufferAttribute(Array.from({ length: 220 * 3 }, (_, i) => (i % 3 === 0 ? (rand() - 0.5) * 20 : i % 3 === 1 ? rand() * 10 - 2 : rand() * -20 + 6)), 3),
+        new THREE.Float32BufferAttribute(
+          Array.from({ length: 220 * 3 }, (_, i) =>
+            i % 3 === 0 ? (rand() - 0.5) * 20 : i % 3 === 1 ? rand() * 10 - 2 : rand() * -20 + 6,
+          ),
+          3,
+        ),
       ),
-      new THREE.PointsMaterial({ color: "#c9a6ff", size: 0.06, transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending }),
+      new THREE.PointsMaterial({
+        color: "#c9a6ff",
+        size: 0.06,
+        transparent: true,
+        opacity: 0.7,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      }),
     );
     scene.add(this.dust);
     for (let i = 0; i < 14; i++) {
       const h = 2 + rand() * 4;
-      const s = this.kit.mesh(new THREE.ConeGeometry(0.4 + rand() * 0.6, h, 6), this.kit.mat("#120b1e"), { cast: false });
+      const s = this.kit.mesh(new THREE.ConeGeometry(0.4 + rand() * 0.6, h, 6), this.kit.mat("#120b1e"), {
+        cast: false,
+      });
       s.rotation.x = Math.PI;
       s.position.set((rand() - 0.5) * 28, 10 - h / 2 + rand(), -16 - rand() * 6);
       scene.add(s);
@@ -576,8 +728,10 @@ export class Arena {
   update(state: ArenaState) {
     this.state = state;
     // A side is built again when its player's skins change.
-    if (skinsKey(state.me.skins) !== this.me.key) this.me = this.rebuild(this.me, MY_LAYOUT, MY, "#54467c", "#ffd86b", state.me.skins);
-    if (state.them && skinsKey(state.them.skins) !== this.them.key) this.them = this.rebuild(this.them, THEIR_LAYOUT, THEIR, "#5e3a58", "#ff7a6b", state.them.skins);
+    if (skinsKey(state.me.skins) !== this.me.key)
+      this.me = this.rebuild(this.me, MY_LAYOUT, MY, "#54467c", "#ffd86b", state.me.skins);
+    if (state.them && skinsKey(state.them.skins) !== this.them.key)
+      this.them = this.rebuild(this.them, THEIR_LAYOUT, THEIR, "#5e3a58", "#ff7a6b", state.them.skins);
     this.me.sync(state.me, this.overlay);
     this.me.syncIntruders(state.me.intruders, this.overlay);
     if (state.them) {
@@ -587,7 +741,14 @@ export class Arena {
     this.them.island.visible = !!state.them;
   }
 
-  private rebuild(old: Side, layout: Layout, where: { at: THREE.Vector3; r: number }, top: string, trim: string, skins: Skins | undefined): Side {
+  private rebuild(
+    old: Side,
+    layout: Layout,
+    where: { at: THREE.Vector3; r: number },
+    top: string,
+    trim: string,
+    skins: Skins | undefined,
+  ): Side {
     old.remove();
     const side = new Side(this.kit, layout, where.r, top, trim, skins);
     side.island.position.copy(where.at);
@@ -598,7 +759,8 @@ export class Arena {
   /** How bright the crystals glow: mine pulses while the mine is open. */
   private glow(v: number) {
     this.kit.crystalMat.emissiveIntensity = v;
-    for (const side of [this.me, this.them]) (side.crystal.userData.mat as THREE.MeshStandardMaterial).emissiveIntensity = v;
+    for (const side of [this.me, this.them])
+      (side.crystal.userData.mat as THREE.MeshStandardMaterial).emissiveIntensity = v;
   }
 
   dispose() {
@@ -611,7 +773,7 @@ export class Arena {
       const m = o as THREE.Mesh;
       m.geometry?.dispose();
       const material = m.material as THREE.Material | THREE.Material[] | undefined;
-      if (Array.isArray(material)) material.forEach((x) => x.dispose());
+      if (Array.isArray(material)) for (const x of material) x.dispose();
       else material?.dispose();
     });
     this.composer.dispose();
@@ -620,7 +782,8 @@ export class Arena {
   }
 
   private fit() {
-    const w = Math.max(1, this.container.clientWidth), h = Math.max(1, this.container.clientHeight);
+    const w = Math.max(1, this.container.clientWidth),
+      h = Math.max(1, this.container.clientHeight);
     this.width = w;
     this.height = h;
     this.renderer.setSize(w, h);
@@ -634,7 +797,8 @@ export class Arena {
 
   private readonly onPointer = (ev: PointerEvent) => {
     const r = this.renderer.domElement.getBoundingClientRect();
-    const px = ev.clientX - r.left, py = ev.clientY - r.top;
+    const px = ev.clientX - r.left,
+      py = ev.clientY - r.top;
     this.raycaster.setFromCamera(new THREE.Vector2((px / r.width) * 2 - 1, -(py / r.height) * 2 + 1), this.camera);
     if (this.trollModel.visible && this.raycaster.intersectObject(this.trollModel, true).length > 0) {
       this.trollHit = 1;
@@ -642,7 +806,8 @@ export class Arena {
       return;
     }
     // An intruder in my mine: the nearest within a thumb's reach of the tap, over the crystal and the heroes.
-    let prey: IntruderModel | null = null, best = 40;
+    let prey: IntruderModel | null = null,
+      best = 40;
     for (const m of this.me.intruders.values()) {
       if (m.leaving > 0) continue;
       for (const dy of m.spot.kind === "thief" ? [0.35, 0.9] : [0.2, 0.55]) {
@@ -678,10 +843,19 @@ export class Arena {
     origin.y += 1.4;
     const b = this.kit.burst(themeOf(this.state?.me.skins?.burst));
     for (let i = 0; i < 8; i++) {
-      const g = this.kit.mesh(b.geo, b.mat, { cast: false }) as THREE.Mesh & { userData: { v: THREE.Vector3; life: number } };
+      const g = this.kit.mesh(b.geo, b.mat, { cast: false }) as THREE.Mesh & {
+        userData: { v: THREE.Vector3; life: number };
+      };
       g.position.copy(origin);
       const a = this.kit.rand() * Math.PI * 2;
-      g.userData = { v: new THREE.Vector3(Math.cos(a) * (1 + this.kit.rand() * 1.5), 3 + this.kit.rand() * 2.5, Math.sin(a) * (1 + this.kit.rand() * 1.5)), life: 0.9 };
+      g.userData = {
+        v: new THREE.Vector3(
+          Math.cos(a) * (1 + this.kit.rand() * 1.5),
+          3 + this.kit.rand() * 2.5,
+          Math.sin(a) * (1 + this.kit.rand() * 1.5),
+        ),
+        life: 0.9,
+      };
       this.scene.add(g);
       this.bursts.push(g);
     }
@@ -754,55 +928,64 @@ export class Arena {
       h.jump = Math.max(0, h.jump - dt * 2.5);
       h.who.position.y = 0.15 + Math.sin((1 - h.jump) * Math.PI) * h.jump * 0.6;
       h.who.rotation.y = h.jump > 0 ? (1 - h.jump) * Math.PI * 2 : this.reduced ? 0 : Math.sin(time * 0.8 + i) * 0.15;
-      if (!this.reduced && h.who.userData.torso) h.who.userData.torso.position.y = 0.47 + Math.sin(time * 2.4 + i) * 0.012;
+      if (!this.reduced && h.who.userData.torso)
+        h.who.userData.torso.position.y = 0.47 + Math.sin(time * 2.4 + i) * 0.012;
       if (!this.reduced) h.who.userData.idle?.(time + i, dt, 1);
-      h.base.userData.ring.scale.setScalar(h.spot.state === "ready" && !this.reduced ? 1 + Math.sin(time * 4 + i) * 0.04 : 1);
+      h.base.userData.ring.scale.setScalar(
+        h.spot.state === "ready" && !this.reduced ? 1 + Math.sin(time * 4 + i) * 0.04 : 1,
+      );
       if (h.tag) {
         h.tag.className = `arena-tag hero ${h.spot.state}`;
         h.tag.innerHTML = `<b>${h.spot.label}</b>${h.spot.detail}`;
         this.project(h.base, 1.75 * side.layout.heroScale, h.tag);
       }
     });
-    const m = side.miner;
-    if (m && !this.reduced) {
-      if (m.userData.flying) m.position.y = 0.3 + Math.sin(time * 2) * 0.12;
-      else if (m.userData.armR) {
+    const miner = side.miner;
+    if (miner && !this.reduced) {
+      if (miner.userData.flying) miner.position.y = 0.3 + Math.sin(time * 2) * 0.12;
+      else if (miner.userData.armR) {
         const swing = (time * 1.1 + (side === this.them ? 1.3 : 0)) % 1.6;
-        m.userData.armR.rotation.x = swing < 0.35 ? -2.6 + (swing / 0.35) * 2.2 : -0.4 - ((swing - 0.35) / 1.25) * 2.2;
+        miner.userData.armR.rotation.x =
+          swing < 0.35 ? -2.6 + (swing / 0.35) * 2.2 : -0.4 - ((swing - 0.35) / 1.25) * 2.2;
       }
     }
-    if (m) this.gesture(m, side.layout, s.gesture ?? null, time);
+    if (miner) this.gesture(miner, side.layout, s.gesture ?? null, time);
     // The slime's jelly sways, livelier while it dances.
-    if (m && !this.reduced) m.userData.idle?.(time, dt, s.gesture === "dance" || s.gesture === "laugh" || s.gesture === "stomp" ? 2.4 : 1);
+    if (miner && !this.reduced)
+      miner.userData.idle?.(
+        time,
+        dt,
+        s.gesture === "dance" || s.gesture === "laugh" || s.gesture === "stomp" ? 2.4 : 1,
+      );
   }
 
   /** The mascot plays a gesture of the shop: it dances, laughs, waves, raises a fist, stomps or shivers. */
-  private gesture(m: Character, layout: Layout, g: string | null, time: number) {
+  private gesture(miner: Character, layout: Layout, gesture: string | null, time: number) {
     const [x, z, ry = 0] = layout.miner;
-    const u = m.userData as Character["userData"] & { armLz?: number };
+    const u = miner.userData as Character["userData"] & { armLz?: number };
     if (u.armL) u.armLz ??= u.armL.rotation.z;
-    if (!u.flying) m.position.y = 0.3;
-    m.position.x = x;
-    m.position.z = z;
-    m.rotation.y = ry;
+    if (!u.flying) miner.position.y = 0.3;
+    miner.position.x = x;
+    miner.position.z = z;
+    miner.rotation.y = ry;
     if (u.armL && u.armLz !== undefined) u.armL.rotation.z = u.armLz;
     u.squish?.scale.set(1, 1, 1);
-    if (!g || this.reduced) return;
+    if (!gesture || this.reduced) return;
     // A slime squashes and stretches as it moves.
-    if (u.squish && (g === "dance" || g === "laugh" || g === "stomp")) {
-      const k = Math.abs(Math.sin(time * (g === "laugh" ? 16 : 9)));
+    if (u.squish && (gesture === "dance" || gesture === "laugh" || gesture === "stomp")) {
+      const k = Math.abs(Math.sin(time * (gesture === "laugh" ? 16 : 9)));
       u.squish.scale.set(1 + k * 0.1, 1 - k * 0.16, 1 + k * 0.1);
     }
-    if (g === "dance") {
-      m.rotation.y = ry + Math.sin(time * 9) * 0.7;
-      m.position.y += Math.abs(Math.sin(time * 9)) * 0.18;
-    } else if (g === "laugh") m.position.y += Math.abs(Math.sin(time * 16)) * 0.1;
-    else if (g === "stomp") m.position.y += Math.abs(Math.sin(time * 6)) * 0.35;
-    else if (g === "shiver") m.position.x = x + Math.sin(time * 45) * 0.04;
-    else if (g === "wave" && u.armL) u.armL.rotation.z = -2.5 + Math.sin(time * 10) * 0.35;
-    else if (g === "fist") {
+    if (gesture === "dance") {
+      miner.rotation.y = ry + Math.sin(time * 9) * 0.7;
+      miner.position.y += Math.abs(Math.sin(time * 9)) * 0.18;
+    } else if (gesture === "laugh") miner.position.y += Math.abs(Math.sin(time * 16)) * 0.1;
+    else if (gesture === "stomp") miner.position.y += Math.abs(Math.sin(time * 6)) * 0.35;
+    else if (gesture === "shiver") miner.position.x = x + Math.sin(time * 45) * 0.04;
+    else if (gesture === "wave" && u.armL) u.armL.rotation.z = -2.5 + Math.sin(time * 10) * 0.35;
+    else if (gesture === "fist") {
       if (u.armR) u.armR.rotation.x = -3.0;
-      m.position.y += Math.abs(Math.sin(time * 5)) * 0.12;
+      miner.position.y += Math.abs(Math.sin(time * 5)) * 0.12;
     }
   }
 
@@ -833,7 +1016,7 @@ export class Arena {
     if (leader?.miner) {
       leader.miner.getWorldPosition(this.v);
       const s = leader.layout.minerScale;
-      // Above the head, and above the gnome's tall hat.
+      // Above the mascot's head.
       this.crown.position.set(this.v.x, this.v.y + s * 1.9 + Math.sin(time * 2.2) * 0.06, this.v.z);
       this.crown.rotation.y = time * 1.4;
       this.crown.scale.setScalar(s * 0.85);
@@ -841,7 +1024,8 @@ export class Arena {
 
     if (!this.reduced) {
       for (const tc of [...this.me.torches, ...this.them.torches]) {
-        const k = 0.85 + Math.sin(time * 17 + tc.userData.seed) * 0.08 + Math.sin(time * 7.3 + tc.userData.seed * 2) * 0.07;
+        const k =
+          0.85 + Math.sin(time * 17 + tc.userData.seed) * 0.08 + Math.sin(time * 7.3 + tc.userData.seed * 2) * 0.07;
         tc.userData.light.intensity = 3.2 * k;
         tc.userData.flame.scale.set(1, k * 1.1, 1);
       }
@@ -853,7 +1037,11 @@ export class Arena {
         pos.setY(i, y);
       }
       pos.needsUpdate = true;
-      this.camera.position.set(CAMERA.x + Math.sin(time * 0.25) * 0.3, CAMERA.y + Math.sin(time * 0.31) * 0.1, CAMERA.z);
+      this.camera.position.set(
+        CAMERA.x + Math.sin(time * 0.25) * 0.3,
+        CAMERA.y + Math.sin(time * 0.31) * 0.1,
+        CAMERA.z,
+      );
     } else {
       this.camera.position.copy(CAMERA);
       this.glow(st.open ? 1.3 : 0.5);
@@ -898,8 +1086,11 @@ export class Arena {
       let model = this.attacks.get(a.id);
       if (!model) {
         const th = themeOf(a.theme);
-        const obj =
-          a.kind === "rats" ? this.kit.rat(th) : a.kind === "caveIn" ? this.kit.boulder() : a.kind === "trap" ? this.kit.trap(a.setting ?? 0) : this.kit.raidSack(th);
+        let obj: THREE.Group;
+        if (a.kind === "rats") obj = this.kit.rat(th);
+        else if (a.kind === "caveIn") obj = this.kit.boulder();
+        else if (a.kind === "trap") obj = this.kit.trap(a.setting ?? 0);
+        else obj = this.kit.raidSack(th);
         if (a.kind === "trap") obj.scale.setScalar(0.7);
         const tag = document.createElement("span");
         tag.className = `arena-tag ${a.mine ? "out" : "in"}`;
@@ -909,7 +1100,8 @@ export class Arena {
         this.attacks.set(a.id, model);
       }
       const t = Math.max(0, Math.min(1, a.mine ? a.progress : 1 - a.progress));
-      const p = this.curve.getPointAt(t), tan = this.curve.getTangentAt(t);
+      const p = this.curve.getPointAt(t),
+        tan = this.curve.getTangentAt(t);
       model.obj.position.copy(p).add(new THREE.Vector3(0, 0.04 + Math.abs(Math.sin(time * 12)) * 0.03, 0));
       model.obj.lookAt(p.clone().add(a.mine ? tan : tan.negate()));
       model.tag.textContent = a.label;

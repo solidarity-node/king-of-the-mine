@@ -1,0 +1,95 @@
+import { avatarArt, type NameCheck, type PlayerProfile } from "@kingofthemine/core";
+import { Avatar } from "../ui/Avatar.tsx";
+import { nameCheckText, nameCheckTone } from "./cardText.ts";
+
+/** The back of one's own card: the avatars the level opens, the name and its check, and the save on chain. */
+export function CardBack({
+  flipped,
+  level,
+  profile,
+  draftAvatar,
+  onAvatar,
+  draftName,
+  onName,
+  nameChanged,
+  check,
+  ready,
+  step,
+  onSave,
+  onCancel,
+}: {
+  flipped: boolean;
+  level: number;
+  profile: PlayerProfile | null;
+  draftAvatar: number;
+  onAvatar: (avatar: number) => void;
+  draftName: string;
+  onName: (name: string) => void;
+  nameChanged: boolean;
+  check: NameCheck | null;
+  ready: boolean;
+  /** What the save is doing now; null when it is not running. */
+  step: string | null;
+  onSave: () => void;
+  onCancel: () => void;
+}) {
+  // Only the face on top takes the keyboard's focus.
+  const tabIndex = flipped ? 0 : -1;
+  return (
+    <section className="mcard-face mcard-back-face" aria-hidden={!flipped}>
+      <h2>Your avatar</h2>
+      <div className="mcard-avatars" role="radiogroup" aria-label="Avatar">
+        {avatarArt.map((art, i) => {
+          const need = profile?.avatarLevels[i] ?? 1;
+          const locked = level < need;
+          return (
+            <button
+              type="button"
+              key={art.name}
+              role="radio"
+              aria-checked={draftAvatar === i}
+              aria-disabled={locked}
+              className={`mcard-av ${draftAvatar === i ? "on" : ""} ${locked ? "locked" : ""}`}
+              onClick={() => !locked && onAvatar(i)}
+              tabIndex={tabIndex}
+            >
+              <Avatar index={i} size={44} />
+              <small>{locked ? `🔒 Lv ${need}` : art.name}</small>
+            </button>
+          );
+        })}
+      </div>
+      <label className="mcard-field">
+        <span>Your name</span>
+        <input
+          value={draftName}
+          maxLength={16}
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="3 to 16: a-z, 0-9, _"
+          onChange={(e) => onName(e.target.value.toLowerCase())}
+          tabIndex={tabIndex}
+        />
+        <small className={`mcard-check ${nameCheckTone(nameChanged, check)}`} aria-live="polite">
+          {nameCheckText(nameChanged, draftName, check)}
+        </small>
+      </label>
+      <p className="mcard-warn">
+        Public and permanent on the chain, even after you change it: don't use your real name.
+      </p>
+      <button type="button" className="mcard-save" disabled={!ready} onClick={onSave} tabIndex={tabIndex}>
+        {step ?? "Save on chain"}
+      </button>
+      <p className="mcard-cost">One transaction, signed by your game key. The game sends your key the GNOT it costs.</p>
+      <button
+        type="button"
+        className="ranking-link mcard-cancel"
+        disabled={!!step}
+        onClick={onCancel}
+        tabIndex={tabIndex}
+      >
+        Cancel
+      </button>
+    </section>
+  );
+}

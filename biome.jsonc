@@ -1,0 +1,67 @@
+// Format and lint of the TypeScript, the TSX and the CSS:
+// `make lint` checks, `make format` rewrites. The Gno code has its own tools
+// (`make lint-gno`).
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": {
+    "includes": [
+      "apps/**",
+      "packages/**",
+      "scripts/**",
+      "!**/node_modules",
+      "!**/dist",
+      "!**/*.svg",
+      "!apps/web/public/mockups",
+      "!packages/core/src/art.generated.ts"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 120
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double",
+      "trailingCommas": "all",
+      "semicolons": "always",
+      "arrowParentheses": "always"
+    },
+    // The NestJS controllers read their arguments with decorators (@Caller(), @Param()).
+    "parser": { "unsafeParameterDecoratorsEnabled": true }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "style": {
+        // With noUncheckedIndexedAccess, `list[i]!` is how the code says an index is known to be there.
+        "noNonNullAssertion": "off"
+      },
+      "a11y": {
+        // Not yet: the sheets close when their veil is tapped, and some cards are tappable <div>s.
+        // Making them buttons changes their markup and their look; to do with the design.
+        "useSemanticElements": "off",
+        "useKeyWithClickEvents": "off",
+        "noStaticElementInteractions": "off"
+      }
+    }
+  },
+  "css": {
+    "linter": { "enabled": true }
+  },
+  "overrides": [
+    {
+      "includes": ["**/*.css"],
+      "linter": {
+        "rules": {
+          // The stylesheets are ordered by screen, not by specificity.
+          "style": { "noDescendingSpecificity": "off" }
+        }
+      }
+    }
+  ],
+  "assist": { "enabled": true, "actions": { "source": { "organizeImports": "off" } } }
+}

@@ -1,0 +1,65 @@
+// The King of the Mine server, one NestJS
+// module per part:
+//
+//   ConfigModule    the settings, from the environment           config/
+//   DbModule        Postgres                                     db/
+//   ChainModule     the chain's reader and the server's key      chain/
+//   AuthModule      sessions, and the guard of every route       auth/
+//   GamesModule     the referee: every match, by the rules       game/
+//   BotsModule      the bots                                     bot/
+//   AccountsModule  sign-in by email, a player's keys and home   accounts/
+//   PlayersModule   experience and level, the rankings           players/
+//   ProgressModule  challenges, nuggets, looks, the story        progress/
+//   ShopModule      the shop                                     shop/
+//   CardsModule     the miner's card                             cards/
+//   FriendsModule   friends, and who is in the app               friends/
+//   MatchesModule   Find a player, moves, results on chain       matches/
+//
+// The first four are global: every module gets them without importing them.
+// Every dependency is given with @Inject(token), never found by its type:
+// tsx and Vitest compile with esbuild, which does not write the type metadata
+// NestJS would need for that.
+
+import { type MiddlewareConsumer, Module, type NestModule } from "@nestjs/common";
+import { APP_FILTER } from "@nestjs/core";
+import { AccountsModule } from "./accounts/accounts.module.ts";
+import { AppController } from "./app.controller.ts";
+import { AuthModule } from "./auth/auth.module.ts";
+import { BotsModule } from "./bot/bots.module.ts";
+import { CardsModule } from "./cards/cards.module.ts";
+import { ChainModule } from "./chain/chain.module.ts";
+import { ConfigModule } from "./config/config.module.ts";
+import { DbModule } from "./db/db.module.ts";
+import { FriendsModule } from "./friends/friends.module.ts";
+import { GamesModule } from "./game/games.module.ts";
+import { ClientIpMiddleware } from "./http/clientIp.ts";
+import { ErrorFilter } from "./http/errors.ts";
+import { MatchesModule } from "./matches/matches.module.ts";
+import { PlayersModule } from "./players/players.module.ts";
+import { ProgressModule } from "./progress/progress.module.ts";
+import { ShopModule } from "./shop/shop.module.ts";
+
+@Module({
+  imports: [
+    ConfigModule,
+    DbModule,
+    ChainModule,
+    AuthModule,
+    GamesModule,
+    BotsModule,
+    AccountsModule,
+    PlayersModule,
+    ProgressModule,
+    ShopModule,
+    CardsModule,
+    FriendsModule,
+    MatchesModule,
+  ],
+  controllers: [AppController],
+  providers: [{ provide: APP_FILTER, useClass: ErrorFilter }],
+})
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(ClientIpMiddleware).forRoutes("*");
+  }
+}

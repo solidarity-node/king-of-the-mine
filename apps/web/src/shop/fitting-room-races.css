@@ -1,0 +1,23 @@
+/* The fitting room's races (ItemSheet.tsx): which mascot wears the skins. */
+.fit-races {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: grid;
+  gap: 4px;
+}
+
+.fit-races button {
+  padding: 2px;
+  border: 2px solid color-mix(in srgb, var(--primary-dark) 45%, transparent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--ink) 70%, transparent);
+  line-height: 0;
+  cursor: pointer;
+}
+
+.fit-races button.on {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 35%, transparent);
+}

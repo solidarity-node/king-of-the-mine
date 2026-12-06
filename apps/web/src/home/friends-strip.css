@@ -1,0 +1,84 @@
+/* Friends, as a thin strip (FriendsStrip in Friends.tsx). */
+.home-friends {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  margin-top: 12px;
+  padding: 8px 12px;
+  border: 2px solid rgba(255, 154, 213, 0.45);
+  border-radius: 16px;
+  background: rgba(120, 50, 90, 0.4);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+button.home-friends {
+  cursor: pointer;
+}
+
+.home-friends-faces {
+  display: flex;
+}
+
+.home-friends-faces > * + * {
+  margin-left: -8px;
+}
+
+.home-friends-faces .race-art {
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+
+.home-friends-plus {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2px dashed color-mix(in srgb, var(--primary) 60%, transparent);
+  border-radius: 50%;
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.home-friends-text b {
+  display: block;
+  font-size: 0.88rem;
+}
+
+.home-friends-text small {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.home-friends-btn,
+.home-friends-badge {
+  padding: 5px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: linear-gradient(var(--primary-light), var(--primary-dark));
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+span.home-friends-btn {
+  border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+  background: none;
+  color: var(--primary);
+}
+
+button.home-friends-btn {
+  cursor: pointer;
+}
+
+.home-friends-badge {
+  background: var(--danger);
+  color: #fff;
+}

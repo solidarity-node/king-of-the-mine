@@ -1,0 +1,80 @@
+import type { MatchView, SummaryPlayer } from "@kingofthemine/core";
+import { describe, expect, it } from "vitest";
+import { outcomeOf, ratingTone, resultWords, sideScore, signedRating } from "../../src/match/resultText.ts";
+
+const player = (playerId: number, team: number, score: number, name = ""): SummaryPlayer => ({
+  playerId,
+  name,
+  team,
+  race: 0,
+  score,
+  produced: score,
+  eloDelta: 0,
+});
+const settled = (fields: Partial<MatchView>) =>
+  ({
+    winner: 0,
+    forfeitTeam: -1,
+    summary: [player(1, 0, 30_000), player(2, 1, 18_000, "bob")],
+    ...fields,
+  }) as MatchView;
+
+describe("resultWords", () => {
+  it("tells a victory by the gems", () => {
+    const words = resultWords(settled({}), 1);
+    expect(words.outcome).toBe("victory");
+    expect(words.title).toBe("Victory!");
+    expect(words.line).toBe("You hoarded 12 more gems than bob.");
+    expect(words.ourName).toBe("You");
+    expect(words.theirName).toBe("bob");
+  });
+
+  it("tells a defeat, and a defeat by giving up", () => {
+    expect(resultWords(settled({}), 2).line).toBe("Player #1 hoarded 12 more gems.");
+    expect(resultWords(settled({ forfeitTeam: 1 }), 2).line).toBe("You gave up.");
+  });
+
+  it("tells a victory when the other side gave up, or mined more for the same gems", () => {
+    expect(resultWords(settled({ forfeitTeam: 1 }), 1).line).toBe("bob gave up!");
+    const even = settled({ summary: [player(1, 0, 5000), player(2, 1, 5000, "bob")] });
+    expect(resultWords(even, 1).line).toBe("Same gems, but you mined more.");
+    expect(resultWords(even, 2).line).toBe("Same gems, but Player #1 mined more.");
+  });
+
+  it("tells a draw, and the end of a match the reader did not play", () => {
+    expect(resultWords(settled({ winner: -1 }), 1).title).toBe("Draw");
+    const watched = resultWords(settled({}), 99);
+    expect(watched.outcome).toBe("over");
+    expect(watched.title).toBe("Team 1 wins");
+    expect(watched.line).toBe("By 12 gems.");
+    expect(watched.ourName).toBe("Player #1");
+  });
+
+  it("names a team of two as a team", () => {
+    const teams = settled({
+      summary: [player(1, 0, 10_000), player(3, 0, 10_000), player(2, 1, 5000), player(4, 1, 5000)],
+    });
+    const words = resultWords(teams, 1);
+    expect(words.theirName).toBe("The other team");
+    expect(words.line).toBe("You hoarded 10 more gems than the other team.");
+    expect(sideScore(words.us)).toBe(20_000);
+  });
+});
+
+describe("the outcome and the rating", () => {
+  it("reads the outcome from the winner", () => {
+    expect(outcomeOf(-1, undefined)).toBe("draw");
+    expect(outcomeOf(0, undefined)).toBe("over");
+    expect(outcomeOf(1, player(1, 1, 0))).toBe("victory");
+    expect(outcomeOf(0, player(1, 1, 0))).toBe("defeat");
+  });
+
+  it("signs a rating change", () => {
+    expect(signedRating(12)).toBe("+12");
+    expect(signedRating(-8)).toBe("-8");
+    expect(signedRating(0)).toBe("0");
+    expect(ratingTone(12)).toBe("up");
+    expect(ratingTone(-8)).toBe("down");
+    expect(ratingTone(0)).toBe("");
+  });
+});
