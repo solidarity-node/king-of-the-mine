@@ -1,4 +1,5 @@
-// The challenges, streak and achievements of the session's player, as the game server counts them.
+// The challenges, streak and achievements of the session's player, as the
+// game server counts them.
 import { useCallback, useEffect, useState } from "react";
 import type { ChallengesView } from "@kingofthemine/core";
 import type { Session } from "../lib/session.ts";

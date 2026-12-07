@@ -3,8 +3,8 @@ import { artDataUrl, heroActive, heroArt, heroName } from "@kingofthemine/core";
 import { activeText, activeWhy, fireActive, hiredHeroes } from "./actions/heroRows.ts";
 import type { ActionProps } from "./actions/rows.ts";
 
-// The heroes' quick buttons under the crystal, on a device without 3D:
-// the arena draws the heroes themselves otherwise.
+// The heroes' quick buttons under the crystal, on a device without
+// 3D: the arena draws the heroes themselves otherwise.
 
 /** A hero's quick button: its active running, waiting for a reason, or ready to fire. */
 function quickState(running: boolean, why: string | null): "running" | "waiting" | "ready" {

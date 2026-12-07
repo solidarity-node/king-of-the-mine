@@ -1,11 +1,13 @@
 // What a match remembers of what happened: the log the app shows (the last
-// entries), and each player's tally for the challenges. Neither changes the match.
+// entries), and each player's tally for the challenges. Neither
+// changes the match.
 
 import type { LogEntry } from "@kingofthemine/core";
 import type { MatchState, SeatState } from "./state.ts";
 
 /**
- * What the match counts for each player, for the challenges. Gems are in milli-gems. A count changes nothing in the
+ * What the match counts for each player, for the challenges. Gems are in
+ * milli-gems. A count changes nothing in the
  * match: the challenges read it once the match is settled.
  */
 export enum Stat {

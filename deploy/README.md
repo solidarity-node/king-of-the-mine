@@ -10,9 +10,9 @@ Deploy from a commit, never from a work tree: the realms on Onyx and the server 
 ## 1. Two keys and their GNOT (your computer)
 
 ```bash
-gnokey add tapwars-admin    # the admin key: write its seed phrase down, offline
-gnokey add tapwars-server   # the game server key: its seed phrase goes in deploy/.env on the server
-gnokey list                 # the g1… address of each
+gnokey add kingofthemine-admin    # the admin key: write its seed phrase down, offline
+gnokey add kingofthemine-server   # the game server key: its seed phrase goes in deploy/.env on the server
+gnokey list                       # the g1… address of each
 ```
 
 Ask GNOT on Onyx for both at https://faucet.gno.land: ~60 for the admin (the packages' storage), ~40 for the server (results, cards, shop).
@@ -22,7 +22,7 @@ Ask GNOT on Onyx for both at https://faucet.gno.land: ~60 for the admin (the pac
 ```bash
 git worktree add /tmp/kingofthemine-release HEAD
 cd /tmp/kingofthemine-release
-deploy/onyx-deploy.sh tapwars-admin
+deploy/onyx-deploy.sh kingofthemine-admin
 ```
 
 It registers `nym-kingofthemine042`, then adds the nine packages in order, each signed by the admin key. A package whose import is not active yet fails in simulation, which costs nothing: wait a minute and run it again.
@@ -42,13 +42,13 @@ unset ADMIN_MNEMONIC
 Send the commit (not the work tree):
 
 ```bash
-git archive --format=tar.gz HEAD | ssh <server> 'mkdir -p /root/projects/tapwars && tar -xz -C /root/projects/tapwars'
+git archive --format=tar.gz HEAD | ssh <server> 'mkdir -p /root/projects/king-of-the-mine && tar -xz -C /root/projects/king-of-the-mine'
 ```
 
 Then on the server:
 
 ```bash
-cd /root/projects/tapwars/deploy
+cd /root/projects/king-of-the-mine/deploy
 cp .env.example .env && chmod 600 .env
 openssl rand -hex 24        # the Postgres password
 nano .env                   # DOMAIN, POSTGRES_PASSWORD, SERVER_MNEMONIC, BREVO_API_KEY / MAIL_FROM for email sign-in, and SUPPORT_EMAIL for support tickets
@@ -60,12 +60,14 @@ The log says `server g1… on :8787` and `chain https://rpc.onyx…: results go 
 
 ## 5. The address
 
-1. In Cloudflare, add a DNS record for the domain: `A`, the server's IP, **proxied**.
-2. In the Caddy of the server, add the site and reload it. The other sites keep running.
+The game is at https://beta.king-of-the-mine.com.
+
+1. In Cloudflare, for `king-of-the-mine.com`: add a DNS record `A`, name `beta`, the server's IP, **proxied**. Under SSL/TLS, set the mode to **Full (strict)** and create an origin certificate for `king-of-the-mine.com` and `*.king-of-the-mine.com`.
+2. On the server, put that certificate in the proxy's `certs/` folder as `king-of-the-mine.com.pem` and its key as `king-of-the-mine.com.key`.
+3. In the Caddy of the server, add the site and reload it. The other sites keep running.
 
 ```bash
-sed -e 's/tapwars.example.com/<domain>/' -e 's#certs/origin\.#certs/<certificate name>.#g' \
-  tapwars.caddy > /root/projects/proxy/sites/tapwars.caddy
+cp /root/projects/king-of-the-mine/deploy/king-of-the-mine.caddy /root/projects/proxy/sites/
 docker exec caddy caddy validate --config /etc/caddy/Caddyfile
 docker exec caddy caddy reload --config /etc/caddy/Caddyfile
 ```
@@ -77,14 +79,14 @@ Caddy routes `/api` to the game server, `/rpc` to Onyx, and the rest to the web 
 Postgres holds what the chain does not: accounts, experience, nuggets, challenges, friends. Save it every night:
 
 ```bash
-(crontab -l 2>/dev/null; echo "30 3 * * * /root/projects/tapwars/deploy/backup.sh") | crontab -
+(crontab -l 2>/dev/null; echo "30 3 * * * /root/projects/king-of-the-mine/deploy/backup.sh") | crontab -
 ```
 
 ## Updating
 
 ```bash
-git archive --format=tar.gz HEAD | ssh <server> 'tar -xz -C /root/projects/tapwars'
-ssh <server> 'cd /root/projects/tapwars/deploy && docker compose up -d --build'
+git archive --format=tar.gz HEAD | ssh <server> 'tar -xz -C /root/projects/king-of-the-mine'
+ssh <server> 'cd /root/projects/king-of-the-mine/deploy && docker compose up -d --build'
 ```
 
 A change to a realm needs a new version of its path (`game/v2`…), deployed in step 2.

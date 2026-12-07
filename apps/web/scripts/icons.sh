@@ -1,5 +1,6 @@
 #!/bin/sh
-# Makes the app's PNG icons from public/icons/icon.svg: Chrome in headless mode draws it at 512 pixels, and sips
+# Makes the app's PNG icons from public/icons/icon.svg: Chrome in headless
+# mode draws it at 512 pixels, and sips
 # (macOS) makes the smaller ones from that, since Chrome's window is never
 # narrower than about 500 pixels. Run it again after a change to the drawing,
 # and commit the PNGs. The pages need PNGs: iOS takes no SVG for the home

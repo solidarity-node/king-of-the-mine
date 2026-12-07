@@ -1,6 +1,7 @@
 import { Hero } from "./types.ts";
 
-// The names of the heroes and of their actives, as the glossary sets them. Every number about a hero comes from the game
+// The names of the heroes and of their actives, as the glossary sets
+// them. Every number about a hero comes from the game
 // server, in SeatView.heroes.
 
 export const heroes: Hero[] = [

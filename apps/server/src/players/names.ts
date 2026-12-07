@@ -1,4 +1,5 @@
-// Player names and ratings as r/players keeps them. The realm checks a name itself (ValidateName in
+// Player names and ratings as r/players keeps them. The realm
+// checks a name itself (ValidateName in
 // players.gno) and gives a rating of DefaultElo before a player's first
 // ranked match: these values are the same, for the app and for the server's
 // own checks. Change both together.

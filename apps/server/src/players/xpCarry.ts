@@ -1,4 +1,5 @@
-// The experience a player gained off chain, carried on chain: the server counts it for every match; the chain gets it
+// The experience a player gained off chain, carried on chain: the server
+// counts it for every match; the chain gets it
 // with the ranked results, and the rest when the player binds a key or saves
 // their card.
 

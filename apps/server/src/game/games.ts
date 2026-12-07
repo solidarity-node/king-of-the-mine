@@ -1,4 +1,5 @@
-// Every match the server referees, and the players who play them. The server is the referee: a move is applied here, in
+// Every match the server referees, and the players who play them. The
+// server is the referee: a move is applied here, in
 // memory, and costs no transaction. Only the result of a match goes to the
 // chain, once it is settled (results.ts).
 //

@@ -23,10 +23,9 @@ type Phase =
 /**
  * The screen under the header, one at a time: the home page, the
  * welcome page (`signInFirst` when it opens at the sign-in), a miner's card
- * (the session's own, null, or another player's), the notice board of
- * the challenges, the shop, the story map, the support page,
- * or a match (`watching`: the friend whose side a spectator sees it
- * from).
+ * (the session's own, null, or another player's), the notice board of the
+ * challenges, the shop, the story map, the support page, or a match
+ * (`watching`: the friend whose side a spectator sees it from).
  */
 type Route =
   | { to: "home" }

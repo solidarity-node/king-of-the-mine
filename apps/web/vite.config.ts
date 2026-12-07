@@ -6,7 +6,7 @@ import { defineConfig } from "vite";
 // only to connect a wallet; the server records the results.
 //
 // WEB_PORT and API_PORT run a second copy beside the first, on its own game
-// server (the "web-alt" and "server-alt" entries of launch.json).
+// server: WEB_PORT=5183 API_PORT=8797, with the server started on PORT=8797.
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
 
 export default defineConfig({

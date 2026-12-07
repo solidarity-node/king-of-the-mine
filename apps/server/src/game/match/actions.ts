@@ -319,7 +319,7 @@ function sendConvoy(
 }
 
 /**
- * Sends gems, in MG, to a teammate at once (the express send of): the
+ * Sends gems, in MG, to a teammate at once (the express send): the
  * fee is destroyed, the teammate receives the rest. Returns what they
  * received. With `convoy`, the gems travel instead: a smaller fee,
  * but everyone sees the convoy and the other team can intercept it; returns

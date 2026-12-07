@@ -39,7 +39,8 @@ const isCard: Check<PlayerCard> = objectOf({
 });
 
 /**
- * The rankings live on chain (ranking.gno of game/v1). The server reads them for the app and keeps each answer a
+ * The rankings live on chain (ranking.gno of game/v1). The server reads
+ * them for the app and keeps each answer a
  * few seconds: the welcome pages of many players cost the chain one query
  * per ranking, plus one per player.
  */

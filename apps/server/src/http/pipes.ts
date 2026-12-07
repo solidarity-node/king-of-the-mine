@@ -1,5 +1,5 @@
-// What the routes read from a request, checked before the route runs.
-// A value the server cannot use answers 400 with
+// What the routes read from a request, checked before the route runs. A
+// value the server cannot use answers 400 with
 // the reason; a path whose number is not one is not a route (404).
 
 import { BotLevel, Format, Length, type Move, Race } from "@kingofthemine/core";

@@ -1,4 +1,5 @@
-// The player's experience and level as the server reads them, and the locks they set on the races.
+// The player's experience and level as the server reads them, and the
+// locks they set on the races.
 import { useCallback } from "react";
 import type { PlayerProfile } from "@kingofthemine/core";
 import { usePolling } from "../lib/hooks.ts";

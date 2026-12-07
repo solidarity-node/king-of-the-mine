@@ -2,26 +2,26 @@
 # the game server and the web app, behind a Caddy that already runs on the
 # server and holds the certificates. That Caddy reaches the game server and
 # the web app on the external Docker network `proxy`, by their container
-# names (tapwars.caddy); Postgres stays on this project's own network.
+# names (king-of-the-mine.caddy); Postgres stays on this project's own network.
 #
 #   cd deploy && docker compose up -d --build
 #
 # The settings come from deploy/.env (copied from .env.example).
 
-name: tapwars
+name: kingofthemine
 
 services:
   db:
     image: postgres:17-alpine
-    container_name: tapwars-db
+    container_name: kingofthemine-db
     environment:
-      POSTGRES_USER: tapwars
+      POSTGRES_USER: kingofthemine
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
-      POSTGRES_DB: tapwars
+      POSTGRES_DB: kingofthemine
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U tapwars -d tapwars"]
+      test: ["CMD-SHELL", "pg_isready -U kingofthemine -d kingofthemine"]
       interval: 5s
       timeout: 3s
       retries: 30
@@ -36,13 +36,13 @@ services:
     build:
       context: ..
       dockerfile: apps/server/Dockerfile
-    container_name: tapwars-server
+    container_name: kingofthemine-server
     environment:
-      DATABASE_URL: postgres://tapwars:${POSTGRES_PASSWORD}@db:5432/tapwars
+      DATABASE_URL: postgres://kingofthemine:${POSTGRES_PASSWORD}@db:5432/kingofthemine
       SERVER_MNEMONIC: ${SERVER_MNEMONIC:?set SERVER_MNEMONIC in deploy/.env}
       RPC_URL: ${RPC_URL:-https://rpc.onyx.testnets.gno.land:443}
       APP_URL: https://${DOMAIN:?set DOMAIN in deploy/.env}
-      # Caddy is the one proxy in front of the server: it passes the client's address (tapwars.caddy).
+      # Caddy is the one proxy in front of the server: it passes the client's address (king-of-the-mine.caddy).
       TRUST_PROXY: "1"
       TOPUP_UGNOT_PER_DAY: ${TOPUP_UGNOT_PER_DAY:-5000000}
       BREVO_API_KEY: ${BREVO_API_KEY:-}
@@ -70,7 +70,7 @@ services:
       args:
         VITE_CHAIN_ID: ${CHAIN_ID:-onyx-1}
         VITE_GNOWEB_URL: ${GNOWEB_URL:-https://onyx.testnets.gno.land}
-    container_name: tapwars-web
+    container_name: kingofthemine-web
     networks:
       - proxy
     restart: unless-stopped

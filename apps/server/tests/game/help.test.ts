@@ -5,7 +5,7 @@ import { buildingCost, helpFacts } from "../../src/game/rules.ts";
 describe("the numbers of How to play", () => {
   test("come from the rules", () => {
     const facts = helpFacts();
-    // The values of, written out: matches of 3 and 5 minutes, 6 taps a second, 3 heroes at most.
+    // The values of the rules, written out: matches of 3 and 5 minutes, 6 taps a second, 3 heroes at most.
     expect(facts.lengths).toEqual([180, 300]);
     expect(facts.tapsPerSecond).toBe(6);
     expect(facts.maxHeroes).toBe(3);

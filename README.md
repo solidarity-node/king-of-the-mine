@@ -6,7 +6,7 @@ You can play without a wallet and without GNOT. Only cosmetics are sold, so noth
 
 | | |
 |---|---|
-| ▶️ Play | _link added after the deployment_ |
+| ▶️ Play | https://beta.king-of-the-mine.com |
 | 🎬 Demo video | _link added after the deployment_ |
 | ⛓️ Realms on Onyx (testnet) | _links added after the deployment_ |
 
@@ -120,7 +120,7 @@ What to look at:
 - **Proof of each match.** The server keeps a journal of every move it applies. When the match is settled, it publishes the journal's SHA-256 with the result, in the `MatchRecorded` event and in `ResultJSON`. Anyone can download the journal (`GET /matches/{id}/journal`), hash it, compare the hash with the chain, and replay the match with the referee, whose code is in this repository. **`make verify MATCH=<id>` does all of it**: it reads the result on chain, checks the journal's hash against it, replays every move from what the chain recorded (format, length, start, each seat's team and race), and compares the end, seat by seat. It trusts only the chain and this code:
 
   ```bash
-  SERVER_URL=<site>/api RPC_URL=https://rpc.onyx.testnets.gno.land:443 make verify MATCH=12
+  SERVER_URL=https://beta.king-of-the-mine.com/api RPC_URL=https://rpc.onyx.testnets.gno.land:443 make verify MATCH=12
   ```
 - **`Render()` is a full interface.** The pages are a home page, `match/{id}`, `player/{id}` and `ranking`. They show podiums, player cards and SVG art stored on the chain, and use gnoweb's columns, buttons and alerts. Every name a player types goes through `p/nt/markdown/sanitize/v0`.
 - **A game key for wallets.** Adena signs one transaction, `AuthorizeKey`, then a key on the device plays and opens sessions on the wallet's behalf. The wallet can revoke the key with `RevokeKey`.

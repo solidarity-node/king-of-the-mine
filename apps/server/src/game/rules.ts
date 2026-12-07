@@ -1,5 +1,5 @@
-// The pure rules of King of the Mine: units, tables, costs and production.
-// They keep no state; the engine of a match
+// The pure rules of King of the Mine: units, tables, costs and
+// production. They keep no state; the engine of a match
 // (game/match/) applies them. This file is their one import surface; each
 // topic lives in its own file of rules/:
 //

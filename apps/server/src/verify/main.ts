@@ -1,4 +1,5 @@
-// Checks a ranked match without trusting the game server: reads its result on chain, downloads its journal from the
+// Checks a ranked match without trusting the game server: reads its result
+// on chain, downloads its journal from the
 // server, checks the journal's sha256 against the proof on chain, replays
 // every move with this repository's referee and compares the end.
 //

@@ -1,4 +1,5 @@
-// The admin's setup of the realms on a new chain, such as Onyx (setup.ts, deploy/README.md). Run it from the admin's own computer: the admin key never goes on
+// The admin's setup of the realms on a new chain, such as Onyx (setup.ts, deploy/README.md).
+// Run it from the admin's own computer: the admin key never goes on
 // the server. It is safe to run again.
 //
 //   read -rs ADMIN_MNEMONIC && export ADMIN_MNEMONIC

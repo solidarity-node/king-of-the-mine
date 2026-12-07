@@ -1,5 +1,5 @@
-// The units of the rules, the lengths of a match and the shape of a price.
-// 
+// The units of the rules, the lengths of a match and the shape of a
+// price.
 //
 // Gems are counted in milli-gems (MG) and production rates in milli-gems per
 // second. Percentages are basis points (BP), where 10000 BP is 100 %. Times

@@ -1,4 +1,5 @@
-# The checks of `make check` on each push and pull request: types, Biome, every test (the server's on Postgres) and the
+# The checks of `make check` on each push and pull request: types, Biome,
+# every test (the server's on Postgres) and the
 # Gno tests and lint, with gno built from the tag the realms target.
 name: Checks
 

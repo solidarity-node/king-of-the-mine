@@ -40,7 +40,8 @@ import { useRequest } from "./useRequest.ts";
 // Story, Online and Bots, and below them a panel with only what the chosen
 // mode needs (its chapter's levels; the length and the format; the bots'
 // level) and its button; the lengths offered are the server's. Then
-// the challenges' sign, and your friends as a thin strip (Friends.tsx) that opens their sheet (FriendsSheet.tsx); their invites arrive at
+// the challenges' sign, and your friends as a thin strip (Friends.tsx) that
+// opens their sheet (FriendsSheet.tsx); their invites arrive at
 // the top. At the bottom, a short list (HomeMore.tsx) opens the rest in a
 // sheet: the ranking, your matches, a match anyone can join, the open
 // matches to join, and how to play. What it reads lives in useHomeData.ts.

@@ -1,15 +1,14 @@
-# King of the Mine, for the Caddy that runs on the server (deploy/README.md): copied
-# into its sites/ folder as tapwars.caddy, with tapwars.example.com replaced
-# by the game's address and origin.pem / origin.key by the files of its
-# certificate. The site goes through Cloudflare (a proxied DNS record), so
-# the certificate is a Cloudflare origin certificate for that domain, in the
-# proxy's certs/ folder.
+# King of the Mine, for the Caddy that runs on the server (deploy/README.md):
+# copied as is into its sites/ folder. The site goes through Cloudflare (a
+# proxied DNS record), so the certificate is a Cloudflare origin certificate
+# for king-of-the-mine.com and *.king-of-the-mine.com, in the proxy's certs/
+# folder.
 
 (kingofthemine_tls) {
-	tls /etc/caddy/certs/origin.pem /etc/caddy/certs/origin.key
+	tls /etc/caddy/certs/king-of-the-mine.com.pem /etc/caddy/certs/king-of-the-mine.com.key
 }
 
-tapwars.example.com {
+beta.king-of-the-mine.com {
 	import kingofthemine_tls
 	encode zstd gzip
 
@@ -18,7 +17,7 @@ tapwars.example.com {
 	# only entry of X-Forwarded-For, which the server reads (TRUST_PROXY=1) for
 	# its limits per network. Whatever the client wrote there is dropped.
 	handle_path /api/* {
-		reverse_proxy tapwars-server:8787 {
+		reverse_proxy kingofthemine-server:8787 {
 			header_up X-Forwarded-For {http.request.header.CF-Connecting-IP}
 		}
 	}
@@ -32,6 +31,6 @@ tapwars.example.com {
 	}
 
 	handle {
-		reverse_proxy tapwars-web:80
+		reverse_proxy kingofthemine-web:80
 	}
 }

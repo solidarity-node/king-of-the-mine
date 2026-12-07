@@ -1,5 +1,5 @@
-// The tests of the rules of King of the Mine (game/rules.ts): the values of
-//.
+// The tests of the rules of King of the Mine (game/rules.ts): their values,
+// from the score to the timings.
 
 import { describe, expect, test } from "vitest";
 import { AttackKind, Building, Fork, Format, Hero, Length, Race, Upgrade } from "@kingofthemine/core";

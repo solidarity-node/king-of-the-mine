@@ -3,7 +3,7 @@
 # since the app uses the shared module packages/core:
 #   docker build -f apps/web/Dockerfile -t kingofthemine-web .
 # The app talks to the game server at /api and to the chain at /rpc, on its
-# own origin: the proxy in front routes both (deploy/tapwars.caddy).
+# own origin: the proxy in front routes both (deploy/king-of-the-mine.caddy).
 FROM node:24-alpine AS build
 
 WORKDIR /app

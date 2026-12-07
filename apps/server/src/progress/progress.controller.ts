@@ -1,5 +1,5 @@
-// What a player earns off chain: the challenges, nuggets and looks,
-// and the story mode.
+// What a player earns off chain: the challenges, nuggets and
+// looks, and the story mode.
 
 import { AnyRace } from "@kingofthemine/core";
 import { Body, Controller, Inject, NotFoundException, Param, UseGuards } from "@nestjs/common";

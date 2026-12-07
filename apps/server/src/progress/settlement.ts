@@ -1,4 +1,5 @@
-// What a settled match counts for off chain, in one place and in this order: a story level counts for
+// What a settled match counts for off chain, in one place and in this
+// order: a story level counts for
 // the story only; any other match counts for the daily challenges first,
 // then for the experience, which adds the challenges' bonus (SeatState.bonusXP).
 

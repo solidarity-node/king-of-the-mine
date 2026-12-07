@@ -206,8 +206,8 @@ func (p profile) lastMatches() []lastMatch {
 	return out
 }
 
-// CarryXP adds to the player of addr the experience they gained off chain:
-// as a guest, and in the matches that are not
+// CarryXP adds to the player of addr the experience they gained off
+// chain: as a guest, and in the matches that are not
 // ranked, which stay on the game server. The server sends it with the
 // player's next ranked result, or before they save their card. Only the
 // server key can call it. An address the chain has never seen becomes a
