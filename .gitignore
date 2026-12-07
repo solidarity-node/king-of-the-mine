@@ -17,6 +17,7 @@ coverage/
 # misc
 *.log
 .DS_Store
+.idea/
 
 # server state: bot keys and race secrets
 apps/server/.data/

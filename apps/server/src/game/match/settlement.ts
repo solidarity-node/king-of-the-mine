@@ -38,7 +38,12 @@ export function settleMatch(match: MatchState, now: number, journal: readonly st
   match.events = [];
   if (match.level) match.level.result = levelResult(match);
   match.settled = true;
-  match.proof = createHash("sha256").update(journal.join("\n")).digest("hex");
+  match.proof = journalProof(journal);
+}
+
+/** The proof of a match: the sha256, in hex, of its journal's lines joined by line breaks. */
+export function journalProof(journal: readonly string[]): string {
+  return createHash("sha256").update(journal.join("\n")).digest("hex");
 }
 
 /** Whether the seat's team won the settled match: no team wins a draw. */

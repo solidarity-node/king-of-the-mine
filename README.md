@@ -117,7 +117,11 @@ Races are chosen blind. The server keeps each choice secret until the lobby is f
 
 What to look at:
 
-- **Proof of each match.** The server keeps a journal of every move it applies. When the match is settled, it publishes the journal's SHA-256 with the result, in the `MatchRecorded` event and in `ResultJSON`. Anyone can download the journal (`GET /matches/{id}/journal`), hash it, compare the hash with the chain, and replay the match with the referee, whose code is in this repository.
+- **Proof of each match.** The server keeps a journal of every move it applies. When the match is settled, it publishes the journal's SHA-256 with the result, in the `MatchRecorded` event and in `ResultJSON`. Anyone can download the journal (`GET /matches/{id}/journal`), hash it, compare the hash with the chain, and replay the match with the referee, whose code is in this repository. **`make verify MATCH=<id>` does all of it**: it reads the result on chain, checks the journal's hash against it, replays every move from what the chain recorded (format, length, start, each seat's team and race), and compares the end, seat by seat. It trusts only the chain and this code:
+
+  ```bash
+  SERVER_URL=<site>/api RPC_URL=https://rpc.onyx.testnets.gno.land:443 make verify MATCH=12
+  ```
 - **`Render()` is a full interface.** The pages are a home page, `match/{id}`, `player/{id}` and `ranking`. They show podiums, player cards and SVG art stored on the chain, and use gnoweb's columns, buttons and alerts. Every name a player types goes through `p/nt/markdown/sanitize/v0`.
 - **A game key for wallets.** Adena signs one transaction, `AuthorizeKey`, then a key on the device plays and opens sessions on the wallet's behalf. The wallet can revoke the key with `RevokeKey`.
 - **Gas is measured, not guessed.** The server has the node simulate each transaction (free), then asks for the gas used plus a margin.
@@ -188,6 +192,7 @@ Locally, the server signs with gnodev's public test key. That key is the realms'
 | `make typecheck` | Type-checks the server, the web app and core |
 | `make lint-gno` | Lints the Gno code and checks its format |
 | `make sim ARGS="story 40"` | Runs the balance simulator: bots playing with the real referee |
+| `make verify MATCH=12` | Replays a ranked match from its published journal and checks it against the result on chain |
 
 To put it online (the realms on Onyx, the server and the site on a server of yours), follow [deploy/README.md](deploy/README.md).
 
@@ -206,11 +211,11 @@ Third-party components:
 | Vite | MIT |
 | Fredoka and Lilita One fonts, via Fontsource | SIL Open Font License 1.1 |
 | buffer | MIT |
-| NestJS | MIT |
+| NestJS (`@nestjs/common`, `@nestjs/core`, `@nestjs/platform-express`), with Express | MIT |
+| `reflect-metadata`, RxJS (needed by NestJS) | Apache-2.0 |
 | node-postgres (`pg`) | MIT |
 | CosmJS (`@cosmjs/crypto`, `@cosmjs/amino`) | Apache-2.0 |
 | `@gnolang/gno-js-client`, `@gnolang/tm2-js-client` | Apache-2.0 |
-| `@noble/hashes` | MIT |
 | Gno packages `p/nt/bptree/v0`, `p/nt/markdown/sanitize/v0` (imported on chain), and `p/nt/uassert/v0` and `p/nt/testutils/v0` (in tests) | GNO Network General Public License |
 
 The race portraits are cut from a picture made with an image generator.

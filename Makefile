@@ -11,7 +11,7 @@ REALMS := ./p/nym-kingofthemine042/codec/v1 ./p/nym-kingofthemine042/packed/v1 .
 export DATABASE_URL ?= postgres://kingofthemine:kingofthemine@localhost:$(or $(DB_PORT),5432)/kingofthemine
 
 .DEFAULT_GOAL := help
-.PHONY: help install dev chain server web db db-stop db-reset db-psql db-import test check test-server test-core test-web test-gno typecheck lint format lint-gno tlin sim story-check up down logs image
+.PHONY: help install dev chain server web db db-stop db-reset db-psql db-import test check test-server test-core test-web test-gno typecheck lint format lint-gno tlin sim story-check verify up down logs image
 
 help: ## Lists the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-12s %s\n", $$1, $$2}'
@@ -90,6 +90,9 @@ sim: ## Runs the balance simulator (make sim ARGS="story 40")
 
 story-check: ## Checks that every story level holds its floors (make story-check ARGS="40 13-16"); ~15 minutes for all
 	pnpm --filter @kingofthemine/server sim story check $(ARGS)
+
+verify: ## Replays a ranked match from its published journal and checks it against the chain (make verify MATCH=12; SERVER_URL, RPC_URL)
+	pnpm --filter @kingofthemine/server verify $(MATCH)
 
 image: ## Builds the server's Docker image
 	docker build -f apps/server/Dockerfile -t kingofthemine-server .

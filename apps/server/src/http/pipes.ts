@@ -118,7 +118,8 @@ export const MatchChoiceBody: PipeTransform<unknown, MatchChoice> = {
  * taps) a finite number. Fields a kind does not carry are dropped. The rules
  * then check each value.
  */
-function moveOf(value: unknown, index: number): Move {
+/** A move as the routes accept it, or 400 with the reason; `index` numbers it in the reason. Also checks a journal's moves (verify/). */
+export function moveOf(value: unknown, index: number): Move {
   const refuse = (reason: string): never => {
     throw new BadRequestException(`move ${index + 1}: ${reason}`);
   };

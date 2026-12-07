@@ -43,7 +43,7 @@ export { hireHero, levelUpHero, useHero } from "./match/heroes.ts";
 export { changeRace, declineInvite, invitesPending, join, leave, newLevelMatch, newMatch } from "./match/lobby.ts";
 export { NumStats, Stat } from "./match/log.ts";
 export { resolveUntil, trollsKnockedOut } from "./match/resolution.ts";
-export { settleMatch, hasWon } from "./match/settlement.ts";
+export { settleMatch, hasWon, journalProof } from "./match/settlement.ts";
 export {
   GameError,
   StartingStock,

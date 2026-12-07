@@ -18,7 +18,8 @@ export const heroLevels: number[] = [1, 2, 1, 4, 1, 5];
  */
 export const avatarLevels: number[] = [1, 1, 3, 5, 1, 2, 1, 4, 1, 5, 10, 25, 50, 100];
 
-const raceNames: Record<Race, string> = {
+/** The name of each race, as the game shows it. */
+export const raceNames: Record<Race, string> = {
   [Race.Gnome]: "Crystal Growers",
   [Race.Goblin]: "Gem Slimes",
   [Race.Dwarf]: "Rock Golems",
