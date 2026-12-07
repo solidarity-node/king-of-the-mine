@@ -48,7 +48,7 @@ export function resultWords(view: MatchView, myId: number | null): ResultWords {
   let ourName = `Team ${myTeam + 1}`;
   if (mySummary) ourName = "You";
   else if (ourOnly) ourName = playerName(ourOnly);
-  const gaveUp = view.surrenderTeam >= 0;
+  const surrendered = view.surrenderTeam >= 0;
 
   const words = (title: string, line: string): ResultWords => ({
     outcome,
@@ -63,11 +63,11 @@ export function resultWords(view: MatchView, myId: number | null): ResultWords {
   });
   switch (outcome) {
     case "victory":
-      if (gaveUp) return words("Victory!", `${theirName} gave up!`);
+      if (surrendered) return words("Victory!", `${theirName} surrendered!`);
       if (margin === 0) return words("Victory!", "Same gems, but you mined more.");
       return words("Victory!", `You hoarded ${gems(margin)} more gems than ${theirs}.`);
     case "defeat":
-      if (gaveUp && view.surrenderTeam === myTeam) return words("Defeat", "You gave up.");
+      if (surrendered && view.surrenderTeam === myTeam) return words("Defeat", "You surrendered.");
       if (margin === 0) return words("Defeat", `Same gems, but ${theirs} mined more.`);
       return words("Defeat", `${theirName} hoarded ${gems(margin)} more gems.`);
     case "draw":

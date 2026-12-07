@@ -62,8 +62,8 @@ export enum Boost {
 }
 
 export enum Upgrade {
-  Pickaxe = 0, // more gems per click, per level
-  Instinct = 1, // each click also yields a share of the buildings' mining per second, per level
+  Pickaxe = 0, // more gems per tap, per level
+  Instinct = 1, // each tap also yields a share of the buildings' mining per second, per level
 }
 
 /**

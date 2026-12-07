@@ -120,7 +120,7 @@ export function storyGuide(view: MatchView, me: SeatView, serverTime: number): G
           dock: "build",
         };
       if (opens(OpenPickaxe) && me.upgrades[Upgrade.Pickaxe] === 0 && affords(me.upgradeCost[Upgrade.Pickaxe]))
-        return { text: "A better pickaxe mines more at every tap: open Click.", dock: "click" };
+        return { text: "A better pickaxe mines more at every tap: open Tap.", dock: "tap" };
       return {
         text: `Tap the big crystal: every tap counts. ${gems(goal.value)} of ${gems(goal.target)} gems by hand.`,
       };

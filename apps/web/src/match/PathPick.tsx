@@ -6,7 +6,7 @@ import { playerName } from "../lib/names.ts";
 
 // The paths at milestones: when a fork opens, two
 // cards come up over the match; the player takes one, or decides later in
-// the Build or Click sheet (actions/pathRows.ts). Under each score, the paths
+// the Build or Tap sheet (actions/pathRows.ts). Under each score, the paths
 // the seat took.
 
 /** The first fork open for the player that they have not left for later. */

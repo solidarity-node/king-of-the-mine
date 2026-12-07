@@ -19,7 +19,7 @@ export function MatchMenu({
   myId: number | null;
   open: boolean;
   onClose: () => void;
-  /** Opens "Are you sure?"; null once the player can no longer give up. */
+  /** Opens "Are you sure?"; null once the player can no longer surrender. */
   onSurrender: (() => void) | null;
 }) {
   return (

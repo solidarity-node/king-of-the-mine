@@ -8,7 +8,7 @@ import { buildingSpecs, lengthPrice } from "./buildings.ts";
 import { MaxHeroes } from "./heroes.ts";
 import { MilestoneBP, milestoneCounts } from "./milestones.ts";
 import { racePerks } from "./races.ts";
-import { MaxClicksPerSecond } from "./taps.ts";
+import { MaxTapsPerSecond } from "./taps.ts";
 import { trollOffsets } from "./trolls.ts";
 import { AllLengths, offeredLengths, secondsOf } from "./units.ts";
 import { workshopOpen } from "./workshop.ts";
@@ -21,7 +21,7 @@ export function helpFacts(): GameHelpFacts {
   return {
     lengths: offeredLengths.map(secondsOf),
     seconds: AllLengths.map(secondsOf),
-    tapsPerSecond: MaxClicksPerSecond,
+    tapsPerSecond: MaxTapsPerSecond,
     maxHeroes: MaxHeroes,
     milestones: [...milestoneCounts],
     milestoneBP: MilestoneBP,

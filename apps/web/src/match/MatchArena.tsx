@@ -53,7 +53,7 @@ export function MatchArena({ actions, sides, spectator, onTap, banners, onLeave,
   const [menuOpen, setMenuOpen] = useState(false);
   const facts = useHelpFacts(session.server);
   const [saying, setSaying] = useState(false);
-  /** The forks the player left for later: they wait in the Build or Click sheet. */
+  /** The forks the player left for later: they wait in the Build or Tap sheet. */
   const [forksLater, setForksLater] = useState<number[]>([]);
   const { quitting, setQuitting, surrendering, surrender } = useSurrender({
     client: session.client,
@@ -91,7 +91,7 @@ export function MatchArena({ actions, sides, spectator, onTap, banners, onLeave,
               serverTime={serverTime}
               mySeat={viewpoint.seat}
               stock={stock}
-              gain={viewpoint.clickGain}
+              gain={viewpoint.tapGain}
               onMine={onTap ?? undefined}
             />
             {!spectator && <HeroQuick {...shown} />}

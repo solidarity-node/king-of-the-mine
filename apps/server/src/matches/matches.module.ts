@@ -1,5 +1,5 @@
 // The matches: "Find a player", the moves, the
-// click counts, and the clocks that settle the ended matches and send the
+// tap counts, and the clocks that settle the ended matches and send the
 // ranked results to the chain.
 
 import { ChainReader, Format, type KeyValueStorage, messageOf } from "@kingofthemine/core";
@@ -23,7 +23,7 @@ import { ProgressModule } from "../progress/progress.module.ts";
 import { MatchesController } from "./matches.controller.ts";
 import { Matchmaking } from "./matchmaking.ts";
 import { ResultRecorder } from "./results.ts";
-import { ClickStats } from "./stats.ts";
+import { TapStats } from "./stats.ts";
 
 @Module({
   imports: [GamesModule, BotsModule, AccountsModule, PlayersModule, ProgressModule],
@@ -49,10 +49,10 @@ import { ClickStats } from "./stats.ts";
         ),
     },
     {
-      provide: ClickStats,
+      provide: TapStats,
       inject: [STORE, Games],
       useFactory: (store: KeyValueStorage, games: Games) =>
-        new ClickStats(store, (id, address) => {
+        new TapStats(store, (id, address) => {
           try {
             return games.match(id).seats.some((seat) => seat.address === address);
           } catch {

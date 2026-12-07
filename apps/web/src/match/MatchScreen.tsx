@@ -14,7 +14,7 @@ import { MatchLobby } from "./MatchLobby.tsx";
 import { clockText, hurry, matchTitle, rankedMatch } from "./matchText.ts";
 import { Results } from "./Results.tsx";
 import { sidesOf, viewpointOf } from "./sides.ts";
-import { useClickSaving } from "./useClickSaving.ts";
+import { useTapSaving } from "./useTapSaving.ts";
 import { useMatchSounds } from "./matchSounds.ts";
 import { useUnseen } from "./useUnseen.ts";
 
@@ -45,7 +45,7 @@ export function MatchScreen({
   const live = useMatch(reader, id, 1000);
   const pending = usePending(client.queue);
   const clock = useNow(10);
-  const batcher = client.clicker(id);
+  const batcher = client.tapBatcher(id);
   const profile = useProfile(session, 15_000);
   const facts = useHelpFacts(session.server);
   // The level when the match opened, to show what the match unlocked at the end.
@@ -69,7 +69,7 @@ export function MatchScreen({
     if (minedInRead !== undefined && readAt > 0) batcher.viewRead(minedInRead);
   }, [batcher, minedInRead, readAt]);
   // The device holds the server's limit of taps a second.
-  const tapLimit = view?.maxClicksPerSecond;
+  const tapLimit = view?.maxTapsPerSecond;
   useEffect(() => {
     if (tapLimit) batcher.limit(tapLimit);
   }, [batcher, tapLimit]);
@@ -91,7 +91,7 @@ export function MatchScreen({
       .finally(live.refresh);
   };
 
-  useClickSaving({
+  useTapSaving({
     session,
     id,
     batcher,
@@ -141,7 +141,7 @@ export function MatchScreen({
     const onTap =
       !spectator && mineOpen && viewpoint.allowed?.tap !== false
         ? () => {
-            const counted = batcher.click(viewpoint.clickGain);
+            const counted = batcher.tap(viewpoint.tapGain);
             if (counted) play(tapSound(viewpoint.decorations?.tap));
             return counted;
           }

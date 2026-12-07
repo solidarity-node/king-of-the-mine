@@ -33,7 +33,7 @@ const (
 )
 
 // What a level opens, for both players, as bits of `open`: a building by its
-// number in the game, then the click upgrades and the heroes.
+// number in the game, then the tap upgrades and the heroes.
 const (
 	openProspector   int64 = 1 << 1
 	openMineShaft    int64 = 1 << 2

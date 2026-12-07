@@ -119,7 +119,7 @@ describe("the workshop", () => {
     const match = duel(Length.Medium);
     wait(10); // 10 s of taps in hand, at half a gem: 30 gems
     MatchEngine.boost(match, "alice", Boost.GemFever, now); // 60 gems: 50, and 10 s of 1 gem a second
-    expect([seat(match, 0).stock, seat(match, 0).clickGain, seat(match, 0).boosts[Boost.GemFever]!.until]).toEqual([
+    expect([seat(match, 0).stock, seat(match, 0).tapGain, seat(match, 0).boosts[Boost.GemFever]!.until]).toEqual([
       50_000,
       1_000,
       now + 15,
@@ -128,7 +128,7 @@ describe("the workshop", () => {
     wait(5); // 5 s more, at a gem a tap: 30 gems
     expect(MatchEngine.mine(match, "alice", 1_000_000, now)).toBe(60_000);
     wait(15);
-    expect([seat(match, 0).clickGain, seat(match, 0).boosts[Boost.GemFever]!.until]).toEqual([500, 0]);
+    expect([seat(match, 0).tapGain, seat(match, 0).boosts[Boost.GemFever]!.until]).toEqual([500, 0]);
   });
 
   test("Overdrive doubles what the buildings mine for 15 s", () => {

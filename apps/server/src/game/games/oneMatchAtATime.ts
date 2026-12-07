@@ -1,7 +1,7 @@
 // One match at a time per player, on all
 // their keys: a player who takes a seat leaves the lobbies they wait in,
 // and cannot take one while a match of theirs starts or runs. Bots play
-// several matches at once. After giving up a ranked match, a player waits
+// several matches at once. After surrendering a ranked match, a player waits
 // before "Find a player" takes them again.
 
 import { RankedLeaveWait } from "../rules.ts";
@@ -40,7 +40,7 @@ export class OneMatchAtATime {
 
   /**
    * Seconds before "Find a player" takes a player again, on any of their
-   * keys: RankedLeaveWait after they gave up a ranked match; 0 when
+   * keys: RankedLeaveWait after they surrendered a ranked match; 0 when
    * they may queue now.
    */
   queueWait(address: string, now: number): number {

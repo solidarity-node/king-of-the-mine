@@ -359,9 +359,9 @@ export class GameServer implements MatchReader {
     return out.added;
   }
 
-  /** Reports the clicks counted on this device in a match, for statistics. */
-  reportClicks(id: number, clicks: number): Promise<unknown> {
-    return this.request("POST", "/stats/clicks", { matchId: id, clicks });
+  /** Reports the taps counted on this device in a match, for statistics. */
+  reportTaps(id: number, taps: number): Promise<unknown> {
+    return this.request("POST", "/stats/taps", { matchId: id, taps });
   }
 
   /**

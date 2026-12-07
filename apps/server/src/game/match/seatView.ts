@@ -25,7 +25,7 @@ import {
   boostUntil,
   buildingPriceOf,
   buildingsRateOf,
-  clickGain,
+  tapGain,
   craftsOf,
   disabled,
   inFever,
@@ -81,7 +81,7 @@ export function seatView(
     pathGain: revealed ? pathGains(match, seat, now) : Array.from({ length: Rules.NumForks }, () => [0, 0]),
     minedAt: seat.minedAt,
     mineBank: seat.mineBank,
-    mineBankTaps: Rules.mulDiv(seat.mineBank, Rules.MaxClicksPerSecond, 1000),
+    mineBankTaps: Rules.mulDiv(seat.mineBank, Rules.MaxTapsPerSecond, 1000),
     mined: seat.tally[Stat.HandMined]!,
     upgrades: [seat.upgrades[0]!, seat.upgrades[1]!],
     upgradeCost: [
@@ -162,15 +162,15 @@ function buildingsView(
 /** What follows from the seat's race: its taps, its Strongboxes, the price and the travel of its attacks. */
 type RacedView = Pick<
   SeatView,
-  "protection" | "protectionNext" | "clickGain" | "clickGainAfter" | "attackCost" | "attackTravel"
+  "protection" | "protectionNext" | "tapGain" | "tapGainAfter" | "attackCost" | "attackTravel"
 >;
 
 /** All 0 while races are secret. */
 const secretRaceView: RacedView = {
   protection: 0,
   protectionNext: 0,
-  clickGain: 0,
-  clickGainAfter: [0, 0],
+  tapGain: 0,
+  tapGainAfter: [0, 0],
   attackCost: [0, 0, 0],
   attackTravel: [0, 0, 0],
 };
@@ -183,10 +183,10 @@ function racedView(match: MatchState, seat: SeatState, now: number, current: num
   return {
     protection: protectionOf(seat),
     protectionNext: Rules.strongboxProtection(race, seat.buildings[Building.Strongbox]! + 1, reinforced(seat)),
-    clickGain: clickGain(match, seat, now),
-    clickGainAfter: [
-      Rules.clickGain(race, { ...tap, pickaxe: tap.pickaxe + 1 }),
-      Rules.clickGain(race, { ...tap, instinct: tap.instinct + 1 }),
+    tapGain: tapGain(match, seat, now),
+    tapGainAfter: [
+      Rules.tapGain(race, { ...tap, pickaxe: tap.pickaxe + 1 }),
+      Rules.tapGain(race, { ...tap, instinct: tap.instinct + 1 }),
     ],
     attackCost: [
       Rules.attackCost(AttackKind.Rats, race, current),
@@ -206,7 +206,7 @@ function pathGains(match: MatchState, seat: SeatState, now: number): number[][] 
   const current = tapOf(seat, now);
   /** The seat's paths with `path` at fork `fork`. */
   const withPath = (fork: Fork, path: number) => paths.map((taken, index) => (index === fork ? path : taken));
-  const tap = (choice: Rules.Paths, rush = false) => Rules.clickGain(race, { ...current, paths: choice, rush });
+  const tap = (choice: Rules.Paths, rush = false) => Rules.tapGain(race, { ...current, paths: choice, rush });
   const mines = (choice: Rules.Paths) => baseRateOf(seat, seat.buildings, choice);
   const prospector = (choice: Rules.Paths) =>
     Rules.modded(
@@ -267,7 +267,7 @@ function activeValue(match: MatchState, seat: SeatState, hero: Hero, shown: numb
       return Rules.extraFrom(buildingsRateOf(seat, heroes), Rules.OvertimeBP);
     }
     case Hero.Engineer:
-      return Rules.AutomatonClicksPerSecond * clickGain(match, seat, now);
+      return Rules.AutomatonClicksPerSecond * tapGain(match, seat, now);
     case Hero.FerretBreeder:
       return huntable(match, seat, now).length;
     default:
@@ -289,7 +289,7 @@ function trapEstimate(match: MatchState, from: SeatState, to: SeatState, now: nu
   if (from.team === to.team || !racePublic(match)) return [];
   const cost = Rules.attackCost(AttackKind.Trap, from.race, rateOf(from, now));
   const power = Rules.tapPower(to.race, to.heroes);
-  const targetTap = clickGain(match, to, now, { rush: false, onCrystal: false });
+  const targetTap = tapGain(match, to, now, { rush: false, onCrystal: false });
   return Array.from({ length: Rules.NumTrapSettings }, (_, setting) => {
     const health =
       Rules.intruderTaps(AttackKind.Trap, cost, targetTap, Rules.trapSetting(setting, pace(match)).tapsBP) * Rules.BP;
@@ -333,11 +333,11 @@ function ratsEstimate(match: MatchState, from: SeatState, to: SeatState, now: nu
 function boostGain(match: MatchState, seat: SeatState, boost: Boost, now: number): number {
   switch (boost) {
     case Boost.GemFever: {
-      const feverTap = Rules.clickGain(seat.race, { ...tapOf(seat, now), fever: true });
+      const feverTap = Rules.tapGain(seat.race, { ...tapOf(seat, now), fever: true });
       return (
         Rules.boostLasts(boost) *
-        Rules.MaxClicksPerSecond *
-        Math.max(0, feverTap - clickGain(match, seat, now, { rush: false }))
+        Rules.MaxTapsPerSecond *
+        Math.max(0, feverTap - tapGain(match, seat, now, { rush: false }))
       );
     }
     case Boost.Overdrive:

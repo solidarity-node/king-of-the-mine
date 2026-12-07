@@ -1,4 +1,4 @@
-import { ClickBatcher } from "./clicks.ts";
+import { TapBatcher } from "./taps.ts";
 import { heroActive } from "./heroes.ts";
 import { RequestQueue } from "./queue.ts";
 import type { GameServer, Move, SendMove } from "./server.ts";
@@ -23,7 +23,7 @@ import {
  */
 export class GameClient {
   readonly queue = new RequestQueue();
-  private readonly batchers = new Map<number, ClickBatcher>();
+  private readonly batchers = new Map<number, TapBatcher>();
 
   constructor(
     readonly server: GameServer,
@@ -60,28 +60,29 @@ export class GameClient {
     return this.queue.enqueue("Leave", () => this.server.leaveMatch(id));
   }
 
-  /** The click counter of a match: click(gain) on each tap; the gems leave with the next move, or flush(). */
-  clicker(id: number): ClickBatcher {
-    let clicker = this.batchers.get(id);
-    if (!clicker) {
-      // The click count survives a reload of the page: it is kept on the device.
+  /** The tap counter of a match: tap(gain) on each tap; the gems leave with the next move, or flush(). */
+  tapBatcher(id: number): TapBatcher {
+    let existing = this.batchers.get(id);
+    if (!existing) {
+      // The tap count survives a reload of the page: it is kept on the device,
+      // under its name from before taps were called taps, so a count in progress is kept.
       const key = `kingofthemine.clicks.${id}`;
-      const batcher = new ClickBatcher(
+      const batcher = new TapBatcher(
         (gems) => this.mine(id, gems),
-        0, // the match's view sets the limit (ClickBatcher.limit)
+        0, // the match's view sets the limit (TapBatcher.limit)
         () => Date.now(),
         Number(this.storage.get(key) ?? 0),
       );
-      let saved = batcher.clicks;
+      let saved = batcher.taps;
       batcher.subscribe(() => {
-        if (batcher.clicks === saved) return;
-        saved = batcher.clicks;
+        if (batcher.taps === saved) return;
+        saved = batcher.taps;
         this.storage.set(key, String(saved));
       });
-      clicker = batcher;
-      this.batchers.set(id, clicker);
+      existing = batcher;
+      this.batchers.set(id, existing);
     }
-    return clicker;
+    return existing;
   }
 
   /** Saves gems mined by hand, in milli-gems, on their own, quietly; returns what the server credited. */

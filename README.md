@@ -76,7 +76,7 @@ The **Tunnel Troll** comes out twice a match. Players who beat it together share
 | Crystal Growers | Economy | Buildings mine 3 % more | Attacks cost 25 % more |
 | Gem Slimes | Attack | Raids steal 50 % more, attacks land 30 % sooner, thieves reach the bridge 8 % sooner, the Quake costs 50 % less | — |
 | Rock Golems | Defense | Strongboxes protect 20 % more, taps on intruders count 30 % more | — |
-| Spark Wisps | Clicks | Clicks give 6.5 % more | Buildings cost 7 % more |
+| Spark Wisps | Taps | Taps give 6.5 % more | Buildings cost 7 % more |
 
 Races are chosen blind. The server keeps each choice secret until the lobby is full, so the last player to join can't pick a counter. The races were balanced with a simulator that plays thousands of matches between bots, using the real referee.
 

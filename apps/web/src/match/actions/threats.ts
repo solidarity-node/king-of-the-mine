@@ -174,7 +174,7 @@ function intrudersThreat({ view, me, serverTime, session }: ActionProps): Threat
   const urgent = nextToChase(view, me.seat, serverTime);
   // At most a second of taps at once.
   const hits = urgent
-    ? Math.min(view.maxClicksPerSecond, tapsToClear(urgent.intrusion.health[urgent.intruder] ?? 0, me.tapPower))
+    ? Math.min(view.maxTapsPerSecond, tapsToClear(urgent.intrusion.health[urgent.intruder] ?? 0, me.tapPower))
     : 0;
   const huntable = hasBreeder ? breeder.value : 0; // the intruders a Hunt would chase, as the server counts them
   let button: ActionButton | undefined;
@@ -201,7 +201,7 @@ function intrudersThreat({ view, me, serverTime, session }: ActionProps): Threat
       .join(" · "),
     help:
       "Tap each intruder in your mine to chase it; its dots are the taps it still takes. A rat eats part of your mining and gives it to the attacker; a thief carries gems to the bridge, and drops them when you catch it; " +
-      `a trap cuts your mining while it stays; tremors cut what your buildings mine; rocks stop a building until the last one is gone. Taps on intruders come from the same ${view.maxClicksPerSecond} taps a second as the crystal: chasing costs mining, so chase what is worth it. ` +
+      `a trap cuts your mining while it stays; tremors cut what your buildings mine; rocks stop a building until the last one is gone. Taps on intruders come from the same ${view.maxTapsPerSecond} taps a second as the crystal: chasing costs mining, so chase what is worth it. ` +
       (guards
         ? `Your Guard post${guards > 1 ? "s tap" : " taps"} the most urgent one ${howOftenText(view.guardTapEvery)}${guards > 1 ? " each" : ""}, without taking your taps. `
         : "") +
@@ -246,9 +246,9 @@ function trollThreats({ view, me, serverTime, session }: ActionProps): Threat[] 
       detail: `${seconds(standing.until - serverTime)} left · chest ${gems(standing.chest)} · your hits ${standing.damage[me.seat] ?? 0}`,
       help: `Tap the troll (or this button) to hit it: taps on it do not mine. When it falls, its chest of ${gems(standing.chest)} gems is shared by the hits. If it is still standing when it leaves, it takes ${percent(view.trollLootBP)} of the unprotected gems of whoever hit it least.`,
       button: {
-        label: `Hit ×${view.maxClicksPerSecond}`,
+        label: `Hit ×${view.maxTapsPerSecond}`,
         why: view.status === "running" ? null : "Match over",
-        run: () => session.client.hitTroll(view.id, view.maxClicksPerSecond),
+        run: () => session.client.hitTroll(view.id, view.maxTapsPerSecond),
       },
     },
   ];

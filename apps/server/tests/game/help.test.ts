@@ -39,6 +39,6 @@ describe("the numbers of How to play", () => {
       "Raids steal 50 % more, attacks land 30 % sooner, thieves reach the bridge 8 % sooner, and the Quake costs 50 % less.",
     );
     expect(perks[Race.Dwarf]).toBe("Strongboxes protect 20 % more. Taps on intruders count 30 % more.");
-    expect(perks[Race.Sprite]).toBe("Clicks give 6.5 % more. Buildings cost 7 % more.");
+    expect(perks[Race.Sprite]).toBe("Taps give 6.5 % more. Buildings cost 7 % more.");
   });
 });

@@ -64,8 +64,8 @@ function seat(over: Partial<SeatView>): SeatView {
     raidLoot: [0, 0],
     caveInLoss: [0, 0],
     attackTravel: [20, 25, 30],
-    clickGain: 1_000,
-    clickGainAfter: [2_000, 1_100],
+    tapGain: 1_000,
+    tapGainAfter: [2_000, 1_100],
     minedAt: 997,
     mineBank: 0,
     mineBankTaps: 0,
@@ -155,7 +155,7 @@ function match(players: SeatView[], over: Partial<MatchView> = {}): MatchView {
     intruders: [6, 5, 4, 0, 0, 1, 4],
     convoyFeeBP: 800,
     convoyTravel: 20,
-    maxClicksPerSecond: 3,
+    maxTapsPerSecond: 3,
     mineWindow: 60,
     mineGrace: 10,
     maxHeroes: 3,
@@ -216,7 +216,7 @@ describe("bot brain", () => {
     expect(decide(match([banked, enemy()], { now: 1_010 }), banked)).toEqual({ kind: "mine", gems: 150_000 });
     const late = seat({ minedAt: 1_287 });
     expect(decide(match([late, enemy()], { now: 1_289 }), late)).not.toMatchObject({ kind: "mine" }); // 2 s: not yet
-    // Time is up (end 1290): the last 3 s of clicking, saved during the grace.
+    // Time is up (end 1290): the last 3 s of tapping, saved during the grace.
     expect(decide(match([late, enemy()], { status: "ended", now: 1_293 }), late)).toEqual({
       kind: "mine",
       gems: 9_000,
@@ -230,8 +230,8 @@ describe("bot brain", () => {
     expect(decide(said, saved)).toEqual({ kind: "wait" });
   });
 
-  it("buys a click upgrade when it beats the buildings", () => {
-    // A Pickaxe: +1 gem per click, at 3 clicks per second = +3 gems per second for 50.
+  it("buys a tap upgrade when it beats the buildings", () => {
+    // A Pickaxe: +1 gem per tap, at 3 taps per second = +3 gems per second for 50.
     const me = seat({ upgradeCost: [50_000, 300_000] });
     expect(decide(match([me, enemy()]), me)).toEqual({ kind: "upgrade", upgrade: Upgrade.Pickaxe });
   });
@@ -248,7 +248,7 @@ describe("bot brain", () => {
   });
 
   it("chases in the order the server ranked the intruders, with the taps it has", () => {
-    const me = seat({ minedAt: 990 }); // 10 s of clicking in hand: 30 taps
+    const me = seat({ minedAt: 990 }); // 10 s of tapping in hand: 30 taps
     const thieves = intrusion({
       id: 4,
       kind: AttackKind.Raid,

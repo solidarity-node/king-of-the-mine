@@ -1,6 +1,6 @@
 // The matches: "Find a player", creating and
 // joining a match, the moves, the bots that fill the seats, the views and
-// journals, and the click statistics.
+// journals, and the tap statistics.
 
 import type { BotLevel, Move, Race } from "@kingofthemine/core";
 import {
@@ -36,7 +36,7 @@ import {
 } from "../http/pipes.ts";
 import { Get, Post } from "../http/routes.ts";
 import { Matchmaking } from "./matchmaking.ts";
-import { ClickStats } from "./stats.ts";
+import { TapStats } from "./stats.ts";
 
 const MatchId = positiveId("invalid match id");
 const MatchIdQuery = queryNumber("invalid match id", { min: 1 });
@@ -51,7 +51,7 @@ export class MatchesController {
     @Inject(Games) private readonly games: Games,
     @Inject(Matchmaking) private readonly queue: Matchmaking,
     @Inject(BotPool) private readonly pool: BotPool,
-    @Inject(ClickStats) private readonly clickStats: ClickStats,
+    @Inject(TapStats) private readonly tapStats: TapStats,
     @Inject(ChainIds) private readonly chainIds: ChainIds,
   ) {
     this.fills = new RateLimit(config.fillsPerIpPerHour, 3600_000);
@@ -109,9 +109,9 @@ export class MatchesController {
     return { playerId: this.games.playerOf(address)?.id ?? null };
   }
 
-  @Get("stats/clicks")
-  clicks(@Query("match", MatchIdQuery) matchId: number) {
-    return { matchId, clicks: this.clickStats.forMatch(matchId) };
+  @Get("stats/taps")
+  taps(@Query("match", MatchIdQuery) matchId: number) {
+    return { matchId, taps: this.tapStats.forMatch(matchId) };
   }
 
   // ── Playing ──
@@ -169,9 +169,9 @@ export class MatchesController {
     return { added: await this.pool.fill(matchId, level) };
   }
 
-  @Post("stats/clicks")
+  @Post("stats/taps")
   @UseGuards(SessionGuard)
-  reportClicks(@Caller() me: string, @Body(WholeBody) report: Record<string, unknown>) {
-    return this.clickStats.record(me, report);
+  reportTaps(@Caller() me: string, @Body(WholeBody) report: Record<string, unknown>) {
+    return this.tapStats.record(me, report);
   }
 }

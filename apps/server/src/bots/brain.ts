@@ -49,7 +49,7 @@ export type BotAction =
 const attackMargin = 1.4;
 /** A building is worth it when it pays back well before the end. */
 const paybackMargin = 1.3;
-/** Seconds of clicking the bot gathers before it saves them. */
+/** Seconds of tapping the bot gathers before it saves them. */
 const saveEvery = 5;
 
 /**
@@ -201,7 +201,7 @@ export function decide(
   if (troll && mood(now + 0.5, me.seat) < style.troll) {
     const taps = mineNow(view, me, now);
     if (taps?.kind === "mine") {
-      const hits = Math.min(troll.hp, Math.floor((taps.gems / me.clickGain) * style.tapping));
+      const hits = Math.min(troll.hp, Math.floor((taps.gems / me.tapGain) * style.tapping));
       if (hits > 0) return { kind: "troll", hits };
     }
   }
@@ -254,7 +254,7 @@ function pickPath(view: MatchView, me: SeatView, now: number, style: BotStyle): 
   if (forced === -1) return null;
   if (forced === 1 || forced === 2) return { kind: "path", fork, path: forced };
   const left = Math.max(0, view.endAt - now);
-  const taps = view.maxClicksPerSecond * style.tapping;
+  const taps = view.maxTapsPerSecond * style.tapping;
   const [one = 0, two = 0] = me.pathGain[fork] ?? [];
   let first: number, second: number;
   if (fork === Fork.Prospectors) {
@@ -278,7 +278,7 @@ function pickPath(view: MatchView, me: SeatView, now: number, style: BotStyle): 
 function mineNow(view: MatchView, me: SeatView, now: number, last = false): BotAction | null {
   const seconds = Math.floor(mineBankAt(view, me, Math.min(now, view.endAt)) / 1000);
   if (seconds <= 0 || (!last && seconds < saveEvery)) return null;
-  return { kind: "mine", gems: seconds * view.maxClicksPerSecond * me.clickGain };
+  return { kind: "mine", gems: seconds * view.maxTapsPerSecond * me.tapGain };
 }
 
 /** Whether a hero of the bot is hired and its active ready at t. */
@@ -287,9 +287,9 @@ function ready(me: SeatView, hero: Hero, now: number): boolean {
   return !!state && state.level > 0 && state.readyAt <= now;
 }
 
-/** Taps the bot has in hand at t: its bank of clicking time, maxClicksPerSecond taps a second of it. */
+/** Taps the bot has in hand at t: its bank of tapping time, maxTapsPerSecond taps a second of it. */
 function tapsInHand(view: MatchView, me: SeatView, now: number): number {
-  return Math.floor((mineBankAt(view, me, now) / 1000) * view.maxClicksPerSecond);
+  return Math.floor((mineBankAt(view, me, now) / 1000) * view.maxTapsPerSecond);
 }
 
 /**
@@ -346,7 +346,7 @@ function defend(view: MatchView, me: SeatView, now: number, style: BotStyle): Bo
   }
   if (!mayChase(me)) return null;
   let budget = Math.min(style.chase, tapsInHand(view, me, now));
-  const tapCost = me.clickGain; // what a tap would have mined
+  const tapCost = me.tapGain; // what a tap would have mined
   const need = (health: number) => Math.ceil(health / Math.max(1, me.tapPower));
   const hits: ChaseHit[] = [];
   // In the order the server ranked them (urgency): thieves first, then traps and tremors, rats, rocks.
@@ -690,10 +690,10 @@ function bestBuilding(view: MatchView, me: SeatView, now: number): BotAction | n
       consider(me.craftCost[craft] ?? 0, me.craftGain[craft] ?? 0, { kind: "craft", craft });
     }
   }
-  // A click upgrade is worth its extra gems per click at the bot's clicking rate.
+  // A tap upgrade is worth its extra gems per tap at the bot's tapping rate.
   for (const upgrade of [Upgrade.Pickaxe, Upgrade.Instinct]) {
     if (!isOpen(me, upgrade === Upgrade.Pickaxe ? OpenPickaxe : OpenInstinct)) continue;
-    const extra = ((me.clickGainAfter[upgrade] ?? 0) - me.clickGain) * view.maxClicksPerSecond;
+    const extra = ((me.tapGainAfter[upgrade] ?? 0) - me.tapGain) * view.maxTapsPerSecond;
     consider(me.upgradeCost[upgrade] ?? 0, extra, { kind: "upgrade", upgrade });
   }
   if (best) return (best as { action: BotAction }).action;

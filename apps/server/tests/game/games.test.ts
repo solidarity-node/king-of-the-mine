@@ -142,7 +142,7 @@ describe("games", () => {
     const games = newGames();
     const id = games.create("alice", Format.Duel, Length.Short, Race.Gnome);
     games.join(id, "bob", Race.Gnome);
-    now += 20; // 10 s into the match: 110 gems, 10 s of clicking in hand
+    now += 20; // 10 s into the match: 110 gems, 10 s of tapping in hand
     expect(() =>
       games.play(id, "alice", [
         { kind: "mine", gems: 3_000 },

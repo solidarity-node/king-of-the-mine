@@ -58,7 +58,7 @@ export interface SeatView {
   decorations?: Decorations;
   /** The shop's emotes this player can say, by number (see emoteOf). */
   emotesOwned?: number[];
-  /** A bot's seat: it does not vote to give up, it follows its team's players. */
+  /** A bot's seat: it does not vote to surrender, it follows its team's players. */
   bot?: boolean;
   surrendered: boolean;
   stock: number;
@@ -85,10 +85,10 @@ export interface SeatView {
   attackTravel: [number, number, number];
   /** For each seat: the production a Cave-in from this player would disable there if it landed now; 0 for a teammate. */
   caveInLoss: number[];
-  /** What one click yields now, in MG. */
-  clickGain: number;
-  /** What one click would yield after one more level of [Pickaxe, Instinct]. */
-  clickGainAfter: [number, number];
+  /** What one tap yields now, in MG. */
+  tapGain: number;
+  /** What one tap would yield after one more level of [Pickaxe, Instinct]. */
+  tapGainAfter: [number, number];
   /** By Fork: the path taken, 1 or 2, or 0 before the pick. */
   paths: number[];
   /** By Fork: whether the player can take a path now (the milestone reached, no path yet). */
@@ -98,16 +98,16 @@ export interface SeatView {
   /**
    * By Fork, then path (index 0 for path 1): what the path would give now,
    * in MG. Deep Veins: per second; Cheap Picks: off the next Prospector;
-   * the click paths: per tap (Final Rush: per tap in its last seconds).
+   * the tap paths: per tap (Final Rush: per tap in its last seconds).
    */
   pathGain: number[][];
-  /** Last time gems mined by hand were credited (Mine); the next save credits at most a minute of clicking since. */
+  /** Last time gems mined by hand were credited (Mine); the next save credits at most a minute of tapping since. */
   minedAt: number;
-  /** Milliseconds of clicking in hand at minedAt: the bank fills in real time, up to mineWindow seconds. */
+  /** Milliseconds of tapping in hand at minedAt: the bank fills in real time, up to mineWindow seconds. */
   mineBank: number;
-  /** The whole taps the bank held at minedAt, what a chase or a hit on a troll can spend: a second of the bank holds maxClicksPerSecond taps. */
+  /** The whole taps the bank held at minedAt, what a chase or a hit on a troll can spend: a second of the bank holds maxTapsPerSecond taps. */
   mineBankTaps: number;
-  /** What the server credited for this player's taps in all, in milli-gems: the app compares it with what it sent (ClickBatcher). */
+  /** What the server credited for this player's taps in all, in milli-gems: the app compares it with what it sent (TapBatcher). */
   mined: number;
   /** Levels of [Pickaxe, Instinct]. */
   upgrades: [number, number];
@@ -372,8 +372,8 @@ export interface MatchView {
   /** The share of a convoy that is destroyed, and how long it travels. */
   convoyFeeBP: number;
   convoyTravel: number;
-  maxClicksPerSecond: number;
-  /** Seconds of clicking one save of mined gems can credit at most. */
+  maxTapsPerSecond: number;
+  /** Seconds of tapping one save of mined gems can credit at most. */
   mineWindow: number;
   /** Seconds after the end when the last mined gems can still be saved; Settle waits for them. */
   mineGrace: number;

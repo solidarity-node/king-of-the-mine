@@ -260,7 +260,7 @@ describe("straight-line reads of the view", () => {
     expect(tapsToClear(0, 10_000)).toBe(0);
     expect(tapsToClear(5, 0)).toBe(5); // a power of 0 never divides by zero
   });
-  it("fills the bank of clicks from the start, then from the last save, up to the window", () => {
+  it("fills the bank of taps from the start, then from the last save, up to the window", () => {
     const view = { startAt: 1_000, mineWindow: 3 } as MatchView;
     const fresh = { minedAt: 0, mineBank: 0 } as SeatView;
     expect(mineBankAt(view, fresh, 999)).toBe(0);
@@ -396,46 +396,46 @@ describe("art", async () => {
   });
 });
 
-describe("ClickBatcher", async () => {
-  const { ClickBatcher } = await import("../src/clicks.ts");
-  it("holds the rate limit of 3 clicks per second, and counts gems and clicks", () => {
+describe("TapBatcher", async () => {
+  const { TapBatcher } = await import("../src/taps.ts");
+  it("holds the rate limit of 3 taps per second, and counts gems and taps", () => {
     let t = 0;
-    const b = new ClickBatcher(
+    const b = new TapBatcher(
       async (g) => g,
       3,
       () => t,
     );
-    expect([b.click(1_500), b.click(1_500), b.click(1_500), b.click(1_500)]).toEqual([true, true, true, false]);
+    expect([b.tap(1_500), b.tap(1_500), b.tap(1_500), b.tap(1_500)]).toEqual([true, true, true, false]);
     t = 999;
-    expect(b.click(1_500)).toBe(false);
+    expect(b.tap(1_500)).toBe(false);
     t = 1_000;
-    expect(b.click(2_000)).toBe(true);
+    expect(b.tap(2_000)).toBe(true);
     expect(b.counts.pending).toBe(6_500);
-    expect(b.clicks).toBe(4);
+    expect(b.taps).toBe(4);
   });
-  it("lets no click through before the match sets its limit", () => {
-    const b = new ClickBatcher(async (g) => g);
-    expect(b.click(1_500)).toBe(false);
+  it("lets no tap through before the match sets its limit", () => {
+    const b = new TapBatcher(async (g) => g);
+    expect(b.tap(1_500)).toBe(false);
     b.limit(2);
-    expect([b.click(1_500), b.click(1_500), b.click(1_500)]).toEqual([true, true, false]);
+    expect([b.tap(1_500), b.tap(1_500), b.tap(1_500)]).toEqual([true, true, false]);
   });
-  it("takes the match's limit of clicks per second", () => {
+  it("takes the match's limit of taps per second", () => {
     let t = 0;
-    const b = new ClickBatcher(
+    const b = new TapBatcher(
       async (g) => g,
       3,
       () => t,
     );
     b.limit(6);
-    expect([1, 2, 3, 4, 5, 6, 7].map(() => b.click(500))).toEqual([true, true, true, true, true, true, false]);
+    expect([1, 2, 3, 4, 5, 6, 7].map(() => b.tap(500))).toEqual([true, true, true, true, true, true, false]);
     b.limit(0); // not a limit: kept as it was
     t = 1_000;
-    expect([1, 2, 3, 4, 5, 6, 7].map(() => b.click(500))).toEqual([true, true, true, true, true, true, false]);
+    expect([1, 2, 3, 4, 5, 6, 7].map(() => b.tap(500))).toEqual([true, true, true, true, true, true, false]);
   });
   it("saves the gems on their own and keeps them unseen until a later read", async () => {
     let t = 0;
     const sent: number[] = [];
-    const b = new ClickBatcher(
+    const b = new TapBatcher(
       async (g) => {
         sent.push(g);
         return g - 500; // the server credits a little less
@@ -443,8 +443,8 @@ describe("ClickBatcher", async () => {
       3,
       () => t,
     );
-    b.click(1_000);
-    b.click(1_000);
+    b.tap(1_000);
+    b.tap(1_000);
     t = 10;
     b.viewRead(0); // the match opens: nothing mined yet
     const p = b.flush();
@@ -458,19 +458,19 @@ describe("ClickBatcher", async () => {
     b.viewRead(1_500); // a read that includes it
     expect(b.unseen).toBe(0);
     expect(await b.flush()).toBe(0); // nothing pending
-    expect(b.clicks).toBe(2); // the clicks stay counted for the statistics
+    expect(b.taps).toBe(2); // the taps stay counted for the statistics
   });
   it("never counts a save twice when a read and the save cross", async () => {
     const t = 0;
     let answer: (credited: number) => void = () => undefined;
-    const b = new ClickBatcher(
+    const b = new TapBatcher(
       () => new Promise<number>((resolve) => (answer = resolve)),
       3,
       () => t,
     );
     b.viewRead(10_000); // 10 gems mined before: another device, or a page reloaded
-    b.click(1_000);
-    b.click(1_000);
+    b.tap(1_000);
+    b.tap(1_000);
     const p = b.flush();
     expect(b.unseen).toBe(2_000); // in flight
     b.viewRead(12_000); // the server credited the save before it read the match: the read has it
@@ -478,19 +478,19 @@ describe("ClickBatcher", async () => {
     answer(2_000);
     await p;
     expect(b.unseen).toBe(0);
-    b.click(1_000);
+    b.tap(1_000);
     expect(b.unseen).toBe(1_000);
   });
   it("counts what a move credited, not what it carried", () => {
     const t = 0;
-    const b = new ClickBatcher(
+    const b = new TapBatcher(
       async (g) => g,
       3,
       () => t,
     );
     b.viewRead(0);
-    b.click(1_000);
-    b.click(1_000);
+    b.tap(1_000);
+    b.tap(1_000);
     b.take().done(true, 1_500); // the server credited a little less
     expect(b.unseen).toBe(1_500);
     b.viewRead(1_500);
@@ -498,14 +498,14 @@ describe("ClickBatcher", async () => {
   });
   it("hands the gems to a move, and takes them back if the move fails", () => {
     let t = 0;
-    const b = new ClickBatcher(
+    const b = new TapBatcher(
       async (g) => g,
       3,
       () => t,
     );
-    b.click(1_000);
+    b.tap(1_000);
     t = 5_000;
-    expect(b.pendingAge).toBe(5_000); // dated from the first pending click
+    expect(b.pendingAge).toBe(5_000); // dated from the first pending tap
     const taken = b.take();
     expect(taken.gems).toBe(1_000);
     expect(b.counts).toEqual({ pending: 0, inFlight: 1_000, credited: 0 });

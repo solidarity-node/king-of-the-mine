@@ -33,11 +33,11 @@ describe("resultWords", () => {
 
   it("tells a defeat, and a defeat by giving up", () => {
     expect(resultWords(settled({}), 2).line).toBe("Player #1 hoarded 12 more gems.");
-    expect(resultWords(settled({ surrenderTeam: 1 }), 2).line).toBe("You gave up.");
+    expect(resultWords(settled({ surrenderTeam: 1 }), 2).line).toBe("You surrendered.");
   });
 
-  it("tells a victory when the other side gave up, or mined more for the same gems", () => {
-    expect(resultWords(settled({ surrenderTeam: 1 }), 1).line).toBe("bob gave up!");
+  it("tells a victory when the other side surrendered, or mined more for the same gems", () => {
+    expect(resultWords(settled({ surrenderTeam: 1 }), 1).line).toBe("bob surrendered!");
     const even = settled({ summary: [player(1, 0, 5000), player(2, 1, 5000, "bob")] });
     expect(resultWords(even, 1).line).toBe("Same gems, but you mined more.");
     expect(resultWords(even, 2).line).toBe("Same gems, but Player #1 mined more.");

@@ -34,7 +34,7 @@ describe("pathRows", () => {
       ["Deep Veins", null],
       ["Cheap Picks", null],
     ]);
-    const [instinct] = pathRows(props(seat()), "Click");
+    const [instinct] = pathRows(props(seat()), "Tap");
     expect(instinct?.name).toBe("Instinct level 2: pick a path");
     expect(instinct?.what).toBe("Sharp Instinct: +0.5 gems a tap now · Final Rush: +1.2 gems a tap in the last 20 s");
   });

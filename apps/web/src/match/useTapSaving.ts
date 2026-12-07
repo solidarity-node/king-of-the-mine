@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
-import type { ClickBatcher } from "@kingofthemine/core";
-import { reportClicks, type Session } from "../lib/session.ts";
+import type { TapBatcher } from "@kingofthemine/core";
+import { reportTaps, type Session } from "../lib/session.ts";
 
 /** Mined gems are saved on their own once the oldest has waited this long for a move to carry it, in milliseconds. */
 const saveEvery = 1_500;
-/** The click count goes to the server's statistics this often, in milliseconds. */
+/** The tap count goes to the server's statistics this often, in milliseconds. */
 const reportEvery = 15_000;
 
 /**
@@ -12,9 +12,9 @@ const reportEvery = 15_000;
  * move (GameClient); when no move comes, they are saved on their own every
  * second or two, so that the opponent sees them, and a last time once time is
  * up: the server takes them for a few more seconds (MatchView.mineGrace),
- * so the clicks of the last seconds count. The number of clicks goes to the server's statistics now and then.
+ * so the taps of the last seconds count. The number of taps goes to the server's statistics now and then.
  */
-export function useClickSaving({
+export function useTapSaving({
   session,
   id,
   batcher,
@@ -25,7 +25,7 @@ export function useClickSaving({
 }: {
   session: Session;
   id: number;
-  batcher: ClickBatcher;
+  batcher: TapBatcher;
   running: boolean;
   /** When the match ends, in server time. */
   endAt: number;
@@ -43,10 +43,10 @@ export function useClickSaving({
     let reported = 0;
     let reportedAt = Date.now();
     const report = () => {
-      if (batcher.clicks === reported) return;
-      reported = batcher.clicks;
+      if (batcher.taps === reported) return;
+      reported = batcher.taps;
       reportedAt = Date.now();
-      reportClicks(session, id, reported);
+      reportTaps(session, id, reported);
     };
     const save = () => {
       batcher

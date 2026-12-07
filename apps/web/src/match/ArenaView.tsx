@@ -47,7 +47,7 @@ export function ArenaView(input: ArenaInput & { children: ReactNode; fallback: R
             if (spectator) return null;
             if (props.me.allowed?.tap === false) return "No tapping here";
             if (!onTap?.()) return null;
-            return `+${gems(props.me.clickGain, 1)}`;
+            return `+${gems(props.me.tapGain, 1)}`;
           },
           onTroll: () => {
             const { props, spectator } = latest.current;

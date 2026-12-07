@@ -80,9 +80,9 @@ export function choosePath(match: MatchState, address: string, fork: number, pat
 
 /**
  * Credits the gems the player mined by hand, in MG, and returns what was
- * credited: at most what the clicking time in their bank is worth, at
- * MaxClicksPerSecond taps a second. The last save may come up to MineGrace
- * seconds after the end; it credits clicking until the end, not after.
+ * credited: at most what the tapping time in their bank is worth, at
+ * MaxTapsPerSecond taps a second. The last save may come up to MineGrace
+ * seconds after the end; it credits tapping until the end, not after.
  */
 export function mine(match: MatchState, address: string, gems: number, now: number): number {
   const matchStatus = status(match, now);

@@ -5,7 +5,7 @@
 import type { LevelRules } from "@kingofthemine/core";
 import * as Rules from "../rules.ts";
 import { NumStats } from "./log.ts";
-import { clickGain } from "./seat.ts";
+import { tapGain } from "./seat.ts";
 import { NumCooldownSlots, StartingStock, type LevelState, type MatchState, type SeatState } from "./state.ts";
 import { levelRules } from "./story.ts";
 
@@ -67,7 +67,7 @@ export function fromStored(stored: StoredMatch): MatchState {
   for (const [seatIndex, seat] of stored.seats.entries()) {
     if (seat.mineValue !== undefined) continue;
     const normalized = match.seats[seatIndex]!;
-    normalized.mineValue = Rules.tapsWorth(normalized.mineBank, clickGain(match, normalized, normalized.minedAt));
+    normalized.mineValue = Rules.tapsWorth(normalized.mineBank, tapGain(match, normalized, normalized.minedAt));
   }
   return match;
 }

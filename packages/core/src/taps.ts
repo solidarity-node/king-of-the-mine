@@ -17,15 +17,15 @@ export interface TakenGems {
 }
 
 /**
- * Counts the clicks of a match on the device, and the gems they mine. Only
+ * Counts the taps of a match on the device, and the gems they mine. Only
  * the gems go to the game server (a "mine" move): along with the player's
- * next move, or on their own every second or two. The number of clicks goes
+ * next move, or on their own every second or two. The number of taps goes
  * to the server's statistics.
  *
- * The server credits a save with at most what clicking `maxClicksPerSecond`
+ * The server credits a save with at most what tapping `maxTapsPerSecond`
  * times a second could mine, so the device holds the same limit: at
- * most `maxPerSecond` clicks in any second, set from the match's view
- * (`limit`). Until the view sets it, no click counts.
+ * most `maxPerSecond` taps in any second, set from the match's view
+ * (`limit`). Until the view sets it, no tap counts.
  *
  * Until a read of the match includes them, mined gems show as `unseen`: the
  * app adds them to the stock it displays. A read tells how much the server
@@ -34,10 +34,10 @@ export interface TakenGems {
  * and of the answers, never counts a save twice when a read and a save cross
  * on the way. Amounts are in milli-gems.
  */
-export class ClickBatcher {
+export class TapBatcher {
   private pending = 0;
   private inFlight = 0;
-  /** When the clicks of the last second were made, for the rate limit. */
+  /** When the taps of the last second were made, for the rate limit. */
   private recent: number[] = [];
   /** What the server credited for the saves of this batcher. */
   private credited = 0;
@@ -46,7 +46,7 @@ export class ClickBatcher {
   /** What the latest read showed mined in all. */
   private seen = 0;
   private listeners = new Set<Listener>();
-  private clickCount = 0;
+  private tapCount = 0;
   /** When the oldest gems still pending were mined, or null when none are. */
   private pendingSince: number | null = null;
 
@@ -54,33 +54,33 @@ export class ClickBatcher {
     private readonly send: (gems: number) => Promise<number>,
     private maxPerSecond = 0,
     private readonly clock: () => number = () => Date.now(),
-    /** Clicks already counted in this match on this device, before a reload. */
-    initialClicks = 0,
+    /** Taps already counted in this match on this device, before a reload. */
+    initialTaps = 0,
   ) {
-    this.clickCount = initialClicks;
+    this.tapCount = initialTaps;
   }
 
-  /** Sets the rate limit to the match's (`maxClicksPerSecond` of its view). */
+  /** Sets the rate limit to the match's (`maxTapsPerSecond` of its view). */
   limit(perSecond: number): void {
     if (Number.isInteger(perSecond) && perSecond > 0) this.maxPerSecond = perSecond;
   }
 
-  /** Registers a click worth `gain` milli-gems; false when it would exceed the rate limit. */
-  click(gain: number): boolean {
+  /** Registers a tap worth `gain` milli-gems; false when it would exceed the rate limit. */
+  tap(gain: number): boolean {
     const now = this.clock();
-    this.recent = this.recent.filter((clickedAt) => now - clickedAt < 1000);
+    this.recent = this.recent.filter((tappedAt) => now - tappedAt < 1000);
     if (this.recent.length >= this.maxPerSecond) return false;
     this.recent.push(now);
     if (this.pending === 0) this.pendingSince = now;
     this.pending += gain;
-    this.clickCount++;
+    this.tapCount++;
     this.emit();
     return true;
   }
 
-  /** Every click counted in this match on this device, for the server's statistics. */
-  get clicks(): number {
-    return this.clickCount;
+  /** Every tap counted in this match on this device, for the server's statistics. */
+  get taps(): number {
+    return this.tapCount;
   }
 
   /** Milliseconds since the oldest gems still pending were mined; 0 when none are. */

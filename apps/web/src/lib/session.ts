@@ -124,9 +124,9 @@ export async function finishEmailSignIn(token: string): Promise<void> {
   saveAccount(keyHex, { kind: "email", label: email });
 }
 
-/** Reports the clicks counted on this device in a match, for the server's
+/** Reports the taps counted on this device in a match, for the server's
  * statistics. Best effort: a lost report changes nothing in the game. */
-export function reportClicks(session: Session, matchId: number, clicks: number): void {
-  if (clicks <= 0) return;
-  session.server.reportClicks(matchId, clicks).catch(() => undefined);
+export function reportTaps(session: Session, matchId: number, taps: number): void {
+  if (taps <= 0) return;
+  session.server.reportTaps(matchId, taps).catch(() => undefined);
 }

@@ -16,7 +16,7 @@ export interface ActionProps {
   target: SeatView | null;
   /** The server's time as this device estimates it, in Unix seconds: the view's times compare with it. */
   serverTime: number;
-  /** My stock as displayed, including clicks not read back yet. */
+  /** My stock as displayed, including taps not read back yet. */
   stock: number;
   act: Act;
   session: Session;

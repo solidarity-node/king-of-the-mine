@@ -275,7 +275,7 @@ export class Games {
 
   /**
    * Seconds before "Find a player" takes a player again, on any of their
-   * keys: RankedLeaveWait after they gave up a ranked match; 0 when
+   * keys: RankedLeaveWait after they surrendered a ranked match; 0 when
    * they may queue now.
    */
   queueWait(address: string): number {

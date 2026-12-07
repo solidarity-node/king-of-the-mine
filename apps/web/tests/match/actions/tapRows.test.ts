@@ -1,6 +1,6 @@
 import { OpenPickaxe, Upgrade, type SeatView } from "@kingofthemine/core";
 import { describe, expect, it, vi } from "vitest";
-import { clickRows } from "../../../src/match/actions/clickRows.ts";
+import { tapRows } from "../../../src/match/actions/tapRows.ts";
 import { notInLevel, whyNotSpendFor } from "../../../src/match/actions/rows.ts";
 import { actionProps, type ClientDouble, matchView, seatView, sessionDouble } from "../../fixtures.ts";
 
@@ -9,8 +9,8 @@ const seat = (fields: Partial<SeatView> = {}) =>
   seatView({
     upgrades: [2, 0],
     upgradeCost: [4_000, 9_000],
-    clickGain: 1_500,
-    clickGainAfter: [2_000, 2_500],
+    tapGain: 1_500,
+    tapGainAfter: [2_000, 2_500],
     ...fields,
   });
 
@@ -18,21 +18,25 @@ const view = matchView();
 
 const rows = (me: SeatView, stock = 5_000, client: ClientDouble = {}) => {
   const props = actionProps({ view, me, target: null, stock, session: sessionDouble(client) });
-  return clickRows(props, whyNotSpendFor(props));
+  return tapRows(props, whyNotSpendFor(props));
 };
 
-describe("clickRows", () => {
-  it("shows a tap's gain now and with the next level of each upgrade", () => {
+describe("tapRows", () => {
+  it("shows what each upgrade adds at full speed and how soon it pays back, like the Build rows", () => {
     const [pickaxe, instinct] = rows(seat());
     expect(pickaxe?.name).toBe("Pickaxe (2)");
-    expect(pickaxe?.what).toBe("Per tap: 1.5 → 2.0 gems");
-    expect(instinct?.what).toBe("Per tap: 1.5 → 2.5 gems · grows with your buildings");
+    // 0.5 more gems a tap, 6 taps a second: +3 a second; 4 gems back in 1.33 s, rounded up.
+    expect(pickaxe?.what).toBe("+3.00 / s at full speed · back in 2 s");
+    expect(instinct?.what).toBe("+6.00 / s at full speed · back in 2 s · grows with your buildings");
+    // The help keeps the gain of one tap now and with the next level.
+    expect(pickaxe?.help).toContain("1.5 → 2.0 gems per tap");
+    expect(instinct?.help).toContain("1.5 → 2.5 gems per tap now");
     expect(pickaxe?.buttons[0]?.label).toBe("Buy · 4");
     expect(instinct?.buttons[0]?.why).toBe("Need 4");
   });
 
   it("says the Instinct gives nothing before the buildings mine", () => {
-    const [, instinct] = rows(seat({ clickGainAfter: [2_000, 1_500] }));
+    const [, instinct] = rows(seat({ tapGainAfter: [2_000, 1_500] }));
     expect(instinct?.what).toBe("Nothing yet: it shares what your buildings mine. Build first");
   });
 

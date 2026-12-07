@@ -77,13 +77,13 @@ export interface SeatState {
   raidShieldUntil: number;
   inFlight: number;
   surrendered: boolean;
-  /** When the player gave up, for the wait after a ranked match. May be absent in stored matches. */
+  /** When the player surrendered, for the wait after a ranked match. May be absent in stored matches. */
   surrenderedAt?: number;
   upgrades: number[];
-  mineBank: number; // ms of clicking in hand at minedAt
+  mineBank: number; // ms of tapping in hand at minedAt
   minedAt: number;
   /**
-   * What the clicking in hand is worth, in MG: each second at what a tap was
+   * What the tapping in hand is worth, in MG: each second at what a tap was
    * worth when it came into the bank (accrue).
    */
   mineValue: number;

@@ -5,7 +5,7 @@
 import { Boost } from "@kingofthemine/core";
 import * as Rules from "../rules.ts";
 import { addToTally, Stat } from "./log.ts";
-import { baseRateOf, boostUntil, clickGain, isRatsGain } from "./seat.ts";
+import { baseRateOf, boostUntil, tapGain, isRatsGain } from "./seat.ts";
 import type { MatchState, SeatState } from "./state.ts";
 import { endOf, startOf } from "./time.ts";
 
@@ -26,7 +26,7 @@ export function producedBy(
 
 /**
  * Fills the seat's bank of taps up to `at`: it holds MineWindow seconds of
- * clicking at most, and keeps what they are worth, each second at what a tap
+ * tapping at most, and keeps what they are worth, each second at what a tap
  * was worth then. Taps kept for later are not paid at a better price: a
  * Pickaxe bought, a path taken or the Final Rush counts only for the taps
  * that come after it.
@@ -52,7 +52,7 @@ export function accrue(match: MatchState, seat: SeatState, at: number) {
   for (const to of [...cuts, at]) {
     const ms = Math.min((to - from) * 1000, Rules.MineWindow * 1000 - seat.mineBank);
     if (ms > 0) {
-      seat.mineValue += Rules.tapsWorth(ms, clickGain(match, seat, from));
+      seat.mineValue += Rules.tapsWorth(ms, tapGain(match, seat, from));
       seat.mineBank += ms;
     }
     from = to;

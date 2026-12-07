@@ -6,7 +6,7 @@ import * as Rules from "../rules.ts";
 import { seatForMove, launch, pay } from "./actions.ts";
 import { chaseOut, huntable } from "./intrusions.ts";
 import { logEvent } from "./log.ts";
-import { boostOn, buildingsRateOf, clickGain, rateOf } from "./seat.ts";
+import { boostOn, buildingsRateOf, tapGain, rateOf } from "./seat.ts";
 import { fail, type MatchState } from "./state.ts";
 import { assertAttack, assertOpen } from "./story.ts";
 import { pace, indexOfSeat } from "./time.ts";
@@ -64,7 +64,7 @@ export function useHero(match: MatchState, address: string, which: number, targe
       seat.effects.push({
         start: now,
         end: now + duration,
-        delta: Rules.AutomatonClicksPerSecond * clickGain(match, seat, now),
+        delta: Rules.AutomatonClicksPerSecond * tapGain(match, seat, now),
         source: 0,
       });
       seat.heroUntil[hero] = now + duration;

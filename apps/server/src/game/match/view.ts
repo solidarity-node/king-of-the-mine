@@ -74,7 +74,7 @@ export function view(stored: MatchState, now: number): MatchView {
     })),
     convoyFeeBP: Rules.ConvoyFeeBP,
     convoyTravel: timing.travelConvoy,
-    maxClicksPerSecond: Rules.MaxClicksPerSecond,
+    maxTapsPerSecond: Rules.MaxTapsPerSecond,
     mineWindow: Rules.MineWindow,
     mineGrace: Rules.MineGrace,
     maxHeroes: Rules.MaxHeroes,

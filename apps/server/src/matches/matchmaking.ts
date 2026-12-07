@@ -52,7 +52,7 @@ export interface MatchMaker {
   busy(address: string): boolean;
   /** A player's level: it opens the races and the ranked matches. */
   levelOf(address: string): number;
-  /** Seconds before "Find a player" takes a player again after they gave up a ranked match; 0 when it may. */
+  /** Seconds before "Find a player" takes a player again after they surrendered a ranked match; 0 when it may. */
   queueWait(address: string): number;
   /** Whether a player signed in: only they play ranked matches. */
   signedIn(address: string): Promise<boolean>;

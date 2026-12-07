@@ -2,20 +2,20 @@
 import type { ArtName } from "@kingofthemine/core";
 import { attackRows } from "./attackRows.ts";
 import { buildRows } from "./buildRows.ts";
-import { clickRows } from "./clickRows.ts";
+import { tapRows } from "./tapRows.ts";
 import { defendRows } from "./defendRows.ts";
 import { heroActionsReady, heroRows, hiredHeroes } from "./heroRows.ts";
 import { pathRows } from "./pathRows.ts";
 import { usableButtons, whyNotSpendFor, type ActionProps, type SheetItem, type TrapChoice } from "./rows.ts";
 import { teamRows } from "./teamRows.ts";
 
-export type DockKey = "build" | "heroes" | "attack" | "click";
+export type DockKey = "build" | "heroes" | "attack" | "tap";
 
 export const dockItems: Array<{ key: DockKey; label: string; art: ArtName }> = [
   { key: "build", label: "Build", art: "prospector" },
   { key: "heroes", label: "Heroes", art: "hero-foreman" },
   { key: "attack", label: "Attack", art: "raid" },
-  { key: "click", label: "Click", art: "gem" },
+  { key: "tap", label: "Tap", art: "gem" },
 ];
 
 /** A section of a sheet: its title, when it has rows. */
@@ -31,13 +31,13 @@ export function actionSheets(props: ActionProps, trap: TrapChoice) {
       ...defendRows(props, whyNotSpend),
       ...teamRows(props, whyNotSpend),
     ],
-    click: [...pathRows(props, "Click"), ...clickRows(props, whyNotSpend)],
+    tap: [...pathRows(props, "Tap"), ...tapRows(props, whyNotSpend)],
   };
   const counts: Record<DockKey, number> = {
     build: usableButtons(sheets.build),
     heroes: heroActionsReady(props, whyNotSpend),
     attack: usableButtons(sheets.attack),
-    click: usableButtons(sheets.click),
+    tap: usableButtons(sheets.tap),
   };
   const hired = hiredHeroes(props.me).length;
   /** The name of a sheet, on its dock button and at its top: the Heroes one counts the heroes hired. */

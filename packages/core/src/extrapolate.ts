@@ -48,7 +48,7 @@ export const tapsToClear = (health: number, tapPower: number): number =>
   health <= 0 ? 0 : Math.ceil(health / Math.max(1, tapPower));
 
 /**
- * The milliseconds of clicking in a seat's bank at `at`, extrapolated
+ * The milliseconds of tapping in a seat's bank at `at`, extrapolated
  * from the last read: the bank fills one millisecond a millisecond from the
  * start, up to the view's mineWindow, and a save empties it (minedAt).
  */

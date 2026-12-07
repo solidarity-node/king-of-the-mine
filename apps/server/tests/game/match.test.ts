@@ -200,7 +200,7 @@ describe("lobby and lifecycle", () => {
       shown.sendFeeBP,
       shown.chaseShareBP,
     ]).toEqual([27, 18, 24, 2_000, 10_000]);
-    expect([shown.maxClicksPerSecond, shown.mineWindow, shown.mineGrace]).toEqual([6, 60, 10]);
+    expect([shown.maxTapsPerSecond, shown.mineWindow, shown.mineGrace]).toEqual([6, 60, 10]);
     expect(shown.endAt - shown.startAt).toBe(180);
     expect(seat(match, 0).buildingGain).toEqual([0, 1030, 5150, 30900, 0, 0, 0]); // no Deep Drill in 3 minutes // Gnome: buildings +3 %
     expect(seat(match, 1).buildingGain).toEqual([0, 1000, 5000, 30000, 0, 0, 0]);
@@ -249,32 +249,32 @@ describe("the values of the rules in the view", () => {
 });
 
 describe("mining and upgrades", () => {
-  test("the clicking bank", () => {
+  test("the tapping bank", () => {
     const match = duel(Race.Sprite, Race.Dwarf);
     expect(() => mine(match, "alice", 0)).toThrow("mine at least one milli-gem");
-    expect(mine(match, "alice", 3_000)).toBe(0); // no clicking time in hand at the start
+    expect(mine(match, "alice", 3_000)).toBe(0); // no tapping time in hand at the start
 
-    wait(10); // 10 s of clicking in hand
-    expect(mine(match, "alice", 3_192)).toBe(3_192); // 6 clicks of 0.532 gems (Sprite)
-    expect(mine(match, "bob", 10_000)).toBe(10_000); // 20 clicks of half a gem
+    wait(10); // 10 s of tapping in hand
+    expect(mine(match, "alice", 3_192)).toBe(3_192); // 6 taps of 0.532 gems (Sprite)
+    expect(mine(match, "bob", 10_000)).toBe(10_000); // 20 taps of half a gem
     expect(seat(match, 0).stock).toBe(113_192);
     expect(seat(match, 1).stock).toBe(120_000);
-    expect(seat(match, 0).clickGain).toBe(532);
+    expect(seat(match, 0).tapGain).toBe(532);
     expect([seat(match, 0).minedAt, seat(match, 0).mineBank]).toEqual([now, 9_000]); // 1 s of 10 used
     expect(seat(match, 0).mineBankTaps).toBe(54); // 9 s of 6 taps: what a chase can spend
-    expect(mine(match, "alice", 1_000_000)).toBe(28_728); // the 9 s left: 54 clicks of 0.532 gems
+    expect(mine(match, "alice", 1_000_000)).toBe(28_728); // the 9 s left: 54 taps of 0.532 gems
     expect(mine(match, "alice", 1_000)).toBe(0);
 
     MatchEngine.upgrade(match, "alice", Upgrade.Pickaxe, now); // 20 gems: 50 at 40 % in 3 minutes
     let me = seat(match, 0);
     expect(me.stock).toBe(121_920);
     expect(me.upgrades).toEqual([1, 0]);
-    expect(me.upgradeCost).toEqual([32_000, 120_000]); // 80 and 300 at 40 %
-    expect(me.clickGain).toBe(1_065);
-    expect(me.clickGainAfter).toEqual([1_597, 1_065]); // the Instinct shares the buildings' mining: none yet, the Burrow does not count
+    expect(me.upgradeCost).toEqual([32_000, 60_000]); // 80 and 150 at 40 %
+    expect(me.tapGain).toBe(1_065);
+    expect(me.tapGainAfter).toEqual([1_597, 1_065]); // the Instinct shares the buildings' mining: none yet, the Burrow does not count
 
     wait(5);
-    expect(mine(match, "alice", 100_000)).toBe(31_950); // no more than clicking could mine: 5 s × 6 × 1.065 gems
+    expect(mine(match, "alice", 100_000)).toBe(31_950); // no more than tapping could mine: 5 s × 6 × 1.065 gems
     expect(seat(match, 0).stock).toBe(158_870);
 
     wait(5);
@@ -282,7 +282,7 @@ describe("mining and upgrades", () => {
     expect(() => MatchEngine.upgrade(match, "alice", 2, now)).toThrow("unknown upgrade");
 
     wait(100); // the bank holds a minute at most
-    // 60 s × 6 clicks × 1.065 gems, less one milli-gem: the bank kept a few seconds from before, worth a little less once rounded.
+    // 60 s × 6 taps × 1.065 gems, less one milli-gem: the bank kept a few seconds from before, worth a little less once rounded.
     expect(mine(match, "alice", 1_000_000)).toBe(383_399);
     me = seat(match, 0);
     expect(me.mineBank).toBe(0);
@@ -294,8 +294,8 @@ describe("mining and upgrades", () => {
     const match = duel(Race.Gnome, Race.Gnome);
     wait(60); // a minute of taps in hand, at half a gem each
     MatchEngine.upgrade(match, "alice", Upgrade.Pickaxe, now); // from now on, a tap is worth a gem
-    expect(seat(match, 0).clickGain).toBe(1_000);
-    expect(mine(match, "alice", 1_000_000)).toBe(180_000); // 60 s × 6 clicks × half a gem, not × 1
+    expect(seat(match, 0).tapGain).toBe(1_000);
+    expect(mine(match, "alice", 1_000_000)).toBe(180_000); // 60 s × 6 taps × half a gem, not × 1
     wait(10);
     expect(mine(match, "alice", 1_000_000)).toBe(60_000); // the taps after the Pickaxe: 10 s × 6 × 1 gem
   });
@@ -327,7 +327,7 @@ describe("mining and upgrades", () => {
 
 describe("attacks and intruders", () => {
   test("rats land as six rats, each eating a share until chased or gone", () => {
-    const match = duel(Race.Sprite, Race.Gnome); // both produce 1 g/s; bob's click yields half a gem
+    const match = duel(Race.Sprite, Race.Gnome); // both produce 1 g/s; bob's tap yields half a gem
     expect(seat(match, 0).ratsLoss).toEqual([0, 250]);
     attack(match, "alice", 1, AttackKind.Rats); // 30 + 8 s × 1 g/s = 38 gems
     expect(seat(match, 0).stock).toBe(62_000);
@@ -338,7 +338,7 @@ describe("attacks and intruders", () => {
     expect([seat(match, 0).rate, seat(match, 1).rate]).toEqual([1_250, 750]);
     expect(log(match)).toContainEqual(expect.objectContaining({ what: "rats", from: 0, to: 1, amount: 250 }));
     expect(view(match).incoming).toEqual([]);
-    // 38 gems of attack against a half-gem click: 12 taps a rat.
+    // 38 gems of attack against a half-gem tap: 12 taps a rat.
     expect(view(match).intrusions![0]).toMatchObject({
       id: 1,
       kind: AttackKind.Rats,
@@ -372,7 +372,7 @@ describe("attacks and intruders", () => {
     const match = duel(Race.Sprite, Race.Gnome);
     wait(4); // bob keeps 4 s of taps in hand before the rats leave
     attack(match, "alice", 1, AttackKind.Rats);
-    wait(12); // they land; bob has 16 s of clicking in his bank: 96 taps
+    wait(12); // they land; bob has 16 s of tapping in his bank: 96 taps
     expect(() => MatchEngine.chase(match, "bob", 1, -1, 1, now)).toThrow("unknown intruder");
     expect(() => MatchEngine.chase(match, "bob", 1, 0, 0, now)).toThrow("tap at least once");
     expect(MatchEngine.chase(match, "bob", 1, 0, 4, now)).toBe(4); // 4 of the 12 taps the first rat takes
@@ -382,7 +382,7 @@ describe("attacks and intruders", () => {
     expect([seat(match, 0).rate, seat(match, 1).rate]).toEqual([1_208, 792]); // its 0.042 g/s come back
     expect(MatchEngine.chase(match, "bob", 1, 0, 1, now)).toBe(0); // gone already: a late tap counts for nothing
     expect(MatchEngine.chase(match, "alice", 1, 1, 1, now)).toBe(0); // not in her mine
-    expect(seat(match, 1).mineBank).toBe(13_999); // 12 taps: 2 s of clicking
+    expect(seat(match, 1).mineBank).toBe(13_999); // 12 taps: 2 s of tapping
 
     for (let i = 1; i < 6; i++) MatchEngine.chase(match, "bob", 1, i, 12, now);
     expect([seat(match, 0).rate, seat(match, 1).rate]).toEqual([1_000, 1_000]);
@@ -508,7 +508,7 @@ describe("cave-ins and their rocks", () => {
     expect(seat(match, 1).effects).toEqual([
       { start: now, end: now + 24, delta: -5_000, source: 1, building: Building.MineShaft },
     ]);
-    // 48 gems against a half-gem click, over 4 rocks: 24 taps each, the most; a Dwarf's tap counts 1.3, so 19 of his.
+    // 48 gems against a half-gem tap, over 4 rocks: 24 taps each, the most; a Dwarf's tap counts 1.3, so 19 of his.
     const intrusion = view(match).intrusions![0]!;
     expect(intrusion).toMatchObject({
       kind: AttackKind.CaveIn,
@@ -575,7 +575,7 @@ describe("traps and Guard posts", () => {
     wait(12);
     expect([seat(match, 0).rate, seat(match, 1).rate]).toEqual([1_000, 400]); // −60 %, and nothing for alice
     expect(log(match).at(-1)).toMatchObject({ what: "trap", from: 0, to: 1, amount: 600 });
-    // 25 gems against a half-gem click: 50 taps, capped at 24, halved for a Jaw trap; it stays 20 s × 0.75.
+    // 25 gems against a half-gem tap: 50 taps, capped at 24, halved for a Jaw trap; it stays 20 s × 0.75.
     expect(view(match).intrusions![0]).toMatchObject({
       kind: AttackKind.Trap,
       setting: 0,
@@ -822,12 +822,12 @@ describe("prices by length", () => {
     expect([at(short).nextCost[Building.Prospector], at(short).hireCost, at(short).upgradeCost]).toEqual([
       24_000,
       60_000,
-      [20_000, 120_000],
+      [20_000, 60_000],
     ]);
     expect([at(medium).nextCost[Building.Prospector], at(medium).hireCost, at(medium).upgradeCost]).toEqual([
       48_000,
       120_000,
-      [40_000, 240_000],
+      [40_000, 120_000],
     ]); // 80 % in 5 minutes
     MatchEngine.build(short, "alice", Building.Prospector, now);
     MatchEngine.build(medium, "carol", Building.Prospector, now);
@@ -904,7 +904,7 @@ describe("heroes", () => {
 
     hire(match, "alice", Hero.Engineer);
     useHero(match, "alice", Hero.Engineer);
-    expect(seat(match, 0).rate).toBe(4_264); // 2 clicks of 0.532 gems per second
+    expect(seat(match, 0).rate).toBe(4_264); // 2 taps of 0.532 gems per second
 
     hire(match, "bob", Hero.Foreman);
     expect(() => useHero(match, "bob", Hero.Foreman)).toThrow("build something for the Foreman to boost");
@@ -1025,12 +1025,12 @@ describe("paths at milestones", () => {
     MatchEngine.upgrade(match, "alice", Upgrade.Instinct, now);
     MatchEngine.upgrade(match, "alice", Upgrade.Instinct, now);
     MatchEngine.choosePath(match, "alice", Fork.Instinct, 2, now);
-    const gain = seat(match, 0).clickGain;
+    const gain = seat(match, 0).tapGain;
     expect(view(match).finalRushSeconds).toBe(30);
     wait(180 - 31);
-    expect(seat(match, 0).clickGain).toBe(gain);
+    expect(seat(match, 0).tapGain).toBe(gain);
     wait(1);
-    expect(seat(match, 0).clickGain).toBe(gain * 2);
+    expect(seat(match, 0).tapGain).toBe(gain * 2);
   });
 });
 
@@ -1095,7 +1095,7 @@ describe("story levels", () => {
     const play = (mined: number) => {
       const match = MatchEngine.newLevelMatch(1, now, player("alice", Race.Gnome), def);
       MatchEngine.join(match, bot(Race.Gnome), -1, now);
-      wait(10 + 20); // 20 s of clicking in hand
+      wait(10 + 20); // 20 s of tapping in hand
       mine(match, "alice", mined * MG);
       expect(view(match).campaign!.value).toBe(mined * MG);
       // A goal counted as it goes is reached as soon as the value gets there.
@@ -1131,7 +1131,7 @@ describe("story levels", () => {
     const plain = start({});
     const odd = start({ tapBP: 20_000, buildBP: 15_000, prodBP: 5_000, botProdBP: 20_000, botStock: 300 * MG });
     wait(10);
-    expect(seat(odd, 0).clickGain).toBe(2 * seat(plain, 0).clickGain);
+    expect(seat(odd, 0).tapGain).toBe(2 * seat(plain, 0).tapGain);
     const price = seat(plain, 0).nextCost[Building.Prospector]!;
     expect(seat(odd, 0).nextCost[Building.Prospector]).toBe(Math.floor((price * 15_000) / 10_000));
     expect([seat(plain, 1).stock, seat(odd, 1).stock]).toEqual([50 * MG, 300 * MG]);

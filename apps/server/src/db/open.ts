@@ -8,7 +8,7 @@ import { Writer, migrate, openDb, type Db } from "./pg.ts";
 export interface Storage {
   db: Db;
   writer: Writer;
-  /** Sessions, accounts, homes, challenges, the story, the shop, profiles, bots and clicks. */
+  /** Sessions, accounts, homes, challenges, the story, the shop, profiles, bots and taps. */
   kv: PgKeyValue;
   /** The matches and their players. */
   games: PgGameStore;

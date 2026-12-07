@@ -92,13 +92,13 @@ export function tapOf(seat: SeatState, at: number): Rules.Tap {
  * multiplier on the crystal counts. Intruders' health leaves both
  * out: a chase takes the same taps.
  */
-export function clickGain(
+export function tapGain(
   match: MatchState,
   seat: SeatState,
   at: number,
   { rush = true, onCrystal = true }: { rush?: boolean; onCrystal?: boolean } = {},
 ): number {
-  return Rules.clickGain(seat.race, {
+  return Rules.tapGain(seat.race, {
     ...tapOf(seat, at),
     rush: rush && at >= endOf(match) - Rules.FinalRushSeconds,
     fever: rush && inFever(seat, at),

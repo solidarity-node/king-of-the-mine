@@ -25,10 +25,10 @@ export const dwarfStrongboxBP = 12000;
 /** Rock Golems: taps on intruders count 30 % more. */
 export const dwarfTapBP = 13000;
 /** Rock Golems: taps on the crystal mine as much as anyone's. */
-export const dwarfClickBP = 10000;
+export const dwarfTapGainBP = 10000;
 
 /** Spark Wisps (Sprites): taps mine 6.5 % more. */
-export const spriteClickBP = 10650;
+export const spriteTapGainBP = 10650;
 /** Spark Wisps: buildings cost 7 % more. */
 export const spriteBuildingCostBP = 10700;
 
@@ -51,7 +51,7 @@ export function racePerks(race: Race): string {
     case Race.Dwarf:
       return `Strongboxes protect ${more(dwarfStrongboxBP)} more. Taps on intruders count ${more(dwarfTapBP)} more.`;
     case Race.Sprite:
-      return `Clicks give ${more(spriteClickBP)} more. Buildings cost ${more(spriteBuildingCostBP)} more.`;
+      return `Taps give ${more(spriteTapGainBP)} more. Buildings cost ${more(spriteBuildingCostBP)} more.`;
     default:
       return fail("unknown race");
   }

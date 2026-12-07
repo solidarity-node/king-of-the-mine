@@ -1,6 +1,6 @@
 // The paths at milestones: the two paths of each
 // fork in plain words, and the row of a fork the player left for later, in
-// the Build or Click sheet (the cards over the match are in PathPick.tsx).
+// the Build or Tap sheet (the cards over the match are in PathPick.tsx).
 // What each path gives comes from the match as the server computed it
 // (SeatView.pathGain); these texts only say it in plain words.
 import { Building, Fork, Upgrade, type ArtName, type MatchView, type SeatView } from "@kingofthemine/core";
@@ -21,7 +21,7 @@ interface PathText {
 export interface ForkText {
   fork: Fork;
   /** The sheet where a fork left for later waits. */
-  sheet: "Build" | "Click";
+  sheet: "Build" | "Tap";
   /** The milestone the seat reached, in a few words: "10 Prospectors". */
   reached: (me: SeatView) => string;
   paths: [PathText, PathText];
@@ -54,7 +54,7 @@ export const forks: ForkText[] = [
   },
   {
     fork: Fork.Pickaxe,
-    sheet: "Click",
+    sheet: "Tap",
     reached: (me) => `Pickaxe level ${me.upgrades[Upgrade.Pickaxe]}`,
     paths: [
       { name: "Golden Pick", style: "Taps", art: "gem", effect: "The same bonus on every tap: best early.", gain: tap },
@@ -69,7 +69,7 @@ export const forks: ForkText[] = [
   },
   {
     fork: Fork.Instinct,
-    sheet: "Click",
+    sheet: "Tap",
     reached: (me) => `Instinct level ${me.upgrades[Upgrade.Instinct]}`,
     paths: [
       {

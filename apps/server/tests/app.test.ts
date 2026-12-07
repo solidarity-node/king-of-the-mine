@@ -208,18 +208,18 @@ describe("the server, through HTTP", () => {
     expect(await play([{ kind: "build", building: 99 }])).toMatchObject({ status: 409 });
     expect(await call("GET", `/matches/${id}/journal`)).toMatchObject({ status: 409 });
 
-    // Click statistics: only for a player of the match, and a count that can be.
-    const clicks = (body: unknown, token = ana.token) => call("POST", "/stats/clicks", { token, body });
-    expect(await clicks({ matchId: id, clicks: 12 })).toEqual({ status: 200, body: { clicks: 12 } });
-    expect(await clicks({ matchId: id, clicks: -1 })).toEqual({ status: 400, body: { error: "invalid click count" } });
+    // Tap statistics: only for a player of the match, and a count that can be.
+    const taps = (body: unknown, token = ana.token) => call("POST", "/stats/taps", { token, body });
+    expect(await taps({ matchId: id, taps: 12 })).toEqual({ status: 200, body: { taps: 12 } });
+    expect(await taps({ matchId: id, taps: -1 })).toEqual({ status: 400, body: { error: "invalid tap count" } });
     const ben = await signIn(8);
-    expect(await clicks({ matchId: id, clicks: 3 }, ben.token)).toEqual({
+    expect(await taps({ matchId: id, taps: 3 }, ben.token)).toEqual({
       status: 403,
       body: { error: "you do not play in this match" },
     });
-    expect(await call("GET", `/stats/clicks?match=${id}`)).toEqual({
+    expect(await call("GET", `/stats/taps?match=${id}`)).toEqual({
       status: 200,
-      body: { matchId: id, clicks: { [ana.address]: 12 } },
+      body: { matchId: id, taps: { [ana.address]: 12 } },
     });
 
     // One match at a time: Find a player refuses a player whose match is under way.

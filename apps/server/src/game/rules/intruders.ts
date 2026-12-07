@@ -37,10 +37,10 @@ export function intruderSpec(kind: AttackKind | number): IntruderSpec {
  */
 export const ChaseShareBP = 10000;
 
-/** The taps one intruder of an attack that cost `cost` takes, for a target whose click yields `targetClick`; a trap's setting then scales them. */
-export function intruderTaps(kind: AttackKind | number, cost: number, targetClick: number, tapsBP = BP): number {
+/** The taps one intruder of an attack that cost `cost` takes, for a target whose tap yields `targetTapGain`; a trap's setting then scales them. */
+export function intruderTaps(kind: AttackKind | number, cost: number, targetTapGain: number, tapsBP = BP): number {
   const spec = intruderSpec(kind);
-  const taps = div(applyBP(cost, ChaseShareBP), Math.max(1, targetClick) * spec.count);
+  const taps = div(applyBP(cost, ChaseShareBP), Math.max(1, targetTapGain) * spec.count);
   const bounded = Math.min(Math.max(taps, spec.minTaps), spec.maxTaps);
   return Math.max(1, div(bounded * tapsBP, BP));
 }

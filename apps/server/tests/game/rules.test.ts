@@ -79,25 +79,25 @@ describe("rules", () => {
     expect(Rules.produced(1_000, [effect(4, 8, 300), effect(2, 6, 500)], 0, 10)).toBe(13_200);
   });
 
-  test("clicks", () => {
+  test("taps", () => {
     // Half a gem a tap, 6 taps a second.
-    expect(Rules.MaxClicksPerSecond).toBe(6);
-    expect(Rules.clickGain(Gnome, { pickaxe: 0, instinct: 0, rate: 1_000 })).toBe(500);
-    expect(Rules.clickGain(Sprite, { pickaxe: 0, instinct: 0, rate: 1_000 })).toBe(532); // Sprites: +6.5 %
-    expect(Rules.clickGain(Dwarf, { pickaxe: 0, instinct: 0, rate: 1_000 })).toBe(500);
-    expect(Rules.clickGain(Gnome, { pickaxe: 2, instinct: 0, rate: 1_000 })).toBe(1_500);
-    expect(Rules.clickGain(Goblin, { pickaxe: 0, instinct: 1, rate: 5_000 })).toBe(650); // + 3 % of the buildings' mining
-    expect(Rules.clickGain(Sprite, { pickaxe: 1, instinct: 1, rate: 1_000 })).toBe(1_096); // (0.5 + 0.5 + 0.03) × 1.065
-    expect(() => Rules.clickGain(Gnome, { pickaxe: 0, instinct: 0, rate: -1 })).toThrow();
-    expect(() => Rules.clickGain(Gnome, { pickaxe: -1, instinct: 0, rate: 0 })).toThrow();
+    expect(Rules.MaxTapsPerSecond).toBe(6);
+    expect(Rules.tapGain(Gnome, { pickaxe: 0, instinct: 0, rate: 1_000 })).toBe(500);
+    expect(Rules.tapGain(Sprite, { pickaxe: 0, instinct: 0, rate: 1_000 })).toBe(532); // Sprites: +6.5 %
+    expect(Rules.tapGain(Dwarf, { pickaxe: 0, instinct: 0, rate: 1_000 })).toBe(500);
+    expect(Rules.tapGain(Gnome, { pickaxe: 2, instinct: 0, rate: 1_000 })).toBe(1_500);
+    expect(Rules.tapGain(Goblin, { pickaxe: 0, instinct: 1, rate: 5_000 })).toBe(650); // + 3 % of the buildings' mining
+    expect(Rules.tapGain(Sprite, { pickaxe: 1, instinct: 1, rate: 1_000 })).toBe(1_096); // (0.5 + 0.5 + 0.03) × 1.065
+    expect(() => Rules.tapGain(Gnome, { pickaxe: 0, instinct: 0, rate: -1 })).toThrow();
+    expect(() => Rules.tapGain(Gnome, { pickaxe: -1, instinct: 0, rate: 0 })).toThrow();
   });
 
   test("upgrade cost", () => {
     expect(Rules.upgradeCost(Upgrade.Pickaxe, 0)).toBe(50_000);
     expect(Rules.upgradeCost(Upgrade.Pickaxe, 1)).toBe(80_000);
     expect(Rules.upgradeCost(Upgrade.Pickaxe, 2)).toBe(128_000);
-    expect(Rules.upgradeCost(Upgrade.Instinct, 0)).toBe(300_000);
-    expect(Rules.upgradeCost(Upgrade.Instinct, 1)).toBe(750_000); // ×2.5 a level
+    expect(Rules.upgradeCost(Upgrade.Instinct, 0)).toBe(150_000);
+    expect(Rules.upgradeCost(Upgrade.Instinct, 1)).toBe(450_000); // ×3 a level
     expect(Rules.upgradeCost(Upgrade.Instinct, 1_000)).toBe(Rules.MaxCost);
     expect(() => Rules.upgradeCost(2 as Upgrade, 0)).toThrow();
   });
@@ -126,11 +126,11 @@ describe("rules", () => {
   });
 
   test("intruders: their taps, a player's tap, the thieves' run", () => {
-    // A full chase costs about what the attack did, in clicks of the target: 60 gems at half a gem a click is 120 taps, 20 a rat, capped at 16.
+    // A full chase costs about what the attack did, in taps of the target: 60 gems at half a gem a tap is 120 taps, 20 a rat, capped at 16.
     expect(Rules.intruderTaps(AttackKind.Rats, 60_000, 500)).toBe(16);
     expect(Rules.intruderTaps(AttackKind.Rats, 36_000, 500)).toBe(12);
     expect(Rules.intruderTaps(AttackKind.Rats, 0, 500)).toBe(4); // the Rat Tamer's free Pack
-    expect(Rules.intruderTaps(AttackKind.Raid, 100_000, 5_000)).toBe(4); // a better click, fewer taps
+    expect(Rules.intruderTaps(AttackKind.Raid, 100_000, 5_000)).toBe(4); // a better tap, fewer taps
     expect(Rules.intruderTaps(AttackKind.CaveIn, 1_000_000, 500)).toBe(24);
     expect(Rules.intruderSpec(AttackKind.Raid).count).toBe(5);
     expect(() => Rules.intruderSpec(AttackKind.Convoy)).toThrow();
@@ -153,7 +153,7 @@ describe("rules", () => {
     expect(Rules.trapSetting(2, Medium)).toEqual({ cutBP: 1_000, lasts: 100, tapsBP: 15_000 }); // 80 s × 1.25
     expect(Rules.trapSetting(0, Rules.StoryPace)).toEqual({ cutBP: 6_000, lasts: 20, tapsBP: 5_000 });
     expect(() => Rules.trapSetting(3, Short)).toThrow();
-    // A trap is one intruder: 60 gems at half a gem a click is 120 taps, capped at 24, then by its setting.
+    // A trap is one intruder: 60 gems at half a gem a tap is 120 taps, capped at 24, then by its setting.
     expect(Rules.intruderTaps(AttackKind.Trap, 60_000, 500)).toBe(24);
     expect(Rules.intruderTaps(AttackKind.Trap, 60_000, 500, 5_000)).toBe(12);
     expect(Rules.intruderTaps(AttackKind.Trap, 60_000, 500, 15_000)).toBe(36);
@@ -332,20 +332,16 @@ describe("paths at milestones", () => {
   });
 
   test("Golden Pick adds half a gem a tap, Steady Hand 20 %; Sharp Instinct takes 3.75 % of the mining a level, Final Rush doubles the last taps", () => {
-    expect(Rules.clickGain(Goblin, { pickaxe: 3, instinct: 0, rate: 0 })).toBe(2_000);
-    expect(Rules.clickGain(Goblin, { pickaxe: 3, instinct: 0, rate: 0, paths: took(Fork.Pickaxe, 1) })).toBe(2_500);
-    expect(Rules.clickGain(Goblin, { pickaxe: 3, instinct: 0, rate: 0, paths: took(Fork.Pickaxe, 2) })).toBe(2_400);
-    expect(Rules.clickGain(Goblin, { pickaxe: 0, instinct: 2, rate: 10_000 })).toBe(1_100); // 0.5 + 2 × 3 % of 10
-    expect(Rules.clickGain(Goblin, { pickaxe: 0, instinct: 2, rate: 10_000, paths: took(Fork.Instinct, 1) })).toBe(
-      1_250,
-    );
-    expect(Rules.clickGain(Goblin, { pickaxe: 0, instinct: 2, rate: 10_000, paths: took(Fork.Instinct, 2) })).toBe(
-      1_100,
-    );
+    expect(Rules.tapGain(Goblin, { pickaxe: 3, instinct: 0, rate: 0 })).toBe(2_000);
+    expect(Rules.tapGain(Goblin, { pickaxe: 3, instinct: 0, rate: 0, paths: took(Fork.Pickaxe, 1) })).toBe(2_500);
+    expect(Rules.tapGain(Goblin, { pickaxe: 3, instinct: 0, rate: 0, paths: took(Fork.Pickaxe, 2) })).toBe(2_400);
+    expect(Rules.tapGain(Goblin, { pickaxe: 0, instinct: 2, rate: 10_000 })).toBe(1_100); // 0.5 + 2 × 3 % of 10
+    expect(Rules.tapGain(Goblin, { pickaxe: 0, instinct: 2, rate: 10_000, paths: took(Fork.Instinct, 1) })).toBe(1_250);
+    expect(Rules.tapGain(Goblin, { pickaxe: 0, instinct: 2, rate: 10_000, paths: took(Fork.Instinct, 2) })).toBe(1_100);
     expect(
-      Rules.clickGain(Goblin, { pickaxe: 0, instinct: 2, rate: 10_000, paths: took(Fork.Instinct, 2), rush: true }),
+      Rules.tapGain(Goblin, { pickaxe: 0, instinct: 2, rate: 10_000, paths: took(Fork.Instinct, 2), rush: true }),
     ).toBe(2_200);
-    expect(Rules.clickGain(Goblin, { pickaxe: 0, instinct: 2, rate: 10_000, paths: Rules.noPaths, rush: true })).toBe(
+    expect(Rules.tapGain(Goblin, { pickaxe: 0, instinct: 2, rate: 10_000, paths: Rules.noPaths, rush: true })).toBe(
       1_100,
     ); // the last seconds alone change nothing
   });

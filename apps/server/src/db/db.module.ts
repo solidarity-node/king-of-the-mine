@@ -7,7 +7,7 @@ import { openStorage, type Storage } from "./open.ts";
 
 /** The token of the open database (open.ts). */
 export const STORAGE = "storage";
-/** The token of the key-value store: sessions, accounts, homes, challenges, the story, the shop, profiles, bots, clicks. */
+/** The token of the key-value store: sessions, accounts, homes, challenges, the story, the shop, profiles, bots, taps. */
 export const STORE = "store";
 /** The token of the store of the matches (GameStore). */
 export const GAME_STORE = "gameStore";

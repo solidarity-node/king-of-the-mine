@@ -46,11 +46,11 @@ export function Crystal(props: {
   /** Estimated server time. */
   serverTime: number;
   mySeat: number;
-  /** My stock as displayed, including clicks not read back yet. */
+  /** My stock as displayed, including taps not read back yet. */
   stock: number;
-  /** What one click yields, in MG. */
+  /** What one tap yields, in MG. */
   gain: number;
-  /** Registers a click, false when above the rate limit; absent while the mine is closed. */
+  /** Registers a tap, false when above the rate limit; absent while the mine is closed. */
   onMine?: () => boolean;
 }) {
   const { view, serverTime, mySeat, stock, gain, onMine } = props;
@@ -129,7 +129,7 @@ export function Crystal(props: {
             if (!onMine) return;
             setHits((count) => count + 1);
             const rect = zone.current?.getBoundingClientRect();
-            // Clicks above the rate limit are simply not counted.
+            // Taps above the rate limit are simply not counted.
             if (onMine() && rect) {
               float(
                 ((event.clientX - rect.left) / rect.width) * 100,

@@ -5,7 +5,7 @@ export const races: Array<{ race: Race; name: string; style: string; color: stri
   { race: Race.Gnome, name: "Crystal Growers", style: "Economy", color: "var(--primary-dark)" },
   { race: Race.Goblin, name: "Gem Slimes", style: "Attack", color: "var(--danger)" },
   { race: Race.Dwarf, name: "Rock Golems", style: "Defense", color: "var(--info)" },
-  { race: Race.Sprite, name: "Spark Wisps", style: "Clicks", color: "var(--success-dark)" },
+  { race: Race.Sprite, name: "Spark Wisps", style: "Taps", color: "var(--success-dark)" },
 ];
 
 /** A race's name; `fallback` when the race is not one of the four, as while the lobby keeps it secret. */

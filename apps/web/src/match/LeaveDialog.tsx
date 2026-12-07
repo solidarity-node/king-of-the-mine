@@ -2,22 +2,22 @@ import { useEffect, useRef } from "react";
 import type { MatchView, SeatView } from "@kingofthemine/core";
 import { RaceArt } from "../ui/RaceArt.tsx";
 
-/** What the player gives up: a story level, a ranked match (one with a wait), or a match. */
+/** What the player surrenders: a story level, a ranked match (one with a wait), or a match. */
 function quitWhat(level: number | undefined, wait: number): string {
   if (level) return `level ${level}`;
   return wait > 0 ? "this ranked match" : "the match";
 }
 
-/** What giving up does: a teammate plays on alone, a story level can be played again, a ranked match costs rating. */
+/** What surrendering does: a teammate plays on alone, a story level can be played again, a ranked match costs rating. */
 function quitBody(alone: boolean, level: number | undefined, wait: number): string {
-  if (alone) return "You give up. Your teammate plays on alone; if they give up too, your team loses.";
-  if (level) return "You give up this try. You can play the level again from the map.";
-  if (wait > 0) return "You give up: it counts as a loss, and your rating drops.";
-  return "You give up: it counts as a loss.";
+  if (alone) return "You surrender. Your teammate plays on alone; if they surrender too, your team loses.";
+  if (level) return "You surrender this try. You can play the level again from the map.";
+  if (wait > 0) return "You surrender: it counts as a loss, and your rating drops.";
+  return "You surrender: it counts as a loss.";
 }
 
 /**
- * "Are you sure?" before a player gives up a match, from ‹ or from
+ * "Are you sure?" before a player surrenders a match, from ‹ or from
  * the menu's Surrender. In a ranked match it says how long "Find a player"
  * stays closed: the server's wait, read in the match view (leaveWait), not a
  * copy of the rule.
@@ -34,7 +34,7 @@ export function LeaveDialog({
   view: MatchView;
   me: SeatView;
   mate: SeatView | null;
-  /** From ‹: give up and go home. From the menu: give up and stay to see the end. */
+  /** From ‹: surrender and go home. From the menu: surrender and stay to see the end. */
   leave: boolean;
   busy: boolean;
   onStay: () => void;
@@ -55,9 +55,9 @@ export function LeaveDialog({
 
   const level = view.campaign?.level;
   const wait = view.leaveWait ?? 0;
-  const verb = leave ? "Leave" : "Give up";
+  const verb = leave ? "Leave" : "Surrender";
   const what = quitWhat(level, wait);
-  // In a 2v2, a player only votes: their team gives up once its other player does too. A bot does not vote.
+  // In a 2v2, a player only votes: their team surrenders once its other player does too. A bot does not vote.
   const alone = !!mate && !mate.bot && !mate.surrendered;
   const body = quitBody(alone, level, wait);
 
@@ -92,7 +92,7 @@ export function LeaveDialog({
             Keep playing
           </button>
           <button type="button" className="leave-go" disabled={busy} onClick={onGo}>
-            {busy ? "Giving up…" : verb}
+            {busy ? "Surrendering…" : verb}
           </button>
         </div>
       </div>

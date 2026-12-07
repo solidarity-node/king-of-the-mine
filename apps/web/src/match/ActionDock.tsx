@@ -10,7 +10,7 @@ import { SettingPicker } from "./SettingPicker.tsx";
 
 // The actions of the match screen: what threatens you shows as red bars on
 // top (Threats.tsx); everything else sits behind a dock of four buttons
-// (build, heroes, attack, click) that opens a sheet of short rows. Every row
+// (build, heroes, attack, tap) that opens a sheet of short rows. Every row
 // and every alert has a "?" that unfolds what the action does, in plain words.
 
 /** The dock at the bottom of the screen, and the sheet it opens; `glow` makes one button pulse, pointed at by the story guide. */

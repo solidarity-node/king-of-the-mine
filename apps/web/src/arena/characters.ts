@@ -603,7 +603,7 @@ export function createCharacters(toolkit: Toolkit, { prism }: Pick<Islands, "pri
       figure.userData = { torso, armL, armR, folk: true, head };
       return figure;
     },
-    // The Spark Wisps (clicks): a swarm of crackling balls of light.
+    // The Spark Wisps (taps): a swarm of crackling balls of light.
     wisps(theme) {
       const [firstColor, secondColor] = theme.folk.wisps;
       const figure = new THREE.Group() as Character;

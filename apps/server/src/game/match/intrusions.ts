@@ -6,7 +6,7 @@ import { AttackKind, Building } from "@kingofthemine/core";
 import * as Rules from "../rules.ts";
 import { addToTally, logEvent, Stat } from "./log.ts";
 import { catchUpSeat } from "./production.ts";
-import { clickGain } from "./seat.ts";
+import { tapGain } from "./seat.ts";
 import type { EventState, IntrusionState, MatchState, SeatState } from "./state.ts";
 import { indexOfSeat } from "./time.ts";
 
@@ -31,7 +31,7 @@ export function intrude(
   share: number[],
   { cave, tapsBP }: { cave?: { building: number; loss: number }; tapsBP?: number } = {},
 ) {
-  const victimTap = clickGain(match, match.seats[victimSeat]!, event.arrive, { rush: false, onCrystal: false });
+  const victimTap = tapGain(match, match.seats[victimSeat]!, event.arrive, { rush: false, onCrystal: false });
   const health = Rules.intruderTaps(event.kind, event.cost, victimTap, tapsBP) * Rules.BP;
   match.intrusions.push({
     id: event.id,

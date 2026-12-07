@@ -11,7 +11,7 @@ describe("actionSheets", () => {
     const { sheets, counts } = actionSheets(actionProps(), trap);
     expect(counts.build).toBe(usableButtons(sheets.build));
     expect(counts.attack).toBe(usableButtons(sheets.attack));
-    expect(counts.click).toBe(usableButtons(sheets.click));
+    expect(counts.tap).toBe(usableButtons(sheets.tap));
     // 100 gems pay a Prospector (10) and the three attacks: none is held back.
     expect(counts.build).toBeGreaterThan(0);
     expect(counts.attack).toBeGreaterThan(0);
