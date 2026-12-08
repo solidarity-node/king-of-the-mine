@@ -272,7 +272,7 @@ export const seedLevels: LevelDef[] = [
     tapBP: 5_000,
     goal: Goal.Win,
     prodBP: 20_000,
-    stars: [650 * MG, 2850 * MG, 4800 * MG],
+    stars: [650 * MG, 2850 * MG, 4900 * MG],
     nuggets: 20,
   }),
   level({
@@ -423,7 +423,7 @@ export const seedLevels: LevelDef[] = [
     you: Race.Gnome,
     goal: Goal.Win,
     botProdBP: 9_600,
-    stars: [800 * MG, 3700 * MG, 5350 * MG],
+    stars: [800 * MG, 3700 * MG, 5400 * MG],
     nuggets: 50,
     title: "shapeshifter",
   }),
