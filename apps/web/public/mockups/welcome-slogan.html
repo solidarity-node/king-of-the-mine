@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>King of the Mine · The welcome page: a slogan, and Email and Wallet up front</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #160f24; --gold: #f2c14e; --gold-hi: #ffd86b; --text: #f4ecff; --muted: #c9b7e6; --panel: rgba(20, 12, 34, 0.82); --drop: 0px; }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: "Fredoka", ui-rounded, system-ui, sans-serif; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  button:focus-visible, a:focus-visible, input:focus-visible { outline: 3px solid var(--gold-hi); outline-offset: 2px; }
+  img { display: block; }
+
+  .page { max-width: 1400px; margin: 0 auto; padding: 28px 20px 64px; }
+  .page-head h1 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 2rem; color: var(--gold-hi); }
+  .page-head p { margin: 0 0 6px; max-width: 96ch; color: var(--muted); line-height: 1.45; }
+  .pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+  .pick > span { font-weight: 700; color: var(--gold-hi); }
+  .pick button { padding: 6px 14px; border: 2px solid rgba(255, 216, 107, 0.45); border-radius: 999px; background: var(--panel); font-weight: 700; }
+  .pick button[aria-pressed="true"] { border-color: var(--ink); background: var(--gold-hi); color: var(--ink); }
+  .views { display: flex; flex-wrap: wrap; gap: 36px; margin-top: 26px; align-items: flex-start; }
+  .view { display: grid; gap: 12px; justify-items: center; margin: 0; }
+  .view figcaption { max-width: 375px; color: var(--muted); font-weight: 600; font-size: 0.9rem; line-height: 1.38; }
+  .view figcaption b { display: block; margin-bottom: 2px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.3rem; color: var(--gold-hi); }
+
+  /* A phone at the width the app is checked at (375 px). The page scrolls inside it; the dock stays at its bottom. */
+  .phone { position: relative; box-sizing: content-box; width: 375px; height: 812px; border: 10px solid #0b0712; border-radius: 50px; overflow: clip; transform: translateZ(0);
+    box-shadow: 0 0 0 2px #4a3668, 0 0 0 5px #0b0712, 0 26px 70px rgba(0, 0, 0, 0.55); }
+  .screen { position: absolute; inset: 0; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; background: #1a0f26; padding-bottom: 150px; }
+  .screen::-webkit-scrollbar { display: none; }
+  .a .screen { padding-bottom: 250px; }
+  .a, .c { --drop: 46px; }
+
+  /* The face-off, a little shorter than today; --drop makes room for a slogan under the name. */
+  .vs-hero { position: relative; height: calc(370px + var(--drop)); overflow: hidden; }
+  .vs-top, .vs-bot { position: absolute; left: 0; right: 0; }
+  .vs-top { top: 0; height: calc(280px + var(--drop)); background: linear-gradient(160deg, #3a0d12, #a3241c 60%, #e05a4f); clip-path: polygon(0 0, 100% 0, 100% 72%, 0 100%); }
+  .vs-bot { bottom: 0; height: 210px; background: linear-gradient(200deg, #c3a3f2, #6a3fb0 40%, #1a0f26 92%); clip-path: polygon(0 26%, 100% 0, 100% 100%, 0 100%); }
+  .vs-logo { position: absolute; top: 14px; left: 50%; z-index: 7; width: min(80%, 310px); margin: 0; line-height: 0; transform: translateX(-50%) rotate(-2deg); }
+  .vs-logo svg { display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 0 16px rgba(143, 91, 214, 0.6)); }
+  .vs-goblin, .vs-gnome { position: absolute; width: 124px; height: 124px; border-radius: 22%; object-fit: cover; filter: drop-shadow(0 8px 0 rgba(0, 0, 0, 0.5)); }
+  .vs-goblin { right: 16px; top: calc(116px + var(--drop)); animation: in-right 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+  .vs-gnome { left: 16px; top: calc(236px + var(--drop)); animation: in-left 0.7s 0.15s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+  @keyframes in-right { from { transform: translateX(240px); } }
+  @keyframes in-left { from { transform: translateX(-240px); } }
+  .vs-name { position: absolute; z-index: 5; font-family: "Lilita One", sans-serif; font-size: 1.35rem; text-shadow: 0 3px 0 #000; }
+  .vs-name.rival { left: 20px; top: calc(122px + var(--drop)); }
+  .vs-name.you { right: 20px; top: calc(284px + var(--drop)); text-align: right; }
+  .vs-name small { display: block; font-family: "Fredoka", sans-serif; font-weight: 700; font-size: 0.8rem; opacity: 0.85; text-shadow: none; }
+  .vs-pile { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 1px 8px; border: 2px solid var(--ink); border-radius: 999px; background: #f4ecff; color: var(--ink); font-size: 0.95rem; text-shadow: none; }
+  .vs-pile img { width: 16px; height: 16px; }
+  .vs-vs { position: absolute; left: 50%; top: calc(182px + var(--drop)); z-index: 6; width: 150px; margin-left: -75px; text-align: center; font-family: "Lilita One", sans-serif; font-size: 4.4rem; line-height: 1; color: var(--gold-hi);
+    -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; text-shadow: 0 8px 0 var(--ink); animation: slam 0.5s 0.7s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+  @keyframes slam { from { transform: scale(3.2) rotate(-14deg); opacity: 0; } }
+  .vs-bolt { position: absolute; left: 0; top: calc(168px + var(--drop)); z-index: 4; width: 100%; height: 110px; animation: flash 2.2s 1.2s infinite; }
+  @keyframes flash { 0%, 6%, 12%, 100% { opacity: 1; } 3%, 9% { opacity: 0.2; } }
+  .vs-clock { position: absolute; left: 50%; top: calc(258px + var(--drop)); z-index: 6; transform: translateX(-50%); padding: 2px 12px; border: 3px solid var(--ink); border-radius: 999px; background: var(--gold-hi); color: var(--ink); font-family: "Lilita One", sans-serif; font-size: 1.1rem; }
+  .vs-line { position: relative; z-index: 6; margin: 2px 20px 0; text-align: center; font-weight: 700; font-size: 0.95rem; line-height: 1.3; color: var(--muted); }
+
+  /* The slogan, three ways */
+  /* A: a gold ribbon under the name */
+  .ribbon { position: absolute; left: 50%; top: 104px; z-index: 8; transform: translateX(-50%) rotate(-2deg); white-space: nowrap; }
+  .ribbon span { position: relative; z-index: 1; display: block; padding: 5px 18px 6px; border: 3px solid var(--ink); background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink);
+    font-family: "Lilita One", sans-serif; font-size: 1.2rem; letter-spacing: 0.3px; box-shadow: 0 4px 0 var(--ink); }
+  .ribbon::before, .ribbon::after { content: ""; position: absolute; top: 9px; width: 26px; height: 100%; border: 3px solid var(--ink); background: #c98a22; }
+  .ribbon::before { left: -18px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 35% 50%); }
+  .ribbon::after { right: -18px; clip-path: polygon(0 0, 100% 0, 65% 50%, 100% 100%, 0 100%); }
+  /* B: big words under the face-off */
+  .shout { position: relative; z-index: 6; margin: 0 14px; text-align: center; font-family: "Lilita One", sans-serif; font-size: 2.05rem; line-height: 1.05; color: var(--gold-hi);
+    -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 0 4px 0 var(--ink); transform: rotate(-1.5deg); }
+  /* C: white words with a glow, under the name */
+  .glow { position: absolute; left: 0; right: 0; top: 108px; z-index: 8; text-align: center; font-family: "Lilita One", sans-serif; font-size: 1.5rem; color: #fff;
+    text-shadow: 0 3px 0 var(--ink), 0 0 18px rgba(255, 216, 107, 0.9); }
+
+  /* The sign-in buttons */
+  .go { display: block; width: 100%; padding: 10px; border: 4px solid var(--ink); border-radius: 22px; font-family: "Lilita One", sans-serif; font-size: 1.7rem; line-height: 1.1; }
+  .go small { display: block; margin-top: 2px; font-family: "Fredoka", sans-serif; font-weight: 700; font-size: 0.8rem; line-height: 1.2; }
+  .gold { background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink); box-shadow: 0 6px 0 var(--ink), 0 0 34px rgba(255, 216, 107, 0.4); }
+  .wallet { background: linear-gradient(#8fc4ff, #3a6fd0); color: #fff; text-shadow: 0 2px 0 var(--ink); box-shadow: 0 6px 0 var(--ink), 0 0 34px rgba(79, 143, 224, 0.4); }
+  .wallet small { color: #eaf3ff; text-shadow: none; }
+  .purple { background: linear-gradient(#a77ee8, #6a3fb0); color: #fff; text-shadow: 0 2px 0 var(--ink); box-shadow: 0 5px 0 var(--ink); }
+  .purple small { color: #efe6ff; text-shadow: none; }
+  .row { display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .ico { flex: none; display: grid; place-items: center; }
+
+  .dock { position: absolute; left: 0; right: 0; bottom: 0; z-index: 20; padding: 22px 16px 14px; background: linear-gradient(transparent, rgba(14, 9, 24, 0.96) 24%); }
+  .skip { margin: 10px 0 0; text-align: center; font-size: 0.84rem; font-weight: 600; color: rgba(244, 236, 255, 0.78); }
+  .skip button { padding: 0; border: 0; background: none; color: var(--gold-hi); font-weight: 700; text-decoration: underline; }
+
+  /* A: Email and Wallet stacked in the dock, the guest match as a line under them */
+  .a .dock { padding-top: 34px; background: linear-gradient(transparent, rgba(14, 9, 24, 0.97) 30px); }
+  .a .free { margin: 0 0 8px; text-align: center; font-weight: 700; font-size: 0.82rem; color: var(--muted); }
+  .a .free b { color: var(--gold-hi); }
+  .a .go { padding: 8px 10px; font-size: 1.45rem; text-align: left; }
+  .a .go + .go { margin-top: 12px; }
+  .a .go .row { justify-content: flex-start; }
+  .guest { display: block; width: 100%; margin-top: 12px; padding: 8px; border: 2px dashed rgba(201, 183, 230, 0.55); border-radius: 16px; background: rgba(106, 63, 176, 0.25); font-weight: 700; font-size: 0.92rem; }
+  .guest b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.15rem; color: #d9c6ff; }
+
+  /* B: the email typed on the first screen, the wallet under it */
+  .card { position: relative; z-index: 6; margin: 12px 14px 0; padding: 12px; border: 3px solid var(--gold-hi); border-radius: 22px; background: linear-gradient(rgba(255, 216, 107, 0.14), var(--panel)); }
+  .card h3 { margin: 0 0 8px; text-align: center; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.15rem; color: var(--gold-hi); }
+  .card h3 small { display: block; font-family: "Fredoka", sans-serif; font-size: 0.78rem; font-weight: 600; color: var(--muted); }
+  .mailrow { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .mailrow input { min-width: 0; padding: 10px 12px; border: 3px solid var(--ink); border-radius: 16px; background: #fff; color: var(--ink); font-weight: 600; }
+  .mailrow .go { width: auto; padding: 6px 14px; border-radius: 16px; font-size: 1.15rem; box-shadow: 0 4px 0 var(--ink); }
+  .hint { margin: 6px 2px 0; font-size: 0.76rem; font-weight: 600; color: var(--muted); }
+  .or { display: flex; align-items: center; gap: 10px; margin: 10px 0; font-weight: 700; font-size: 0.8rem; color: var(--muted); }
+  .or::before, .or::after { content: ""; flex: 1; height: 2px; background: rgba(201, 183, 230, 0.3); }
+  .b .card .go.wallet { padding: 7px 10px; font-size: 1.3rem; }
+  .b .dock .go { padding: 8px; font-size: 1.4rem; }
+
+  /* C: two doors side by side, each saying what it is */
+  .doors { position: relative; z-index: 6; margin: 12px 14px 0; }
+  .doors h3 { margin: 0 0 8px; text-align: center; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.15rem; color: var(--gold-hi); }
+  .doors h3 small { display: block; font-family: "Fredoka", sans-serif; font-size: 0.78rem; font-weight: 600; color: var(--muted); }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tile { display: grid; justify-items: center; gap: 3px; padding: 10px 8px 12px; border: 4px solid var(--ink); border-radius: 22px; text-align: center; }
+  .tile b { font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.55rem; line-height: 1; }
+  .tile small { font-weight: 700; font-size: 0.76rem; line-height: 1.22; }
+  .tile .cta { margin-top: 4px; padding: 3px 14px; border: 2px solid var(--ink); border-radius: 999px; background: var(--ink); color: #fff; font-weight: 700; font-size: 0.85rem; text-shadow: none; }
+  .c .dock .go { padding: 8px; font-size: 1.4rem; }
+
+  /* The sheet that opens from Email or Wallet */
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 30; padding: 18px 16px 22px; border-top: 3px solid var(--gold-hi); border-radius: 26px 26px 0 0; background: #23153a;
+    box-shadow: 0 -20px 60px rgba(0, 0, 0, 0.6); transform: translateY(105%); transition: transform 0.25s ease; }
+  .sheet.open { transform: none; }
+  .sheet h3 { margin: 0 0 6px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.35rem; color: var(--gold-hi); }
+  .sheet p { margin: 0 0 12px; font-size: 0.9rem; line-height: 1.35; color: #e4d8f5; }
+  .sheet input { width: 100%; margin-bottom: 10px; padding: 12px; border: 3px solid var(--ink); border-radius: 16px; background: #fff; color: var(--ink); font-weight: 600; }
+  .sheet .go { font-size: 1.35rem; }
+  .sheet .x { position: absolute; top: 12px; right: 14px; width: 34px; height: 34px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.1); font-size: 1.1rem; }
+  .shade { position: absolute; inset: 0; z-index: 25; background: rgba(0, 0, 0, 0.5); opacity: 0; pointer-events: none; transition: opacity 0.25s; }
+  .shade.open { opacity: 1; pointer-events: auto; }
+
+  /* The sections below, as in the app */
+  .more { margin: 12px 0 0; text-align: center; font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+  .sec { margin: 22px 16px 0; }
+  .sec h3 { margin: 0 0 10px; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.35rem; color: var(--gold-hi); }
+  .sec h3 small { display: block; font-family: "Fredoka", sans-serif; font-size: 0.86rem; font-weight: 600; color: var(--muted); }
+  .steps { display: grid; gap: 8px; }
+  .step { display: grid; grid-template-columns: 52px 1fr; gap: 12px; align-items: center; padding: 10px 12px; border: 2px solid rgba(255, 216, 107, 0.35); border-radius: 16px; background: var(--panel); }
+  .step img { width: 52px; height: 52px; }
+  .step b { display: block; font-family: "Lilita One", sans-serif; font-weight: 400; font-size: 1.1rem; }
+  .step span { font-size: 0.86rem; line-height: 1.28; color: #e4d8f5; }
+  .step.win { border-color: var(--gold-hi); background: linear-gradient(rgba(255, 216, 107, 0.18), var(--panel)); }
+
+  @media (prefers-reduced-motion: reduce) { .vs-goblin, .vs-gnome, .vs-vs, .vs-bolt { animation: none !important; } .sheet, .shade { transition: none; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="page-head">
+    <h1>The welcome page: a slogan, and Email and Wallet up front</h1>
+    <p>Three ways to give the first page a slogan, and to show the two ways to sign in, <b>Email</b> and <b>Wallet</b>, as two big buttons on the first screen, instead of one Sign in that scrolls to the bottom of the page. The match against a bot as a guest (« Dig in! ») stays in all three.</p>
+    <p>Each phone is 375 px wide: scroll inside it. Tap Email or Wallet to see what opens. The ranking and the levels are left out: they do not change.</p>
+    <div class="pick" role="group" aria-label="The slogan">
+      <span>Try a slogan:</span>
+    </div>
+  </header>
+  <div class="views" id="views"></div>
+</div>
+
+<template id="hero">
+  <section class="vs-hero">
+    <div class="vs-top"></div><div class="vs-bot"></div>
+    <h1 class="vs-logo"></h1>
+    <svg class="vs-bolt" viewBox="0 0 390 140" preserveAspectRatio="none" aria-hidden="true"><path d="M0 112 L120 64 L105 88 L250 34 L232 62 L390 6" fill="none" stroke="#ffd86b" stroke-width="7" stroke-linejoin="round"/><path d="M0 112 L120 64 L105 88 L250 34 L232 62 L390 6" fill="none" stroke="#fff" stroke-width="2"/></svg>
+    <img class="vs-goblin" src="/races/slimes.webp" alt="">
+    <img class="vs-gnome" src="/races/growers.webp" alt="">
+    <div class="vs-name rival">RIVAL<small>a player, or a bot</small><span class="vs-pile"><img src="/art/gem.svg" alt="">100</span></div>
+    <div class="vs-name you">YOU<small>pick your race</small><span class="vs-pile"><img src="/art/gem.svg" alt="">100</span></div>
+    <div class="vs-vs">VS</div>
+    <div class="vs-clock">⏱ 3:00</div>
+  </section>
+</template>
+
+<template id="rest">
+  <div class="more">▼ How it works, the ranking</div>
+  <section class="sec">
+    <h3>How a match goes<small>Three things to do, all at once.</small></h3>
+    <div class="steps">
+      <div class="step"><img src="/art/gem.svg" alt=""><div><b>Mine</b><span>Tap the crystal: every tap is a gem.</span></div></div>
+      <div class="step"><img src="/art/prospector.svg" alt=""><div><b>Build</b><span>Buy mines that dig gems every second. Spend wisely: what you hold is your score.</span></div></div>
+      <div class="step"><img src="/art/raid.svg" alt=""><div><b>Raid and guard</b><span>Steal their gems, send rats or rocks into their mine. When they strike back, tap the intruders to chase them out.</span></div></div>
+      <div class="step win"><img src="/art/strongbox.svg" alt=""><div><b>Win</b><span>When the clock hits 0:00, the biggest hoard wins.</span></div></div>
+    </div>
+  </section>
+  <section class="sec"><h3>Climb the ranking<small>(unchanged: the real ranking of the chain)</small></h3></section>
+  <section class="sec"><h3>Level up, unlock more<small>(unchanged: races and titles)</small></h3></section>
+</template>
+
+<template id="sheets">
+  <div class="shade"></div>
+  <div class="sheet" data-sheet="email">
+    <button class="x" aria-label="Close">✕</button>
+    <h3>Sign in with email</h3>
+    <p>No password: we email you a link. Open it on this phone or any other, and your story and level follow you.</p>
+    <input type="email" placeholder="you@example.com" aria-label="Your email">
+    <button class="go gold">Send me the link</button>
+    <p class="hint">Your email stays on our server, never on the chain.</p>
+  </div>
+  <div class="sheet" data-sheet="wallet">
+    <button class="x" aria-label="Close">✕</button>
+    <h3>Connect a wallet</h3>
+    <p>Adena asks you to approve one transaction: 0.1 GNOT goes to a game key on this device, so that you play without approving every move. Your level and rating belong to your wallet, on Gno.land.</p>
+    <button class="go wallet">Connect Adena</button>
+    <p class="hint">No Adena yet? Install it in this browser, then come back.</p>
+  </div>
+</template>
+
+<script>
+const SLOGANS = [
+  "Dig fast. Steal faster.",
+  "Mine it. Raid it. Rule it.",
+  "Every gem counts. Steal theirs.",
+  "Your mine. Their gems.",
+  "Three minutes to be king.",
+];
+const LINE = "Two gem mines. 3 minutes. The biggest hoard wins.";
+
+const NS = "http://www.w3.org/2000/svg";
+const INK = "#160f24";
+const el = (tag, attrs, parent) => {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (parent) parent.appendChild(e);
+  return e;
+};
+const gold = (svg) => {
+  const g = el("linearGradient", { id: "gold", x1: 0, y1: 0, x2: 0, y2: 1 }, el("defs", {}, svg));
+  el("stop", { offset: 0, "stop-color": "#fff6c2" }, g);
+  el("stop", { offset: 0.5, "stop-color": "#ffd86b" }, g);
+  el("stop", { offset: 1, "stop-color": "#f0a12e" }, g);
+};
+// The name as on the home page (Logo.tsx, TitleLogo).
+function word(svg, text, x, y, size, anchor = "middle") {
+  const stroke = Math.max(5, Math.min(12, size * 0.15));
+  const step = Math.max(4, Math.min(7, size * 0.09));
+  const base = { x, "text-anchor": anchor, "font-family": "Lilita One, Fredoka, sans-serif", "font-size": size, "letter-spacing": 1, "stroke-linejoin": "round" };
+  el("text", { ...base, y: y + step, fill: INK, stroke: INK, "stroke-width": stroke + 2 }, svg).textContent = text;
+  el("text", { ...base, y, fill: "url(#gold)", stroke: INK, "stroke-width": stroke, "paint-order": "stroke fill" }, svg).textContent = text;
+}
+function crown(parent, cx, bottom, w, tilt) {
+  const g = el("g", { transform: `rotate(${tilt} ${cx} ${bottom})` }, parent);
+  const h = w * 0.62, l = cx - w / 2, r = cx + w / 2, t = bottom - h;
+  const d = `M${l},${bottom} L${l},${t + h * 0.18} L${l + w * 0.25},${t + h * 0.55} L${cx},${t} L${r - w * 0.25},${t + h * 0.55} L${r},${t + h * 0.18} L${r},${bottom} Z`;
+  el("path", { d, transform: "translate(0 6)", fill: INK, stroke: INK, "stroke-width": 12, "stroke-linejoin": "round" }, g);
+  el("path", { d, fill: "url(#gold)", stroke: INK, "stroke-width": 8, "stroke-linejoin": "round", "paint-order": "stroke fill" }, g);
+  el("rect", { x: l + 2, y: bottom - h * 0.28, width: w - 4, height: h * 0.16, fill: "#f0a12e" }, g);
+  for (const [x, y, c] of [[l, t + h * 0.18, "#e05a4f"], [cx, t, "#8f5bd6"], [r, t + h * 0.18, "#4f8fe0"]]) el("circle", { cx: x, cy: y, r: w * 0.075, fill: c, stroke: INK, "stroke-width": 4 }, g);
+  el("circle", { cx, cy: bottom - h * 0.2, r: w * 0.09, fill: "#5be0a0", stroke: INK, "stroke-width": 4 }, g);
+}
+function logo() {
+  const svg = el("svg", { viewBox: "0 0 420 130", role: "img", "aria-label": "King of the Mine" });
+  gold(svg);
+  crown(svg, 44, 74, 72, -14);
+  word(svg, "KING", 10, 114, 64, "start");
+  word(svg, "OF", 205, 80, 30);
+  word(svg, "THE", 205, 110, 30);
+  word(svg, "MINE", 410, 114, 64, "end");
+  return svg;
+}
+
+// The two icons: a letter and a wallet, drawn in the game's ink outline.
+const mail = (s) => `<svg width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true">
+  <rect x="4" y="11" width="40" height="28" rx="5" fill="#fff6e0" stroke="${INK}" stroke-width="4"/>
+  <path d="M6 14 L24 28 L42 14" fill="none" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="38" cy="12" r="6" fill="#e05a4f" stroke="${INK}" stroke-width="3"/></svg>`;
+const wal = (s) => `<svg width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true">
+  <path d="M8 14 L32 6 L35 14" fill="#c98a22" stroke="${INK}" stroke-width="4" stroke-linejoin="round"/>
+  <rect x="4" y="13" width="38" height="28" rx="6" fill="#2b4f9e" stroke="${INK}" stroke-width="4"/>
+  <rect x="28" y="22" width="16" height="11" rx="4" fill="#8fc4ff" stroke="${INK}" stroke-width="4"/>
+  <circle cx="34" cy="27.5" r="2.6" fill="${INK}"/></svg>`;
+
+const VARIANTS = [
+  {
+    key: "a",
+    title: "A · A ribbon, and three buttons in the dock",
+    note: "The slogan on a gold ribbon under the name. At the bottom, always in reach of the thumb: Email in gold, Wallet in blue, the same size, one under the other, and the guest match as a smaller line under them. The face-off stays big; the dock takes about a third of the screen.",
+    slogan: `<div class="ribbon"><span class="slogan"></span></div>`,
+    under: `<p class="vs-line">${LINE}</p>`,
+    dock: `
+      <p class="free"><b>Free</b> · keep your story, climb the ranking, play with friends</p>
+      <button class="go gold" data-way="email"><span class="row"><span class="ico">${mail(38)}</span><span>Sign in with email<small>no password: a link in your inbox</small></span></span></button>
+      <button class="go wallet" data-way="wallet"><span class="row"><span class="ico">${wal(38)}</span><span>Connect a wallet<small>Adena: your rating on Gno.land</small></span></span></button>
+      <button class="guest">or <b>Dig in!</b> as a guest, against a bot →</button>`,
+  },
+  {
+    key: "b",
+    title: "B · A big slogan, and the email typed right away",
+    note: "The slogan in big gold letters right under the face-off. Under it, a gold card: the email field and its Send button are already there (one tap less), then « or » and a big Connect a wallet button. Dig in! stays alone in the dock, as today.",
+    under: `<p class="shout slogan"></p><p class="vs-line">${LINE}</p>`,
+    card: `
+      <section class="card">
+        <h3>Sign in · free<small>Your story, the ranking and your friends, on every device</small></h3>
+        <form class="mailrow" onsubmit="return false"><input type="email" placeholder="you@example.com" aria-label="Your email"><button class="go gold">Send link</button></form>
+        <p class="hint">No password: we email you a link.</p>
+        <div class="or">or</div>
+        <button class="go wallet" data-way="wallet"><span class="row"><span class="ico">${wal(34)}</span><span>Connect a wallet<small>Adena: your rating on Gno.land</small></span></span></button>
+      </section>`,
+    dock: `
+      <button class="go purple">Dig in!<small>a match against a bot, right now · no account</small></button>
+      <p class="skip"><button>Look around first</button></p>`,
+  },
+  {
+    key: "c",
+    title: "C · A glowing slogan, and two doors",
+    note: "The slogan glows under the name. Under the face-off, two big doors side by side, Email and Wallet, each saying in two lines what it means, so that a player who has never heard of a wallet picks Email without a doubt. Dig in! stays alone in the dock.",
+    slogan: `<div class="glow slogan"></div>`,
+    under: `<p class="vs-line">${LINE}</p>`,
+    card: `
+      <section class="doors">
+        <h3>Sign in · free<small>Your story, the ranking and your friends, on every device</small></h3>
+        <div class="tiles">
+          <button class="tile gold" data-way="email">${mail(54)}<b>Email</b><small>No password.<br>A link in your inbox.</small><span class="cta">Sign in</span></button>
+          <button class="tile wallet" data-way="wallet">${wal(54)}<b>Wallet</b><small>Adena. Your rating<br>on Gno.land.</small><span class="cta">Connect</span></button>
+        </div>
+      </section>`,
+    dock: `
+      <button class="go purple">Dig in!<small>a match against a bot, right now · no account</small></button>
+      <p class="skip"><button>Look around first</button></p>`,
+  },
+];
+
+let current = 0;
+const setSlogan = (i) => {
+  current = i;
+  document.querySelectorAll(".slogan").forEach((n) => (n.textContent = SLOGANS[i]));
+  document.querySelectorAll(".pick button").forEach((b, j) => b.setAttribute("aria-pressed", String(i === j)));
+};
+
+const pick = document.querySelector(".pick");
+SLOGANS.forEach((s, i) => {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.textContent = s;
+  b.addEventListener("click", () => setSlogan(i));
+  pick.appendChild(b);
+});
+
+document.fonts.load("64px 'Lilita One'").then(() => {
+  const root = document.getElementById("views");
+  for (const v of VARIANTS) {
+    const fig = document.createElement("figure");
+    fig.className = `view ${v.key}`;
+    fig.innerHTML = `<div class="phone"><div class="screen"></div><div class="dock">${v.dock}</div></div><figcaption><b>${v.title}</b>${v.note}</figcaption>`;
+    const phone = fig.querySelector(".phone");
+    const screen = fig.querySelector(".screen");
+    screen.appendChild(document.getElementById("hero").content.cloneNode(true));
+    screen.querySelector(".vs-logo").appendChild(logo());
+    if (v.slogan) screen.querySelector(".vs-hero").insertAdjacentHTML("beforeend", v.slogan);
+    screen.insertAdjacentHTML("beforeend", v.under);
+    if (v.card) screen.insertAdjacentHTML("beforeend", v.card);
+    screen.appendChild(document.getElementById("rest").content.cloneNode(true));
+    phone.appendChild(document.getElementById("sheets").content.cloneNode(true));
+    // Email and Wallet open their sheet; the cross or the shade closes it.
+    const close = () => phone.querySelectorAll(".sheet, .shade").forEach((n) => n.classList.remove("open"));
+    phone.querySelectorAll("[data-way]").forEach((b) =>
+      b.addEventListener("click", () => {
+        phone.querySelector(`[data-sheet="${b.dataset.way}"]`).classList.add("open");
+        phone.querySelector(".shade").classList.add("open");
+      }),
+    );
+    phone.querySelectorAll(".x, .shade").forEach((n) => n.addEventListener("click", close));
+    root.appendChild(fig);
+  }
+  setSlogan(current);
+});
+</script>
+</body>
+</html>

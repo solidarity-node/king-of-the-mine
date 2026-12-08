@@ -1,48 +1,11 @@
-import { Race, type HelpFacts, type PlayerProfile } from "@kingofthemine/core";
+import type { HelpFacts, PlayerProfile } from "@kingofthemine/core";
 import { Art } from "../ui/Art.tsx";
-import { CrownIcon } from "../ui/Logo.tsx";
 import { RaceArt } from "../ui/RaceArt.tsx";
 import { races } from "../lib/names.ts";
 import { LevelChip } from "../profile/Progress.tsx";
 import { steps, unlockText } from "./welcomeText.ts";
 
-// The sections of the welcome page between the face-off and the sign-in.
-
-const perks = [
-  { name: "Story", text: "saved on every device", art: <Art name="mine-shaft" size={34} /> },
-  { name: "Ranked", text: "climb the ranking", art: <CrownIcon size={34} /> },
-  {
-    name: "Friends",
-    text: "play together",
-    art: (
-      <>
-        <RaceArt race={Race.Gnome} size={30} />
-        <RaceArt race={Race.Goblin} size={30} />
-      </>
-    ),
-  },
-];
-
-/** For a guest: what signing in gives, and the button that brings the sign-in. */
-export function GuestPerks({ onSignIn }: { onSignIn: () => void }) {
-  return (
-    <section className="vs-join" aria-label="What signing in gives">
-      <h2>Sign in for the whole mine</h2>
-      <ul>
-        {perks.map((perk) => (
-          <li key={perk.name}>
-            <span className="vs-perk">{perk.art}</span>
-            {perk.name}
-            <small>{perk.text}</small>
-          </li>
-        ))}
-      </ul>
-      <button type="button" className="vs-go" onClick={onSignIn}>
-        Sign in<small>with an email or a wallet · free</small>
-      </button>
-    </section>
-  );
-}
+// The sections of the welcome page under the face-off and the sign-in doors.
 
 /** How a match goes, in four steps. */
 export function MatchSteps() {

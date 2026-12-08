@@ -22,14 +22,14 @@ type Phase =
 
 /**
  * The screen under the header, one at a time: the home page, the
- * welcome page (`signInFirst` when it opens at the sign-in), a miner's card
+ * welcome page, a miner's card
  * (the session's own, null, or another player's), the notice board of the
  * challenges, the shop, the story map, the support page, or a match
  * (`watching`: the friend whose side a spectator sees it from).
  */
 type Route =
   | { to: "home" }
-  | { to: "welcome"; signInFirst: boolean }
+  | { to: "welcome" }
   | { to: "card"; playerId: number | null }
   | { to: "challenges" | "shop" | "story" | "support" }
   | { to: "match"; id: number; watching?: number };
@@ -37,7 +37,7 @@ type Route =
 const home: Route = { to: "home" };
 
 /** Where the app goes when no screen is asked for: home, or the welcome page on a device that never went past it. */
-const homeOrWelcome = (): Route => (welcomed() ? home : { to: "welcome", signInFirst: false });
+const homeOrWelcome = (): Route => (welcomed() ? home : { to: "welcome" });
 
 /** The route of the page's address: the match it names, so a reload comes back to it. */
 function firstRoute(): Route {
@@ -65,7 +65,7 @@ export function App() {
           setRoute((current) => (current.to === "welcome" ? home : current));
         } catch (failure) {
           setSignInError(messageOf(failure));
-          setRoute((current) => (current.to === "match" ? current : { to: "welcome", signInFirst: true }));
+          setRoute((current) => (current.to === "match" ? current : { to: "welcome" }));
         }
       }
       try {
@@ -86,7 +86,7 @@ export function App() {
     setRoute(then);
     history.replaceState(null, "", location.pathname);
   };
-  const signIn = () => setRoute({ to: "welcome", signInFirst: true });
+  const signIn = () => setRoute({ to: "welcome" });
 
   const session = phase.kind === "ready" ? phase.session : null;
   const matchId = route.to === "match" ? route.id : null;
@@ -126,15 +126,7 @@ export function App() {
   const mainScreen = (current: Session) => {
     switch (route.to) {
       case "welcome":
-        return (
-          <Welcome
-            session={current}
-            error={signInError}
-            signInFirst={route.signInFirst}
-            onHome={() => setRoute(home)}
-            onOpen={openMatch}
-          />
-        );
+        return <Welcome session={current} error={signInError} onHome={() => setRoute(home)} onOpen={openMatch} />;
       case "card":
         return (
           <CardScreen

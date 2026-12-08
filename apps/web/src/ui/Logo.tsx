@@ -20,18 +20,6 @@ export function TitleLogo() {
   );
 }
 
-/** The crown of the name, alone. Decorative. */
-export function CrownIcon({ size }: { size: number }) {
-  return (
-    <svg width={size} height={size} viewBox="-6 -4 92 70" aria-hidden="true">
-      <defs>
-        <Gold id="crown-gold" />
-      </defs>
-      <Crown cx={40} bottom={58} width={72} tilt={0} gold="url(#crown-gold)" />
-    </svg>
-  );
-}
-
 /** The gold of the name, light at the top, dark at the bottom. */
 function Gold({ id }: { id: string }) {
   return (

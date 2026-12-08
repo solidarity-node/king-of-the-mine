@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { BotLevel, Format, Length, Race, messageOf } from "@kingofthemine/core";
 import { useCaveColors } from "../ui/CaveScene.tsx";
 import { useProfile } from "../profile/useProfile.ts";
@@ -7,24 +7,23 @@ import { markWelcomed, type Session } from "../lib/session.ts";
 import { useHelpFacts } from "../lib/useHelpFacts.ts";
 import { RankingBoardView } from "./Ranking.tsx";
 import { WelcomeHero } from "./WelcomeHero.tsx";
-import { GuestPerks, LevelsAndTitles, MatchSteps } from "./WelcomeSections.tsx";
-import { SignInSection, type SignInWay } from "./WelcomeSignIn.tsx";
+import { LevelsAndTitles, MatchSteps } from "./WelcomeSections.tsx";
+import { SignInDoors, SignInSheet, type SignInWay } from "./WelcomeSignIn.tsx";
+import { hook } from "./welcomeText.ts";
 
-// The first page: the name and a face-off, a sign-in
-// card for a guest, how a match goes, the ranking, the levels, the sign-in by
-// email or wallet, and "Dig in!" docked at the bottom.
+// The first page: the name, its slogan and a face-off, the hook, for a guest
+// the two doors of the sign-in (Email and Wallet, each opening its sheet),
+// how a match goes, the ranking, the levels, and "Dig in!" docked at the bottom.
 
 export function Welcome({
   session,
   error,
-  signInFirst,
   onHome,
   onOpen,
 }: {
   session: Session;
+  /** Why a sign-in link failed: it opens the email sheet with it. */
   error: string | null;
-  /** Opens the page at the sign-in. */
-  signInFirst: boolean;
   onHome: () => void;
   onOpen: (id: number) => void;
 }) {
@@ -34,24 +33,16 @@ export function Welcome({
   const facts = useHelpFacts(session.server);
   const firstLength = facts?.seconds[Length.Short];
   const guest = !session.account;
-  const [open, setOpen] = useState<SignInWay>(signInFirst || error ? "email" : "none");
+  const [way, setWay] = useState<SignInWay>(error ? "email" : "none");
   const [step, setStep] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(error);
-  const signInRef = useRef<HTMLElement>(null);
+  const doorsRef = useRef<HTMLElement>(null);
   const busy = step !== null;
 
-  // Brings the sign-in above the dock once it is open: after the render, on the next frame. Each request is a new object.
-  const [scrollRequest, setScrollRequest] = useState<{ behavior: ScrollBehavior } | null>(() =>
-    signInFirst || error ? { behavior: "instant" } : null,
-  );
-  useEffect(() => {
-    if (!scrollRequest) return;
-    const { behavior } = scrollRequest;
-    requestAnimationFrame(() => signInRef.current?.scrollIntoView({ behavior, block: "end" }));
-  }, [scrollRequest]);
-  const showSignIn = () => {
-    setOpen((way) => (way === "none" ? "email" : way));
-    setScrollRequest({ behavior: "smooth" });
+  // A door opens its sheet, and closing it leaves: what failed before does not follow.
+  const openWay = (next: SignInWay) => {
+    setFailed(null);
+    setWay(next);
   };
 
   const digIn = async () => {
@@ -72,11 +63,12 @@ export function Welcome({
     <div className="versus">
       <WelcomeHero />
       <p className="vs-line">
-        Two gem mines. {firstLength ? `${durationWords(firstLength)}.` : "A few minutes."}
-        <br />
-        The biggest hoard wins.
+        {hook}
+        <small>
+          Two gem mines. {firstLength ? `${durationWords(firstLength)}.` : "A few minutes."} The biggest hoard wins.
+        </small>
       </p>
-      {guest && <GuestPerks onSignIn={showSignIn} />}
+      {guest && <SignInDoors sectionRef={doorsRef} onOpen={openWay} />}
       <p className="vs-more" aria-hidden="true">
         ▼ How it works, the ranking
       </p>
@@ -91,30 +83,21 @@ export function Welcome({
             mountain:
           </small>
         </h2>
-        <RankingBoardView session={session} onSignIn={guest ? showSignIn : undefined} />
+        <RankingBoardView
+          session={session}
+          onSignIn={guest ? () => doorsRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }) : undefined}
+        />
       </section>
 
       <LevelsAndTitles profile={profile} titles={facts?.titles ?? []} />
 
-      {guest && (
-        <SignInSection
-          session={session}
-          sectionRef={signInRef}
-          open={open}
-          onOpen={setOpen}
-          busy={busy}
-          onStep={setStep}
-          onFailed={setFailed}
-        />
-      )}
-
       <div className="vs-dock">
-        {step && (
+        {way === "none" && step && (
           <p className="vs-step" aria-live="polite">
             {step}
           </p>
         )}
-        {failed && <p className="error banner">{failed}</p>}
+        {way === "none" && failed && <p className="error banner">{failed}</p>}
         <button type="button" className="vs-go purple" disabled={busy} onClick={() => void digIn()}>
           Dig in!<small>a match against a bot, right now{guest && " · no account"}</small>
         </button>
@@ -130,6 +113,19 @@ export function Welcome({
           </button>
         </p>
       </div>
+
+      {guest && (
+        <SignInSheet
+          session={session}
+          way={way}
+          onClose={() => openWay("none")}
+          busy={busy}
+          step={step}
+          failed={failed}
+          onStep={setStep}
+          onFailed={setFailed}
+        />
+      )}
     </div>
   );
 }

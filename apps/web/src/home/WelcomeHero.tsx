@@ -2,16 +2,20 @@ import { Race } from "@kingofthemine/core";
 import { Art } from "../ui/Art.tsx";
 import { TitleLogo } from "../ui/Logo.tsx";
 import { RaceArt } from "../ui/RaceArt.tsx";
+import { slogan } from "./welcomeText.ts";
 
-/** The face-off at the top of the welcome page: the name of the game, you against a rival, and the clock. */
+/** The face-off at the top of the welcome page: the name of the game and its slogan, you against a rival, and the clock. */
 export function WelcomeHero() {
   return (
     <section className="vs-hero" aria-label="King of the Mine: you against a rival">
       <div className="vs-top" />
       <div className="vs-bot" />
-      <h1 className="vs-logo">
-        <TitleLogo />
-      </h1>
+      <div className="vs-head">
+        <h1 className="vs-logo">
+          <TitleLogo />
+        </h1>
+        <p className="vs-slogan">{slogan}</p>
+      </div>
       <svg className="vs-bolt" viewBox="0 0 390 140" preserveAspectRatio="none" aria-hidden="true">
         <path
           d="M0 112 L120 64 L105 88 L250 34 L232 62 L390 6"

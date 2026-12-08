@@ -23,11 +23,13 @@
   color: var(--text-muted);
 }
 
-/* The face-off, scaled to --vs-h: the screen's height (100cqh) less the line, the sign-in card and the dock. */
+/* The face-off, scaled to --vs-h: the screen's height (100cqh) less the slogan, the lines under the face-off,
+   the sign-in doors and the dock. Below the name, everything sits --vs-drop lower, to make room for the slogan. */
 .vs-hero {
-  --vs-h: clamp(256px, calc(100cqh - 444px), 370px);
+  --vs-h: clamp(220px, calc(100cqh - 464px), 370px);
+  --vs-drop: 34px;
   position: relative;
-  height: var(--vs-h);
+  height: calc(var(--vs-h) + var(--vs-drop));
   overflow: hidden;
 }
 
@@ -40,7 +42,7 @@
 
 .vs-top {
   top: 0;
-  height: calc(var(--vs-h) * 0.757);
+  height: calc(var(--vs-h) * 0.757 + var(--vs-drop));
   background: linear-gradient(160deg, #3a0d12, #a3241c 60%, var(--danger));
   clip-path: polygon(0 0, 100% 0, 100% 72%, 0 100%);
 }
@@ -52,10 +54,32 @@
   clip-path: polygon(0 26%, 100% 0, 100% 100%, 0 100%);
 }
 
-.vs-logo {
+/* The name and the slogan under it. The name is placed by logo.css on its own; here it flows in .vs-head. */
+.vs-head {
+  position: absolute;
   top: calc(var(--vs-h) * 0.049);
+  left: 0;
+  right: 0;
   z-index: 7;
+  display: grid;
+  justify-items: center;
+}
+
+.vs-head .vs-logo {
+  position: static;
   width: min(80%, 320px, calc(var(--vs-h) * 0.865));
+  transform: rotate(-2deg);
+}
+
+.vs-slogan {
+  margin: 2px 0 0;
+  font-family: var(--font-title);
+  font-size: 1.45rem;
+  line-height: 1.1;
+  color: #fff;
+  text-shadow:
+    0 3px 0 var(--ink),
+    0 0 18px color-mix(in srgb, var(--primary) 90%, transparent);
 }
 
 .vs-goblin,
@@ -74,13 +98,13 @@
 }
 
 .vs-goblin {
-  top: calc(var(--vs-h) * 0.314);
+  top: calc(var(--vs-h) * 0.314 + var(--vs-drop));
   right: 16px;
   animation: vs-in-right 0.7s cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
 
 .vs-gnome {
-  top: calc(var(--vs-h) * 0.638);
+  top: calc(var(--vs-h) * 0.638 + var(--vs-drop));
   left: 16px;
   animation: vs-in-left 0.7s 0.15s cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
@@ -107,7 +131,7 @@
 }
 
 .vs-name.rival {
-  top: calc(var(--vs-h) * 0.33);
+  top: calc(var(--vs-h) * 0.33 + var(--vs-drop));
   left: 20px;
 }
 
@@ -144,7 +168,7 @@
 
 .vs-vs {
   position: absolute;
-  top: calc(var(--vs-h) * 0.492);
+  top: calc(var(--vs-h) * 0.492 + var(--vs-drop));
   left: 50%;
   z-index: 6;
   width: 150px;
@@ -169,7 +193,7 @@
 
 .vs-bolt {
   position: absolute;
-  top: calc(var(--vs-h) * 0.454);
+  top: calc(var(--vs-h) * 0.454 + var(--vs-drop));
   left: 0;
   z-index: 4;
   width: 100%;
@@ -192,7 +216,7 @@
 
 .vs-clock {
   position: absolute;
-  top: calc(var(--vs-h) * 0.697);
+  top: calc(var(--vs-h) * 0.697 + var(--vs-drop));
   left: 50%;
   z-index: 6;
   transform: translateX(-50%);
@@ -205,77 +229,182 @@
   font-size: 1.1rem;
 }
 
+/* The hook, and the rules of a match in a line under it. */
 .vs-line {
   position: relative;
   z-index: 6;
   margin: 4px 20px 0;
   text-align: center;
   font-family: var(--font-title);
-  font-size: 1.3rem;
+  font-size: 1.2rem;
   line-height: 1.12;
   text-shadow: 0 3px 0 #000;
+  text-wrap: balance;
 }
 
-/* The sign-in card */
-.vs-join {
+.vs-line small {
+  display: block;
+  margin-top: 4px;
+  font-family: var(--font-body);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-shadow: none;
+}
+
+/* The sign-in doors: Email in gold, Wallet in blue, side by side */
+.vs-doors {
   position: relative;
   z-index: 6;
   margin: 12px 14px 0;
-  padding: 10px 12px 12px;
-  border: 3px solid var(--primary);
-  border-radius: 22px;
-  background: linear-gradient(color-mix(in srgb, var(--primary) 16%, transparent), var(--panel));
 }
 
-.versus .vs-join h2 {
+.versus .vs-doors h2 {
   margin: 0 0 8px;
   text-align: center;
-  font-size: 1.2rem;
+  font-size: 1.15rem;
 }
 
-.vs-join ul {
+.versus .vs-doors h2 small {
+  font-size: 0.78rem;
+}
+
+.vs-door-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-  margin: 0 0 10px;
-  padding: 0;
-  list-style: none;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
 }
 
-.vs-join li {
+.vs-door {
   display: grid;
   justify-items: center;
-  align-content: start;
-  gap: 1px;
-  padding: 6px 4px;
-  border-radius: 14px;
-  background: rgba(0, 0, 0, 0.28);
+  gap: 3px;
+  padding: 10px 8px 12px;
+  border: 4px solid var(--ink);
+  border-radius: 22px;
+  font: inherit;
   text-align: center;
+  cursor: pointer;
+  transition: transform 0.05s;
+}
+
+.vs-door:active {
+  transform: translateY(3px);
+}
+
+.vs-door.email {
+  background: linear-gradient(var(--primary-light), var(--primary-dark));
+  color: var(--ink);
+  box-shadow:
+    0 6px 0 var(--ink),
+    0 0 34px color-mix(in srgb, var(--primary) 40%, transparent);
+}
+
+.vs-door.wallet,
+.vs-go.wallet {
+  background: linear-gradient(#8fc4ff, #3a6fd0);
+  color: #fff;
+  text-shadow: 0 2px 0 var(--ink);
+  box-shadow:
+    0 6px 0 var(--ink),
+    0 0 34px color-mix(in srgb, var(--info) 40%, transparent);
+}
+
+.vs-door-art {
+  width: 54px;
+  height: 54px;
+}
+
+.vs-door b {
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size: 1.55rem;
+  line-height: 1;
+}
+
+.vs-door small {
   font-weight: 700;
-  font-size: 0.95rem;
+  font-size: 0.76rem;
+  line-height: 1.22;
 }
 
-.vs-join li small {
-  color: var(--text-muted);
-  font-size: 0.72rem;
-  font-weight: 600;
-  line-height: 1.15;
+.vs-door.wallet small {
+  color: #eaf3ff;
+  text-shadow: none;
 }
 
-.vs-perk {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  height: 34px;
+/* On a short screen (a 375 × 667 phone), smaller doors keep their buttons above the dock. */
+@media (max-height: 720px) {
+  .vs-door {
+    gap: 2px;
+    padding: 8px 8px 9px;
+  }
+
+  .vs-door-art {
+    width: 40px;
+    height: 40px;
+  }
 }
 
-.vs-perk .race-art {
+.vs-door-go {
+  margin-top: 4px;
+  padding: 3px 14px;
   border: 2px solid var(--ink);
-  border-radius: 30%;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.85rem;
+  text-shadow: none;
 }
 
-.vs-perk img + img {
-  margin-left: -10px;
+/* The sheet of a door, dark as the page, down to the bottom of the screen (over the dock). */
+.versus .sheet {
+  bottom: 0;
+  padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  background: #241833;
+  border: 2px solid var(--primary-dark);
+  border-bottom: 0;
+  color: var(--text);
+}
+
+.versus .sheet-head b {
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size: 1.35rem;
+  color: var(--primary);
+}
+
+.vs-sheet {
+  display: grid;
+  gap: 10px;
+}
+
+.vs-sheet .welcome-body {
+  padding: 0;
+}
+
+/* Over .welcome-body's gold links: a light button keeps its ink, and a ghost one shows on the dark sheet. */
+.vs-sheet .welcome-body .btn {
+  justify-self: start;
+  color: var(--ink);
+}
+
+.vs-sheet .welcome-body .btn.ghost {
+  margin-top: 0;
+  border-color: var(--text-muted);
+  color: var(--text);
+  box-shadow: none;
+}
+
+.vs-sheet .vs-go {
+  padding: 8px;
+  font-size: 1.35rem;
+  animation: none;
+}
+
+.vs-sheet .vs-step {
+  margin: 0;
 }
 
 .vs-more {
@@ -404,17 +533,6 @@
   content: "→";
   margin-right: 4px;
   color: var(--text-muted);
-}
-
-.vs-signin {
-  display: grid;
-  gap: 10px;
-  /* Room for the dock below it. */
-  scroll-margin-bottom: 170px;
-}
-
-.vs-signin h2 {
-  margin-bottom: 0;
 }
 
 /* The button stays at the bottom while you scroll. */

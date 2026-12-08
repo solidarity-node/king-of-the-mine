@@ -1,7 +1,13 @@
-// The words of the welcome page: how a match goes,
+// The words of the welcome page: the slogan and the hook, how a match goes,
 // and when each race unlocks. The titles to earn are the server's
 // (HelpFacts.titles).
 import type { ArtName } from "@kingofthemine/core";
+
+/** The game's slogan, under its name. */
+export const slogan = "Dig fast. Steal faster.";
+
+/** The line under the face-off that makes you want to play. */
+export const hook = "Become the best miner: pick your strategy, outsmart every rival.";
 
 /** How a match goes, in four steps. */
 export const steps: ReadonlyArray<{ art: ArtName; title: string; text: string }> = [

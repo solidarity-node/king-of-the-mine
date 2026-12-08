@@ -2,39 +2,82 @@ import { useState } from "react";
 import { messageOf } from "@kingofthemine/core";
 import type { Session } from "../lib/session.ts";
 import { connectWallet, hasAdena } from "../lib/wallet.ts";
+import { Sheet } from "../ui/Sheet.tsx";
 
-// The sign-in of the welcome page, for a guest: by
-// email, with a link and no password, or with the Adena wallet.
+// The sign-in of the welcome page, for a guest: two doors under the face-off,
+// Email (a link, no password) and Wallet (Adena), each opening its sheet.
 
-/** Which way of signing in is open. */
+/** Which sheet is open. */
 export type SignInWay = "none" | "email" | "wallet";
 
 /** Where the sign-in link went; in development, the link itself. */
 type Sent = { to: string; devLink?: string };
 
-export function SignInSection({
-  session,
+const INK = "#160f24";
+
+/** The two doors, side by side, each saying what it means. */
+export function SignInDoors({
   sectionRef,
-  open,
   onOpen,
+}: {
+  /** The section, to bring it into view from the ranking. */
+  sectionRef: React.RefObject<HTMLElement | null>;
+  onOpen: (way: "email" | "wallet") => void;
+}) {
+  return (
+    <section className="vs-doors" ref={sectionRef} aria-label="Sign in">
+      <h2>
+        Sign in · free<small>Keep your story, climb the ranking, play with friends.</small>
+      </h2>
+      <div className="vs-door-row">
+        <button type="button" className="vs-door email" onClick={() => onOpen("email")}>
+          <MailIcon />
+          <b>Email</b>
+          <small>
+            No password.
+            <br />A link in your inbox.
+          </small>
+          <span className="vs-door-go">Sign in</span>
+        </button>
+        <button type="button" className="vs-door wallet" onClick={() => onOpen("wallet")}>
+          <WalletIcon />
+          <b>Wallet</b>
+          <small>
+            Adena. Your rating
+            <br />
+            on Gno.land.
+          </small>
+          <span className="vs-door-go">Connect</span>
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** The sheet of the open door: the email and its link, or the wallet. What is going on, and what failed, show in it. */
+export function SignInSheet({
+  session,
+  way,
+  onClose,
   busy,
+  step,
+  failed,
   onStep,
   onFailed,
 }: {
   session: Session;
-  /** The section, to bring it above the dock. */
-  sectionRef: React.RefObject<HTMLElement | null>;
-  open: SignInWay;
-  onOpen: (way: SignInWay) => void;
+  way: SignInWay;
+  onClose: () => void;
   busy: boolean;
-  /** What is going on, shown in the dock; null when nothing is. */
+  /** What is going on; null when nothing is. */
+  step: string | null;
+  failed: string | null;
   onStep: (step: string | null) => void;
   onFailed: (error: string | null) => void;
 }) {
-  // The email and the link sent stay while the ways open and close.
+  // The email and the link sent stay while the sheet opens and closes.
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState<Sent | null>(null);
-  const toggle = (way: SignInWay) => onOpen(open === way ? "none" : way);
 
   const sendLink = async () => {
     onFailed(null);
@@ -61,25 +104,22 @@ export function SignInSection({
   };
 
   return (
-    <section className="vs-sec vs-signin" ref={sectionRef} aria-label="Sign in">
-      <h2>
-        Sign in
-        <small>
-          Keep your story and your level on every device, enter the ranking and add friends. Or play as a guest right
-          now.
-        </small>
-      </h2>
-      <div className={`welcome-way ${open === "email" ? "open" : ""}`}>
-        <button
-          type="button"
-          className="welcome-toggle"
-          aria-expanded={open === "email"}
-          onClick={() => toggle("email")}
-        >
-          <b>With your email</b>
-          <small>No password: we email you a link.</small>
-        </button>
-        {open === "email" && (
+    <Sheet
+      open={way !== "none"}
+      title={way === "wallet" ? "Connect a wallet" : "Sign in with email"}
+      label="Sign in"
+      onClose={onClose}
+    >
+      <div className="vs-sheet">
+        {step && (
+          <p className="vs-step" aria-live="polite">
+            {step}
+          </p>
+        )}
+        {failed && <p className="error banner">{failed}</p>}
+        {way === "wallet" ? (
+          <WalletWay busy={busy} onConnect={() => void wallet()} />
+        ) : (
           <EmailWay
             email={email}
             onEmail={setEmail}
@@ -90,46 +130,11 @@ export function SignInSection({
           />
         )}
       </div>
-
-      <div className={`welcome-way ${open === "wallet" ? "open" : ""}`}>
-        <button
-          type="button"
-          className="welcome-toggle"
-          aria-expanded={open === "wallet"}
-          onClick={() => toggle("wallet")}
-        >
-          <b>With a wallet</b>
-          <small>Adena and a little GNOT: your level and rating belong to your wallet.</small>
-        </button>
-        {open === "wallet" && (
-          <div className="welcome-body">
-            {hasAdena() ? (
-              <>
-                <p>
-                  Adena asks you to approve one transaction. It sends 0.1 GNOT to a game key on this device, so that you
-                  play without approving every move.
-                </p>
-                <button type="button" className="btn primary" disabled={busy} onClick={() => void wallet()}>
-                  Connect Adena
-                </button>
-              </>
-            ) : (
-              <p>
-                Install the{" "}
-                <a href="https://www.adena.app" target="_blank" rel="noreferrer">
-                  Adena wallet
-                </a>{" "}
-                in this browser, then reload this page.
-              </p>
-            )}
-          </div>
-        )}
-      </div>
-    </section>
+    </Sheet>
   );
 }
 
-/** The email way, open: the field and its button, or where the link went. */
+/** The email way: the field and its button, or where the link went. */
 function EmailWay({
   email,
   onEmail,
@@ -169,6 +174,7 @@ function EmailWay({
         onSend();
       }}
     >
+      <p>No password: we email you a link. Open it on this phone or any other, and your story and level follow you.</p>
       <input
         type="email"
         required
@@ -178,10 +184,60 @@ function EmailWay({
         value={email}
         onChange={(event) => onEmail(event.target.value)}
       />
-      <button className="btn primary" type="submit" disabled={busy || !email.trim()}>
-        Send the link
+      <button className="vs-go" type="submit" disabled={busy || !email.trim()}>
+        Send me the link
       </button>
       <small>Your email stays on our server, never on the chain.</small>
     </form>
+  );
+}
+
+/** The wallet way: what Adena asks, and its button; or where to get Adena. */
+function WalletWay({ busy, onConnect }: { busy: boolean; onConnect: () => void }) {
+  if (!hasAdena())
+    return (
+      <div className="welcome-body">
+        <p>
+          Install the{" "}
+          <a href="https://www.adena.app" target="_blank" rel="noreferrer">
+            Adena wallet
+          </a>{" "}
+          in this browser, then reload this page. Your level and rating will belong to your wallet, on Gno.land.
+        </p>
+      </div>
+    );
+  return (
+    <div className="welcome-body">
+      <p>
+        Adena asks you to approve one transaction. It sends 0.1 GNOT to a game key on this device, so that you play
+        without approving every move. Your level and rating belong to your wallet, on Gno.land.
+      </p>
+      <button type="button" className="vs-go wallet" disabled={busy} onClick={onConnect}>
+        Connect Adena
+      </button>
+    </div>
+  );
+}
+
+/** A letter, for the email door. Decorative. */
+function MailIcon() {
+  return (
+    <svg className="vs-door-art" viewBox="0 0 48 48" aria-hidden="true">
+      <rect x="4" y="11" width="40" height="28" rx="5" fill="#fff6e0" stroke={INK} strokeWidth="4" />
+      <path d="M6 14 L24 28 L42 14" fill="none" stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+      <circle cx="38" cy="12" r="6" fill="#e05a4f" stroke={INK} strokeWidth="3" />
+    </svg>
+  );
+}
+
+/** A wallet with a gold flap, for the wallet door. Decorative. */
+function WalletIcon() {
+  return (
+    <svg className="vs-door-art" viewBox="0 0 48 48" aria-hidden="true">
+      <path d="M8 14 L32 6 L35 14" fill="#c98a22" stroke={INK} strokeWidth="4" strokeLinejoin="round" />
+      <rect x="4" y="13" width="38" height="28" rx="6" fill="#2b4f9e" stroke={INK} strokeWidth="4" />
+      <rect x="28" y="22" width="16" height="11" rx="4" fill="#8fc4ff" stroke={INK} strokeWidth="4" />
+      <circle cx="34" cy="27.5" r="2.6" fill={INK} />
+    </svg>
   );
 }
