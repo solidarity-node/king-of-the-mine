@@ -1,7 +1,8 @@
 // The errors of the game's domains. A domain says
 // what went wrong by the class it throws; the HTTP layer (http/errors.ts)
 // answers each with its status and the message: 409 for a DomainError of no
-// other kind. Anything else is a fault of the server, answered "server error".
+// other kind. Anything else is a fault of the server, answered with a plain
+// "something went wrong on our side", its detail in the log only.
 
 /** A request the game refuses now: a move the rules forbid, a purchase, a level or a friend request that cannot be done. */
 export class DomainError extends Error {}

@@ -37,12 +37,15 @@ function answerTo(err: unknown): { status: number; message: string } {
     }
     // NestJS answers a route it does not know with "Cannot GET /path".
     if (status === 404 && /^Cannot [A-Z]+ /.test(err.message)) return { status, message: "not found" };
-    if (status === 500) return { status, message: "server error" };
+    if (status === 500) return { status, message: serverFault };
     return { status, message: err.message };
   }
   if (err instanceof DomainError) return { status: statusOf(err), message: err.message };
-  return { status: 500, message: "server error" };
+  return { status: 500, message: serverFault };
 }
+
+/** What the player reads when the server fails: no detail, the log keeps it. */
+const serverFault = "something went wrong on our side; try again in a moment";
 
 /** The status of each kind of domain error (errors.ts). */
 const statuses: ReadonlyArray<readonly [typeof DomainError, number]> = [

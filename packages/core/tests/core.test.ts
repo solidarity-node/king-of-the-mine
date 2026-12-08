@@ -61,10 +61,15 @@ describe("GameServer", () => {
     await expect(page.match(1)).rejects.toMatchObject({ status: 200 });
   });
 
-  it("names the status of a refusal that is not JSON", async () => {
-    await expect(answering("Service Unavailable", 503).match(1)).rejects.toMatchObject({
-      message: "the server answered 503",
-      status: 503,
+  it("says in plain words that the server is down, for a failure that is not JSON", async () => {
+    // A proxy's page while the game server restarts.
+    await expect(answering("Bad gateway", 502).match(1)).rejects.toMatchObject({
+      message: "The game server is not answering right now. Try again in a moment.",
+      status: 502,
+    });
+    await expect(answering("Not found", 404).match(1)).rejects.toMatchObject({
+      message: "the server answered 404",
+      status: 404,
     });
   });
 

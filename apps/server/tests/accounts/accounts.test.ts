@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { MemoryStorage } from "@kingofthemine/core";
 import { EmailAccounts, maskEmail, normalizeEmail, type AccountsChain } from "../../src/accounts/accounts.ts";
-import { Invalid, LimitReached } from "../../src/errors.ts";
+import { Invalid, LimitReached, Unavailable } from "../../src/errors.ts";
 
 // A chain in memory: addresses bound to players, and marks.
 let owner: Map<string, number>;
@@ -156,6 +156,28 @@ describe("sign-in by email", () => {
     await expect(service.finish("k", tokenOf(sent[0]!.link))).rejects.toThrow("cannot be reached");
     up = true;
     expect(await service.finish("k", tokenOf(sent[0]!.link))).toEqual({ email: "erin@example.com" });
+  });
+
+  it("says in plain words when the email service refuses the link, and does not count it", async () => {
+    let refuse = true;
+    const service = new EmailAccounts({
+      store: new MemoryStorage(),
+      chain,
+      appUrl: "https://play.example",
+      send: async (email, link) => {
+        if (refuse) throw new Error("the email could not be sent (Brevo answered 403)");
+        sent.push({ email, link });
+      },
+      clock: () => now,
+    });
+    for (let i = 0; i < 4; i++) {
+      const refused = service.start("g", "fay@example.com");
+      await expect(refused).rejects.toThrow(Unavailable);
+      await expect(refused).rejects.toThrow("we could not send the email right now; try again in a few minutes");
+    }
+    refuse = false;
+    await service.start("g", "fay@example.com"); // the refused links were not counted against the limit
+    expect(sent).toHaveLength(1);
   });
 
   it("normalizes and masks emails", () => {

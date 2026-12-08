@@ -15,7 +15,7 @@
 
 import { createHash, randomBytes } from "node:crypto";
 import type { KeyValueStorage } from "@kingofthemine/core";
-import { DomainError, Invalid, LimitReached } from "../errors.ts";
+import { DomainError, Invalid, LimitReached, Unavailable } from "../errors.ts";
 import { sendWithBrevo } from "../mail.ts";
 import { isNumber, isString, objectOf, optional, parseJson } from "../shape.ts";
 
@@ -118,7 +118,13 @@ export class EmailAccounts {
     const pending: Pending = { email, from, expires: now + linkLife };
     this.deps.store.set(`signin/${hash(token)}`, JSON.stringify(pending));
     const link = `${this.deps.appUrl}/?signin=${token}`;
-    await this.deps.send(email, link);
+    try {
+      await this.deps.send(email, link);
+    } catch (err) {
+      // The player sees why in plain words; the log keeps the mail service's own answer.
+      console.error(`sign-in: the link for ${maskEmail(email)} could not be sent:`, err);
+      throw new Unavailable("we could not send the email right now; try again in a few minutes");
+    }
     this.sentAt.set(email, [...recent, now]);
     return { link };
   }

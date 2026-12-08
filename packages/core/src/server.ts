@@ -93,6 +93,9 @@ export interface MatchReader {
 /** The message of an answer the app cannot read: a page of a proxy, a cut connection. */
 const unreadableAnswer = "The game server sent an answer the app cannot read. Try again in a moment.";
 
+/** The message of a failure without the server's own words: the proxy's page while the server restarts. */
+const serverDown = "The game server is not answering right now. Try again in a moment.";
+
 /**
  * The game server, which referees the matches: it
  * reads them and takes the moves. Only fetch is needed, so it works in
@@ -387,8 +390,9 @@ export class GameServer implements MatchReader {
     const json: unknown = await response.json().catch(() => unreadable);
     if (!response.ok) {
       const refusal = typeof json === "object" && json !== null ? (json as { error?: unknown }).error : undefined;
+      if (typeof refusal === "string") throw new ServerError(refusal, response.status);
       throw new ServerError(
-        typeof refusal === "string" ? refusal : `the server answered ${response.status}`,
+        response.status >= 500 ? serverDown : `the server answered ${response.status}`,
         response.status,
       );
     }
