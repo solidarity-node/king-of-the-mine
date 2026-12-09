@@ -118,6 +118,11 @@
   margin: 10px 14px 4px;
 }
 
+/* Two ways to pay (nuggets or diamonds, or diamonds and the Jeweler's): the way back takes the whole row below. */
+.fit-actions > :nth-child(3):last-child {
+  grid-column: 1 / -1;
+}
+
 .fit-price {
   display: inline-flex;
   flex-direction: column;

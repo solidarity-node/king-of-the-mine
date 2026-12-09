@@ -23,20 +23,23 @@ const skinNames: Record<SkinCategory, string> = {
   heroes: "Heroes",
 };
 
+/** A decoration slot, as its own category. */
+const inSlots =
+  (...slots: string[]) =>
+  (item: ShopItem) =>
+    slots.includes(item.slot ?? "");
+
+/**
+ * Each part shows what it pays for: what nuggets buy, and everything
+ * diamonds buy. An item with both prices shows in both.
+ */
 export const categories: Record<Part, Category[]> = {
   nuggets: [
-    { id: "hats", name: "Hats", test: (item) => item.slot === "hat" },
-    { id: "props", name: "Island props", test: (item) => item.slot === "front" || item.slot === "back" },
-    { id: "taps", name: "Taps", test: (item) => item.slot === "tap" || item.slot === "numbers" },
-    {
-      id: "say",
-      name: "Emotes & moves",
-      test: (item) => (item.kind === "emote" && item.nuggets !== undefined) || item.slot === "victory",
-    },
-    { id: "cards", name: "Card backgrounds", test: (item) => item.slot === "card" },
+    { id: "taps", name: "Taps", test: (item) => inSlots("tap", "numbers")(item) && item.nuggets !== undefined },
+    { id: "say", name: "Phrases", test: (item) => item.kind === "emote" && item.nuggets !== undefined },
+    { id: "moss", name: "Moss", test: (item) => item.kind === "skin" && item.nuggets !== undefined },
     { id: "frames", name: "Frames", looks: "frame" },
     { id: "titles", name: "Titles", looks: "title" },
-    { id: "moss", name: "Moss", test: (item) => item.kind === "skin" && item.nuggets !== undefined },
   ],
   premium: [
     { id: "packs", name: "Packs", test: (item) => item.kind === "pack" || item.kind === "perk" },
@@ -48,7 +51,15 @@ export const categories: Record<Part, Category[]> = {
         test: (item) => item.kind === "skin" && item.category === category && item.diamonds !== undefined,
       }),
     ),
-    { id: "emotes", name: "Emotes", test: (item) => item.kind === "emote" && item.diamonds !== undefined },
+    { id: "hats", name: "Hats", test: inSlots("hat") },
+    { id: "props", name: "Island props", test: inSlots("front", "back") },
+    {
+      id: "emotes",
+      name: "Emotes & moves",
+      test: (item) => (item.kind === "emote" && item.diamonds !== undefined) || item.slot === "victory",
+    },
+    { id: "taps", name: "Taps", test: (item) => inSlots("tap", "numbers")(item) && item.diamonds !== undefined },
+    { id: "cards", name: "Card backgrounds", test: inSlots("card") },
   ],
 };
 

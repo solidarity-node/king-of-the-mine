@@ -47,7 +47,7 @@
 
 .trader-picks {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px 8px;
   margin: 0 14px;
 }
@@ -133,6 +133,23 @@
 
 .trader-price.nug .nugget path:first-child {
   fill: #d38f22;
+}
+
+/* An item that diamonds buy too: its price in diamonds, smaller, after its price in nuggets. */
+.trader-price .or-diamonds {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 3px;
+  padding-left: 5px;
+  border-left: 1px solid currentColor;
+  font-size: 0.74rem;
+  opacity: 0.85;
+}
+
+/* The stall sells the day's picks for nuggets: their price in diamonds shows on the shelves and in the sheet. */
+.trader-pick .or-diamonds {
+  display: none;
 }
 
 .trader-price.need {

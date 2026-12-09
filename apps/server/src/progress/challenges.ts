@@ -44,11 +44,11 @@ import {
 } from "./challengeDefs.ts";
 
 /** The nuggets of the chest, once the three challenges of the day are done. */
-export const chestNuggets = 50;
+export const chestNuggets = 35;
 /** The days of a streak's cycle: the last day of each brings streakPrize. */
 export const StreakCycle = 7;
 /** The nuggets of the last day of each cycle of the streak. */
-export const streakPrize = 100;
+export const streakPrize = 65;
 
 /**
  * The streak as the app shows it: the candles of the current cycle,
@@ -68,9 +68,9 @@ export function streakView(days: number, doneToday: boolean): StreakView {
   };
 }
 /**
- * The least a nugget item or look costs: two full
- * days of challenges, at 145 nuggets at most a day (the best win, the two
- * best play challenges and the chest). Only the deal of the day goes under it.
+ * The least a nugget item or look costs: more than three full days of
+ * challenges, at 95 nuggets at most a day (the best win, the two best play
+ * challenges and the chest). Only the deal of the day goes under it.
  */
 export const minNuggets = 300;
 /** The most experience the challenges add to one seat; the realm refuses more. */

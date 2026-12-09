@@ -10,11 +10,11 @@ import {
   dealOff,
   dealPrice,
   demoPerDay,
+  nuggetPrice,
   traderPicks,
   type ChainCatalog,
   type ShopChain,
 } from "../../src/shop/shop.ts";
-import { Stat, NumStats } from "../../src/game/match.ts";
 
 let kv = new Map<string, string>();
 const store: KeyValueStorage = {
@@ -107,24 +107,6 @@ const newShop = (demo = true) =>
     demo,
     clock: () => now,
   });
-/** Gives alice nuggets the way the game does: a match that earns the bronze and silver medals of Bouncer, Raider and Troll Slayer. */
-function earnNuggets() {
-  const tally = new Array<number>(NumStats).fill(0);
-  tally[Stat.Chased] = 250;
-  tally[Stat.Stolen] = 10_000_000;
-  challenges().count("alice", 1, 20_000, {
-    won: false,
-    finished: true,
-    race: 0,
-    format: 0,
-    length: 0,
-    beatHardBot: false,
-    buildings: [1, 0, 0, 0, 0],
-    tally,
-    trolls: 10,
-  });
-}
-
 /** Sets a player's nuggets, as if earned with challenges. */
 function setNuggets(address: string, nuggets: number) {
   challenges().view(address); // creates the player's entry
@@ -145,12 +127,14 @@ describe("the shop", () => {
     chainUp = false;
     const shown = await newShop().view("alice");
     expect(shown.chain).toBe(false);
-    expect(shown.items.find((item) => item.id === "moss-crystal")).toMatchObject({
-      nuggets: 500,
+    expect(shown.items.find((item) => item.id === "moss-burst")).toMatchObject({
+      nuggets: nuggetPrice("moss-burst", now),
+      diamonds: 100,
       forSale: true,
       owned: false,
     });
     expect(shown.items.find((item) => item.id === "lava-crystal")).toMatchObject({ diamonds: 150, forSale: false });
+    expect(shown.items.find((item) => item.id === "moss-crystal")).toMatchObject({ diamonds: 150, forSale: false });
     expect(shown.diamonds).toBe(0);
     expect(shown.packs.every((pack) => !pack.forSale)).toBe(true);
     await expect(newShop().demoBuy("alice", "pouch")).rejects.toThrow("the chain cannot be reached");
@@ -158,20 +142,22 @@ describe("the shop", () => {
   });
 
   test("buying with nuggets, then wearing and taking off", async () => {
-    earnNuggets();
     const shop = newShop();
-    const before = (await shop.view("alice")).nuggets;
-    await expect(shop.buyWithNuggets("alice", "moss-island")).rejects.toThrow(
-      `it costs 600 nuggets; you have ${before}`,
+    const price = nuggetPrice("moss-burst", now);
+    setNuggets("alice", price - 1);
+    await expect(shop.buyWithNuggets("alice", "moss-burst")).rejects.toThrow(
+      `it costs ${price} nuggets; you have ${price - 1}`,
     );
+    setNuggets("alice", price + 50);
     const shown = await shop.buyWithNuggets("alice", "moss-burst");
-    expect(shown.nuggets).toBe(before - 300);
+    expect(shown.nuggets).toBe(50);
     expect(shown.wearing.burst).toBe("moss-burst"); // worn at once
     await expect(shop.buyWithNuggets("alice", "moss-burst")).rejects.toThrow("you have it already");
     expect((await shop.wear("alice", "burst", "")).wearing.burst).toBe("");
     await expect(shop.wear("alice", "crystal", "moss-crystal")).rejects.toThrow("you do not have it yet");
     await expect(shop.wear("alice", "crystal", "moss-burst")).rejects.toThrow("this is not a skin of that category");
     await expect(shop.buyWithNuggets("alice", "lava-crystal")).rejects.toThrow(ShopError);
+    await expect(shop.buyWithNuggets("alice", "moss-crystal")).rejects.toThrow("unknown item"); // diamonds only
   });
 
   test("four packs of diamonds, the bigger the more per dollar; the demo page grants them on chain", async () => {
@@ -213,7 +199,7 @@ describe("the shop", () => {
     await expect(shop.buyWithDiamonds("bob", "frost-crystal")).rejects.toThrow(
       new ShopError("it costs 150 diamonds; you have 0"),
     );
-    await expect(shop.buyWithDiamonds("alice", "moss-crystal")).rejects.toThrow("unknown premium item");
+    await expect(shop.buyWithDiamonds("alice", "nope")).rejects.toThrow("unknown premium item");
     await expect(shop.buyWithDiamonds("alice", "founder-crystal")).rejects.toThrow("unknown premium item");
   });
 
@@ -300,7 +286,7 @@ describe("the shop", () => {
   });
 
   test("a demo purchase waiting for the chain keeps what is bought meanwhile, and takes its place in the day's limit", async () => {
-    earnNuggets();
+    setNuggets("alice", 1000);
     const shop = newShop();
     for (let i = 0; i < demoPerDay - 1; i++) await shop.demoBuy("alice", "pouch");
     let release: (() => void) | undefined;
@@ -347,19 +333,86 @@ describe("the shop", () => {
     );
     expect(calls.find((call) => call.args[0] === "founder")).toEqual({ func: "AddItem", args: ["founder", "400", ""] });
     expect(calls.find((call) => call.args[0] === "no-ads")).toEqual({ func: "AddItem", args: ["no-ads", "700", ""] });
-    expect(calls.some((call) => call.args[0]!.startsWith("moss") || call.args[0] === "founder-crystal")).toBe(false);
+    expect(at("moss-set")).toBeGreaterThan(at("moss-heroes"));
+    expect(calls.find((call) => call.args[0] === "moss-set")!.args.slice(1)).toEqual([
+      "500",
+      "moss-crystal,moss-burst,moss-island,moss-mascot,moss-pickaxe,moss-attacks,moss-buildings,moss-heroes",
+    ]);
+    // An item that nuggets buy too is on chain, for those who pay it in diamonds.
+    expect(calls.find((call) => call.args[0] === "tap-pop")).toEqual({ func: "AddItem", args: ["tap-pop", "100", ""] });
+    expect(calls.some((call) => call.args[0] === "founder-crystal")).toBe(false);
     expect(catalogueCalls(new Set(calls.map((call) => call.args[0]!)))).toEqual([]);
+  });
+
+  test("the catalogue fits the shop realm, which holds 64 items", () => {
+    expect(catalogueCalls(new Set()).filter((call) => call.func === "AddItem").length).toBeLessThanOrEqual(64);
+  });
+
+  test("what others see costs diamonds only; what only its owner sees or says, nuggets or diamonds", () => {
+    const seen = shopItems.filter(
+      (item) =>
+        (item.kind === "skin" && !["moss-burst", "moss-pickaxe"].includes(item.id)) ||
+        ["hat", "front", "back", "card", "victory"].includes(item.slot ?? "") ||
+        item.id.startsWith("gesture"),
+    );
+    for (const item of seen) expect(item.nuggets, item.id).toBeUndefined();
+    const both = shopItems.filter((item) => item.nuggets !== undefined).map((item) => item.id);
+    expect(both).toEqual([
+      "moss-burst",
+      "moss-pickaxe",
+      "phrase-rematch",
+      "phrase-shiny",
+      "phrase-hold-my-pickaxe",
+      "phrase-not-my-gems",
+      "tap-pop",
+      "tap-coin",
+      "tap-bell",
+      "tap-crunch",
+      "numbers-comic",
+      "numbers-pixel",
+      "numbers-gold",
+    ]);
+    for (const id of both) expect(shopItems.find((item) => item.id === id)!.diamonds, id).toBe(100);
+  });
+
+  test("an item with both prices is bought once, with nuggets or with diamonds", async () => {
+    const shop = newShop();
+    realm.balance.set("alice", 300);
+    const shown = await shop.buyWithDiamonds("alice", "tap-pop");
+    expect(shown.diamonds).toBe(200);
+    expect(shown.decorations.tap).toBe("tap-pop");
+    setNuggets("alice", 1000);
+    await expect(shop.buyWithNuggets("alice", "tap-pop")).rejects.toThrow("you have it already");
+    // Bought with nuggets, the chain does not know it: the server refuses to take diamonds for it.
+    setNuggets("bob", 1000);
+    realm.balance.set("bob", 300);
+    await shop.buyWithNuggets("bob", "tap-coin");
+    await expect(shop.buyWithDiamonds("bob", "tap-coin")).rejects.toThrow(new ShopError("you have it already"));
+    expect(realm.balance.get("bob")).toBe(300);
+  });
+
+  test("an item bought with nuggets before it cost diamonds stays its owner's", async () => {
+    kv.set("shop/alice", JSON.stringify({ owned: ["hat-party", "moss-crystal"], wearing: { hat: "hat-party" } }));
+    realm.balance.set("alice", 1000);
+    const shop = newShop();
+    const shown = await shop.view("alice");
+    expect(shown.items.find((item) => item.id === "hat-party")!.owned).toBe(true);
+    expect(shown.items.find((item) => item.id === "moss-crystal")!.owned).toBe(true);
+    expect(shown.decorations.hat).toBe("hat-party");
+    expect((await shop.wear("alice", "crystal", "moss-crystal")).wearing.crystal).toBe("moss-crystal");
+    await expect(shop.buyWithDiamonds("alice", "hat-party")).rejects.toThrow(new ShopError("you have it already"));
+    expect(realm.balance.get("alice")).toBe(1000);
   });
 });
 
 describe("the Trader's stall and the decorations", () => {
-  test("nothing for nuggets costs less than two full days of challenges, but the deal of the day", () => {
+  test("nothing for nuggets costs less than three full days of challenges, but the deal of the day", () => {
     // The best day: the richest win challenge, the two richest play challenges of two families, and the chest.
     const richest = (group: "win" | "play") =>
       dailyPool.filter((challenge) => challenge.group === group).sort((left, right) => right.nuggets - left.nuggets);
     const play = richest("play");
     const second = play.find((challenge) => challenge.family !== play[0]!.family)!;
-    expect(2 * (richest("win")[0]!.nuggets + play[0]!.nuggets + second.nuggets + chestNuggets)).toBeLessThanOrEqual(
+    expect(3 * (richest("win")[0]!.nuggets + play[0]!.nuggets + second.nuggets + chestNuggets)).toBeLessThanOrEqual(
       minNuggets,
     );
     for (const item of shopItems) {
@@ -415,15 +468,16 @@ describe("the Trader's stall and the decorations", () => {
   });
 
   test("a decoration is worn when bought, one per slot, and brought into a match without the card", async () => {
-    // A day whose deal is none of these items, so the prices are the full ones.
-    while (["hat-party", "hat-helmet", "tap-coin", "card-stars"].includes(traderPicks(now)[0]!)) now += 86_400;
+    // A day whose deal is not the tap, so its price is the full one.
+    while (traderPicks(now)[0] === "tap-coin") now += 86_400;
     const shop = newShop();
     setNuggets("alice", 2000);
-    await shop.buyWithNuggets("alice", "hat-party");
-    await shop.buyWithNuggets("alice", "tap-coin");
-    const shown = await shop.buyWithNuggets("alice", "card-stars");
-    const full = (id: string) => shopItems.find((item) => item.id === id)!.nuggets!;
-    expect(shown.nuggets).toBe(2000 - full("hat-party") - full("tap-coin") - full("card-stars"));
+    realm.balance.set("alice", 1000);
+    await shop.buyWithDiamonds("alice", "hat-party");
+    const bought = await shop.buyWithNuggets("alice", "tap-coin");
+    expect(bought.nuggets).toBe(2000 - shopItems.find((item) => item.id === "tap-coin")!.nuggets!);
+    const shown = await shop.buyWithDiamonds("alice", "card-stars");
+    expect(shown.diamonds).toBe(800);
     expect(shown.decorations).toMatchObject({
       hat: "hat-party",
       tap: "tap-coin",
@@ -434,7 +488,7 @@ describe("the Trader's stall and the decorations", () => {
     expect(shop.seatExtras("alice").decorations).toEqual({ hat: "party", tap: "coin" });
     expect(shop.decorations("alice")).toMatchObject({ card: "stars" });
     // A new hat takes the place of the old one.
-    await shop.buyWithNuggets("alice", "hat-helmet");
+    await shop.buyWithDiamonds("alice", "hat-helmet");
     expect(shop.seatExtras("alice").decorations?.hat).toBe("helmet");
     await shop.wear("alice", "hat", "hat-party");
     expect(shop.seatExtras("alice").decorations?.hat).toBe("party");
@@ -458,10 +512,9 @@ describe("the Trader's stall and the decorations", () => {
 
   test("a Winter item leaves the shop with its season, and who has it keeps it", async () => {
     now = winterEnds - 3600;
-    while (["hat-winter", "prop-snowman"].includes(traderPicks(now)[0]!)) now -= 86_400;
     const shop = newShop();
-    setNuggets("alice", 1000);
-    await shop.buyWithNuggets("alice", "hat-winter");
+    realm.balance.set("alice", 1000);
+    await shop.buyWithDiamonds("alice", "hat-winter");
     expect((await shop.view("alice")).items.find((item) => item.id === "prop-snowman")).toMatchObject({
       forSale: true,
       until: winterEnds,
@@ -472,6 +525,6 @@ describe("the Trader's stall and the decorations", () => {
     expect(shown.items.find((item) => item.id === "hat-winter")).toMatchObject({ owned: true, forSale: false });
     expect(shown.trader.picks).not.toContain("prop-snowman");
     expect(shop.seatExtras("alice").decorations?.hat).toBe("winter");
-    await expect(shop.buyWithNuggets("alice", "prop-snowman")).rejects.toThrow("no longer on sale");
+    await expect(shop.buyWithDiamonds("alice", "prop-snowman")).rejects.toThrow("no longer on sale");
   });
 });

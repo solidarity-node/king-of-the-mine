@@ -1,8 +1,9 @@
-// The shop's catalogue: the premium skins of the
-// Lava Forge and Frost Cave collections, the packs of diamonds, and the
-// items bought with nuggets (the Moss collection, gestures, phrases and
-// decorations). The shop (shop.ts) sells them; premium ids and prices must
-// match the shop realm.
+// The shop's catalogue: the packs of diamonds; for diamonds, the Lava Forge,
+// Frost Cave and Moss collections, the emotes and gestures, and the
+// decorations that others see (hats, island props, card backgrounds, the
+// victory wiggle); for nuggets or diamonds, what only its owner sees or says
+// (tap sounds, numbers, phrases) and two Moss pieces. The shop (shop.ts)
+// sells them; diamond ids and prices must match the shop realm.
 
 import {
   type DecorSlot,
@@ -13,7 +14,7 @@ import {
   skinCategories,
 } from "@kingofthemine/core";
 
-/** One item of the catalogue. Premium items carry a price in diamonds, the same as on chain; the others a price in nuggets. */
+/** One item of the catalogue: its price in diamonds, the same as on chain, in nuggets, or both (either pays). */
 export interface ItemDef {
   id: string;
   name: string;
@@ -80,32 +81,28 @@ export const diamondPacks: ReadonlyArray<{ id: string; name: string; diamonds: n
   { id: "chest", name: "Chest", diamonds: 2800, cents: 2090 },
   { id: "minecart", name: "Minecart", diamonds: 6000, cents: 4090 },
 ];
-const mossNuggets: Record<SkinCategory, number> = {
-  crystal: 500,
-  burst: 300,
-  island: 600,
-  mascot: 400,
-  pickaxe: 400,
-  attacks: 500,
-  buildings: 700,
-  heroes: 800,
-};
+/**
+ * The Moss pieces a player can also buy with nuggets: a skin to aim for
+ * without paying. The rest of the Moss collection costs diamonds only.
+ */
+const mossNuggets: Partial<Record<SkinCategory, number>> = { burst: 300, pickaxe: 400 };
 
 /** The end of the Winter season: its items leave the shop on 7 January 2027, 00:00 UTC; those who have them keep them. */
 export const winterEnds = 1_799_280_000;
 const propWhat = "A prop at the rim of your island. Everyone sees it; it never hides an intruder.";
 const hatWhat = "A hat for your mascot, whatever your race.";
 const cardWhat = "The background of your miner's card: in the ranking and for your friends.";
+/** A decoration: what others see costs diamonds; what only its owner sees costs nuggets, or diamonds at once. */
 function decor(
   id: string,
   slot: DecorSlot,
   variant: string,
   name: string,
-  nuggets: number,
+  price: { nuggets?: number; diamonds: number },
   what: string,
   until?: number,
 ): ItemDef {
-  return { id, name, kind: "decor", slot, variant, what, nuggets, ...(until !== undefined ? { until } : {}) };
+  return { id, name, kind: "decor", slot, variant, what, ...price, ...(until !== undefined ? { until } : {}) };
 }
 
 /** The catalogue. Premium ids and prices must match the shop realm (ensureCatalog adds them on a local chain). */
@@ -185,18 +182,29 @@ export const shopItems: readonly ItemDef[] = [
       category,
       theme: "moss",
       what: categoryWhat[category],
-      nuggets: mossNuggets[category],
+      diamonds: skinDiamonds[category],
+      ...(mossNuggets[category] !== undefined ? { nuggets: mossNuggets[category] } : {}),
     }),
   ),
-  { id: "gesture-wave", name: "Wave", kind: "emote", what: "A gesture of your mascot, on your island.", nuggets: 300 },
+  {
+    id: "moss-set",
+    name: "Moss collection",
+    kind: "set",
+    theme: "moss",
+    what: "Every item of the theme. It costs only what you are missing.",
+    diamonds: 500,
+    contents: skinCategories.map((category) => `moss-${category}`),
+  },
+  { id: "gesture-wave", name: "Wave", kind: "emote", what: "A gesture of your mascot, on your island.", diamonds: 100 },
   {
     id: "gesture-fist",
     name: "Fist up",
     kind: "emote",
     what: "A gesture of your mascot, on your island.",
-    nuggets: 400,
+    diamonds: 100,
   },
-  // Small looks for nuggets: none under minNuggets, two full days of challenges. Only the deal of the day goes under it.
+  // What only its owner hears or sees, or a line: nuggets (none under minNuggets; only the deal of the day goes
+  // under it), or diamonds at once.
   ...(
     [
       ["phrase-rematch", 300],
@@ -211,17 +219,39 @@ export const shopItems: readonly ItemDef[] = [
       kind: "emote",
       what: "An emote: a line you can say in a match.",
       nuggets,
+      diamonds: 100,
     }),
   ),
-  decor("tap-pop", "tap", "pop", "Pop taps", 300, "A pop on every tap of your crystal. Only you hear it."),
-  decor("tap-coin", "tap", "coin", "Coin taps", 350, "A coin on every tap of your crystal. Only you hear it."),
-  decor("tap-bell", "tap", "bell", "Bell taps", 350, "A bell on every tap of your crystal. Only you hear it."),
+  decor(
+    "tap-pop",
+    "tap",
+    "pop",
+    "Pop taps",
+    { nuggets: 300, diamonds: 100 },
+    "A pop on every tap of your crystal. Only you hear it.",
+  ),
+  decor(
+    "tap-coin",
+    "tap",
+    "coin",
+    "Coin taps",
+    { nuggets: 350, diamonds: 100 },
+    "A coin on every tap of your crystal. Only you hear it.",
+  ),
+  decor(
+    "tap-bell",
+    "tap",
+    "bell",
+    "Bell taps",
+    { nuggets: 350, diamonds: 100 },
+    "A bell on every tap of your crystal. Only you hear it.",
+  ),
   decor(
     "tap-crunch",
     "tap",
     "crunch",
     "Crunch taps",
-    350,
+    { nuggets: 350, diamonds: 100 },
     "A crunch of rock on every tap of your crystal. Only you hear it.",
   ),
   decor(
@@ -229,7 +259,7 @@ export const shopItems: readonly ItemDef[] = [
     "numbers",
     "comic",
     "Comic numbers",
-    300,
+    { nuggets: 300, diamonds: 100 },
     "The gems that fly from your crystal, in comic letters. They say the same number.",
   ),
   decor(
@@ -237,7 +267,7 @@ export const shopItems: readonly ItemDef[] = [
     "numbers",
     "pixel",
     "Pixel numbers",
-    300,
+    { nuggets: 300, diamonds: 100 },
     "The gems that fly from your crystal, in pixel letters. They say the same number.",
   ),
   decor(
@@ -245,26 +275,43 @@ export const shopItems: readonly ItemDef[] = [
     "numbers",
     "gold",
     "Gold leaf numbers",
-    400,
+    { nuggets: 400, diamonds: 100 },
     "The gems that fly from your crystal, in gold leaf. They say the same number.",
   ),
-  decor("prop-mushrooms", "front", "mushrooms", "Mushrooms", 350, propWhat),
-  decor("prop-lantern", "back", "lantern", "Lantern", 400, propWhat),
-  decor("prop-banner", "back", "banner", "Race banner", 400, propWhat),
-  decor("prop-minecart", "front", "minecart", "Minecart", 450, propWhat),
-  decor("prop-snowman", "front", "snowman", "Snowman", 450, `${propWhat} Winter: on sale until 6 January.`, winterEnds),
-  decor("hat-party", "hat", "party", "Party hat", 400, hatWhat),
-  decor("hat-helmet", "hat", "helmet", "Miner's helmet", 400, hatWhat),
-  decor("hat-crown", "hat", "crown", "Flower crown", 450, hatWhat),
-  decor("hat-winter", "hat", "winter", "Winter hat", 500, `${hatWhat} Winter: on sale until 6 January.`, winterEnds),
-  decor("card-stars", "card", "stars", "Starry card", 350, cardWhat),
-  decor("card-vein", "card", "vein", "Gold vein card", 400, cardWhat),
+  // What others see: diamonds only.
+  decor("prop-mushrooms", "front", "mushrooms", "Mushrooms", { diamonds: 100 }, propWhat),
+  decor("prop-lantern", "back", "lantern", "Lantern", { diamonds: 100 }, propWhat),
+  decor("prop-banner", "back", "banner", "Race banner", { diamonds: 100 }, propWhat),
+  decor("prop-minecart", "front", "minecart", "Minecart", { diamonds: 100 }, propWhat),
+  decor(
+    "prop-snowman",
+    "front",
+    "snowman",
+    "Snowman",
+    { diamonds: 100 },
+    `${propWhat} Winter: on sale until 6 January.`,
+    winterEnds,
+  ),
+  decor("hat-party", "hat", "party", "Party hat", { diamonds: 100 }, hatWhat),
+  decor("hat-helmet", "hat", "helmet", "Miner's helmet", { diamonds: 100 }, hatWhat),
+  decor("hat-crown", "hat", "crown", "Flower crown", { diamonds: 100 }, hatWhat),
+  decor(
+    "hat-winter",
+    "hat",
+    "winter",
+    "Winter hat",
+    { diamonds: 100 },
+    `${hatWhat} Winter: on sale until 6 January.`,
+    winterEnds,
+  ),
+  decor("card-stars", "card", "stars", "Starry card", { diamonds: 100 }, cardWhat),
+  decor("card-vein", "card", "vein", "Gold vein card", { diamonds: 100 }, cardWhat),
   decor(
     "victory-wiggle",
     "victory",
     "wiggle",
     "Victory wiggle",
-    600,
+    { diamonds: 150 },
     "Your mascot celebrates on the results screen when you win.",
   ),
 ];

@@ -19,8 +19,8 @@ export type SkinCategory = (typeof skinCategories)[number];
 export type Skins = Record<SkinCategory, string>;
 
 /**
- * The decorations of the nugget shop: small looks bought with
- * nuggets, one worn per slot. "hat" sits on the mascot; "front" and "back"
+ * The decorations of the shop: small looks, one worn per slot; what others
+ * see costs diamonds, what only its owner sees nuggets or diamonds. "hat" sits on the mascot; "front" and "back"
  * are props at the rim of the island, away from intruders; "tap" is the sound
  * of a tap on the crystal and "numbers" the style of the gain that flies
  * from it (both only for their owner); "card" is the background of the
@@ -38,7 +38,7 @@ export type DecorSlot = (typeof decorSlots)[number];
  */
 export type Decorations = Partial<Record<DecorSlot, string>>;
 
-/** An item of the shop: a skin, an emote, a collection, the Founder pack, No ads (a perk), or a decoration bought with nuggets. */
+/** An item of the shop: a skin, an emote, a collection, the Founder pack, No ads (a perk), or a decoration. */
 export interface ShopItem {
   id: string;
   name: string;
@@ -53,9 +53,9 @@ export interface ShopItem {
   contents?: string[];
   what: string;
   owned: boolean;
-  /** Premium: its price for this player, in diamonds (a collection costs only what is missing). */
+  /** Its price for this player in diamonds, when diamonds buy it (a collection costs only what is missing). */
   diamonds?: number;
-  /** Bought with nuggets instead: its price today, lower when it is the deal of the day. */
+  /** Its price today in nuggets, when nuggets buy it, lower when it is the deal of the day. With both prices, either pays. */
   nuggets?: number;
   /** The deal of the day: the price before the deal. */
   fullNuggets?: number;

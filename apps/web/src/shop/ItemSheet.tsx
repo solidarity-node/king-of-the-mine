@@ -187,35 +187,56 @@ function ItemActions({
       );
     return <span className="fit-price wearing">{ownedNote(item)}</span>;
   }
-  if (item.nuggets !== undefined)
+  const withNuggets = item.nuggets !== undefined && (
+    <button
+      type="button"
+      className="fit-price nug"
+      disabled={busy || !item.forSale || nuggets < item.nuggets}
+      onClick={() => onBuy(item)}
+    >
+      <Nugget size={18} />
+      {item.fullNuggets !== undefined && <s>{count(item.fullNuggets)}</s>}
+      {count(item.nuggets)}
+      {nuggets < item.nuggets && <small>{count(item.nuggets - nuggets)} more to go</small>}
+    </button>
+  );
+  if (item.diamonds === undefined) return withNuggets || null;
+  // Its price in diamonds counts once the chain answers; nuggets still buy an item that has both prices.
+  if (!item.forSale || !shop.chain)
     return (
-      <button
-        type="button"
-        className="fit-price nug"
-        disabled={busy || !item.forSale || nuggets < item.nuggets}
-        onClick={() => onBuy(item)}
-      >
-        <Nugget size={18} />
-        {item.fullNuggets !== undefined && <s>{count(item.fullNuggets)}</s>}
-        {count(item.nuggets)}
-        {nuggets < item.nuggets && <small>{count(item.nuggets - nuggets)} more to go</small>}
-      </button>
+      withNuggets || (
+        <span className="fit-price ghost">{shop.chain ? "Not for sale" : "Prices wait for the chain"}</span>
+      )
     );
-  if (!item.forSale)
-    return <span className="fit-price ghost">{shop.chain ? "Not for sale" : "Prices wait for the chain"}</span>;
-  const price = item.diamonds ?? 0;
+  const price = item.diamonds;
+  const or = withNuggets ? "or " : "";
   if (diamonds >= price) {
     // A collection the player already has part of costs only what is missing.
     const partly =
       item.kind === "set" && (item.contents ?? []).some((id) => shop.items.find((x) => x.id === id)?.owned);
     return (
-      <button type="button" className="fit-price prem" disabled={busy} onClick={() => onBuyDiamonds(item)}>
-        {partly ? "Complete · " : ""}
-        <Diamond size={18} />
-        {count(price)}
-      </button>
+      <>
+        {withNuggets}
+        <button type="button" className="fit-price prem" disabled={busy} onClick={() => onBuyDiamonds(item)}>
+          {or}
+          {partly ? "Complete · " : ""}
+          <Diamond size={18} />
+          {count(price)}
+        </button>
+      </>
     );
   }
+  if (withNuggets)
+    return (
+      <>
+        {withNuggets}
+        <button type="button" className="fit-price prem" onClick={onGetDiamonds}>
+          or <Diamond size={18} />
+          {count(price)}
+          <small>Get diamonds at the Jeweler's</small>
+        </button>
+      </>
+    );
   return (
     <>
       <span className="fit-price need-dia">

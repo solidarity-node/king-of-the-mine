@@ -85,7 +85,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.HandMined,
     target: 120 * MG,
     stars: [300 * MG, 1000 * MG, 1650 * MG],
-    nuggets: 10,
+    nuggets: 5,
   }),
   level({
     chapter: 1,
@@ -98,7 +98,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.Prospectors,
     target: 6,
     stars: [300 * MG, 1200 * MG, 1850 * MG],
-    nuggets: 10,
+    nuggets: 5,
   }),
   level({
     chapter: 1,
@@ -111,7 +111,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.Prospectors,
     target: 10,
     stars: [600 * MG, 2350 * MG, 4050 * MG],
-    nuggets: 15,
+    nuggets: 10,
   }),
   level({
     chapter: 1,
@@ -123,7 +123,7 @@ export const seedLevels: LevelDef[] = [
     open: bit(Building.Prospector) | upgrades,
     goal: Goal.Win,
     stars: [500 * MG, 1450 * MG, 2250 * MG],
-    nuggets: 20,
+    nuggets: 15,
     title: "crystal-keeper",
   }),
 
@@ -139,7 +139,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.Chase,
     target: 8,
     stars: [500 * MG, 1600 * MG, 2500 * MG],
-    nuggets: 15,
+    nuggets: 10,
   }),
   level({
     chapter: 2,
@@ -152,7 +152,7 @@ export const seedLevels: LevelDef[] = [
     botAttacks: bit(AttackKind.Rats),
     goal: Goal.WinWithHero,
     stars: [500 * MG, 2250 * MG, 3700 * MG],
-    nuggets: 15,
+    nuggets: 10,
   }),
   level({
     chapter: 2,
@@ -166,7 +166,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.RaidLoss,
     target: 500 * MG,
     stars: [500 * MG, 1250 * MG, 2300 * MG],
-    nuggets: 20,
+    nuggets: 15,
   }),
   level({
     chapter: 2,
@@ -181,7 +181,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.Win,
     botProdBP: 8_000,
     stars: [850 * MG, 4500 * MG, 8000 * MG],
-    nuggets: 25,
+    nuggets: 15,
     title: "rat-catcher",
   }),
 
@@ -197,7 +197,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.Chase,
     target: 40,
     stars: [500 * MG, 1250 * MG, 2050 * MG],
-    nuggets: 20,
+    nuggets: 15,
   }),
   level({
     chapter: 3,
@@ -213,7 +213,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.Trolls,
     target: 2,
     stars: [700 * MG, 3200 * MG, 5300 * MG],
-    nuggets: 20,
+    nuggets: 15,
   }),
   level({
     chapter: 3,
@@ -227,7 +227,7 @@ export const seedLevels: LevelDef[] = [
     botAttacks: bit(AttackKind.Trap),
     goal: Goal.Win,
     stars: [600 * MG, 3250 * MG, 5300 * MG],
-    nuggets: 25,
+    nuggets: 15,
   }),
   level({
     chapter: 3,
@@ -242,7 +242,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.Win,
     botProdBP: 9_500,
     stars: [850 * MG, 4250 * MG, 7600 * MG],
-    nuggets: 40,
+    nuggets: 25,
     title: "deep-delver",
   }),
 
@@ -259,7 +259,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.HandMined,
     target: 5_450 * MG,
     stars: [800 * MG, 3500 * MG, 5600 * MG],
-    nuggets: 20,
+    nuggets: 15,
   }),
   level({
     chapter: 4,
@@ -273,7 +273,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.Win,
     prodBP: 20_000,
     stars: [650 * MG, 2850 * MG, 4900 * MG],
-    nuggets: 20,
+    nuggets: 15,
   }),
   level({
     chapter: 4,
@@ -288,7 +288,7 @@ export const seedLevels: LevelDef[] = [
     goal2: Goal.HandMined,
     target2: 5_100 * MG,
     stars: [800 * MG, 3650 * MG, 5950 * MG],
-    nuggets: 25,
+    nuggets: 15,
   }),
   level({
     chapter: 4,
@@ -303,7 +303,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.Win,
     botProdBP: 9_500,
     stars: [750 * MG, 3300 * MG, 5200 * MG],
-    nuggets: 45,
+    nuggets: 30,
     title: "golden-hand",
   }),
 
@@ -320,7 +320,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.Prospectors,
     target: 20,
     stars: [450 * MG, 2300 * MG, 5600 * MG],
-    nuggets: 20,
+    nuggets: 15,
   }),
   level({
     chapter: 5,
@@ -334,7 +334,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.Win,
     tapBP: 11_500,
     stars: [750 * MG, 3400 * MG, 5400 * MG],
-    nuggets: 25,
+    nuggets: 15,
   }),
   level({
     chapter: 5,
@@ -349,7 +349,7 @@ export const seedLevels: LevelDef[] = [
     goal2: Goal.Prospectors,
     target2: 8,
     stars: [750 * MG, 3300 * MG, 5650 * MG],
-    nuggets: 25,
+    nuggets: 15,
   }),
   level({
     chapter: 5,
@@ -364,7 +364,7 @@ export const seedLevels: LevelDef[] = [
     buildBP: 11_000,
     goal: Goal.Win,
     stars: [750 * MG, 3400 * MG, 5350 * MG],
-    nuggets: 45,
+    nuggets: 30,
     title: "deal-breaker",
   }),
 
@@ -381,7 +381,7 @@ export const seedLevels: LevelDef[] = [
     you: Race.Goblin,
     goal: Goal.Win,
     stars: [800 * MG, 3500 * MG, 5200 * MG],
-    nuggets: 25,
+    nuggets: 15,
   }),
   level({
     chapter: 6,
@@ -396,7 +396,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.Chase,
     target: 34,
     stars: [350 * MG, 1550 * MG, 2450 * MG],
-    nuggets: 25,
+    nuggets: 15,
   }),
   level({
     chapter: 6,
@@ -410,7 +410,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.HandMined,
     target: 2_850 * MG,
     stars: [450 * MG, 2000 * MG, 3100 * MG],
-    nuggets: 25,
+    nuggets: 15,
   }),
   level({
     chapter: 6,
@@ -424,7 +424,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.Win,
     botProdBP: 9_600,
     stars: [800 * MG, 3700 * MG, 5400 * MG],
-    nuggets: 50,
+    nuggets: 35,
     title: "shapeshifter",
   }),
 
@@ -441,7 +441,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.Prospectors,
     target: 10,
     stars: [50 * MG, 400 * MG, 650 * MG],
-    nuggets: 25,
+    nuggets: 15,
   }),
   level({
     chapter: 7,
@@ -456,7 +456,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.Chase,
     target: 40,
     stars: [500 * MG, 2200 * MG, 3400 * MG],
-    nuggets: 25,
+    nuggets: 15,
   }),
   level({
     chapter: 7,
@@ -471,7 +471,7 @@ export const seedLevels: LevelDef[] = [
     botAttacks: rats,
     target: 36,
     stars: [100 * MG, 450 * MG, 800 * MG],
-    nuggets: 25,
+    nuggets: 15,
   }),
   level({
     chapter: 7,
@@ -486,7 +486,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.Win,
     prodBP: 20_000,
     stars: [450 * MG, 1950 * MG, 3050 * MG],
-    nuggets: 50,
+    nuggets: 35,
     title: "iron-will",
   }),
 
@@ -503,7 +503,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.Win,
     prodBP: 12_500,
     stars: [850 * MG, 4200 * MG, 7700 * MG],
-    nuggets: 25,
+    nuggets: 15,
   }),
   level({
     chapter: 8,
@@ -517,7 +517,7 @@ export const seedLevels: LevelDef[] = [
     tapBP: 11_500,
     goal: Goal.Win,
     stars: [900 * MG, 3900 * MG, 6300 * MG],
-    nuggets: 25,
+    nuggets: 15,
   }),
   level({
     chapter: 8,
@@ -531,7 +531,7 @@ export const seedLevels: LevelDef[] = [
     prodBP: 12_500,
     goal: Goal.Win,
     stars: [1000 * MG, 5500 * MG, 8950 * MG],
-    nuggets: 30,
+    nuggets: 20,
   }),
   level({
     chapter: 8,
@@ -546,7 +546,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.Win,
     prodBP: 13_500,
     stars: [1450 * MG, 9500 * MG, 31_350 * MG],
-    nuggets: 55,
+    nuggets: 35,
     title: "baron-breaker",
   }),
 
@@ -564,7 +564,7 @@ export const seedLevels: LevelDef[] = [
     goal2: Goal.Prospectors,
     target2: 6,
     stars: [400 * MG, 1700 * MG, 2650 * MG],
-    nuggets: 25,
+    nuggets: 15,
   }),
   level({
     chapter: 9,
@@ -580,7 +580,7 @@ export const seedLevels: LevelDef[] = [
     target2: 36,
     botProdBP: 9_000,
     stars: [450 * MG, 2050 * MG, 3300 * MG],
-    nuggets: 30,
+    nuggets: 20,
   }),
   level({
     chapter: 9,
@@ -595,7 +595,7 @@ export const seedLevels: LevelDef[] = [
     target: 2,
     goal2: Goal.Win,
     stars: [750 * MG, 3300 * MG, 5300 * MG],
-    nuggets: 30,
+    nuggets: 20,
   }),
   level({
     chapter: 9,
@@ -612,7 +612,7 @@ export const seedLevels: LevelDef[] = [
     buildBP: 7_000,
     tapBP: 11_500,
     stars: [950 * MG, 5100 * MG, 23_050 * MG],
-    nuggets: 55,
+    nuggets: 35,
     title: "two-fisted",
   }),
 
@@ -629,7 +629,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.Win,
     tapBP: 11_000,
     stars: [550 * MG, 2500 * MG, 3850 * MG],
-    nuggets: 30,
+    nuggets: 20,
   }),
   level({
     chapter: 10,
@@ -645,7 +645,7 @@ export const seedLevels: LevelDef[] = [
     goal2: Goal.HandMined,
     target2: 5_100 * MG,
     stars: [750 * MG, 3400 * MG, 5350 * MG],
-    nuggets: 30,
+    nuggets: 20,
   }),
   level({
     chapter: 10,
@@ -661,7 +661,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.Chase,
     target: 40,
     stars: [450 * MG, 2050 * MG, 3200 * MG],
-    nuggets: 30,
+    nuggets: 20,
   }),
   level({
     chapter: 10,
@@ -678,7 +678,7 @@ export const seedLevels: LevelDef[] = [
     tapBP: 11_500,
     botProdBP: 9_500,
     stars: [1050 * MG, 4950 * MG, 8150 * MG],
-    nuggets: 55,
+    nuggets: 35,
     title: "tide-turner",
   }),
 
@@ -696,7 +696,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.RaidLoss,
     target: 1_200 * MG,
     stars: [400 * MG, 2000 * MG, 3700 * MG],
-    nuggets: 30,
+    nuggets: 20,
   }),
   level({
     chapter: 11,
@@ -712,7 +712,7 @@ export const seedLevels: LevelDef[] = [
     goal2: Goal.RaidLoss,
     target2: 1_500 * MG,
     stars: [1750 * MG, 7900 * MG, 19_400 * MG],
-    nuggets: 30,
+    nuggets: 20,
   }),
   level({
     chapter: 11,
@@ -726,7 +726,7 @@ export const seedLevels: LevelDef[] = [
     you: Race.Goblin,
     goal: Goal.Win,
     stars: [750 * MG, 3300 * MG, 5100 * MG],
-    nuggets: 30,
+    nuggets: 20,
   }),
   level({
     chapter: 11,
@@ -744,7 +744,7 @@ export const seedLevels: LevelDef[] = [
     buildBP: 7_000,
     tapBP: 11_500,
     stars: [800 * MG, 4200 * MG, 26_500 * MG],
-    nuggets: 60,
+    nuggets: 40,
     title: "vault-keeper",
   }),
 
@@ -761,7 +761,7 @@ export const seedLevels: LevelDef[] = [
     buildBP: 15_000,
     goal: Goal.Win,
     stars: [550 * MG, 2550 * MG, 3900 * MG],
-    nuggets: 30,
+    nuggets: 20,
   }),
   level({
     chapter: 12,
@@ -776,7 +776,7 @@ export const seedLevels: LevelDef[] = [
     goal2: Goal.Chase,
     target2: 68,
     stars: [500 * MG, 2200 * MG, 3500 * MG],
-    nuggets: 30,
+    nuggets: 20,
   }),
   level({
     chapter: 12,
@@ -794,7 +794,7 @@ export const seedLevels: LevelDef[] = [
     goal2: Goal.Trolls,
     target2: 1,
     stars: [550 * MG, 2550 * MG, 3950 * MG],
-    nuggets: 30,
+    nuggets: 20,
   }),
   level({
     chapter: 12,
@@ -810,7 +810,7 @@ export const seedLevels: LevelDef[] = [
     tapBP: 12_500,
     goal: Goal.Win,
     stars: [1150 * MG, 6200 * MG, 9550 * MG],
-    nuggets: 60,
+    nuggets: 40,
     title: "glass-breaker",
   }),
 
@@ -828,7 +828,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.Chase,
     target: 5,
     stars: [350 * MG, 1650 * MG, 2550 * MG],
-    nuggets: 30,
+    nuggets: 20,
   }),
   level({
     chapter: 13,
@@ -843,7 +843,7 @@ export const seedLevels: LevelDef[] = [
     tapBP: 12_000,
     goal: Goal.Win,
     stars: [800 * MG, 3450 * MG, 5500 * MG],
-    nuggets: 30,
+    nuggets: 20,
   }),
   level({
     chapter: 13,
@@ -859,7 +859,7 @@ export const seedLevels: LevelDef[] = [
     target2: 50,
     botProdBP: 9_100,
     stars: [500 * MG, 2350 * MG, 3600 * MG],
-    nuggets: 30,
+    nuggets: 20,
   }),
   level({
     chapter: 13,
@@ -874,7 +874,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.Win,
     botProdBP: 9_750,
     stars: [1000 * MG, 4400 * MG, 7650 * MG],
-    nuggets: 60,
+    nuggets: 40,
     title: "spark-catcher",
   }),
 
@@ -890,7 +890,7 @@ export const seedLevels: LevelDef[] = [
     buildBP: 9_000,
     goal: Goal.Win,
     stars: [550 * MG, 2550 * MG, 3850 * MG],
-    nuggets: 30,
+    nuggets: 20,
   }),
   level({
     chapter: 14,
@@ -905,7 +905,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.Win,
     botProdBP: 9_900,
     stars: [750 * MG, 3250 * MG, 5400 * MG],
-    nuggets: 30,
+    nuggets: 20,
   }),
   level({
     chapter: 14,
@@ -921,7 +921,7 @@ export const seedLevels: LevelDef[] = [
     target2: 40,
     botProdBP: 9_800,
     stars: [550 * MG, 2450 * MG, 3950 * MG],
-    nuggets: 35,
+    nuggets: 25,
   }),
   level({
     chapter: 14,
@@ -937,7 +937,7 @@ export const seedLevels: LevelDef[] = [
     botProdBP: 8_500,
     goal: Goal.Win,
     stars: [900 * MG, 4700 * MG, 7950 * MG],
-    nuggets: 60,
+    nuggets: 40,
     title: "slime-slayer",
   }),
 
@@ -955,7 +955,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.Win,
     prodBP: 16_000,
     stars: [450 * MG, 2050 * MG, 3150 * MG],
-    nuggets: 35,
+    nuggets: 25,
   }),
   level({
     chapter: 15,
@@ -970,7 +970,7 @@ export const seedLevels: LevelDef[] = [
     tapBP: 12_000,
     goal: Goal.Win,
     stars: [800 * MG, 3450 * MG, 5500 * MG],
-    nuggets: 35,
+    nuggets: 25,
   }),
   level({
     chapter: 15,
@@ -983,7 +983,7 @@ export const seedLevels: LevelDef[] = [
     botProdBP: 8_500,
     goal: Goal.Win,
     stars: [4150 * MG, 19_500 * MG, 28_000 * MG],
-    nuggets: 35,
+    nuggets: 25,
   }),
   level({
     chapter: 15,
@@ -998,7 +998,7 @@ export const seedLevels: LevelDef[] = [
     goal: Goal.Win,
     botProdBP: 9_500,
     stars: [850 * MG, 4200 * MG, 7600 * MG],
-    nuggets: 65,
+    nuggets: 45,
     title: "abyss-walker",
   }),
 
@@ -1016,7 +1016,7 @@ export const seedLevels: LevelDef[] = [
     goal2: Goal.Chase,
     target2: 40,
     stars: [550 * MG, 2350 * MG, 3850 * MG],
-    nuggets: 35,
+    nuggets: 25,
   }),
   level({
     chapter: 16,
@@ -1032,7 +1032,7 @@ export const seedLevels: LevelDef[] = [
     target2: 2_000 * MG,
     buildBP: 7_000,
     stars: [750 * MG, 4200 * MG, 19_150 * MG],
-    nuggets: 35,
+    nuggets: 25,
   }),
   level({
     chapter: 16,
@@ -1052,7 +1052,7 @@ export const seedLevels: LevelDef[] = [
     goal2: Goal.Trolls,
     target2: 1,
     stars: [1050 * MG, 5400 * MG, 9300 * MG],
-    nuggets: 40,
+    nuggets: 25,
   }),
   level({
     chapter: 16,
@@ -1068,7 +1068,7 @@ export const seedLevels: LevelDef[] = [
     botProdBP: 8_000,
     goal: Goal.Win,
     stars: [850 * MG, 4750 * MG, 8400 * MG],
-    nuggets: 100,
+    nuggets: 65,
     title: "king-of-the-mine",
   }),
 ].map((seed, i) => ({ ...seed, n: i + 1 }));

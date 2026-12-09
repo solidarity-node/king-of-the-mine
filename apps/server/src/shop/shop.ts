@@ -1,10 +1,11 @@
-// The shop: skins, emotes, the Lava Forge and Frost
-// Cave collections, the Founder pack, and No ads, which removes the ad break
-// between matches; and, for nuggets, the Moss collection, gestures, phrases
-// and decorations (hats, island props, tap sounds, numbers, card
-// backgrounds, a victory wiggle). The Trader's stall offers four nugget items
-// a day, the same for everyone, one of them at 30% off. It changes how the
-// game looks, never how it plays.
+// The shop: skins, emotes, the Lava Forge, Frost Cave
+// and Moss collections, the Founder pack, No ads, which removes the ad break
+// between matches, and the decorations others see (hats, island props, card
+// backgrounds, a victory wiggle), for diamonds; and, for nuggets or diamonds,
+// what only its owner hears, sees or says (tap sounds, numbers, phrases) and
+// two Moss pieces. The Trader's stall offers four nugget items a day, the
+// same for everyone, one of them at 30% off. It changes how the game looks,
+// never how it plays.
 //
 // Premium items cost diamonds, the premium currency, bought in four packs.
 // Both live on chain, in the shop realm: a wallet buys a
@@ -55,9 +56,10 @@ import { diamondPacks, type ItemDef, packLooks, packSkins, shopItems } from "./i
 export class ShopError extends DomainError {}
 
 const itemOf = (id: string) => shopItems.find((item) => item.id === id);
-/** Whether a nugget item is on sale at `now`: a seasonal one only until its end. */
-const onSale = (item: ItemDef, now: number) =>
-  item.nuggets !== undefined && (item.until === undefined || now < item.until);
+/** Whether an item is in season at `now`: a seasonal one only until its end. */
+const inSeason = (item: ItemDef, now: number) => item.until === undefined || now < item.until;
+/** Whether an item is on sale for nuggets at `now`. */
+const onSale = (item: ItemDef, now: number) => item.nuggets !== undefined && inSeason(item, now);
 
 // ── The Trader's stall ──
 
@@ -73,11 +75,12 @@ function shelfOf(item: ItemDef): string {
 
 /**
  * Whether an item is for sale at `now`: never alone when it only comes in a
- * pack; a nugget item by its dates; a diamond item as the shop realm says.
+ * pack, nor out of season; one with a price in nuggets always; one in
+ * diamonds only as the shop realm says.
  */
 function forSaleNow(item: ItemDef, chain: ChainCatalog["items"][number] | undefined, now: number): boolean {
-  if (item.packOnly) return false;
-  if (item.nuggets !== undefined) return onSale(item, now);
+  if (item.packOnly || !inSeason(item, now)) return false;
+  if (item.nuggets !== undefined) return true;
   return !!chain?.forSale;
 }
 
@@ -256,16 +259,22 @@ export class Shop {
     return this.view(address);
   }
 
-  /** Buys a premium item with the player's diamonds: the server buys it for them on chain. */
+  /**
+   * Buys an item with the player's diamonds: the server buys it for them on
+   * chain. The chain does not know what nuggets bought, so the server refuses
+   * an item the player has that way.
+   */
   async buyWithDiamonds(address: string, id: string): Promise<ShopView> {
     const item = itemOf(id);
     if (!item || item.diamonds === undefined || item.packOnly) throw new ShopError("unknown premium item");
+    if (!inSeason(item, this.deps.clock())) throw new ShopError("this item is no longer on sale");
+    if (this.ownsItem(this.load(address), item)) throw new ShopError("you have it already");
     const chain = this.deps.chain();
     if (!chain) throw new ShopError("the chain cannot be reached; try again in a minute");
     await refused(chain.buyFor(address, id));
     const view = await this.view(address);
     this.wearNew(address, item);
-    return { ...view, wearing: this.wearing(address) };
+    return { ...view, wearing: this.wearing(address), decorations: this.wornDecorations(this.load(address)) };
   }
 
   /** Buys an item with nuggets, at today's price: less when it is the deal of the day. */
@@ -360,6 +369,13 @@ export class Shop {
     this.save(address, player);
   }
 
+  /** Whether a player has an item: a collection when they have all it gives. */
+  private ownsItem(player: PlayerShop, item: ItemDef): boolean {
+    return item.kind === "set"
+      ? (item.contents ?? []).every((part) => this.owns(player, part))
+      : this.owns(player, item.id);
+  }
+
   private owns(player: PlayerShop, id: string): boolean {
     if (player.owned.includes(id) || player.premium.includes(id)) return true;
     return Object.entries(packSkins).some(([pack, skins]) => skins.includes(id) && player.premium.includes(pack));
@@ -403,10 +419,7 @@ export class Shop {
         name: item.name,
         kind: item.kind,
         what: item.what,
-        owned:
-          item.kind === "set"
-            ? (item.contents ?? []).every((part) => this.owns(player, part))
-            : this.owns(player, item.id),
+        owned: this.ownsItem(player, item),
         forSale: forSaleNow(item, chain, now),
         ...(item.category ? { category: item.category } : {}),
         ...(item.theme ? { theme: item.theme } : {}),
@@ -414,12 +427,13 @@ export class Shop {
         ...(item.until !== undefined ? { until: item.until } : {}),
         ...(item.contents ? { contents: item.contents } : {}),
       };
-      if (item.nuggets !== undefined) {
-        const price = nuggetPrice(item.id, now);
-        return { ...base, nuggets: price, ...(price !== item.nuggets ? { fullNuggets: item.nuggets } : {}) };
-      }
-      if (item.diamonds !== undefined) return { ...base, diamonds: chain?.diamonds ?? item.diamonds };
-      return base;
+      const price = item.nuggets !== undefined ? nuggetPrice(item.id, now) : undefined;
+      return {
+        ...base,
+        ...(price !== undefined ? { nuggets: price } : {}),
+        ...(price !== undefined && price !== item.nuggets ? { fullNuggets: item.nuggets } : {}),
+        ...(item.diamonds !== undefined ? { diamonds: chain?.diamonds ?? item.diamonds } : {}),
+      };
     });
     const packsOnChain = new Map((catalog?.packs ?? []).map((pack) => [pack.id, pack]));
     const first = diamondPacks[0]!;

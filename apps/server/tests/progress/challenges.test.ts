@@ -179,7 +179,7 @@ describe("achievements, nuggets and looks", () => {
     const stop = dailyOf(today)
       .filter((challenge) => challenge.id === "stop")
       .reduce((sum, challenge) => sum + challenge.nuggets, 0);
-    expect(shown.nuggets).toBe(20 + 100 + stop); // Bouncer bronze and silver, and "Chase 10 intruders" when it is today's
+    expect(shown.nuggets).toBe(15 + 65 + stop); // Bouncer bronze and silver, and "Chase 10 intruders" when it is today's
     service.wear("alice", "convoy-hunter", "title");
     expect(service.look("alice")).toEqual({
       frame: "",
@@ -225,7 +225,7 @@ describe("achievements, nuggets and looks", () => {
     const got = (id: string) => service.view("alice").achievements.find((achievement) => achievement.id === id)!;
     expect(got("bot-breaker").got).toBe(1);
     expect(got("every-race").got).toBe(1);
-    expect(got("every-race").rewards).toEqual(["150 nuggets"]); // the Rainbow frame left the game
+    expect(got("every-race").rewards).toEqual(["100 nuggets"]); // the Rainbow frame left the game
     expect(service.view("alice").looks.some((look) => look.id === "rainbow")).toBe(false);
     expect(got("hot-streak").n).toBe(3); // the best run: 3, broken by the loss
     expect(got("untouchable").got).toBe(1);

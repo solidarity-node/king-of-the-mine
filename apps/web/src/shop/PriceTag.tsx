@@ -4,7 +4,7 @@ import { Diamond, Nugget } from "../ui/Rewards.tsx";
 import { lookPriceTone } from "./shopText.ts";
 import { count } from "../lib/names.ts";
 
-/** What an item costs, or that it is yours. */
+/** What an item costs (in nuggets, with its price in diamonds beside when diamonds buy it too), or that it is yours. */
 export function PriceTag({
   item,
   worn,
@@ -22,6 +22,12 @@ export function PriceTag({
       <span className={`trader-price ${nuggets >= item.nuggets ? "nug" : "need"}`}>
         <Nugget size={14} />
         {item.fullNuggets !== undefined && <s>{count(item.fullNuggets)}</s>} {count(item.nuggets)}
+        {item.diamonds !== undefined && (
+          <span className="or-diamonds">
+            <Diamond size={11} />
+            {count(item.diamonds)}
+          </span>
+        )}
       </span>
     );
   if (!item.forSale)

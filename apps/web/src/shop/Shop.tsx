@@ -19,8 +19,10 @@ import { count } from "../lib/names.ts";
 // four nugget items a day, the same for everyone, one of them the deal of the
 // day (its discount is the server's, TraderView.dealOff), and a new stall
 // comes at midnight UTC. Below, everything is in stock, in two
-// parts, each sorted by category: what nuggets buy (decorations, phrases,
-// frames and titles, the Moss collection) and the premium items. Tapping an
+// parts, each sorted by category: what nuggets buy (tap sounds and numbers,
+// phrases, two Moss pieces, frames and titles), and everything diamonds buy
+// (collections, skins, hats, island props, emotes, card backgrounds, and
+// what nuggets buy too). Tapping an
 // item opens it: the island in 3D tries it on, mixed with what you wear, or
 // you hear a tap sound, see the numbers fly, before you buy or wear it.
 // Premium items cost diamonds, sold in four packs at the Jeweler's counter,
@@ -54,7 +56,7 @@ export function ShopScreen({
   }, []);
   const { shop, busy, error, note, timeLeft, run, runLooks } = useShop(session, onChange);
   const [part, setPart] = useState<Part>("nuggets");
-  const [picked, setPicked] = useState<Record<Part, string>>({ nuggets: "hats", premium: "packs" });
+  const [picked, setPicked] = useState<Record<Part, string>>({ nuggets: "taps", premium: "packs" });
   const [open, setOpen] = useState<Open | null>(null);
   const [paying, setPaying] = useState<DiamondPack | null>(null);
   const counter = useRef<HTMLDivElement>(null);

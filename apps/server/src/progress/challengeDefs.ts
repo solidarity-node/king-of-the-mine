@@ -63,7 +63,7 @@ export const dailyPool: readonly DailyDef[] = [
     art: "gem",
     of: 1,
     xp: 100,
-    nuggets: 30,
+    nuggets: 20,
     amount: (facts) => +facts.won,
   },
   {
@@ -74,7 +74,7 @@ export const dailyPool: readonly DailyDef[] = [
     art: "gnome-tinkerer",
     of: 1,
     xp: 120,
-    nuggets: 40,
+    nuggets: 25,
     amount: (facts) => wonAs(facts, Race.Gnome),
   },
   {
@@ -85,7 +85,7 @@ export const dailyPool: readonly DailyDef[] = [
     art: "goblin-raider",
     of: 1,
     xp: 120,
-    nuggets: 40,
+    nuggets: 25,
     amount: (facts) => wonAs(facts, Race.Goblin),
   },
   {
@@ -96,7 +96,7 @@ export const dailyPool: readonly DailyDef[] = [
     art: "rats",
     of: 1,
     xp: 120,
-    nuggets: 40,
+    nuggets: 25,
     amount: (facts) => +(facts.won && facts.format === Format.Teams),
   },
   {
@@ -107,7 +107,7 @@ export const dailyPool: readonly DailyDef[] = [
     art: "crystal-forge",
     of: 1,
     xp: 120,
-    nuggets: 40,
+    nuggets: 25,
     amount: (facts) => +(facts.won && facts.length === Length.Medium),
   },
   {
@@ -118,7 +118,7 @@ export const dailyPool: readonly DailyDef[] = [
     art: "gem",
     of: 1000,
     xp: 60,
-    nuggets: 20,
+    nuggets: 15,
     amount: (facts) => gems(facts, Stat.HandMined),
   },
   {
@@ -129,7 +129,7 @@ export const dailyPool: readonly DailyDef[] = [
     art: "prospector",
     of: 10,
     xp: 60,
-    nuggets: 20,
+    nuggets: 15,
     amount: (facts) => facts.buildings[Building.Prospector] ?? 0,
   },
   {
@@ -140,7 +140,7 @@ export const dailyPool: readonly DailyDef[] = [
     art: "mine-shaft",
     of: 3,
     xp: 80,
-    nuggets: 25,
+    nuggets: 15,
     amount: (facts) => facts.buildings[Building.MineShaft] ?? 0,
   },
   {
@@ -151,7 +151,7 @@ export const dailyPool: readonly DailyDef[] = [
     art: "raid",
     of: 200,
     xp: 100,
-    nuggets: 30,
+    nuggets: 20,
     amount: (facts) => gems(facts, Stat.Stolen),
   },
   {
@@ -162,7 +162,7 @@ export const dailyPool: readonly DailyDef[] = [
     art: "cave-in",
     of: 1,
     xp: 80,
-    nuggets: 25,
+    nuggets: 15,
     amount: (facts) => stat(facts, Stat.CaveIns),
   },
   {
@@ -173,7 +173,7 @@ export const dailyPool: readonly DailyDef[] = [
     art: "ferret",
     of: 10,
     xp: 80,
-    nuggets: 25,
+    nuggets: 15,
     amount: (facts) => stat(facts, Stat.Chased),
   },
   {
@@ -184,7 +184,7 @@ export const dailyPool: readonly DailyDef[] = [
     art: "troll",
     of: 1,
     xp: 80,
-    nuggets: 25,
+    nuggets: 15,
     amount: (facts) => facts.trolls,
   },
 ];
@@ -242,7 +242,7 @@ export const achievementDefs: readonly AchievementDef[] = [
     what: "Win a match.",
     art: "gem",
     tiers: [1],
-    rewards: [{ nuggets: 20 }],
+    rewards: [{ nuggets: 15 }],
     progress: (progress) => countOf(progress, Count.Wins),
   },
   {
@@ -251,7 +251,7 @@ export const achievementDefs: readonly AchievementDef[] = [
     what: "Win with each of the four races.",
     art: "sprite-swarm",
     tiers: [4],
-    rewards: [{ nuggets: 150 }],
+    rewards: [{ nuggets: 100 }],
     progress: (progress) => bits(countOf(progress, Count.RacesWon)),
   },
   {
@@ -260,7 +260,7 @@ export const achievementDefs: readonly AchievementDef[] = [
     what: "Knock out trolls.",
     art: "troll",
     tiers: [1, 10, 50],
-    rewards: [{ nuggets: 20 }, { nuggets: 100 }, { look: "troll-horn" }],
+    rewards: [{ nuggets: 15 }, { nuggets: 65 }, { look: "troll-horn" }],
     progress: (progress) => countOf(progress, Count.Trolls),
   },
   {
@@ -269,7 +269,7 @@ export const achievementDefs: readonly AchievementDef[] = [
     what: "Steal gems with Rats and raids.",
     art: "raid",
     tiers: [1_000, 10_000, 100_000],
-    rewards: [{ nuggets: 20 }, { nuggets: 100 }, { look: "gem-thief" }],
+    rewards: [{ nuggets: 15 }, { nuggets: 65 }, { look: "gem-thief" }],
     progress: (progress) => countOf(progress, Count.Stolen),
   },
   {
@@ -278,7 +278,7 @@ export const achievementDefs: readonly AchievementDef[] = [
     what: "Beat a Hard bot.",
     art: "crystal-forge",
     tiers: [1],
-    rewards: [{ nuggets: 40 }],
+    rewards: [{ nuggets: 25 }],
     progress: (progress) => countOf(progress, Count.HardBotWins),
   },
   {
@@ -287,7 +287,7 @@ export const achievementDefs: readonly AchievementDef[] = [
     what: "Win 5 matches in a row.",
     art: "goblin-raider",
     tiers: [5],
-    rewards: [{ nuggets: 60 }],
+    rewards: [{ nuggets: 40 }],
     progress: (progress) => countOf(progress, Count.BestWinsInARow),
   },
   {
@@ -296,7 +296,7 @@ export const achievementDefs: readonly AchievementDef[] = [
     what: "Intercept convoys.",
     art: "hero-pilferer",
     tiers: [1, 10, 50],
-    rewards: [{ look: "convoy-hunter" }, { nuggets: 100 }, { nuggets: 200 }],
+    rewards: [{ look: "convoy-hunter" }, { nuggets: 65 }, { nuggets: 135 }],
     progress: (progress) => countOf(progress, Count.Intercepts),
   },
   {
@@ -305,7 +305,7 @@ export const achievementDefs: readonly AchievementDef[] = [
     what: "Win without losing a gem to an attack or a troll.",
     art: "hero-sentinel",
     tiers: [1],
-    rewards: [{ nuggets: 60 }],
+    rewards: [{ nuggets: 40 }],
     progress: (progress) => countOf(progress, Count.Untouched),
   },
   {
@@ -314,7 +314,7 @@ export const achievementDefs: readonly AchievementDef[] = [
     what: "Chase intruders out of your mine: rats, thieves and rocks.",
     art: "traps",
     tiers: [25, 250, 1000],
-    rewards: [{ nuggets: 20 }, { nuggets: 100 }, { look: "iron-jaw" }],
+    rewards: [{ nuggets: 15 }, { nuggets: 65 }, { look: "iron-jaw" }],
     progress: (progress) => countOf(progress, Count.Stopped),
   },
   {
@@ -323,7 +323,7 @@ export const achievementDefs: readonly AchievementDef[] = [
     what: "Do a challenge every day, days in a row.",
     art: "mine-shaft",
     tiers: [7, 30],
-    rewards: [{ look: "lantern" }, { nuggets: 300 }],
+    rewards: [{ look: "lantern" }, { nuggets: 200 }],
     progress: (progress) => progress.bestStreak,
   },
   {
@@ -332,7 +332,7 @@ export const achievementDefs: readonly AchievementDef[] = [
     what: "Play matches to the end.",
     art: "hero-foreman",
     tiers: [10, 100, 500],
-    rewards: [{ nuggets: 20 }, { nuggets: 100 }, { look: "veteran" }],
+    rewards: [{ nuggets: 15 }, { nuggets: 65 }, { look: "veteran" }],
     progress: (progress) => countOf(progress, Count.Matches),
   },
   {
@@ -341,7 +341,7 @@ export const achievementDefs: readonly AchievementDef[] = [
     what: "Reach a level.",
     art: "dwarf-warden",
     tiers: [10, 25, 50],
-    rewards: [{ nuggets: 50 }, { nuggets: 150 }, { nuggets: 300 }],
+    rewards: [{ nuggets: 35 }, { nuggets: 100 }, { nuggets: 200 }],
     progress: (_p, level) => level,
   },
 ];

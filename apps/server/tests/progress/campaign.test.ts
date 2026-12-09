@@ -212,21 +212,21 @@ describe("story mode", () => {
 
     const won = settled(1, { cleared: true, stars: 2 });
     service.countLevel(won);
-    expect(won.level!.result).toMatchObject({ first: true, nuggets: 10, title: "", next: 2, best: 2 });
-    expect(challenges().view("alice").nuggets).toBe(start + 10);
+    expect(won.level!.result).toMatchObject({ first: true, nuggets: 5, title: "", next: 2, best: 2 });
+    expect(challenges().view("alice").nuggets).toBe(start + 5);
     expect((await service.opened("alice", 2)).name).toBe("Dig In");
     expect((await service.view("alice")).open.slice(0, 3)).toEqual([true, true, false]);
 
     const again = settled(1, { cleared: true, stars: 3 });
     service.countLevel(again);
     expect(again.level!.result).toMatchObject({ first: false, nuggets: 0, best: 3 });
-    expect(challenges().view("alice").nuggets).toBe(start + 10);
+    expect(challenges().view("alice").nuggets).toBe(start + 5);
     expect((await service.view("alice")).best.slice(0, 2)).toEqual([3, 0]);
 
     // A boss gives its title.
     const boss = settled(4, { cleared: true, stars: 1 });
     service.countLevel(boss);
-    expect(boss.level!.result).toMatchObject({ first: true, nuggets: 20, title: "crystal-keeper" });
+    expect(boss.level!.result).toMatchObject({ first: true, nuggets: 15, title: "crystal-keeper" });
     expect(
       challenges()
         .view("alice")
