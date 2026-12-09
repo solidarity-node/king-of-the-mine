@@ -40,6 +40,11 @@ export type {
   SideState,
 } from "./arenaState.ts";
 
+/** How strongly what glows spreads its light (the crystals, the flames). */
+const BLOOM = 0.45;
+/** Samples per pixel of the image the glow is drawn from: smooth edges, as the canvas has. */
+const EDGE_SAMPLES = 4;
+
 /** How many of the first frames are watched, and how many of them may run slow (under 28 a second) before the glow goes. */
 const WATCHED_FRAMES = 120;
 const SLOW_FRAMES_ALLOWED = 60;
@@ -79,7 +84,8 @@ export class Arena {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    // The colours as painted, as in the drawings of the game.
+    this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.domElement.className = "arena-canvas";
     container.prepend(this.renderer.domElement);
     this.camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
@@ -103,9 +109,13 @@ export class Arena {
       this.kit.random,
     );
 
-    this.composer = new EffectComposer(this.renderer);
+    // The scene is drawn into an image before its glow: with its own samples, or its edges would show steps.
+    this.composer = new EffectComposer(
+      this.renderer,
+      new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: EDGE_SAMPLES }),
+    );
     this.composer.addPass(new RenderPass(scene, this.camera));
-    this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.8, 0.5, 0.78));
+    this.composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), BLOOM, 0.5, 0.78));
     this.composer.addPass(new OutputPass());
 
     this.resize = new ResizeObserver(() => this.fit());
@@ -158,6 +168,7 @@ export class Arena {
     const width = Math.max(1, this.container.clientWidth),
       height = Math.max(1, this.container.clientHeight);
     this.tags.resize(width, height);
+    this.kit.look.resize(width, height);
     this.renderer.setSize(width, height);
     this.composer.setSize(width, height);
     this.camera.aspect = width / height;
@@ -235,7 +246,7 @@ export class Arena {
     else this.renderer.render(this.scene, this.camera);
   };
 
-  /** Small phones: drop the glow, the shadows and the see-through jelly when frames run slow. */
+  /** Small phones: drop the glow, the shadows, the ink lines and the see-through jelly when frames run slow. */
   private watchSpeed(delta: number) {
     if (!this.bloom || document.visibilityState !== "visible") return;
     this.frames++;
@@ -244,6 +255,7 @@ export class Arena {
       this.bloom = false;
       this.renderer.shadowMap.enabled = false;
       this.kit.plainJelly();
+      this.kit.look.dropInk();
       this.renderer.setPixelRatio(1);
       this.fit();
     }

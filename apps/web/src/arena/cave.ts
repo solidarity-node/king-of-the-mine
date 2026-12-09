@@ -3,7 +3,8 @@ import type { Kit } from "./models.ts";
 
 // The cave around the islands: its dark air and fog, its lights (the sky's
 // glow, a warm sun that casts the shadows, a violet light from behind), the
-// dust in the air and the far stalactites.
+// dust in the air and the far stalactites. The lights are strong: the scene
+// is drawn without tone mapping, its colours as painted (look.ts).
 
 /** A coordinate of a mote of dust, by its axis (0 x, 1 y, 2 z): across the cave, from the floor up, from near to far. */
 function dustCoordinate(axis: number, random: () => number): number {
@@ -21,15 +22,15 @@ export class Cave {
   constructor(kit: Kit, scene: THREE.Scene) {
     scene.background = new THREE.Color(CAVE_AIR);
     scene.fog = new THREE.Fog(CAVE_AIR, 17, 38);
-    scene.add(new THREE.HemisphereLight("#9a86e0", "#140b22", 0.75));
-    const sun = new THREE.DirectionalLight("#ffe2b8", 1.9);
+    scene.add(new THREE.HemisphereLight("#9a86e0", "#140b22", 1.7));
+    const sun = new THREE.DirectionalLight("#ffe2b8", 2.6);
     sun.position.set(-6, 12, 7);
     sun.castShadow = true;
     sun.shadow.mapSize.set(1024, 1024);
     Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 45 });
     sun.shadow.bias = -0.0008;
     scene.add(sun);
-    const rim = new THREE.DirectionalLight("#8f5bd6", 0.9);
+    const rim = new THREE.DirectionalLight("#8f5bd6", 1);
     rim.position.set(6, 4, -10);
     scene.add(rim);
 

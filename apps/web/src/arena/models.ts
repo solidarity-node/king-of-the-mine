@@ -9,8 +9,9 @@ import type { Theme } from "./themes.ts";
 import { createToolkit } from "./toolkit.ts";
 
 // The 3D models of the arena (ArenaView), built from simple shapes in the
-// flat cartoon style of the game: flat shading, ink-dark outlines left to
-// the light, gem colours. UI decoration only: nothing here knows a rule of
+// cartoon style of the game, in the cel look of look.ts: round shapes, light
+// in three tones, a dark violet ink line, gem colours; what glows keeps its
+// facets. UI decoration only: nothing here knows a rule of
 // the game. A skin of the shop (themes.ts) changes colours, materials and
 // accessories, never a shape.
 //
@@ -59,6 +60,8 @@ export function createKit(seedStart = 7) {
 
   return {
     random,
+    /** The cel look: the ink's size in pixels, and the ink dropped on small phones. */
+    look: toolkit.look,
     /** What several models share (cached materials and shapes): a model's removal leaves them (dispose.ts). */
     shared,
     /** Frees what the models share, once the scene that used the kit is gone. */

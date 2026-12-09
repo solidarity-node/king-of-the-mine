@@ -79,11 +79,10 @@ export function createCharacters(toolkit: Toolkit, { prism }: Pick<Islands, "pri
     group.name = "pickaxe";
     group.add(at(mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.7, 6), material(style.handle)), 0, 0.35, 0));
     const head = style.head
-      ? material(style.head, {
-          metalness: style.decor === "snow" ? 0.1 : 0.5,
-          roughness: 0.35,
-          ...(style.glow ? { emissive: style.glow, emissiveIntensity: style.decor === "lava" ? 1.4 : 0.5 } : {}),
-        })
+      ? material(
+          style.head,
+          style.glow ? { emissive: style.glow, emissiveIntensity: style.decor === "lava" ? 1.4 : 0.5 } : {},
+        )
       : steel();
     group.add(at(mesh(new THREE.TorusGeometry(0.22, 0.04, 6, 12, Math.PI * 0.9), head), 0, 0.62, 0));
     if (style.decor === "lava") {
@@ -125,7 +124,7 @@ export function createCharacters(toolkit: Toolkit, { prism }: Pick<Islands, "pri
         leaf.scale.set(1.6, 0.35, 1);
         group.add(leaf);
       }
-      group.add(at(mesh(new THREE.SphereGeometry(0.06, 8, 6), material("#4f9a4a", { roughness: 0.95 })), 0, 0.84, 0));
+      group.add(at(mesh(new THREE.SphereGeometry(0.06, 8, 6), material("#4f9a4a")), 0, 0.84, 0));
     }
     return group;
   }
@@ -165,8 +164,8 @@ export function createCharacters(toolkit: Toolkit, { prism }: Pick<Islands, "pri
     beardColor?: string;
   }) {
     const figure = new THREE.Group() as Character;
-    const skinMaterial = material(skin, { roughness: 0.6 }),
-      tunicMaterial = material(tunic, { roughness: 0.7 });
+    const skinMaterial = material(skin),
+      tunicMaterial = material(tunic);
     const torso = at(mesh(new THREE.CylinderGeometry(0.2, 0.28, 0.5, 10), tunicMaterial), 0, 0.47, 0);
     figure.add(torso);
     figure.add(
@@ -182,14 +181,12 @@ export function createCharacters(toolkit: Toolkit, { prism }: Pick<Islands, "pri
     figure.add(at(mesh(new THREE.SphereGeometry(0.21, 18, 14), skinMaterial), 0, 0.88, 0));
     if (beard) {
       const beardCone = role(
-        at(mesh(new THREE.ConeGeometry(0.2, 0.42, 12), material(beardColor, { roughness: 0.9 })), 0, 0.68, 0.09),
+        at(mesh(new THREE.ConeGeometry(0.2, 0.42, 12), material(beardColor)), 0, 0.68, 0.09),
         "beard",
       );
       beardCone.rotation.x = Math.PI;
       figure.add(beardCone);
-      figure.add(
-        at(mesh(new THREE.SphereGeometry(0.065, 10, 8), material("#e8a07a", { roughness: 0.6 })), 0, 0.85, 0.21),
-      );
+      figure.add(at(mesh(new THREE.SphereGeometry(0.065, 10, 8), material("#e8a07a")), 0, 0.85, 0.21));
     }
     const armL = limb(0.26, 0.06, tunicMaterial),
       armR = limb(0.26, 0.06, tunicMaterial);
@@ -250,10 +247,7 @@ export function createCharacters(toolkit: Toolkit, { prism }: Pick<Islands, "pri
         holder.add(crack);
       } else if (folk.decor === "snow") {
         const cap = at(
-          mesh(
-            new THREE.SphereGeometry(size, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2),
-            material("#ffffff", { roughness: 1 }),
-          ),
+          mesh(new THREE.SphereGeometry(size, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), material("#ffffff")),
           x,
           y,
           z,
@@ -262,10 +256,7 @@ export function createCharacters(toolkit: Toolkit, { prism }: Pick<Islands, "pri
         holder.add(cap);
       } else {
         const tuft = at(
-          mesh(
-            roughen(new THREE.DodecahedronGeometry(size, 0), size * 0.25),
-            material(folk.tufts, { roughness: 0.95 }),
-          ),
+          mesh(roughen(new THREE.DodecahedronGeometry(size, 0), size * 0.25), material(folk.tufts)),
           x,
           y,
           z,
@@ -303,16 +294,8 @@ export function createCharacters(toolkit: Toolkit, { prism }: Pick<Islands, "pri
     grower(theme) {
       const folk = theme.folk;
       const figure = new THREE.Group() as Character;
-      const rockMaterial = material(
-        folk.rock,
-        folk.glow ? { emissive: folk.glow, emissiveIntensity: 0.05, roughness: 0.9 } : { roughness: 0.95 },
-      );
-      const gemMaterial = material(folk.gem.color, {
-        emissive: folk.gem.emissive,
-        emissiveIntensity: 1.1,
-        roughness: 0.2,
-        metalness: 0.1,
-      });
+      const rockMaterial = material(folk.rock, folk.glow ? { emissive: folk.glow, emissiveIntensity: 0.05 } : {});
+      const gemMaterial = material(folk.gem.color, { emissive: folk.gem.emissive, emissiveIntensity: 1.1 });
       const torso = new THREE.Group();
       const rock = mesh(roughen(new THREE.DodecahedronGeometry(0.42, 1), 0.05), rockMaterial);
       rock.scale.set(1, 0.92, 0.95);
@@ -438,12 +421,7 @@ export function createCharacters(toolkit: Toolkit, { prism }: Pick<Islands, "pri
       bubbles.swarm.castShadow = false;
       torso.add(bubbles.swarm);
       // Round eyes floating at the surface, and a small round mouth.
-      const white = material("#ffffff", {
-        roughness: 0.2,
-        emissive: "#ffffff",
-        emissiveIntensity: 0.15,
-        flatShading: false,
-      });
+      const white = material("#ffffff", { emissive: "#ffffff", emissiveIntensity: 0.15 });
       const dark = material("#140c1e", { roughness: 0.1, flatShading: false });
       for (const side of [-1, 1]) {
         const eye = at(new THREE.Group(), ...surf(profile, 0.58, side * 0.3, -0.025).toArray());
@@ -490,10 +468,7 @@ export function createCharacters(toolkit: Toolkit, { prism }: Pick<Islands, "pri
         torso.add(
           wobble.ride(
             at(
-              mesh(
-                new THREE.SphereGeometry(0.31, 24, 10, 0, Math.PI * 2, 0, 0.92),
-                material("#ffffff", { roughness: 1, flatShading: false }),
-              ),
+              mesh(new THREE.SphereGeometry(0.31, 24, 10, 0, Math.PI * 2, 0, 0.92), material("#ffffff")),
               0,
               top - 0.28,
               0,
@@ -508,10 +483,7 @@ export function createCharacters(toolkit: Toolkit, { prism }: Pick<Islands, "pri
           [-0.05, 0.12, 0.06],
         ] as const) {
           const tuft = at(
-            mesh(
-              roughen(new THREE.DodecahedronGeometry(radius, 0), radius * 0.25),
-              material(folk.tufts, { roughness: 0.95 }),
-            ),
+            mesh(roughen(new THREE.DodecahedronGeometry(radius, 0), radius * 0.25), material(folk.tufts)),
             x,
             top - 0.04 - Math.hypot(x, z) * 0.5,
             z,
@@ -559,10 +531,7 @@ export function createCharacters(toolkit: Toolkit, { prism }: Pick<Islands, "pri
     golem(theme) {
       const folk = theme.folk;
       const figure = new THREE.Group() as Character;
-      const stoneMaterial = material(
-        folk.golem,
-        folk.glow ? { emissive: folk.glow, emissiveIntensity: 0.05, roughness: 0.85 } : { roughness: 0.9 },
-      );
+      const stoneMaterial = material(folk.golem, folk.glow ? { emissive: folk.glow, emissiveIntensity: 0.05 } : {});
       const torso = new THREE.Group();
       torso.add(at(mesh(roughen(new THREE.BoxGeometry(0.62, 0.48, 0.42, 2, 2, 2), 0.03), stoneMaterial), 0, 0.64, 0));
       torso.add(at(mesh(roughen(new THREE.BoxGeometry(0.46, 0.2, 0.34, 2, 1, 2), 0.02), stoneMaterial), 0, 0.33, 0));
@@ -668,17 +637,9 @@ export function createCharacters(toolkit: Toolkit, { prism }: Pick<Islands, "pri
       );
       stripe.rotation.x = Math.PI / 2;
       figure.add(stripe);
-      figure.add(role(at(halfSphere(0.25, material("#f2c14e", { roughness: 0.4 })), 0, 1.0, 0), "hat"));
+      figure.add(role(at(halfSphere(0.25, material("#f2c14e")), 0, 1.0, 0), "hat"));
       figure.add(
-        role(
-          at(
-            mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 16), material("#e0a83a", { roughness: 0.4 })),
-            0,
-            1.0,
-            0.03,
-          ),
-          "hat",
-        ),
+        role(at(mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 16), material("#e0a83a")), 0, 1.0, 0.03), "hat"),
       );
       const lamp = at(
         mesh(
@@ -693,7 +654,7 @@ export function createCharacters(toolkit: Toolkit, { prism }: Pick<Islands, "pri
       figure.add(lamp);
       inHand(
         armR,
-        role(mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.5, 10), material("#8fc6ff", { roughness: 0.6 })), "paper"),
+        role(mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.5, 10), material("#8fc6ff")), "paper"),
         -0.36,
       ).rotation.z = Math.PI / 2;
       armR.rotation.x = -2.6;
@@ -763,13 +724,7 @@ export function createCharacters(toolkit: Toolkit, { prism }: Pick<Islands, "pri
       figure.add(role(at(mesh(new THREE.BoxGeometry(0.06, 0.18, 0.36), material("#e05a4f")), 0, 1.3, -0.03), "crest"));
       const shield = new THREE.Group();
       shield.add(
-        role(
-          mesh(
-            new THREE.CylinderGeometry(0.36, 0.36, 0.06, 20),
-            material("#6f7f92", { metalness: 0.7, roughness: 0.35 }),
-          ),
-          "metal",
-        ),
+        role(mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.06, 20), material("#6f7f92", { metalness: 0.7 })), "metal"),
       );
       const arrow = at(mesh(new THREE.TorusGeometry(0.17, 0.035, 6, 16, Math.PI * 1.4), gold()), 0, 0.04, 0);
       arrow.rotation.x = Math.PI / 2;

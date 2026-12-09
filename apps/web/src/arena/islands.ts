@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { Skins } from "./skins.ts";
 import type { Theme } from "./themes.ts";
-import type { Toolkit } from "./toolkit.ts";
+import type { Paint, Toolkit } from "./toolkit.ts";
 
 export interface Hoard extends THREE.Group {
   userData: { fill: (share: number) => void };
@@ -15,11 +15,11 @@ export function createIslands(toolkit: Toolkit, { islandDecor }: Pick<Skins, "is
     group.add(
       mesh(
         roughen(new THREE.CylinderGeometry(radius, radius * 0.95, 0.6, 12, 1), 0.06, (_x, y) => y > 0.29),
-        material(theme.island.top ?? top, { roughness: 0.95 }),
+        material(theme.island.top ?? top),
         { receive: true },
       ),
     );
-    const ringMaterial = material(trim, { emissive: trim, emissiveIntensity: 0.22, roughness: 0.4, metalness: 0.6 });
+    const ringMaterial = material(trim, { emissive: trim, emissiveIntensity: 0.22, metalness: 0.6 });
     const ring = mesh(new THREE.TorusGeometry(radius * 0.93, 0.035, 6, 48), ringMaterial, { cast: false });
     ring.rotation.x = Math.PI / 2;
     ring.position.y = 0.305;
@@ -44,9 +44,9 @@ export function createIslands(toolkit: Toolkit, { islandDecor }: Pick<Skins, "is
     }
     islandDecor(group, radius, theme.island.decor);
     group.userData = { ringMaterial };
-    return group as THREE.Group & { userData: { ringMaterial: THREE.MeshStandardMaterial } };
+    return group as THREE.Group & { userData: { ringMaterial: Paint } };
   }
-  function prism(height: number, radius: number, material = crystalMaterial) {
+  function prism(height: number, radius: number, material: THREE.Material = crystalMaterial) {
     const group = new THREE.Group();
     group.add(at(mesh(new THREE.CylinderGeometry(radius, radius * 0.92, height, 6), material), 0, height / 2, 0));
     group.add(at(mesh(new THREE.ConeGeometry(radius, radius * 1.7, 6), material), 0, height + radius * 0.85, 0));

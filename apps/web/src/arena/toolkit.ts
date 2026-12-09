@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { type CelMaterial, createLook, InkHull } from "./look.ts";
 import { THEMES, type Theme } from "./themes.ts";
 
 /** One of the specks of an outfit: the object that places it, and where it started (angle, radius, phase, speed). */
@@ -13,6 +14,9 @@ export interface Speck {
 
 /** A geometry, a material or a texture the GPU holds, that frees itself. */
 export type GpuResource = THREE.BufferGeometry | THREE.Material | THREE.Texture;
+
+/** A surface the toolkit paints: in tones, or shiny for what glows or lets light through. */
+export type Paint = THREE.MeshStandardMaterial | CelMaterial;
 
 /**
  * The toolkit every builder of the kit shares: the seeded random numbers, the
@@ -48,12 +52,16 @@ export function createToolkit(seedStart: number) {
       for (const material of Array.isArray(object.material) ? object.material : [object.material]) share(material);
     });
   };
-  const material = (color: THREE.ColorRepresentation, options: THREE.MeshStandardMaterialParameters = {}) =>
-    new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, flatShading: true, ...options });
+  /** The cel look (look.ts): how surfaces are painted, shapes rounded and parts outlined in ink. */
+  const look = createLook(shared, share);
+  /** A surface, described by its colour and its glow (a roughness under 0.2 shines, a metalness over 0.5 is metal): painted in the cel look. */
+  const material = look.paint;
+  /** A part of a model: its shape rounded for its surface, and its ink line. */
   const mesh = (geometry: THREE.BufferGeometry, material: THREE.Material, { cast = true, receive = false } = {}) => {
-    const made = new THREE.Mesh(geometry, material);
+    const made = new THREE.Mesh(look.shape(geometry, material), material);
     made.castShadow = cast;
     made.receiveShadow = receive;
+    look.outline(made);
     return made;
   };
   const at = <T extends THREE.Object3D>(object: T, x: number, y: number, z: number): T => {
@@ -157,9 +165,8 @@ export function createToolkit(seedStart: number) {
     area.position.y = height / 2;
     return area;
   };
-  const gold = () =>
-    material("#ffc94a", { metalness: 0.9, roughness: 0.28, emissive: "#6a4500", emissiveIntensity: 0.4 });
-  const steel = () => material("#b8c4d2", { metalness: 0.85, roughness: 0.3 });
+  const gold = () => material("#ffc94a", { metalness: 0.9, emissive: "#6a4500", emissiveIntensity: 0.4 });
+  const steel = () => material("#b8c4d2", { metalness: 0.85 });
   const glowing = (color: string, emissive: string, intensity = 2) =>
     material(color, { emissive, emissiveIntensity: intensity });
   /** A flat ring lying around the body at height y: a collar, a brim's seam. */
@@ -192,7 +199,7 @@ export function createToolkit(seedStart: number) {
   const leafGeometry = share(new THREE.ShapeGeometry(leafShape, 6));
   /** A flat pointed leaf, its stem at the origin, pointing up. */
   const leaf = (color: string, length = 0.2, width = 0.1) => {
-    const blade = mesh(leafGeometry, material(color, { roughness: 0.7, side: THREE.DoubleSide }));
+    const blade = mesh(leafGeometry, material(color, { side: THREE.DoubleSide }));
     blade.scale.set(width * 2, length, 1);
     return blade;
   };
@@ -231,20 +238,23 @@ export function createToolkit(seedStart: number) {
   function bake<T extends THREE.Object3D>(root: T): T {
     root.updateMatrixWorld(true);
     const toRoot = root.matrixWorld.clone().invert();
-    const sets = new Map<string, { material: THREE.MeshStandardMaterial; geometries: THREE.BufferGeometry[] }>();
+    const sets = new Map<string, { material: Paint; geometries: THREE.BufferGeometry[] }>();
     root.traverse((part) => {
-      if (!(part instanceof THREE.Mesh) || part instanceof THREE.InstancedMesh) return;
-      const partMaterial = part.material as THREE.MeshStandardMaterial;
+      // A part's ink goes with it: the merged mesh gets its own.
+      if (!(part instanceof THREE.Mesh) || part instanceof THREE.InstancedMesh || part instanceof InkHull) return;
+      const partMaterial = part.material as Paint;
+      const shine =
+        partMaterial instanceof THREE.MeshStandardMaterial
+          ? [partMaterial.roughness, partMaterial.metalness, partMaterial.flatShading]
+          : [];
       const key = [
         partMaterial.type,
         partMaterial.emissive.getHex(),
         partMaterial.emissiveIntensity,
-        partMaterial.roughness,
-        partMaterial.metalness,
         partMaterial.side,
         partMaterial.transparent,
         partMaterial.opacity,
-        partMaterial.flatShading,
+        ...shine,
       ].join();
       const source = part.geometry as THREE.BufferGeometry;
       const geometry = source.index ? source.toNonIndexed() : source.clone();
@@ -279,6 +289,7 @@ export function createToolkit(seedStart: number) {
 
   return {
     random,
+    look,
     shared: shared as ReadonlySet<GpuResource>,
     share,
     shareAll,

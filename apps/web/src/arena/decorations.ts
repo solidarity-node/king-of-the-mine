@@ -22,8 +22,8 @@ export function createDecorations(
     // A red cone with gold stripes and a gold pompom.
     party() {
       const group = new THREE.Group(),
-        trim = material("#ffd86b", { roughness: 0.45, metalness: 0.3, emissive: "#6a4500", emissiveIntensity: 0.3 });
-      group.add(at(mesh(new THREE.ConeGeometry(0.14, 0.42, 14), material("#e05a4f", { roughness: 0.6 })), 0, 0.15, 0));
+        trim = material("#ffd86b", { emissive: "#6a4500", emissiveIntensity: 0.3 });
+      group.add(at(mesh(new THREE.ConeGeometry(0.14, 0.42, 14), material("#e05a4f")), 0, 0.15, 0));
       for (const fraction of [0.16, 0.4, 0.64]) {
         const stripe = at(
           mesh(new THREE.TorusGeometry(0.14 * (1 - fraction) + 0.004, 0.014, 6, 18), trim),
@@ -40,20 +40,10 @@ export function createDecorations(
     // A yellow miner's helmet with a brim, and a lamp in front that glows.
     helmet() {
       const group = new THREE.Group();
-      group.add(at(halfSphere(0.235, material("#f2c14e", { roughness: 0.4 })), 0, -0.12, 0));
-      group.add(
-        at(
-          mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.024, 22), material("#c9952a", { roughness: 0.45 })),
-          0,
-          -0.118,
-          0,
-        ),
-      );
+      group.add(at(halfSphere(0.235, material("#f2c14e")), 0, -0.12, 0));
+      group.add(at(mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.024, 22), material("#c9952a")), 0, -0.118, 0));
       const housing = at(
-        mesh(
-          new THREE.CylinderGeometry(0.058, 0.064, 0.07, 12),
-          material("#3a3346", { metalness: 0.6, roughness: 0.4 }),
-        ),
+        mesh(new THREE.CylinderGeometry(0.058, 0.064, 0.07, 12), material("#3a3346", { metalness: 0.6 })),
         0,
         -0.03,
         0.225,
@@ -71,7 +61,7 @@ export function createDecorations(
     // A green ring with four small flowers, pink, gold, blue and pink, and a leaf.
     crown() {
       const group = new THREE.Group();
-      group.add(hoop(0.19, 0.028, material("#3bb37f", { roughness: 0.8 }), -0.1));
+      group.add(hoop(0.19, 0.028, material("#3bb37f"), -0.1));
       for (const [angle, color] of [
         [-0.95, "#ff8fc8"],
         [-0.32, "#ffd86b"],
@@ -103,7 +93,7 @@ export function createDecorations(
             [-0.2, 0.13, 0],
           ],
           [0.205, 0.15, 0.08, 0.03],
-          material("#d8332a", { roughness: 0.9 }),
+          material("#d8332a"),
         ),
       );
       group.add(furRing(white, 0.205, -0.11, 14, 0.05));
@@ -117,7 +107,7 @@ export function createDecorations(
     mushrooms() {
       const group = new THREE.Group(),
         stem = material("#f4ecd8"),
-        cap = material("#e05a4f", { roughness: 0.6 }),
+        cap = material("#e05a4f"),
         white = material("#ffffff");
       const one = (x: number, z: number, size: number, lean: number) => {
         const mushroom = at(new THREE.Group(), x, 0, z);
@@ -153,7 +143,7 @@ export function createDecorations(
     minecart() {
       const group = new THREE.Group(),
         wood = material("#7a5a3c"),
-        metal = material("#9fb3c8", { metalness: 0.7, roughness: 0.35 }),
+        metal = material("#9fb3c8", { metalness: 0.7 }),
         dark = material("#3a2a52");
       for (const x of [-0.27, -0.09, 0.09, 0.27])
         group.add(at(mesh(new THREE.BoxGeometry(0.07, 0.025, 0.36), material("#5c4129")), x, 0.0125, 0));
@@ -173,7 +163,7 @@ export function createDecorations(
         group.add(at(mesh(new THREE.BoxGeometry(0.48, 0.035, 0.035), metal), 0, 0.35, z));
       for (const x of [-0.228, 0.228])
         group.add(at(mesh(new THREE.BoxGeometry(0.035, 0.035, 0.32), metal), x, 0.35, 0));
-      const gem = material("#c3a3f2", { emissive: "#6a2fd0", emissiveIntensity: 0.6, roughness: 0.2, metalness: 0.1 });
+      const gem = material("#c3a3f2", { emissive: "#6a2fd0", emissiveIntensity: 0.6 });
       for (const [x, z, radius] of [
         [-0.11, 0.02, 0.075],
         [0.02, -0.03, 0.09],
@@ -188,9 +178,9 @@ export function createDecorations(
     // A snowman of two snowballs, with a carrot nose, a red scarf and stick arms.
     snowman() {
       const group = new THREE.Group(),
-        snow = material("#ffffff", { roughness: 1 }),
+        snow = material("#ffffff"),
         coal = material("#231a2e"),
-        scarf = material("#e05a4f", { roughness: 0.95 });
+        scarf = material("#e05a4f");
       group.add(
         at(mesh(new THREE.SphereGeometry(0.2, 16, 12), snow), 0, 0.17, 0),
         at(mesh(new THREE.SphereGeometry(0.14, 16, 12), snow), 0, 0.47, 0),
@@ -225,15 +215,8 @@ export function createDecorations(
     lantern() {
       const group = new THREE.Group(),
         wood = material("#7a5a3c"),
-        iron = material("#3a3346", { metalness: 0.6, roughness: 0.4 });
-      group.add(
-        at(
-          mesh(roughen(new THREE.DodecahedronGeometry(0.1, 0), 0.02), material("#5a5266", { roughness: 0.95 })),
-          0,
-          0.03,
-          0,
-        ),
-      );
+        iron = material("#3a3346", { metalness: 0.6 });
+      group.add(at(mesh(roughen(new THREE.DodecahedronGeometry(0.1, 0), 0.02), material("#5a5266")), 0, 0.03, 0));
       group.add(
         at(mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.95, 6), wood), 0, 0.475, 0),
         at(mesh(new THREE.BoxGeometry(0.3, 0.035, 0.035), wood), 0.13, 0.93, 0),
@@ -266,18 +249,13 @@ export function createDecorations(
       pennant.lineTo(0, -0.3);
       pennant.closePath();
       group.add(
-        at(
-          mesh(new THREE.ShapeGeometry(pennant), material("#8f5bd6", { roughness: 0.8, side: THREE.DoubleSide })),
-          0.02,
-          1.1,
-          0,
-        ),
+        at(mesh(new THREE.ShapeGeometry(pennant), material("#8f5bd6", { side: THREE.DoubleSide })), 0.02, 1.1, 0),
       );
       // The gem shows on both faces of the pennant.
       const gem = at(
         mesh(
           new THREE.OctahedronGeometry(0.06, 0),
-          material("#6fdc5a", { emissive: "#2f8a4a", emissiveIntensity: 0.6, roughness: 0.3 }),
+          material("#6fdc5a", { emissive: "#2f8a4a", emissiveIntensity: 0.6 }),
         ),
         0.2,
         0.95,

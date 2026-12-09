@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { Character, Characters, Role } from "./characters.ts";
 import type { HeroKind } from "./mascots.ts";
 import type { Decor, Theme } from "./themes.ts";
-import type { Toolkit } from "./toolkit.ts";
+import type { Paint, Toolkit } from "./toolkit.ts";
 
 /**
  * Where an outfit goes on each hero: its hat as a dome [centre y, radius] or
@@ -72,10 +72,8 @@ const FITS: Record<HeroKind, Fit> = {
 /** The outfits of the heroes: a dye for each part, then what the theme adds. */
 export function createOutfits(toolkit: Toolkit, { halfSphere }: Pick<Characters, "halfSphere">) {
   const { at, bake, glowing, hoop, leaf, material, mesh, random, roughen, specks, steel, tube } = toolkit;
-  const obsidian = () =>
-    material("#241820", { roughness: 0.32, metalness: 0.35, emissive: "#ff4a00", emissiveIntensity: 0.05 });
-  const molten = () =>
-    material("#ff8a2a", { emissive: "#ff5a00", emissiveIntensity: 1.3, roughness: 0.4, metalness: 0.3 });
+  const obsidian = () => material("#241820", { emissive: "#ff4a00", emissiveIntensity: 0.05 });
+  const molten = () => material("#ff8a2a", { emissive: "#ff5a00", emissiveIntensity: 1.3 });
   const ice = () =>
     material("#bfefff", {
       emissive: "#2aa7d6",
@@ -85,38 +83,27 @@ export function createOutfits(toolkit: Toolkit, { halfSphere }: Pick<Characters,
       transparent: true,
       opacity: 0.9,
     });
-  const fur = (color = "#f2f8ff") => material(color, { roughness: 1 });
-  const tinted = (
-    original: THREE.MeshStandardMaterial,
-    toward: string,
-    share: number,
-    options: THREE.MeshStandardMaterialParameters = {},
-  ) => material(original.color.clone().lerp(new THREE.Color(toward), share), options);
-  type Dye = (original: THREE.MeshStandardMaterial) => THREE.Material;
+  const fur = (color = "#f2f8ff") => material(color);
+  const tinted = (original: Paint, toward: string, share: number, options: THREE.MeshStandardMaterialParameters = {}) =>
+    material(original.color.clone().lerp(new THREE.Color(toward), share), options);
+  type Dye = (original: Paint) => THREE.Material;
   /** What each part of a hero becomes: the hat darkens or frosts, the tools turn to hot iron, ice or mossy stone. */
   const DYES: Record<Exclude<Decor, "none">, Partial<Record<Role, Dye>>> = {
     lava: {
-      hat: (original) =>
-        tinted(original, "#241820", 0.74, {
-          roughness: 0.38,
-          metalness: 0.35,
-          emissive: "#ff4a00",
-          emissiveIntensity: 0.05,
-        }),
+      hat: (original) => tinted(original, "#241820", 0.74, { emissive: "#ff4a00", emissiveIntensity: 0.05 }),
       legs: () => material("#2b1f26"),
       boot: obsidian,
-      belt: () => material("#3b2a2f", { roughness: 0.5, metalness: 0.4 }),
+      belt: () => material("#3b2a2f"),
       buckle: molten,
-      metal: () =>
-        material("#e0702a", { emissive: "#ff5a00", emissiveIntensity: 0.55, roughness: 0.35, metalness: 0.5 }),
+      metal: () => material("#e0702a", { emissive: "#ff5a00", emissiveIntensity: 0.55 }),
       wood: obsidian,
       paper: () => material("#5a1d12", { emissive: "#ff5a00", emissiveIntensity: 0.35 }),
       cloth: () => material("#4a2a24"),
-      beard: () => material("#a8968c", { roughness: 0.9 }),
+      beard: () => material("#a8968c"),
       crest: () => glowing("#ff8a2a", "#ff4a00", 1.1),
     },
     snow: {
-      hat: (original) => tinted(original, "#eef8ff", 0.3, { roughness: 0.7 }),
+      hat: (original) => tinted(original, "#eef8ff", 0.3),
       legs: () => material("#4f7fa8"),
       boot: () => fur("#e8f2fb"),
       belt: () => material("#a9d3ee"),
@@ -125,14 +112,14 @@ export function createOutfits(toolkit: Toolkit, { halfSphere }: Pick<Characters,
       wood: () => material("#d6eefc"),
       paper: () => material("#cfeaff"),
       cloth: () => material("#bcd8ee"),
-      beard: () => material("#eaf6ff", { roughness: 0.9 }),
+      beard: () => material("#eaf6ff"),
     },
     moss: {
       legs: () => material("#4a3a24"),
-      boot: () => material("#5c3d22", { roughness: 0.95 }),
+      boot: () => material("#5c3d22"),
       belt: () => material("#3b7a3a"),
       buckle: () => material("#ff9ad5"),
-      metal: () => material("#7d8f68", { roughness: 0.95 }),
+      metal: () => material("#7d8f68"),
       wood: () => material("#6b4a2a"),
       paper: () => material("#5fcf7f"),
       cloth: () => material("#7a6a3a"),
@@ -176,7 +163,7 @@ export function createOutfits(toolkit: Toolkit, { halfSphere }: Pick<Characters,
   function lavaOutfit(character: Character, still: THREE.Group, capes: THREE.Object3D[], fit: Fit) {
     const [sideY, sideRadius] = fit.side,
       [brimY, brimRadius] = fit.brim;
-    const horn = material("#2b1f26", { roughness: 0.4, metalness: 0.2 }),
+    const horn = material("#2b1f26"),
       hot = molten(),
       dark = obsidian();
     for (const side of [-1, 1]) {
@@ -213,10 +200,7 @@ export function createOutfits(toolkit: Toolkit, { halfSphere }: Pick<Characters,
       pad.add(plate, spike, crack, at(mesh(new THREE.SphereGeometry(0.014, 8, 6), hot), side * 0.035, 0.2, 0));
       still.add(pad);
     }
-    if (fit.back)
-      capes.push(
-        cape(material("#6e1a10", { side: THREE.DoubleSide, roughness: 0.8 }), glowing("#ff8a2a", "#ff4a00", 1.6)),
-      );
+    if (fit.back) capes.push(cape(material("#6e1a10", { side: THREE.DoubleSide }), glowing("#ff8a2a", "#ff4a00", 1.6)));
     for (const x of [-0.1, 0.1]) still.add(at(mesh(new THREE.BoxGeometry(0.1, 0.012, 0.012), hot), x, 0.06, 0.14));
     const embers = specks(
       14,
@@ -281,8 +265,8 @@ export function createOutfits(toolkit: Toolkit, { halfSphere }: Pick<Characters,
       );
     }
     // A striped scarf, its end hanging in front.
-    const wool = material("#5fa8e0", { roughness: 0.95 }),
-      stripe = material("#f4fbff", { roughness: 0.95 });
+    const wool = material("#5fa8e0"),
+      stripe = material("#f4fbff");
     still.add(hoop(0.195, 0.058, wool, 0.72));
     const end = at(new THREE.Group(), 0.13, 0.66, 0.19);
     end.rotation.set(0.15, 0, 0.18);
@@ -305,7 +289,7 @@ export function createOutfits(toolkit: Toolkit, { halfSphere }: Pick<Characters,
       still.add(pad);
     }
     if (fit.back) {
-      const cloak = cape(material("#dceaf6", { side: THREE.DoubleSide, roughness: 1 }), null);
+      const cloak = cape(material("#dceaf6", { side: THREE.DoubleSide }), null);
       cloak.add(furRing(soft, 0.335, -0.55, 11, 0.045, Math.PI - 1.1, Math.PI + 1.1));
       capes.push(cloak);
     }
@@ -415,7 +399,7 @@ export function createOutfits(toolkit: Toolkit, { halfSphere }: Pick<Characters,
       shroom.add(at(mesh(new THREE.SphereGeometry(0.009, 6, 4), material("#ffffff")), x, 0.1, z));
     still.add(shroom);
     const tuft = at(
-      mesh(roughen(new THREE.DodecahedronGeometry(0.08, 0), 0.02), material("#3bb37f", { roughness: 0.95 })),
+      mesh(roughen(new THREE.DodecahedronGeometry(0.08, 0), 0.02), material("#3bb37f")),
       fit.lean,
       (fit.dome ? fit.dome[0] + fit.dome[1] : fit.crown![0]) - 0.02,
       0,
@@ -432,7 +416,7 @@ export function createOutfits(toolkit: Toolkit, { halfSphere }: Pick<Characters,
         [0.75, "#5fcf7f"],
       ] as const) {
         const pad = at(
-          mesh(new THREE.SphereGeometry(1, 12, 8), material(color, { roughness: 0.7 })),
+          mesh(new THREE.SphereGeometry(1, 12, 8), material(color)),
           side * 0.27,
           0.77 + (1 - scale) * 0.05,
           0,
@@ -493,8 +477,7 @@ export function createOutfits(toolkit: Toolkit, { halfSphere }: Pick<Characters,
     character.traverse((part) => {
       if (part instanceof THREE.Mesh && dyes[part.userData.role as Role]) parts.push(part);
     });
-    for (const part of parts)
-      part.material = dyes[part.userData.role as Role]!(part.material as THREE.MeshStandardMaterial);
+    for (const part of parts) part.material = dyes[part.userData.role as Role]!(part.material as Paint);
     const still = new THREE.Group(),
       capes: THREE.Object3D[] = [];
     const move = builders[theme.hero](character, still, capes, FITS[kind]);

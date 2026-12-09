@@ -37,15 +37,16 @@ export class Showcase {
   constructor(private readonly container: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    // The colours as painted, as in the arena (look.ts): strong lights, no tone mapping.
+    this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.domElement.className = "showcase-canvas";
     container.prepend(this.renderer.domElement);
     this.scene.background = new THREE.Color("#1a1029");
-    this.scene.add(new THREE.HemisphereLight("#9a86e0", "#140b22", 0.9));
-    const sun = new THREE.DirectionalLight("#ffe2b8", 2);
+    this.scene.add(new THREE.HemisphereLight("#9a86e0", "#140b22", 2));
+    const sun = new THREE.DirectionalLight("#ffe2b8", 2.7);
     sun.position.set(-5, 10, 6);
     this.scene.add(sun);
-    const rim = new THREE.DirectionalLight("#8f5bd6", 0.9);
+    const rim = new THREE.DirectionalLight("#8f5bd6", 1);
     rim.position.set(5, 4, -8);
     this.scene.add(rim);
     this.camera.position.set(0, 6.4, 9.2);
@@ -126,6 +127,7 @@ export class Showcase {
     const width = Math.max(1, this.container.clientWidth),
       height = Math.max(1, this.container.clientHeight);
     this.renderer.setSize(width, height, false);
+    this.kit.look.resize(width, height);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
   }

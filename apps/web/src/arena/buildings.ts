@@ -63,10 +63,7 @@ export function createBuildings(
     );
     group.add(
       at(
-        mesh(
-          new THREE.BoxGeometry(0.34, 0.2, 0.24),
-          material(theme === base ? "#6d5a85" : theme.buildings.plank, { metalness: 0.3 }),
-        ),
+        mesh(new THREE.BoxGeometry(0.34, 0.2, 0.24), material(theme === base ? "#6d5a85" : theme.buildings.plank)),
         0.55,
         0.13,
         0.25,
@@ -123,7 +120,7 @@ export function createBuildings(
     );
     lid.rotation.z = Math.PI / 2;
     group.add(lid);
-    const bands = theme === base ? material("#6f7f92", { metalness: 0.8, roughness: 0.35 }) : metalOf(theme);
+    const bands = theme === base ? material("#6f7f92", { metalness: 0.8 }) : metalOf(theme);
     for (const x of [-0.17, 0.17]) group.add(at(mesh(new THREE.BoxGeometry(0.06, 0.34, 0.4), bands), x, 0.17, 0));
     group.add(at(mesh(new THREE.BoxGeometry(0.1, 0.12, 0.04), gold()), 0, 0.2, 0.2));
     buildingDecor(group, theme, 0.52, 0.3);
@@ -150,7 +147,6 @@ export function createBuildings(
     const group = new THREE.Group();
     const metal = material("#ffc94a", {
       metalness: 0.95,
-      roughness: 0.22,
       emissive: "#8a5a00",
       emissiveIntensity: 0.6,
       side: THREE.DoubleSide,
@@ -203,7 +199,7 @@ export function createBuildings(
   }
   function rat(theme: Theme = base) {
     const group = new THREE.Group();
-    const grey = material("#8a8698", { roughness: 0.7 });
+    const grey = material("#8a8698");
     const body = at(mesh(new THREE.CapsuleGeometry(0.11, 0.18, 4, 8), grey), 0, 0.12, 0);
     body.rotation.x = Math.PI / 2;
     const head = at(mesh(new THREE.ConeGeometry(0.09, 0.18, 8), grey), 0, 0.13, 0.25);
@@ -244,21 +240,14 @@ export function createBuildings(
   /** A boulder rolling over the bridge: a cave-in on its way. */
   function boulder() {
     const group = new THREE.Group();
-    group.add(
-      at(
-        mesh(roughen(new THREE.DodecahedronGeometry(0.2, 1), 0.04), material("#6d6478", { roughness: 0.95 })),
-        0,
-        0.2,
-        0,
-      ),
-    );
+    group.add(at(mesh(roughen(new THREE.DodecahedronGeometry(0.2, 1), 0.04), material("#6d6478")), 0, 0.2, 0));
     return group;
   }
   /** The tunnel troll: a big grey-green brute with a club. */
   function troll() {
     const group = new THREE.Group();
-    const hide = material("#8fae86", { roughness: 0.85 });
-    const dark = material("#6f8f6a", { roughness: 0.9 });
+    const hide = material("#8fae86");
+    const dark = material("#6f8f6a");
     const body = at(mesh(new THREE.CapsuleGeometry(0.42, 0.5, 6, 12), hide), 0, 0.78, 0);
     const belly = at(mesh(new THREE.SphereGeometry(0.36, 12, 10), dark), 0, 0.62, 0.16);
     const head = at(mesh(new THREE.SphereGeometry(0.3, 14, 12), hide), 0, 1.46, 0.05);
@@ -281,12 +270,7 @@ export function createBuildings(
     armL.rotation.z = 0.5;
     const armR = at(mesh(new THREE.CapsuleGeometry(0.1, 0.45, 4, 8), hide), 0.5, 1.0, 0.05);
     armR.rotation.z = -0.9;
-    const club = at(
-      mesh(new THREE.CylinderGeometry(0.06, 0.14, 0.9, 8), material("#8a5a35", { roughness: 0.9 })),
-      0.78,
-      1.38,
-      0.05,
-    );
+    const club = at(mesh(new THREE.CylinderGeometry(0.06, 0.14, 0.9, 8), material("#8a5a35")), 0.78, 1.38, 0.05);
     club.rotation.z = -0.6;
     const legs = [-0.2, 0.2].map((x) => at(mesh(new THREE.CapsuleGeometry(0.13, 0.25, 4, 8), dark), x, 0.22, 0));
     group.add(body, belly, head, brow, ...eyes, ...tusks, armL, armR, club, ...legs, hitArea(0.7, 2));
@@ -295,7 +279,7 @@ export function createBuildings(
   /** Fallen rocks over a building a cave-in disabled. */
   function rubble() {
     const group = new THREE.Group();
-    const stone = material("#5a5266", { roughness: 0.95 });
+    const stone = material("#5a5266");
     const rocks: Array<[number, number, number, number]> = [
       [0, 0.35, 0, 0.32],
       [0.3, 0.2, 0.2, 0.22],
@@ -310,11 +294,11 @@ export function createBuildings(
   function trap(setting: number) {
     const group = new THREE.Group();
     if (setting === 1) {
-      const goo = material("#c9d64a", { roughness: 0.3, emissive: "#4a5a00", emissiveIntensity: 0.3 });
+      const goo = material("#c9d64a", { emissive: "#4a5a00", emissiveIntensity: 0.3 });
       const pool = at(mesh(new THREE.SphereGeometry(0.32, 16, 8), goo, { receive: true }), 0, 0.02, 0);
       pool.scale.set(1, 0.16, 0.78);
       const shine = at(
-        mesh(new THREE.SphereGeometry(0.08, 10, 6), material("#eef7a0", { roughness: 0.2 }), { cast: false }),
+        mesh(new THREE.SphereGeometry(0.08, 10, 6), material("#eef7a0"), { cast: false }),
         -0.1,
         0.065,
         -0.06,
@@ -340,7 +324,7 @@ export function createBuildings(
           ),
         );
     } else if (setting === 2) {
-      const stem = material("#6b8f3a", { roughness: 0.8 });
+      const stem = material("#6b8f3a");
       const thorn = material("#efe6cf");
       for (let i = 0; i < 3; i++) {
         const curve = new THREE.CatmullRomCurve3([
@@ -373,16 +357,12 @@ export function createBuildings(
         group.add(branch);
       }
     } else {
-      const steel = material("#9fb3c8", { metalness: 0.7, roughness: 0.35 });
+      const steel = material("#9fb3c8", { metalness: 0.7 });
       group.add(
         at(
-          mesh(
-            new THREE.CylinderGeometry(0.27, 0.29, 0.04, 16),
-            material("#6f7f92", { metalness: 0.6, roughness: 0.4 }),
-            {
-              receive: true,
-            },
-          ),
+          mesh(new THREE.CylinderGeometry(0.27, 0.29, 0.04, 16), material("#6f7f92", { metalness: 0.6 }), {
+            receive: true,
+          }),
           0,
           0.02,
           0,
@@ -407,15 +387,7 @@ export function createBuildings(
         group.add(jaw);
       }
       group.add(
-        at(
-          mesh(
-            new THREE.CylinderGeometry(0.07, 0.07, 0.03, 12),
-            material("#f2c14e", { metalness: 0.6, roughness: 0.3 }),
-          ),
-          0,
-          0.05,
-          0,
-        ),
+        at(mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.03, 12), material("#f2c14e", { metalness: 0.6 })), 0, 0.05, 0),
       );
     }
     return group;
@@ -440,7 +412,7 @@ export function createBuildings(
       [0.21, 0.21],
     ] as const)
       group.add(at(mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.36, 5), wood), x, 0.94, z));
-    const roof = at(mesh(new THREE.ConeGeometry(0.4, 0.3, 4), material("#3a6f9a", { roughness: 0.7 })), 0, 1.26, 0);
+    const roof = at(mesh(new THREE.ConeGeometry(0.4, 0.3, 4), material("#3a6f9a")), 0, 1.26, 0);
     roof.rotation.y = Math.PI / 4;
     group.add(roof);
     const lanternMaterial = new THREE.MeshBasicMaterial({ color: "#9fe0ff" });
@@ -449,14 +421,7 @@ export function createBuildings(
     // The spear leans out of the lookout; it jabs when the post taps.
     const spear = new THREE.Group();
     spear.add(at(mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.8, 5), wood), 0, 0.4, 0));
-    spear.add(
-      at(
-        mesh(new THREE.ConeGeometry(0.04, 0.14, 6), material("#dfe8f2", { metalness: 0.8, roughness: 0.25 })),
-        0,
-        0.86,
-        0,
-      ),
-    );
+    spear.add(at(mesh(new THREE.ConeGeometry(0.04, 0.14, 6), material("#dfe8f2", { metalness: 0.8 })), 0, 0.86, 0));
     spear.position.set(0.16, 0.76, 0.12);
     spear.rotation.x = 0.7;
     group.add(spear);
@@ -494,5 +459,3 @@ export function createBuildings(
     ferret,
   };
 }
-
-export type Buildings = ReturnType<typeof createBuildings>;

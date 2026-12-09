@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>King of the Mine · The match, smoother and more cartoon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<!-- The arena's own tags (hero labels, dots over intruders, floating gains), served by the dev server. -->
+<link rel="stylesheet" href="/src/match/arena.css">
+<style>
+  /* The app's variables (:root of apps/web/src/styles/base.css). */
+  :root {
+    --primary: #ffd86b; --primary-light: #ffe38f; --primary-dark: #f2c14e;
+    --secondary: #8f5bd6; --secondary-light: #c3a3f2; --secondary-dark: #5b2fa0;
+    --ink: #160f24; --ink-muted: #6b6273; --panel: rgba(20, 12, 34, 0.82);
+    --text: #f4ecff; --text-muted: #c9b7e6;
+    --success: #5be0a0; --success-dark: #3bb37f; --danger: #e05a4f; --danger-light: #ff8a7d; --info: #4aa3df;
+    --paper: #fffaf2;
+    --font-title: "Lilita One", "Fredoka", sans-serif;
+    --font-body: "Fredoka", ui-rounded, system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: var(--font-body); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+
+  .page { max-width: 1440px; margin: 0 auto; padding: 28px 20px 64px; }
+  .page-head h1 { margin: 0 0 6px; font-family: var(--font-title); font-weight: 400; font-size: 2rem; color: var(--primary); }
+  .page-head p { margin: 0 0 6px; max-width: 100ch; color: var(--text-muted); line-height: 1.45; }
+  .page-head b { color: var(--text); }
+  .page-head .chosen { padding: 10px 14px; border: 2px solid var(--success); border-radius: 14px; background: rgba(91, 224, 160, 0.1); }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+  .who { display: inline-flex; gap: 4px; padding: 4px; border-radius: 22px; background: rgba(0, 0, 0, 0.35); }
+  .who button { padding: 6px 16px; border: 0; border-radius: 999px; background: none; font-weight: 700; color: var(--text-muted); }
+  .who button.on { background: var(--primary-dark); color: var(--ink); }
+  .bar small { color: var(--text-muted); }
+
+  .views { display: flex; flex-wrap: wrap; gap: 26px; margin-top: 24px; align-items: flex-start; justify-content: center; }
+  .view { display: grid; gap: 12px; justify-items: center; margin: 0; width: 312px; }
+  .view figcaption { color: var(--text-muted); font-size: 0.9rem; line-height: 1.38; }
+  .view figcaption b.name { display: block; margin-bottom: 4px; font-family: var(--font-title); font-weight: 400; font-size: 1.3rem; color: var(--primary); }
+  .view figcaption p { margin: 0 0 8px; color: #e4d8f5; }
+  .pc { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 0.86rem; line-height: 1.35; }
+  .pc li { padding-left: 18px; text-indent: -18px; }
+  .pc .plus::before { content: "+"; display: inline-block; width: 18px; text-indent: 0; color: var(--success); font-weight: 900; }
+  .pc .minus::before { content: "−"; display: inline-block; width: 18px; text-indent: 0; color: #ff8a41; font-weight: 900; }
+
+  /* A phone, cut to the arena: the top of the match screen. */
+  .phone { position: relative; box-sizing: content-box; width: 300px; height: 520px; border: 8px solid #0b0712; border-radius: 40px; overflow: clip; transform: translateZ(0);
+    box-shadow: 0 0 0 2px #4a3668, 0 0 0 4px #0b0712, 0 22px 60px rgba(0, 0, 0, 0.55); background: #1a1029; }
+  .phone .arena { position: absolute; inset: 0; height: auto; }
+  .phone .arena-hud { top: 10px; }
+  .phone .arena-lead { top: 58px; font-size: 1rem; }
+  .phone .arena-timer { font-size: 1.3rem; }
+  .phone .arena-round { width: 36px; height: 36px; font-size: 1.1rem; pointer-events: none; }
+  .phone .arena-hud { grid-template-columns: 36px 1fr 36px 36px; }
+  .views.big .view { width: 472px; }
+  .views.big .phone { width: 460px; height: 800px; }
+  .loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-muted); font-weight: 700; }
+
+  section.all { margin-top: 44px; max-width: 980px; }
+  section.all h2 { margin: 0 0 8px; font-family: var(--font-title); font-weight: 400; font-size: 1.5rem; color: var(--primary); }
+  section.all p { margin: 0 0 8px; color: var(--text-muted); line-height: 1.45; }
+  section.all .pc { font-size: 0.93rem; }
+  .error { margin-top: 20px; padding: 12px 16px; border: 2px solid var(--danger); border-radius: 14px; background: rgba(224, 90, 79, 0.12); }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="page-head">
+    <h1>The match, smoother and more cartoon</h1>
+    <p class="chosen"><b>Chosen on 9 December: A · Cel toon</b>, now the look of the arena and of the shop's fitting room. Three looks were shown here on the real arena, next to the faceted one of before; the arena now draws the chosen one by itself, so this page shows it as it is in the game.</p>
+    <p>The phone draws <b>the real arena of the game</b>. A short match plays by itself on a loop: their rats and your raid cross the bridge, the rats run in your mine, their cave-in falls on a Prospector, the troll waits on the bridge. Tap the crystal, the rats, the troll or a hero.</p>
+    <div class="bar">
+      <div class="who" id="race" role="group" aria-label="Your race"></div>
+      <small>Your race: the mascot in front of the crystal.</small>
+      <div class="who" id="size" role="group" aria-label="Size">
+        <button type="button" class="on" data-size="">Phone size</button>
+        <button type="button" data-size="big">Bigger</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="views" id="views"></div>
+
+  <section class="all">
+    <h2>What changed from the faceted look</h2>
+    <ul class="pc">
+      <li class="plus"><b>Smooth edges.</b> The glow was drawn in an extra pass that skipped the smoothing of edges, so the outlines of the models showed small steps. That pass now smooths them (4× antialiasing).</li>
+      <li class="plus"><b>Rounder shapes.</b> Heads, bodies, hats, barrels and posts get two to three times more sides, so they read as round instead of cut.</li>
+      <li class="plus"><b>The crystals keep their facets.</b> A gem should look cut: the crystal, the gems of the taps and the hoard stay faceted and keep their glow.</li>
+      <li class="plus"><b>No rule changes, nothing on the chain.</b> Only the drawing of the arena changes.</li>
+      <li class="minus"><b>A bit more work for the phone.</b> Rounder shapes have more triangles; the ink line draws each model a second time. On a slow phone, the arena drops its glow, its shadows and the ink lines.</li>
+    </ul>
+    <h2>The three proposals</h2>
+    <ul class="pc">
+      <li class="plus"><b>A · Cel toon (chosen).</b> Light in three crisp tones, a dark violet ink line, a thin light rim. The closest to the game's drawings, and it reads well on a small screen.</li>
+      <li class="minus"><b>B · Soft toy.</b> Satin shading like vinyl toys, no outline. The smoothest and the lightest for the phone, but further from the drawings, and small things stood out less from the ground.</li>
+      <li class="minus"><b>C · Comic sticker.</b> Two flat tones, a thick ink line, less glow. The most readable at a glance, but flatter, and the crystals glowed less.</li>
+    </ul>
+  </section>
+  <div id="error"></div>
+</div>
+
+<script type="module">
+// This page needs the dev server (pnpm dev): it loads the arena of the game
+// from /src, and three.js from the same place the arena does, so both share
+// one copy of three.js.
+
+const RACES = [["grower", "Crystal Grower"], ["slime", "Gem Slime"], ["golem", "Rock Golem"], ["wisps", "Spark Wisps"]];
+
+const errorBox = document.getElementById("error");
+const fail = (message) => { errorBox.innerHTML = `<p class="error">${message}</p>`; };
+
+// three.js and its helpers, from the exact URLs the arena imports them from.
+async function sameModule(file, pattern) {
+  const source = await (await fetch(file)).text();
+  const url = source.match(pattern)?.[1];
+  if (!url) throw new Error(`No import of ${pattern} in ${file}`);
+  return import(url);
+}
+
+let THREE, Arena;
+try {
+  THREE = await sameModule("/src/arena/Arena.ts", /from "([^"]*\/deps\/three\.js[^"]*)"/);
+  ({ Arena } = await import("/src/arena/Arena.ts"));
+} catch (error) {
+  fail(`This page needs the dev server of the web app (pnpm dev), which serves the arena's code. ${error}`);
+  throw error;
+}
+
+// ═══ A short match on a loop ═══
+
+const LOOP = 26;
+let race = "grower";
+const chased = new Map(); // "attack:index" → taps landed this loop
+let trollHits = 0;
+let loopIndex = -1;
+
+const seconds = (s) => `${Math.max(1, Math.ceil(s))} s`;
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+function stateAt(time) {
+  const cycle = Math.floor(time / LOOP), t = time % LOOP;
+  if (cycle !== loopIndex) { loopIndex = cycle; chased.clear(); trollHits = 0; }
+  const id = (n) => cycle * 10 + n;
+  const attacks = [];
+  if (t < 8) attacks.push({ id: id(1), kind: "rats", ours: false, progress: t / 8, label: `Their rats ${seconds(8 - t)}` });
+  if (t > 1 && t < 12) attacks.push({ id: id(2), kind: "raid", ours: true, progress: (t - 1) / 11, label: `Your raid ${seconds(12 - t)}` });
+  if (t > 11 && t < 19) attacks.push({ id: id(3), kind: "caveIn", ours: false, progress: (t - 11) / 8, label: `Their cave-in ${seconds(19 - t)}` });
+
+  const left = (attack, index, max) => max - (chased.get(`${attack}:${index}`) ?? 0);
+  const mine = [];
+  if (t >= 8 && t < 21) for (let i = 0; i < 5; i++) {
+    const taps = left(id(1), i, 3);
+    if (taps > 0) mine.push({ attack: id(1), index: i, kind: "rat", taps, maxTaps: 3, progress: 0, speed: 0 });
+  }
+  if (t >= 19) {
+    const taps = left(id(3), 0, 5);
+    if (taps > 0) mine.push({ attack: id(3), index: 0, kind: "rock", building: "prospector", taps, maxTaps: 5, progress: 0, speed: 0 });
+  }
+  const theirs = [];
+  if (t >= 12 && t < 23) for (let i = 0; i < 3; i++)
+    theirs.push({ attack: id(2), index: i, kind: "thief", taps: 2, maxTaps: 2, progress: Math.min(1, (t - 12) / 11), speed: 1 / 11 });
+
+  const overtime = t % 13 > 7;
+  const me = {
+    miner: race, hoard: 0.72, leads: true,
+    buildings: { prospector: 4, shaft: 2, forge: 1, box: 1, guard: 1 },
+    heroes: [
+      { hero: 0, kind: "foreman", state: overtime ? "on" : "ready", share: overtime ? 1 - (t % 13 - 7) / 6 : 1, label: "Overtime", detail: overtime ? seconds(13 - (t % 13)) : "Ready" },
+      { hero: 2, kind: "ratTamer", state: "wait", share: t / LOOP, label: "Pack", detail: seconds(LOOP - t) },
+      { hero: 4, kind: "sentinel", state: "ready", share: 1, label: "Return to Sender", detail: "Ready" },
+    ],
+    overtime, shielded: false, automaton: false,
+    intruders: mine, guardEvery: mine.length ? 1 : 0,
+  };
+  const them = {
+    miner: race === "golem" ? "slime" : "golem", hoard: 0.42, leads: false,
+    buildings: { prospector: 3, shaft: 1, forge: 1, box: 0, guard: 0 },
+    heroes: [
+      { hero: 3, kind: "pilferer", state: "wait", share: 0.5, label: "Wallwalk", detail: "40 s" },
+      { hero: 1, kind: "engineer", state: "on", share: 0.6, label: "Automaton", detail: "20 s" },
+      { hero: 5, kind: "ferretBreeder", state: "ready", share: 1, label: "Hunt", detail: "Ready" },
+    ],
+    overtime: false, shielded: t > 15 && t < 20, automaton: true,
+    intruders: theirs,
+  };
+  const hp = Math.max(1, 8 - trollHits);
+  return {
+    me, them, attacks, open: true,
+    troll: { hp, maxHp: 8, label: `Troll ${hp}/8 · ${seconds(60 - (time % 60))}` },
+    timer: clock(180 - (time % 180)),
+  };
+}
+
+// ═══ The phone ═══
+
+const views = document.getElementById("views");
+const raceBar = document.getElementById("race");
+for (const [kind, name] of RACES) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = name;
+  button.className = kind === race ? "on" : "";
+  button.addEventListener("click", () => {
+    race = kind;
+    for (const other of raceBar.children) other.className = other === button ? "on" : "";
+  });
+  raceBar.append(button);
+}
+
+const sizeBar = document.getElementById("size");
+for (const button of sizeBar.children)
+  button.addEventListener("click", () => {
+    views.classList.toggle("big", button.dataset.size === "big");
+    for (const other of sizeBar.children) other.className = other === button ? "on" : "";
+  });
+
+const callbacks = {
+  onMine: () => "+1.0",
+  onHero: () => "Go!",
+  onTroll: () => { trollHits++; return "Bonk!"; },
+  onChase: (attack, index) => {
+    const key = `${attack}:${index}`;
+    chased.set(key, (chased.get(key) ?? 0) + 1);
+    return { text: "", counted: true };
+  },
+};
+
+const arenas = [];
+window.mockArenas = arenas; // for a look from the browser's console
+const start = performance.now();
+let lastUpdate = 0, lastTap = 0;
+
+// The match moves on ten times a second; the arena draws in its own loop.
+function frame(now) {
+  requestAnimationFrame(frame);
+  const time = (now - start) / 1000;
+  if (now - lastUpdate > 100) {
+    lastUpdate = now;
+    const state = stateAt(time);
+    for (const { arena, timer } of arenas) {
+      arena.update(state);
+      timer.textContent = `⏱ ${state.timer}`;
+    }
+  }
+  if (now - lastTap > 900) {
+    lastTap = now;
+    for (const { arena } of arenas) tapCrystal(arena);
+  }
+}
+requestAnimationFrame(frame);
+
+/** A tap on the crystal, as a thumb would: gems fly and "+1.0" floats up. */
+function tapCrystal(arena) {
+  const point = new THREE.Vector3();
+  arena.me.crystal.getWorldPosition(point);
+  point.y += 1.7; // the top of the crystal, above the heroes' heads
+  point.project(arena.camera);
+  const canvas = arena.renderer.domElement, box = canvas.getBoundingClientRect();
+  if (box.width === 0) return;
+  canvas.dispatchEvent(new PointerEvent("pointerdown", {
+    clientX: box.left + ((point.x + 1) / 2) * box.width,
+    clientY: box.top + ((1 - point.y) / 2) * box.height,
+    bubbles: true,
+  }));
+}
+
+{
+  const figure = document.createElement("figure");
+  figure.className = "view";
+  figure.innerHTML = `
+    <div class="phone">
+      <div class="arena">
+        <p class="loading">Opening the mine…</p>
+        <div class="arena-tags"></div>
+        <div class="arena-overlay">
+          <div class="arena-hud">
+            <span class="arena-round" aria-hidden="true">‹</span>
+            <span class="arena-timer">⏱ 3:00</span>
+            <span class="arena-round" aria-hidden="true">…</span>
+            <span class="arena-round" aria-hidden="true">?</span>
+          </div>
+          <span class="arena-lead up">You lead +24</span>
+        </div>
+      </div>
+    </div>
+    <figcaption>
+      <b class="name">A · Cel toon, in the game</b>
+      <p>Round shapes, light in three crisp tones, a dark violet ink line around every model and a thin light rim on the edges. The colours as painted. The crystals, the gems and the flames keep their facets and their glow.</p>
+    </figcaption>`;
+  views.append(figure);
+  const host = figure.querySelector(".arena");
+  const arena = new Arena(host, figure.querySelector(".arena-tags"), callbacks);
+  figure.querySelector(".loading").remove();
+  arenas.push({ arena, timer: figure.querySelector(".arena-timer") });
+}
+</script>
+</body>
+</html>
