@@ -1,8 +1,8 @@
 // The story levels in the simulator: each level is
 // played many times by a bot set up like a human player, against the
 // level's own bot, with the real referee. It reports how often a level is
-// cleared and with how many stars, for two players: a casual one and a
-// skilled one. Run it with `pnpm --filter @kingofthemine/server sim story [runs]`.
+// cleared and with how many stars, for three players: a casual one, a
+// skilled one, and a beginner who is slower at everything. Run it with `pnpm --filter @kingofthemine/server sim story [runs]`.
 
 import {
   AnyRace,
@@ -60,6 +60,24 @@ export const profiles: Profile[] = [
       troll: 0.8,
       traps: true,
       guards: true,
+    }),
+  },
+  {
+    // Someone who has just found the game: taps half as fast as the casual player, decides and reacts slower, and sets no traps or Guard posts.
+    name: "beginner",
+    acts: 0.33,
+    style: (random) => ({
+      tapping: 0.3,
+      react: 4 + 2 * random(),
+      chase: 4,
+      answers: 0.4,
+      calmFor: 45,
+      margin: 3,
+      heroes: 1,
+      levels: false,
+      troll: 0.3,
+      traps: false,
+      guards: false,
     }),
   },
 ];
@@ -120,8 +138,14 @@ export interface LevelRun {
   won: boolean;
 }
 
-/** Plays level `def` once: the player in seat 0, the level's bot in seat 1; the race the level imposes, if any, over `race`. */
-export function playLevel(def: LevelDef, profile: Profile, race: Race, random: () => number): LevelRun {
+/** Plays level `def` once: the player in seat 0, the level's bot in seat 1; the race the level imposes, if any, over `race`. `botTweak` changes the bot's style, to try a pace before setting it. */
+export function playLevel(
+  def: LevelDef,
+  profile: Profile,
+  race: Race,
+  random: () => number,
+  botTweak?: Partial<BotStyle>,
+): LevelRun {
   if (def.you !== undefined && def.you !== AnyRace) race = def.you;
   let now = 1_000_000;
   const store: GameStore = { load: () => null, save: () => undefined };
@@ -133,7 +157,7 @@ export function playLevel(def: LevelDef, profile: Profile, race: Race, random: (
   const style = { ...profile.style(random), ...forGoal(def) };
   const seats: Array<{ address: string; level: BotLevel; tweak?: Partial<BotStyle>; acts: number }> = [
     { address: "player", level: BotLevel.Normal, tweak: style, acts: profile.acts },
-    { address: "bot", level: def.bot, acts: 0.67 },
+    { address: "bot", level: def.bot, tweak: botTweak, acts: 0.67 },
   ];
   const end = () => games.view(id).endAt + 15;
   while (games.view(id).status !== "settled" && now < end() + 5) {
@@ -177,16 +201,21 @@ function rng(seed: number) {
  * The floors that keep the story playable: each level cleared by a
  * casual player at least 30 % of the time, and by a skilled one 85 %, with
  * every race it allows; the last level, the final boss, 10 % for a casual
- * player.
+ * player. A beginner clears the first three chapters (four levels each)
+ * at least 70, 50 and 30 % of the time on average over the races, then
+ * learns: no floor after.
  */
-export const floors = { casual: 0.3, skilled: 0.85, finalCasual: 0.1 };
+export const floors = { casual: 0.3, skilled: 0.85, finalCasual: 0.1, beginner: [0.7, 0.5, 0.3] };
+
+/** The beginner's floor on level `n`, 0 where there is none. */
+export const beginnerFloor = (n: number) => floors.beginner[Math.floor((n - 1) / 4)] ?? 0;
 
 export interface LevelCheck {
   n: number;
   name: string;
-  /** By profile (casual, skilled), then race allowed: the share of runs cleared. */
+  /** By profile (casual, skilled, beginner), then race allowed: the share of runs cleared; none for the beginner where it has no floor. */
   clears: Array<Array<{ race: Race; rate: number }>>;
-  /** By profile: the hoards at the end, sorted (MG), for the stars. */
+  /** By profile (casual, skilled): the hoards at the end, sorted (MG), for the stars. */
   hoards: number[][];
   ok: boolean;
 }
@@ -196,8 +225,9 @@ export interface LevelCheck {
  * seed, so that a level gives the same result alone or with the others.
  */
 export function checkLevel(def: LevelDef, runs: number, last: boolean): LevelCheck {
+  const floor = [last ? floors.finalCasual : floors.casual, floors.skilled, beginnerFloor(def.n)];
   const clears = profiles.map((profile, profileIndex) =>
-    racesOf(def).map((race) => {
+    (floor[profileIndex]! > 0 ? racesOf(def) : []).map((race) => {
       const random = rng(1_000 * def.n + 10 * race + profileIndex);
       let cleared = 0;
       for (let run = 0; run < runs; run++) {
@@ -206,14 +236,18 @@ export function checkLevel(def: LevelDef, runs: number, last: boolean): LevelChe
       return { race, rate: cleared / runs };
     }),
   );
-  const hoards = profiles.map((profile, profileIndex) => {
+  const hoards = profiles.slice(0, 2).map((profile, profileIndex) => {
     const random = rng(7 + 1_000 * def.n + profileIndex);
     return Array.from({ length: runs }, (_, run) => playLevel(def, profile, (run % 4) as Race, random).hoard).sort(
       (left, right) => left - right,
     );
   });
-  const floor = [last ? floors.finalCasual : floors.casual, floors.skilled];
-  const ok = clears.every((byRace, profileIndex) => byRace.every((cell) => cell.rate >= floor[profileIndex]!));
+  // The beginner's floor holds on average over the races, the race they like; the others' with every race.
+  const ok = clears.every((byRace, profileIndex) =>
+    profileIndex === 2
+      ? byRace.length === 0 || byRace.reduce((sum, cell) => sum + cell.rate, 0) / byRace.length >= floor[profileIndex]!
+      : byRace.every((cell) => cell.rate >= floor[profileIndex]!),
+  );
   return { n: def.n, name: def.name, clears, hoards, ok };
 }
 
@@ -226,9 +260,11 @@ export function storyCheck(runs: number, levels: LevelDef[] = seedLevels, only?:
   const lastN = Math.max(...levels.map((level) => level.n));
   const names = ["Gno", "Gob", "Dwa", "Spr"];
   console.log(
-    `Story check: ${runs} runs per race and player; floors casual ${floors.casual * 100} % (last level ${floors.finalCasual * 100} %), skilled ${floors.skilled * 100} %.`,
+    `Story check: ${runs} runs per race and player; floors casual ${floors.casual * 100} % (last level ${floors.finalCasual * 100} %), skilled ${floors.skilled * 100} %, beginner ${floors.beginner.map((share) => share * 100).join("/")} % in chapters 1 to ${floors.beginner.length}.`,
   );
-  console.log(`${"level".padEnd(26)}${"casual".padEnd(33)}${"skilled".padEnd(33)}hoard p50 casual/skilled · stars`);
+  console.log(
+    `${"level".padEnd(26)}${"casual".padEnd(33)}${"skilled".padEnd(33)}${"beginner".padEnd(33)}hoard p50 casual/skilled · stars`,
+  );
   let all = true;
   for (const def of levels) {
     if (only && !only.has(def.n)) continue;
@@ -241,7 +277,7 @@ export function storyCheck(runs: number, levels: LevelDef[] = seedLevels, only?:
     const p50 = (profileIndex: number) =>
       Math.round(check.hoards[profileIndex]![Math.floor(check.hoards[profileIndex]!.length / 2)]! / 1000);
     console.log(
-      `${`${def.n} ${def.name}`.slice(0, 25).padEnd(26)}${cell(0).padEnd(33)}${cell(1).padEnd(33)}${p50(0)}/${p50(1)} · ${def.stars.map((stars) => stars / 1000).join("/")}${check.ok ? "" : "  ← under the floor"}`,
+      `${`${def.n} ${def.name}`.slice(0, 25).padEnd(26)}${cell(0).padEnd(33)}${cell(1).padEnd(33)}${(cell(2) || "—").padEnd(33)}${p50(0)}/${p50(1)} · ${def.stars.map((stars) => stars / 1000).join("/")}${check.ok ? "" : "  ← under the floor"}`,
     );
   }
   console.log(all ? "Every level holds its floors." : "Some levels are under their floors.");

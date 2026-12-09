@@ -140,16 +140,35 @@ const mayChase = (me: SeatView) => me.allowed?.chase !== false;
  * its own game: spending everything on attacks would only make it poorer.
  * In a level about hiring a hero, it hires none, so that the player's hero
  * wins it. A
- * second goal about defending counts as much as the first.
+ * second goal about defending counts as much as the first. In the first
+ * chapters, except where the player defends, it taps no faster than
+ * earlyStoryTapping.
  */
-function levelStyle(view: MatchView, me: SeatView): Partial<BotStyle> {
-  const heroes = view.campaign?.goal === Goal.WinWithHero ? { heroes: 0 } : {};
-  if (!me.allowed?.attacks) return heroes;
+function levelStyle(view: MatchView, me: SeatView, base: BotStyle): Partial<BotStyle> {
   const goals = [view.campaign?.goal, view.campaign?.goal2];
-  const defend = goals.includes(Goal.Chase) || goals.includes(Goal.RaidLoss);
+  const defend = !!me.allowed?.attacks && (goals.includes(Goal.Chase) || goals.includes(Goal.RaidLoss));
+  // Where the player defends, the bot's mining pays for what it sends: it keeps its pace.
+  const early = defend ? undefined : storyTapping(view, me);
+  const pace = early === undefined ? {} : { tapping: Math.min(base.tapping, early) };
+  const heroes = view.campaign?.goal === Goal.WinWithHero ? { heroes: 0 } : {};
+  if (!me.allowed?.attacks) return { ...pace, ...heroes };
   return defend
     ? { margin: 0, calmFor: 15, traps: mayAttack(me, AttackKind.Trap) }
-    : { ...heroes, traps: mayAttack(me, AttackKind.Trap) };
+    : { ...pace, ...heroes, traps: mayAttack(me, AttackKind.Trap) };
+}
+
+/**
+ * How fast the bot of a story level taps in chapters 1 to 5 (four levels
+ * each), a share of the limit: the first bots are beginners too, and tap a
+ * little faster each chapter, up to their level's own pace from chapter 6.
+ */
+export const earlyStoryTapping = [0.15, 0.15, 0.2, 0.25, 0.35];
+
+/** The story bot's tapping in the first chapters; undefined elsewhere, and for the level's player (a story level seats its player first). */
+function storyTapping(view: MatchView, me: SeatView): number | undefined {
+  const n = view.campaign?.level ?? 0;
+  if (n <= 0 || me.seat === 0) return undefined;
+  return earlyStoryTapping[Math.floor((n - 1) / 4)];
 }
 
 /** A number in [0, 1) that changes every second and from seat to seat: the bot's mood. */
@@ -171,7 +190,8 @@ export function decide(
   tweak?: Partial<BotStyle>,
 ): BotAction {
   const now = view.now;
-  const style = { ...(styles[level] ?? styles[BotLevel.Hard]), ...levelStyle(view, me), ...tweak };
+  const base = styles[level] ?? styles[BotLevel.Hard];
+  const style = { ...base, ...levelStyle(view, me, base), ...tweak };
   const paced = (action: BotAction | null): BotAction | null =>
     action?.kind === "mine"
       ? { kind: "mine", gems: Math.max(1000, Math.floor((action.gems * style.tapping) / 1000) * 1000) }
