@@ -127,7 +127,7 @@ describe("support tickets", () => {
 
   test("an email that fails leaves the ticket kept", async () => {
     const failing = vi.fn(async () => {
-      throw new Error("Brevo answered 500");
+      throw new Error("Mailjet answered 500");
     });
     const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
     support = new Support({ store, clock: () => now, send: failing });

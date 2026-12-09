@@ -165,7 +165,7 @@ describe("sign-in by email", () => {
       chain,
       appUrl: "https://play.example",
       send: async (email, link) => {
-        if (refuse) throw new Error("the email could not be sent (Brevo answered 403)");
+        if (refuse) throw new Error("the email could not be sent (Mailjet answered 401)");
         sent.push({ email, link });
       },
       clock: () => now,

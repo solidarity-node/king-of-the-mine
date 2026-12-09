@@ -33,7 +33,7 @@ import { SessionController } from "./session.controller.ts";
           store,
           chain,
           appUrl: config.appUrl,
-          send: mailer({ service: config.mail, from: config.mailFrom }),
+          send: mailer({ keys: config.mail, from: config.mailFrom }),
         }),
     },
     {

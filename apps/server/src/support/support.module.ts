@@ -1,5 +1,5 @@
 // Support tickets: kept in the database,
-// and sent by email to SUPPORT_EMAIL when an email service is set up.
+// and sent by email to SUPPORT_EMAIL when Mailjet's keys are set.
 
 import type { KeyValueStorage } from "@kingofthemine/core";
 import { Module } from "@nestjs/common";
@@ -28,7 +28,7 @@ import { Support } from "./support.ts";
             const { mail, supportEmail } = config;
             if (!mail || !supportEmail) {
               console.log(
-                `support: ${email.subject}, kept in the database (no SUPPORT_EMAIL or email service to send it)`,
+                `support: ${email.subject}, kept in the database (no SUPPORT_EMAIL or Mailjet keys to send it)`,
               );
               return;
             }

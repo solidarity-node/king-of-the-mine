@@ -16,7 +16,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { KeyValueStorage } from "@kingofthemine/core";
 import { DomainError, Invalid, LimitReached, Unavailable } from "../errors.ts";
-import { type MailService, sendEmail } from "../mail.ts";
+import { type MailjetKeys, sendEmail } from "../mail.ts";
 import { isNumber, isString, objectOf, optional, parseJson } from "../shape.ts";
 
 /** What the accounts need from the chain. */
@@ -243,16 +243,16 @@ export class EmailAccounts {
 }
 
 /**
- * Sends sign-in links with the email service when there is one;
+ * Sends sign-in links with Mailjet when its keys are set;
  * otherwise only writes them to the server's log, for local development.
  */
-export function mailer(cfg: { service?: MailService; from?: string }): (email: string, link: string) => Promise<void> {
+export function mailer(cfg: { keys?: MailjetKeys; from?: string }): (email: string, link: string) => Promise<void> {
   return async (email, link) => {
-    if (!cfg.service) {
+    if (!cfg.keys) {
       console.log(`sign-in link for ${maskEmail(email)}: ${link}`);
       return;
     }
-    await sendEmail(cfg.service, cfg.from, {
+    await sendEmail(cfg.keys, cfg.from, {
       to: email,
       subject: "Your King of the Mine sign-in link",
       text: `Open this link to sign in to King of the Mine. It works for 15 minutes, once.\n\n${link}\n\nIf you did not ask for it, ignore this email.`,

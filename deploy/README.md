@@ -51,7 +51,7 @@ Then on the server:
 cd /root/projects/king-of-the-mine/deploy
 cp .env.example .env && chmod 600 .env
 openssl rand -hex 24        # the Postgres password
-nano .env                   # DOMAIN, POSTGRES_PASSWORD, SERVER_MNEMONIC, MAILJET_API_KEY and MAILJET_SECRET_KEY (or BREVO_API_KEY) / MAIL_FROM for email sign-in, and SUPPORT_EMAIL for support tickets
+nano .env                   # DOMAIN, POSTGRES_PASSWORD, SERVER_MNEMONIC, MAILJET_API_KEY, MAILJET_SECRET_KEY and MAIL_FROM for email sign-in, and SUPPORT_EMAIL for support tickets
 docker compose up -d --build
 docker compose logs -f server
 ```
