@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>King of the Mine · Shop and tap at the same time: four ways</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  /* The app's variables (:root of apps/web/src/styles.css). */
+  :root {
+    --primary: #ffd86b; --primary-light: #ffe38f; --primary-dark: #f2c14e;
+    --secondary: #8f5bd6; --secondary-light: #c3a3f2; --secondary-dark: #5b2fa0;
+    --ink: #160f24; --ink-muted: #6b6273; --panel: rgba(20, 12, 34, 0.82);
+    --text: #f4ecff; --text-muted: #c9b7e6;
+    --success: #5be0a0; --danger: #e05a4f; --danger-light: #ff8a7d; --info: #4aa3df;
+    --paper: #fffaf2;
+    --them: #ff7a6b;
+    --font-title: "Lilita One", "Fredoka", sans-serif;
+    --font-body: "Fredoka", ui-rounded, system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: var(--font-body); }
+  img { display: block; }
+
+  .page { max-width: 1500px; margin: 0 auto; padding: 28px 20px 64px; }
+  .page-head h1 { margin: 0 0 6px; font-family: var(--font-title); font-weight: 400; font-size: 2rem; color: var(--primary); }
+  .page-head p { margin: 0 0 6px; max-width: 100ch; color: var(--text-muted); line-height: 1.45; }
+  .page-head b { color: var(--text); }
+  .views { display: flex; flex-wrap: wrap; gap: 36px; margin-top: 26px; align-items: flex-start; }
+  .view { display: grid; gap: 12px; justify-items: center; margin: 0; }
+  .view figcaption { width: 375px; color: var(--text-muted); font-weight: 600; font-size: 0.9rem; line-height: 1.38; }
+  .view figcaption b.title { display: block; margin-bottom: 4px; font-family: var(--font-title); font-weight: 400; font-size: 1.3rem; color: var(--primary); }
+  .view.today figcaption b.title { color: var(--text-muted); }
+  .view figcaption ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+  .view figcaption li { padding-left: 20px; text-indent: -20px; }
+  .view figcaption li::before { display: inline-block; width: 20px; text-indent: 0; font-weight: 700; }
+  .view figcaption li.pro::before { content: "+"; color: var(--success); }
+  .view figcaption li.con::before { content: "−"; color: var(--danger-light); }
+  .view figcaption li.work::before { content: "⚒"; color: var(--primary); }
+
+  /* A phone at 375 px, the width the app is checked at. */
+  .phone { position: relative; box-sizing: content-box; width: 375px; height: 812px; border: 10px solid #0b0712; border-radius: 50px; overflow: clip; transform: translateZ(0);
+    box-shadow: 0 0 0 2px #4a3668, 0 0 0 5px #0b0712, 0 26px 70px rgba(0, 0, 0, 0.55);
+    background: radial-gradient(ellipse at 50% 35%, #2c1f45, #160d24 70%); }
+  .scene { position: absolute; left: 0; top: 0; width: 375px; height: 812px; }
+
+  /* The HUD: back, clock, menu, help. */
+  .hud { position: absolute; top: 14px; left: 12px; right: 12px; display: grid; grid-template-columns: 44px 1fr 44px 44px; gap: 8px; align-items: center; z-index: 2; }
+  .round { width: 44px; height: 44px; display: grid; place-items: center; border: 2px solid color-mix(in srgb, var(--primary-dark) 75%, transparent); border-radius: 50%;
+    background: color-mix(in srgb, var(--ink) 60%, transparent); color: var(--primary); font-family: var(--font-title); font-size: 1.2rem; }
+  .timer { justify-self: center; padding: 4px 16px; border: 2px solid color-mix(in srgb, var(--primary-dark) 60%, transparent); border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 60%, transparent); font-family: var(--font-title); font-size: 1.25rem; color: var(--primary); }
+
+  /* A score plate: avatar, gems, name and rate. */
+  .plate { position: absolute; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; border: 2px solid var(--primary-dark); border-radius: 14px; background: var(--panel); }
+  .plate.them { border-color: var(--them); }
+  .plate img { width: 34px; height: 34px; border-radius: 22%; }
+  .plate b { display: block; font-family: var(--font-title); font-weight: 400; font-size: 1.2rem; line-height: 1.05; color: var(--primary); }
+  .plate.them b { color: var(--them); }
+  .plate small { color: var(--text-muted); font-size: 0.72rem; white-space: nowrap; }
+  .plate.slim { padding: 4px 10px 4px 4px; }
+  .plate.slim img { width: 28px; height: 28px; }
+
+  .vs { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--ink); border: 2px solid var(--primary-dark); font-family: var(--font-title); color: var(--primary); font-size: 0.95rem; }
+  .vs-head { position: absolute; z-index: 2; left: 12px; right: 12px; top: 66px; display: grid; grid-template-columns: 1fr 34px 1fr; align-items: center; gap: 6px; }
+  .vs-head .plate { position: static; }
+  .vs-head .plate.them { flex-direction: row-reverse; text-align: right; padding: 6px 6px 6px 10px; }
+
+  .ribbon { position: absolute; z-index: 2; left: 50%; transform: translateX(-50%); padding: 3px 20px 4px; background: linear-gradient(#ff9a8c, #e05a4f); color: var(--paper);
+    font-family: var(--font-title); font-size: 1rem; white-space: nowrap; clip-path: polygon(0 0, 100% 0, 96% 50%, 100% 100%, 0 100%, 4% 50%); }
+  .ribbon.up { background: linear-gradient(var(--primary-light), var(--primary-dark)); color: var(--ink); }
+
+  /* The dock, as in the app: four buttons on paper, the open one in gold. */
+  .dock { position: absolute; left: 0; right: 0; bottom: 0; height: 62px; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--paper); border-top: 3px solid var(--ink); z-index: 6; }
+  .dock span { display: grid; place-items: center; align-content: center; gap: 1px; color: var(--ink); font-weight: 700; font-size: 0.8rem; }
+  .dock span i { font-style: normal; font-size: 1.25rem; }
+  .dock span.on { background: var(--primary-dark); }
+
+  /* The sheet, as in the app: paper, ink lines, green price buttons. */
+  .dim { position: absolute; inset: 0; z-index: 4; background: color-mix(in srgb, var(--ink) 25%, transparent); }
+  .sheet { position: absolute; z-index: 5; left: 0; right: 0; bottom: 62px; padding: 12px 12px 14px; background: var(--paper); color: var(--ink); border-top: 3px solid var(--ink); border-radius: 22px 22px 0 0; overflow: hidden; }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-weight: 700; font-size: 1.1rem; }
+  .sheet-head .x { width: 32px; height: 32px; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 10px; font-size: 0.9rem; }
+  .sheet-head .stock { margin-left: auto; margin-right: 10px; padding: 2px 10px; border: 2px solid var(--ink); border-radius: 999px; background: #fff1c4; font-family: var(--font-title); font-weight: 400; font-size: 0.95rem; }
+  .rows { display: grid; gap: 8px; }
+  .row { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; gap: 9px; align-items: center; padding: 7px 9px; border: 2px solid var(--ink); border-radius: 12px; background: var(--paper); }
+  .row.best { background: #fff6d8; }
+  .row > i { font-style: normal; font-size: 1.6rem; text-align: center; }
+  .row b { display: block; font-size: 0.92rem; }
+  .row small { display: block; color: var(--ink-muted); font-weight: 600; font-size: 0.74rem; line-height: 1.2; }
+  .buy { padding: 6px 9px; border: 2px solid var(--ink); border-radius: 10px; background: #2f9d6a; color: var(--paper); font-weight: 700; font-size: 0.8rem; white-space: nowrap; box-shadow: 0 2px 0 var(--ink); text-align: center; }
+  .buy.off { background: #e6dfd3; color: var(--ink-muted); box-shadow: none; }
+  .buy.off em { display: block; font-style: normal; font-size: 0.72em; }
+  .more { margin-top: 6px; text-align: center; color: var(--ink-muted); font-weight: 700; font-size: 0.74rem; }
+
+  /* A: the crystal button on the sheet's edge. */
+  .tap-button { position: absolute; z-index: 7; width: 96px; height: 96px; border-radius: 50%; display: grid; place-items: center;
+    background: radial-gradient(circle at 50% 40%, #4a2f78, #1d1430 75%); border: 4px solid var(--primary); box-shadow: 0 0 0 3px var(--ink), 0 0 26px rgba(255, 216, 107, 0.55); }
+  .tap-button svg { width: 80px; height: 80px; }
+  .tap-button small { position: absolute; bottom: -22px; left: 50%; transform: translateX(-50%); padding: 1px 8px; border-radius: 999px; background: var(--ink); color: var(--primary); font-weight: 700; font-size: 0.72rem; white-space: nowrap; }
+
+  /* The "+1.0" that float up from a tap. */
+  .float { position: absolute; z-index: 8; font-family: var(--font-title); color: var(--primary); font-size: 1.05rem; text-shadow: 0 2px 0 var(--ink), 0 0 6px var(--ink); }
+  .float.small { font-size: 0.85rem; opacity: 0.7; }
+  .finger { position: absolute; z-index: 8; width: 46px; height: 46px; border-radius: 50%; border: 3px solid rgba(255, 255, 255, 0.85); box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.25); }
+
+  /* C: the strip of cards above the dock. */
+  .strip { position: absolute; z-index: 5; left: 0; right: 0; bottom: 62px; height: 178px; padding: 8px 0 10px; background: linear-gradient(transparent, rgba(18, 11, 30, 0.92) 18%); }
+  .strip-head { display: flex; gap: 6px; padding: 0 12px 6px; align-items: center; font-weight: 700; font-size: 0.8rem; color: var(--text-muted); }
+  .strip-head b { color: var(--primary); font-family: var(--font-title); font-weight: 400; font-size: 1rem; }
+  .strip-head .x { margin-left: auto; width: 26px; height: 26px; display: grid; place-items: center; border: 2px solid var(--text-muted); border-radius: 8px; font-size: 0.75rem; }
+  .cards { display: flex; gap: 8px; padding: 0 12px; overflow: hidden; }
+  .card { flex: 0 0 132px; display: grid; gap: 3px; justify-items: center; text-align: center; padding: 8px 7px; border: 2px solid var(--ink); border-radius: 14px; background: var(--paper); color: var(--ink); }
+  .card.best { background: #fff6d8; }
+  .card i { font-style: normal; font-size: 1.5rem; line-height: 1; }
+  .card b { font-size: 0.85rem; }
+  .card small { color: var(--ink-muted); font-weight: 600; font-size: 0.7rem; line-height: 1.15; }
+  .card .buy { justify-self: stretch; }
+
+  /* D: the sheet as a column on the left. */
+  .side { position: absolute; z-index: 5; left: 0; top: 150px; bottom: 62px; width: 226px; padding: 10px 8px; background: var(--paper); color: var(--ink); border: 3px solid var(--ink); border-left: 0; border-bottom: 0; border-radius: 0 22px 0 0; overflow: hidden; }
+  .side .row { grid-template-columns: 30px minmax(0, 1fr); padding: 6px 7px; gap: 6px; }
+  .side .row > i { font-size: 1.3rem; }
+  .side .row .buy { grid-column: 1 / -1; }
+  .side .sheet-head { font-size: 1rem; margin-bottom: 8px; }
+
+  .pick { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--success); color: var(--ink); font-family: var(--font-body); font-weight: 700; font-size: 0.75rem; vertical-align: 3px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="page-head">
+    <h1>Shop and tap at the same time: four ways</h1>
+    <p>Today, opening Build, Heroes, Attack or Tap covers the bottom of the screen, where your crystal is, and dims the rest: a tap outside the sheet only closes it. So you stop mining while you choose. Here are four ways to keep tapping with a sheet open, on the phone at 375 px, drawn at the same moment: Build open, 1:42 left, you 312 gems.</p>
+    <p>In B, C and D the dimming goes away: everything you see above the sheet stays alive, so you can also <b>chase rats, hit the troll and use a hero</b> while a sheet is open. Close it with ✕ or its dock button. <b>The rules don't change</b>: the same taps, the same limit of taps per second.</p>
+  </header>
+  <div class="views" id="views"></div>
+</div>
+
+<script>
+// ---------- Drawing helpers: an SVG island, crystal, hoard, mascot, buildings, bridge and attacks ----------
+
+const GEMS = ["#ff6b9a", "#5be0a0", "#4aa3df", "#ffd86b", "#c3a3f2", "#ff9a4f"];
+const f = (n) => n.toFixed(1);
+
+function rng(seed) {
+  let s = seed;
+  return () => (s = (s * 16807) % 2147483647) / 2147483647;
+}
+
+const DEFS = `
+<defs>
+  <radialGradient id="topMe" cx="50%" cy="35%" r="70%"><stop offset="0" stop-color="#6e5ea0"/><stop offset="1" stop-color="#463a6a"/></radialGradient>
+  <radialGradient id="topThem" cx="50%" cy="35%" r="70%"><stop offset="0" stop-color="#7a4c72"/><stop offset="1" stop-color="#4c2f48"/></radialGradient>
+  <linearGradient id="cliff" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2d55"/><stop offset="1" stop-color="#140c20"/></linearGradient>
+  <linearGradient id="cr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e6d6ff"/><stop offset=".45" stop-color="#b48cf0"/><stop offset="1" stop-color="#6b3fb8"/></linearGradient>
+  <linearGradient id="cr2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9b0f5"/><stop offset="1" stop-color="#5b2fa0"/></linearGradient>
+  <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
+</defs>`;
+
+/** One crystal shard, its base centred on (x, y). */
+function shard(x, y, w, h, tilt, fill) {
+  const p = [[x - w / 2, y], [x - w / 2 + tilt * 0.3, y - h * 0.72], [x + tilt, y - h], [x + w / 2 + tilt * 0.3, y - h * 0.72], [x + w / 2, y]];
+  return `<polygon points="${p.map((q) => q.map(f).join(",")).join(" ")}" fill="${fill}" stroke="#160f24" stroke-width="${f(Math.max(1.2, w / 9))}" stroke-linejoin="round"/>`;
+}
+function crystal(x, y, s) {
+  return `<ellipse cx="${f(x)}" cy="${f(y - s * 0.4)}" rx="${f(s * 0.7)}" ry="${f(s * 0.6)}" fill="#a77cf0" opacity=".35" filter="url(#soft)"/>` +
+    shard(x - s * 0.3, y, s * 0.3, s * 0.62, -s * 0.1, "url(#cr2)") +
+    shard(x + s * 0.28, y + 1, s * 0.26, s * 0.5, s * 0.07, "url(#cr2)") +
+    shard(x, y + 2, s * 0.38, s, 0, "url(#cr)");
+}
+/** A heap of gems on (x, y), radius r. */
+function hoard(x, y, r, n, seed) {
+  const R = rng(seed);
+  const gems = [];
+  for (let i = 0; i < n; i++) {
+    const a = R() * Math.PI * 2, d = Math.sqrt(R()) * r;
+    const px = x + Math.cos(a) * d, py = y + Math.sin(a) * d * 0.45 - (r - d) * 0.55;
+    gems.push({ py, svg: `<circle cx="${f(px)}" cy="${f(py)}" r="${f((1.2 + R() * 1.4) * r / 26)}" fill="${GEMS[i % GEMS.length]}" stroke="#160f24" stroke-width=".5"/>` });
+  }
+  gems.sort((a, b) => a.py - b.py);
+  return `<ellipse cx="${f(x)}" cy="${f(y + r * 0.1)}" rx="${f(r * 1.05)}" ry="${f(r * 0.42)}" fill="#160f24" opacity=".35"/>` + gems.map((g) => g.svg).join("");
+}
+/** A mascot standing on (x, y), s tall: mine a round rock creature, theirs a wisp of glowing orbs. `back` turns mine away from the camera. */
+function mascot(x, y, s, side, back = false) {
+  const shadow = `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(s * 0.42)}" ry="${f(s * 0.13)}" fill="#0b0712" opacity=".45"/>`;
+  if (side === "me") {
+    const eyes = back ? "" :
+      `<circle cx="${f(x - s * 0.13)}" cy="${f(y - s * 0.52)}" r="${f(s * 0.06)}" fill="#160f24"/><circle cx="${f(x + s * 0.13)}" cy="${f(y - s * 0.52)}" r="${f(s * 0.06)}" fill="#160f24"/>` +
+      `<path d="M${f(x - s * 0.07)},${f(y - s * 0.38)} q${f(s * 0.07)},${f(s * 0.06)} ${f(s * 0.14)},0" stroke="#160f24" stroke-width="${f(s * 0.03)}" fill="none" stroke-linecap="round"/>`;
+    const pick = `<path d="M${f(x + s * 0.3)},${f(y - s * 0.2)} L${f(x + s * 0.58)},${f(y - s * 0.95)}" stroke="#8a5a2e" stroke-width="${f(s * 0.07)}" stroke-linecap="round"/>` +
+      `<path d="M${f(x + s * 0.38)},${f(y - s * 0.98)} q${f(s * 0.22)},${f(-s * 0.12)} ${f(s * 0.42)},${f(s * 0.08)}" stroke="#d8dce8" stroke-width="${f(s * 0.08)}" fill="none" stroke-linecap="round"/>`;
+    const crown = `<path d="M${f(x - s * 0.14)},${f(y - s * 0.8)} l${f(s * 0.05)},${f(-s * 0.16)} l${f(s * 0.09)},${f(s * 0.09)} l${f(s * 0.09)},${f(-s * 0.09)} l${f(s * 0.05)},${f(s * 0.16)} z" fill="#ffd86b" stroke="#160f24" stroke-width="${f(s * 0.025)}"/>`;
+    return shadow + (back ? pick : "") +
+      `<ellipse cx="${f(x)}" cy="${f(y - s * 0.42)}" rx="${f(s * 0.36)}" ry="${f(s * 0.4)}" fill="${back ? "#a87c58" : "#c49a74"}" stroke="#160f24" stroke-width="${f(s * 0.035)}"/>` +
+      `<circle cx="${f(x - s * 0.15)}" cy="${f(y - s * 0.3)}" r="${f(s * 0.05)}" fill="#8a6446"/><circle cx="${f(x + s * 0.12)}" cy="${f(y - s * 0.65)}" r="${f(s * 0.04)}" fill="#8a6446"/>` +
+      eyes + crown + (back ? "" : pick);
+  }
+  const orbs = [[0, -0.55, 0.22, "#7ef0e0"], [-0.24, -0.38, 0.14, "#ff8ad8"], [0.24, -0.42, 0.13, "#9fd8ff"], [0.05, -0.86, 0.1, "#ff8ad8"]];
+  return shadow + orbs.map(([dx, dy, r, c]) =>
+    `<circle cx="${f(x + dx * s)}" cy="${f(y + dy * s)}" r="${f(r * s * 1.6)}" fill="${c}" opacity=".25" filter="url(#soft)"/>` +
+    `<circle cx="${f(x + dx * s)}" cy="${f(y + dy * s)}" r="${f(r * s)}" fill="${c}" stroke="#160f24" stroke-width="${f(s * 0.025)}"/>`).join("") +
+    (back ? "" : `<circle cx="${f(x - s * 0.07)}" cy="${f(y - s * 0.57)}" r="${f(s * 0.035)}" fill="#160f24"/><circle cx="${f(x + s * 0.07)}" cy="${f(y - s * 0.57)}" r="${f(s * 0.035)}" fill="#160f24"/>`);
+}
+/** Buildings: a Prospector's tent, a Mine shaft, a Guard post. */
+function tent(x, y, s) {
+  return `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(s * 0.55)}" ry="${f(s * 0.15)}" fill="#0b0712" opacity=".4"/>` +
+    `<path d="M${f(x - s * 0.5)},${f(y)} L${f(x)},${f(y - s * 0.75)} L${f(x + s * 0.5)},${f(y)} Z" fill="#d79a52" stroke="#160f24" stroke-width="${f(s * 0.05)}" stroke-linejoin="round"/>` +
+    `<path d="M${f(x - s * 0.12)},${f(y)} L${f(x)},${f(y - s * 0.32)} L${f(x + s * 0.12)},${f(y)} Z" fill="#3a2414"/>`;
+}
+function shaft(x, y, s) {
+  return `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(s * 0.5)}" ry="${f(s * 0.15)}" fill="#0b0712" opacity=".5"/>` +
+    `<path d="M${f(x - s * 0.38)},${f(y)} L${f(x - s * 0.22)},${f(y - s * 0.85)} M${f(x + s * 0.38)},${f(y)} L${f(x + s * 0.22)},${f(y - s * 0.85)} M${f(x - s * 0.3)},${f(y - s * 0.85)} L${f(x + s * 0.3)},${f(y - s * 0.85)}" stroke="#8a5a2e" stroke-width="${f(s * 0.09)}" stroke-linecap="round"/>` +
+    `<circle cx="${f(x)}" cy="${f(y - s * 0.85)}" r="${f(s * 0.15)}" fill="none" stroke="#c9b7e6" stroke-width="${f(s * 0.05)}"/>`;
+}
+function guard(x, y, s) {
+  return `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(s * 0.36)}" ry="${f(s * 0.12)}" fill="#0b0712" opacity=".45"/>` +
+    `<rect x="${f(x - s * 0.24)}" y="${f(y - s * 0.8)}" width="${f(s * 0.48)}" height="${f(s * 0.8)}" rx="${f(s * 0.04)}" fill="#8b8fa8" stroke="#160f24" stroke-width="${f(s * 0.05)}"/>` +
+    `<path d="M${f(x - s * 0.3)},${f(y - s * 0.8)} h${f(s * 0.6)} v${f(-s * 0.14)} h${f(-s * 0.14)} v${f(s * 0.07)} h${f(-s * 0.1)} v${f(-s * 0.07)} h${f(-s * 0.12)} v${f(s * 0.07)} h${f(-s * 0.1)} v${f(-s * 0.07)} h${f(-s * 0.14)} z" fill="#8b8fa8" stroke="#160f24" stroke-width="${f(s * 0.05)}" stroke-linejoin="round"/>` +
+    `<rect x="${f(x - s * 0.07)}" y="${f(y - s * 0.55)}" width="${f(s * 0.14)}" height="${f(s * 0.2)}" rx="${f(s * 0.06)}" fill="#ffd86b"/>`;
+}
+function torch(x, y, s) {
+  return `<path d="M${f(x)},${f(y)} L${f(x)},${f(y - s)}" stroke="#8a5a2e" stroke-width="${f(s * 0.1)}" stroke-linecap="round"/>` +
+    `<circle cx="${f(x)}" cy="${f(y - s * 1.08)}" r="${f(s * 0.3)}" fill="#ffb347" opacity=".4" filter="url(#soft)"/>` +
+    `<path d="M${f(x)},${f(y - s * 1.35)} q${f(s * 0.14)},${f(s * 0.16)} 0,${f(s * 0.3)} q${f(-s * 0.14)},${f(-s * 0.14)} 0,${f(-s * 0.3)}" fill="#ffd86b"/>`;
+}
+const BUILD = { tent, shaft, guard, torch };
+
+/**
+ * An island: (x, y) the centre of its top, rx and ry its radii. `side` is "me" or "them".
+ * Things stand at [u, v] in the island's own frame, from -1 to 1 across and back to front.
+ */
+function island({ x, y, rx, ry, side, crystalAt = [0.1, -0.15], crystalS, hoardAt = [-0.5, -0.05], hoardR, mascotAt = [0.35, 0.15], mascotS, things = [], back = false, depth = 2.6 }) {
+  const trim = side === "me" ? "#ffd86b" : "#ff7a6b";
+  const at = ([u, v]) => [x + u * rx, y + v * ry];
+  const cliff = `<path d="M${f(x - rx)},${f(y)} A${f(rx)},${f(ry)} 0 0 0 ${f(x + rx)},${f(y)} L${f(x + rx * 0.66)},${f(y + ry * 1.45)} L${f(x + rx * 0.22)},${f(y + ry * depth)} L${f(x - rx * 0.24)},${f(y + ry * (depth * 0.66))} L${f(x - rx * 0.7)},${f(y + ry * 1.25)} Z" fill="url(#cliff)"/>`;
+  const halo = side === "me"
+    ? `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(rx + 4)}" ry="${f(ry + 3)}" fill="none" stroke="#ffd86b" stroke-width="6" opacity=".35" filter="url(#soft)"/>`
+    : "";
+  const top = `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(rx)}" ry="${f(ry)}" fill="url(#${side === "me" ? "topMe" : "topThem"})" stroke="${trim}" stroke-width="${side === "me" ? 3 : 2.5}"/>`;
+  const items = [];
+  const [cx, cy] = at(crystalAt);
+  items.push({ y: cy, svg: crystal(cx, cy, crystalS) });
+  const [hx, hy] = at(hoardAt);
+  items.push({ y: hy, svg: hoard(hx, hy, hoardR, Math.round(hoardR * 4.2), side === "me" ? 7 : 11) });
+  const [mx, my] = at(mascotAt);
+  items.push({ y: my, svg: mascot(mx, my, mascotS, side, back) });
+  for (const [kind, u, v, s] of things) {
+    const [tx, ty] = at([u, v]);
+    items.push({ y: ty, svg: BUILD[kind](tx, ty, s) });
+  }
+  items.sort((a, b) => a.y - b.y);
+  return cliff + halo + top + items.map((i) => i.svg).join("");
+}
+/** A rope bridge from (x1, y1) to (x2, y2), w1 and w2 wide at its two ends. */
+function bridge(x1, y1, x2, y2, w1, w2) {
+  const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L;
+  const n = Math.max(4, Math.round(L / 8));
+  let planks = "";
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, cx = x1 + dx * t, cy = y1 + dy * t, w = (w1 + (w2 - w1) * t) / 2;
+    planks += `<line x1="${f(cx - nx * w)}" y1="${f(cy - ny * w)}" x2="${f(cx + nx * w)}" y2="${f(cy + ny * w)}" stroke="#b08458" stroke-width="${f(1.5 + 2.5 * (w1 + (w2 - w1) * t) / 26)}" stroke-linecap="round"/>`;
+  }
+  const rope = (s) => `<line x1="${f(x1 + s * nx * w1 / 2)}" y1="${f(y1 + s * ny * w1 / 2)}" x2="${f(x2 + s * nx * w2 / 2)}" y2="${f(y2 + s * ny * w2 / 2)}" stroke="#5a3d22" stroke-width="2"/>`;
+  return rope(-1) + planks + rope(1);
+}
+/** A rat on its way, at (x, y), s long, facing right (dir 1) or left (-1). */
+function rat(x, y, s, dir = 1) {
+  return `<g transform="translate(${f(x)},${f(y)}) scale(${dir},1)">` +
+    `<path d="M${f(-s * 0.45)},${f(-s * 0.1)} q${f(-s * 0.35)},${f(-s * 0.05)} ${f(-s * 0.5)},${f(-s * 0.35)}" stroke="#c9a3b8" stroke-width="${f(s * 0.07)}" fill="none" stroke-linecap="round"/>` +
+    `<ellipse cx="0" cy="${f(-s * 0.2)}" rx="${f(s * 0.48)}" ry="${f(s * 0.24)}" fill="#8f8399" stroke="#160f24" stroke-width="${f(s * 0.05)}"/>` +
+    `<circle cx="${f(s * 0.32)}" cy="${f(-s * 0.4)}" r="${f(s * 0.12)}" fill="#c9a3b8" stroke="#160f24" stroke-width="${f(s * 0.04)}"/>` +
+    `<circle cx="${f(s * 0.4)}" cy="${f(-s * 0.22)}" r="${f(s * 0.04)}" fill="#160f24"/></g>`;
+}
+/** A gem knot on the bridge: where the tug of war stands. */
+function knot(x, y) {
+  return `<circle cx="${f(x)}" cy="${f(y)}" r="22" fill="#ffd86b" opacity=".35" filter="url(#soft)"/>` +
+    `<path d="M${f(x)},${f(y - 13)} L${f(x + 11)},${f(y)} L${f(x)},${f(y + 13)} L${f(x - 11)},${f(y)} Z" fill="#ffd86b" stroke="#160f24" stroke-width="2.5" stroke-linejoin="round"/>`;
+}
+/** Rocks and stalactites far off, the same behind every option. */
+function cave(seed) {
+  const R = rng(seed);
+  let out = "";
+  for (let i = 0; i < 9; i++) {
+    const x = R() * 375, w = 14 + R() * 26, h = 30 + R() * 70;
+    out += `<path d="M${f(x - w / 2)},0 L${f(x)},${f(h)} L${f(x + w / 2)},0 Z" fill="#241838"/>`;
+  }
+  for (let i = 0; i < 26; i++) out += `<circle cx="${f(R() * 375)}" cy="${f(120 + R() * 560)}" r="${f(0.6 + R() * 1.2)}" fill="#c3a3f2" opacity="${f(0.2 + R() * 0.4)}"/>`;
+  return out;
+}
+
+
+/** A hired hero on its pedestal, with the green ring of a ready active. */
+function hero(x, y, s) {
+  return `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(s * 0.55)}" ry="${f(s * 0.2)}" fill="#2a1d3d" stroke="#5be0a0" stroke-width="${f(s * 0.09)}"/>` +
+    `<rect x="${f(x - s * 0.22)}" y="${f(y - s * 0.75)}" width="${f(s * 0.44)}" height="${f(s * 0.55)}" rx="${f(s * 0.14)}" fill="#e0703f" stroke="#160f24" stroke-width="${f(s * 0.05)}"/>` +
+    `<circle cx="${f(x)}" cy="${f(y - s * 0.9)}" r="${f(s * 0.2)}" fill="#f0c9a0" stroke="#160f24" stroke-width="${f(s * 0.05)}"/>` +
+    `<path d="M${f(x - s * 0.22)},${f(y - s * 0.98)} q${f(s * 0.22)},${f(-s * 0.3)} ${f(s * 0.44)},0 z" fill="#ffd86b" stroke="#160f24" stroke-width="${f(s * 0.04)}"/>`;
+}
+BUILD.hero = hero;
+
+// ---------- The match today, over your shoulder; dy slides it up ----------
+
+function shoulder(dy = 0) {
+  return `<g transform="translate(0,${-dy})">` +
+    `<ellipse cx="200" cy="250" rx="160" ry="70" fill="#ff7a6b" opacity=".08" filter="url(#soft)"/>` +
+    island({ x: 195, y: 245, rx: 105, ry: 32, side: "them", crystalS: 60, hoardR: 20, mascotS: 34, crystalAt: [0.42, -0.4], hoardAt: [-0.45, -0.3], mascotAt: [-0.08, 0.05],
+      things: [["hero", 0.18, 0.55, 26], ["hero", -0.32, 0.6, 26], ["tent", -0.85, 0.1, 22], ["shaft", 0.86, 0.05, 24]], depth: 3 }) +
+    bridge(205, 478, 193, 272, 36, 16) +
+    rat(199, 380, 17, -1) +
+    island({ x: 175, y: 545, rx: 205, ry: 78, side: "me", crystalS: 150, hoardR: 30, mascotS: 60, crystalAt: [0.62, 0.05], hoardAt: [0.05, -0.5], mascotAt: [0.33, 0.32],
+      things: [["tent", -0.62, -0.4, 30], ["shaft", 0.86, -0.6, 30], ["guard", 0.08, 0.78, 28], ["torch", -0.35, -0.82, 24], ["hero", -0.52, 0.2, 34], ["hero", -0.22, 0.05, 34], ["tent", -0.85, 0.35, 26]], depth: 1.8 }) +
+    `</g>`;
+}
+const svg = (body) => `<svg class="scene" viewBox="0 0 375 812" xmlns="http://www.w3.org/2000/svg">${DEFS}${cave(3)}${body}</svg>`;
+
+const HUD = `<div class="hud"><span class="round">‹</span><span class="timer">⏱ 1:42</span><span class="round">…</span><span class="round">?</span></div>`;
+const VERSUS = `<div class="vs-head">` +
+  `<div class="plate"><img src="/races/growers.webp" alt=""><span><b>312</b><small>You · 4.2 / s</small></span></div>` +
+  `<span class="vs">VS</span>` +
+  `<div class="plate them"><img src="/races/wisps.webp" alt=""><span><b>288</b><small>Flint (bot) · 3.9 / s</small></span></div></div>` +
+  `<div class="ribbon up" style="top:122px">You lead +24</div>`;
+const DOCK = `<div class="dock"><span class="on"><i>⛏</i>Build</span><span><i>🧑‍🚀</i>Heroes 2/3</span><span><i>⚔</i>Attack</span><span><i>💎</i>Tap</span></div>`;
+
+const ROWS = [
+  { i: "⛺", name: "Prospector (2)", what: "+0.40 / s · back in 38 s", buy: "Buy · 120", best: true },
+  { i: "⛏", name: "Mine Shaft (1)", what: "+1.60 / s · back in 52 s", buy: "Buy · 600", off: "Need 288" },
+  { i: "🔥", name: "Crystal Forge", what: "+6.00 / s · back in 70 s", buy: "Buy · 2,400", off: "Need 2,088" },
+  { i: "🪨", name: "Deep Drill", what: "+24 / s · back in 95 s", buy: "Buy · 9,000", off: "Need 8,688" },
+  { i: "🏮", name: "Lanterns", what: "Prospectors mine 20 % more", buy: "Buy · 400", off: "Need 88" },
+  { i: "🛤", name: "Rails", what: "Mine Shafts mine 20 % more", buy: "Buy · 1,500", off: "Need 1,188" },
+];
+const buy = (r) => r.off ? `<span class="buy off">${r.buy}<em>(${r.off})</em></span>` : `<span class="buy">${r.buy}</span>`;
+const rows = (n) => `<div class="rows">${ROWS.slice(0, n).map((r) => `<div class="row ${r.best ? "best" : ""}"><i>${r.i}</i><span><b>${r.name}</b><small>${r.what}</small></span>${buy(r)}</div>`).join("")}</div>`;
+const sheet = (top, n, extra = "", stock = "") => `<div class="sheet" style="top:${top}px"><div class="sheet-head"><span>Build</span>${stock}<span class="x">✕</span></div>${rows(n)}${extra}</div>`;
+const floats = (x, y) => `<span class="float" style="left:${x}px;top:${y}px">+1.0</span><span class="float small" style="left:${x + 26}px;top:${y - 24}px">+1.0</span><span class="float small" style="left:${x - 18}px;top:${y - 40}px">+1.0</span>`;
+
+// ---------- The options ----------
+
+const options = [
+  {
+    key: "today",
+    title: "Today · The sheet hides the crystal",
+    text: "The sheet rises over the bottom of the screen and dims the rest. Your crystal is under it; a tap above the sheet only closes it.",
+    phone: () => svg(shoulder(0)) + HUD + VERSUS + `<div class="dim"></div>` + sheet(232, 6) + DOCK,
+  },
+  {
+    key: "a",
+    title: "A · A crystal on the sheet",
+    text: "The sheet stays as today, dimmed behind, but a round crystal button sits on its top edge, on the right, in every sheet. Tap it as you would the crystal: the same gems, the same sound, the same +1.0. Your stock shows in the sheet's title, so you see it climb up to the price you want.",
+    pros: [
+      "The smallest change: the four sheets, the laptop and the phone at once.",
+      "The button sits right above the price buttons: tap, tap, tap, buy, with one thumb.",
+    ],
+    cons: [
+      "You tap a flat button, not the crystal in 3D: you see the miner swing only above the sheet's edge.",
+      "The arena stays dimmed: no chasing rats or hitting the troll with a sheet open.",
+    ],
+    work: "Small: half a day.",
+    phone: () => svg(shoulder(0)) + HUD + VERSUS + `<div class="dim"></div>` +
+      sheet(232, 6, "", `<span class="stock">💎 312</span>`) +
+      `<div class="tap-button" style="right:14px;top:170px"><svg viewBox="0 0 80 80">${crystal(40, 70, 62)}</svg><small>Tap · +1.0</small></div>` +
+      floats(250, 156) + DOCK,
+  },
+  {
+    key: "b",
+    title: "B · Half sheet, the arena slides up",
+    text: "The sheet rises only to the middle of the screen and nothing is dimmed. The 3D scene slides up with it, so that your crystal, your miner and your heroes stand just above the sheet. Tap the real crystal as always; scroll the sheet for the rows below.",
+    pros: [
+      "The real crystal, the swing, the gems: nothing changes in how you mine.",
+      "The arena stays alive above the sheet: chase rats, hit the troll, tap a hero.",
+      "The same on the laptop's tablet, with more room.",
+    ],
+    cons: [
+      "Five rows at a time: scroll for the rest (Attack has the most).",
+      "Their island slides behind the scores while a sheet is open.",
+    ],
+    work: "Medium: the half sheet, the slide of the 3D view (the camera already knows how). About a day.",
+    pick: true,
+    phone: () => svg(shoulder(196)) + HUD + VERSUS + sheet(432, 4, `<div class="more">↓ 2 more</div>`, `<span class="stock">💎 312</span>`) +
+      `<span class="finger" style="left:280px;top:270px"></span>` + floats(250, 188) + DOCK,
+  },
+  {
+    key: "c",
+    title: "C · Cards above the dock",
+    text: "The sheet becomes a strip of cards just above the dock, that you swipe sideways. Almost all the arena stays in view, crystal included, and alive.",
+    pros: [
+      "The most arena in view of the four.",
+      "Very \"mobile game\": tap the crystal, swipe, buy, all with one thumb.",
+    ],
+    cons: [
+      "Less text on a card: \"back in 38 s\" and the help move into the \"?\" bubble.",
+      "The long sheets (Attack, Heroes, the trap setting, your teammate in 2v2) must be redrawn as cards.",
+      "Only two cards and a half in view: you swipe to find a row.",
+    ],
+    work: "Large: every row redrawn as a card. Two to three days.",
+    phone: () => svg(shoulder(60)) + HUD + VERSUS +
+      `<div class="strip"><div class="strip-head"><b>Build</b> · swipe for more →<span class="x">✕</span></div><div class="cards">` +
+      ROWS.slice(0, 3).map((r) => `<div class="card ${r.best ? "best" : ""}"><i>${r.i}</i><b>${r.name}</b><small>${r.what}</small>${buy(r)}</div>`).join("") +
+      `</div></div>` + `<span class="finger" style="left:280px;top:405px"></span>` + floats(250, 322) + DOCK,
+  },
+  {
+    key: "d",
+    title: "D · The sheet on the left, the crystal on the right",
+    text: "The sheet becomes a column on the left, from under the scores down to the dock. Your crystal stands on the right of your island: it stays in view, in 3D, and you tap it with your right thumb.",
+    pros: [
+      "The real crystal, and no camera move.",
+      "A tall list: six rows in view without scrolling.",
+    ],
+    cons: [
+      "Narrow rows: the price goes under the name, the text on two lines.",
+      "It hides your heroes, the bridge and half of their island while it is open.",
+      "Made for right thumbs.",
+    ],
+    work: "Medium: the side sheet and narrow rows. About a day.",
+    phone: () => svg(shoulder(0)) + HUD + VERSUS +
+      `<div class="side"><div class="sheet-head"><span>Build</span><span class="x">✕</span></div><div class="rows">` +
+      ROWS.slice(0, 5).map((r) => `<div class="row ${r.best ? "best" : ""}"><i>${r.i}</i><span><b>${r.name}</b><small>${r.what}</small></span>${buy(r)}</div>`).join("") +
+      `</div></div>` + `<span class="finger" style="left:280px;top:450px"></span>` + floats(262, 372) + DOCK,
+  },
+];
+
+const views = document.getElementById("views");
+for (const o of options) {
+  const li = (cls, items) => items.map((t) => `<li class="${cls}">${t}</li>`).join("");
+  views.insertAdjacentHTML("beforeend", `
+    <figure class="view ${o.key === "today" ? "today" : ""}" id="${o.key}">
+      <div class="phone">${o.phone()}</div>
+      <figcaption><b class="title">${o.title}${o.pick ? `<span class="pick">Recommended</span>` : ""}</b>${o.text}
+        ${o.key === "today" ? "" : `<ul>${li("pro", o.pros)}${li("con", o.cons)}<li class="work">${o.work}</li></ul>`}
+      </figcaption>
+    </figure>`);
+}
+</script>
+</body>
+</html>

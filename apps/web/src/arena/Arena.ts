@@ -11,14 +11,25 @@ import { Cave } from "./cave.ts";
 import { disposeObject } from "./dispose.ts";
 import { createKit } from "./models.ts";
 import { Side } from "./side.ts";
-import { CAMERA, HALF_WIDTH, type IslandStage, LOOK_AT, MIN_HALF_HEIGHT, MY_ISLAND, THEIR_ISLAND } from "./staging.ts";
+import {
+  ABOVE_SHEET,
+  CAMERA,
+  HALF_WIDTH,
+  type IslandStage,
+  LOOK_AT,
+  MIN_HALF_HEIGHT,
+  MY_ISLAND,
+  THEIR_ISLAND,
+  TOP_ROOM,
+} from "./staging.ts";
 import { TagLayer } from "./tags.ts";
 import { skinsKey, themeOf } from "./themes.ts";
 import { BridgeTroll } from "./troll.ts";
 
-// The arena of the match screen in real-time 3D: your island close up, your
-// hired heroes in an arc in front of the crystal, the opponent's island far
-// off with their heroes, the bridge with the attacks in flight.
+// The arena of the match screen in real-time 3D, seen over your shoulder:
+// your island close up, your hired heroes in an arc beside the crystal, the
+// opponent's island across the bridge, facing you, with their heroes, and
+// the attacks in flight on the bridge.
 //
 // The arena only draws what it is given (ArenaState, computed from the match
 // as the server sent it): no rule of the game lives here. Taps go back
@@ -70,6 +81,13 @@ export class Arena {
     typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   private readonly point = new THREE.Vector3();
   private state: ArenaState | null = null;
+  /** The arena's size in CSS pixels, and the stage under the scores. */
+  private width = 1;
+  private height = 1;
+  private stage = 1;
+  /** How many pixels a sheet covers at the bottom of the arena, and how far the scene has slid up for it. */
+  private cover = 0;
+  private lift = 0;
   private frameId = 0;
   private bloom = true;
   private slowFrames = 0;
@@ -164,6 +182,11 @@ export class Arena {
     this.renderer.domElement.remove();
   }
 
+  /** A sheet covers `pixels` at the bottom of the arena (0 once it closes): the scene slides up so that my crystal stays above it. */
+  setCover(pixels: number) {
+    this.cover = Math.max(0, pixels);
+  }
+
   private fit() {
     const width = Math.max(1, this.container.clientWidth),
       height = Math.max(1, this.container.clientHeight);
@@ -171,11 +194,36 @@ export class Arena {
     this.kit.look.resize(width, height);
     this.renderer.setSize(width, height);
     this.composer.setSize(width, height);
-    this.camera.aspect = width / height;
+    // The islands are framed in the stage under the scores (TOP_ROOM); the view goes on above it, behind them.
+    this.width = width;
+    this.height = height;
+    this.stage = Math.max(1, height - TOP_ROOM);
+    this.camera.aspect = width / this.stage;
     // The width of the scene is fixed; on a wide arena (a tablet, a laptop in landscape) the height would
     // shrink and cut the islands, so it keeps at least MIN_HALF_HEIGHT and the scene widens instead.
     this.camera.fov = (2 * Math.atan(Math.max(HALF_WIDTH / this.camera.aspect, MIN_HALF_HEIGHT)) * 180) / Math.PI;
+    this.frameView();
+  }
+
+  /** The stage under the scores, slid up by `lift` pixels. */
+  private frameView() {
+    this.camera.setViewOffset(this.width, this.stage, 0, this.lift - TOP_ROOM, this.width, this.height);
     this.camera.updateProjectionMatrix();
+  }
+
+  /** While a sheet covers the bottom of the arena, the scene slides up until the foot of my crystal stands just above it; it slides back once the sheet closes. */
+  private slide(delta: number) {
+    let target = 0;
+    if (this.cover > 0) {
+      // Where the foot of the crystal would stand with the scene in place: where it stands now, plus the slide so far.
+      const foot = this.me.crystal.getWorldPosition(this.point).project(this.camera);
+      const footY = ((1 - foot.y) / 2) * this.height + this.lift;
+      target = Math.min(this.height / 2, Math.max(0, footY + ABOVE_SHEET - (this.height - this.cover)));
+    }
+    if (target === this.lift) return;
+    const step = this.lift + (target - this.lift) * (1 - Math.exp(-delta * 12));
+    this.lift = this.reduced || Math.abs(target - step) < 0.5 ? target : step;
+    this.frameView();
   }
 
   /** A tap goes to the first thing it reaches: the troll, an intruder in my mine, one of my heroes, then my crystal. */
@@ -235,6 +283,7 @@ export class Arena {
     const state = this.state;
     if (!state) return;
     this.watchSpeed(delta);
+    this.slide(delta);
     this.me.animate(state.me, time, delta, this.reduced);
     if (state.them) this.them.animate(state.them, time, delta, this.reduced);
     this.animateCrown(state, time);
@@ -273,7 +322,7 @@ export class Arena {
     this.crown.visible = !!leader?.miner;
     if (!leader?.miner) return;
     leader.miner.getWorldPosition(this.point);
-    const minerScale = leader.layout.minerScale;
+    const minerScale = leader.layout.minerScale * leader.scale;
     // Above the mascot's head.
     this.crown.position.set(this.point.x, this.point.y + minerScale * 1.9 + Math.sin(time * 2.2) * 0.06, this.point.z);
     this.crown.rotation.y = time * 1.4;

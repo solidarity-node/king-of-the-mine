@@ -3,7 +3,7 @@ import { RaceArt } from "../ui/RaceArt.tsx";
 import { gems, perSecond } from "../lib/names.ts";
 import { PathChips } from "./PathPick.tsx";
 
-/** One side of the scores under the arena: the race, the stock, the mining speed. */
+/** One side of the scores at the top of the arena, face to face with the other: the race, the stock, the mining speed. */
 export function Score({
   seat,
   stock,

@@ -623,13 +623,11 @@
   grid-column: 1 / -1;
 }
 
-/* The level's goal under the lead, during the match. */
-/* The goal during a level, and the level's rules under it. */
+/* The goal during a level, under the scores and the lead (.arena-top), and the level's rules under it. */
 .story-goal-wrap {
-  position: absolute;
-  top: calc(104px + env(safe-area-inset-top));
-  left: 12px;
-  max-width: calc(100% - 24px);
+  justify-self: start;
+  max-width: 100%;
+  padding-left: 4px;
   display: grid;
   justify-items: start;
   gap: 5px;

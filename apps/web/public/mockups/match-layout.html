@@ -1,0 +1,426 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>King of the Mine · You against them: four layouts for the match</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  /* The app's variables (:root of apps/web/src/styles.css). */
+  :root {
+    --primary: #ffd86b; --primary-light: #ffe38f; --primary-dark: #f2c14e;
+    --secondary: #8f5bd6; --secondary-light: #c3a3f2; --secondary-dark: #5b2fa0;
+    --ink: #160f24; --ink-muted: #6b6273; --panel: rgba(20, 12, 34, 0.82);
+    --text: #f4ecff; --text-muted: #c9b7e6;
+    --success: #5be0a0; --danger: #e05a4f; --danger-light: #ff8a7d; --info: #4aa3df;
+    --paper: #fffaf2;
+    --them: #ff7a6b;
+    --font-title: "Lilita One", "Fredoka", sans-serif;
+    --font-body: "Fredoka", ui-rounded, system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: var(--font-body); }
+  img { display: block; }
+
+  .page { max-width: 1500px; margin: 0 auto; padding: 28px 20px 64px; }
+  .page-head h1 { margin: 0 0 6px; font-family: var(--font-title); font-weight: 400; font-size: 2rem; color: var(--primary); }
+  .page-head p { margin: 0 0 6px; max-width: 100ch; color: var(--text-muted); line-height: 1.45; }
+  .page-head b { color: var(--text); }
+  .views { display: flex; flex-wrap: wrap; gap: 36px; margin-top: 26px; align-items: flex-start; }
+  .view { display: grid; gap: 12px; justify-items: center; margin: 0; }
+  .view figcaption { width: 375px; color: var(--text-muted); font-weight: 600; font-size: 0.9rem; line-height: 1.38; }
+  .view figcaption b.title { display: block; margin-bottom: 4px; font-family: var(--font-title); font-weight: 400; font-size: 1.3rem; color: var(--primary); }
+  .view.today figcaption b.title { color: var(--text-muted); }
+  .view figcaption ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+  .view figcaption li { padding-left: 20px; text-indent: -20px; }
+  .view figcaption li::before { display: inline-block; width: 20px; text-indent: 0; font-weight: 700; }
+  .view figcaption li.pro::before { content: "+"; color: var(--success); }
+  .view figcaption li.con::before { content: "−"; color: var(--danger-light); }
+  .view figcaption li.work::before { content: "⚒"; color: var(--primary); }
+
+  /* A phone at 375 px, the width the app is checked at. */
+  .phone { position: relative; box-sizing: content-box; width: 375px; height: 812px; border: 10px solid #0b0712; border-radius: 50px; overflow: clip; transform: translateZ(0);
+    box-shadow: 0 0 0 2px #4a3668, 0 0 0 5px #0b0712, 0 26px 70px rgba(0, 0, 0, 0.55);
+    background: radial-gradient(ellipse at 50% 35%, #2c1f45, #160d24 70%); }
+  .scene { position: absolute; left: 0; top: 0; width: 375px; height: 738px; }
+
+  /* The HUD: back, clock, menu, help. */
+  .hud { position: absolute; top: 14px; left: 12px; right: 12px; display: grid; grid-template-columns: 44px 1fr 44px 44px; gap: 8px; align-items: center; z-index: 2; }
+  .round { width: 44px; height: 44px; display: grid; place-items: center; border: 2px solid color-mix(in srgb, var(--primary-dark) 75%, transparent); border-radius: 50%;
+    background: color-mix(in srgb, var(--ink) 60%, transparent); color: var(--primary); font-family: var(--font-title); font-size: 1.2rem; }
+  .timer { justify-self: center; padding: 4px 16px; border: 2px solid color-mix(in srgb, var(--primary-dark) 60%, transparent); border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 60%, transparent); font-family: var(--font-title); font-size: 1.25rem; color: var(--primary); }
+
+  /* A score plate: avatar, gems, name and rate. */
+  .plate { position: absolute; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; border: 2px solid var(--primary-dark); border-radius: 14px; background: var(--panel); }
+  .plate.them { border-color: var(--them); }
+  .plate img { width: 34px; height: 34px; border-radius: 22%; }
+  .plate b { display: block; font-family: var(--font-title); font-weight: 400; font-size: 1.2rem; line-height: 1.05; color: var(--primary); }
+  .plate.them b { color: var(--them); }
+  .plate small { color: var(--text-muted); font-size: 0.72rem; white-space: nowrap; }
+  .plate.slim { padding: 4px 10px 4px 4px; }
+  .plate.slim img { width: 28px; height: 28px; }
+
+  .ribbon { position: absolute; z-index: 2; padding: 4px 16px 4px 12px; background: linear-gradient(var(--primary-light), var(--primary-dark)); color: var(--ink);
+    font-family: var(--font-title); font-size: 1.05rem; clip-path: polygon(0 0, 100% 0, 92% 50%, 100% 100%, 0 100%); }
+  .chip { position: absolute; z-index: 2; padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 0.78rem; white-space: nowrap;
+    background: color-mix(in srgb, var(--success) 28%, var(--ink)); border: 2px solid color-mix(in srgb, var(--success) 60%, transparent); }
+  .tag { position: absolute; z-index: 2; padding: 2px 8px; border-radius: 999px; font-weight: 700; font-size: 0.68rem; background: var(--panel); color: var(--text-muted); white-space: nowrap; }
+
+  /* B · the fighting-game bars. */
+  .bars { position: absolute; z-index: 2; left: 10px; right: 10px; top: 70px; display: grid; grid-template-columns: 40px 1fr 34px 1fr 40px; align-items: center; gap: 4px; }
+  .bars img { width: 40px; height: 40px; border-radius: 22%; border: 2px solid var(--primary-dark); }
+  .bars img.them { border-color: var(--them); }
+  .bar { height: 18px; border: 2px solid var(--ink); border-radius: 6px; background: #2a1d3d; overflow: hidden; display: flex; }
+  .bar.mine { justify-content: flex-end; }
+  .bar i { display: block; height: 100%; }
+  .bar.mine i { width: 92%; background: linear-gradient(var(--primary-light), var(--primary-dark)); }
+  .bar.theirs i { width: 78%; background: linear-gradient(#ffb0a6, var(--them)); }
+  .vs { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--ink); border: 2px solid var(--primary-dark); font-family: var(--font-title); color: var(--primary); font-size: 0.95rem; }
+  .bar-names { position: absolute; z-index: 2; left: 56px; right: 56px; top: 98px; display: flex; justify-content: space-between; font-size: 0.75rem; font-weight: 700; }
+  .bar-names b { font-family: var(--font-title); font-weight: 400; font-size: 1.05rem; color: var(--primary); }
+  .bar-names span:last-child { text-align: right; }
+  .bar-names span:last-child b { color: var(--them); }
+  .tap-hint { position: absolute; z-index: 2; left: 0; right: 0; top: 664px; text-align: center; color: var(--text-muted); font-weight: 700; font-size: 0.78rem; }
+
+  /* C · the window on their island. */
+  .window-label { position: absolute; z-index: 2; text-align: center; font-size: 0.7rem; font-weight: 700; color: var(--text-muted); }
+  .window-label b { display: block; font-family: var(--font-title); font-weight: 400; font-size: 1.1rem; color: var(--them); }
+
+  /* D · the versus header. */
+  .vs-head { position: absolute; z-index: 2; left: 12px; right: 12px; top: 68px; display: grid; grid-template-columns: 1fr 34px 1fr; align-items: center; gap: 6px; }
+  .vs-head .plate { position: static; }
+  .vs-head .plate.them { flex-direction: row-reverse; text-align: right; padding: 6px 6px 6px 10px; }
+
+  .dock { position: absolute; left: 0; right: 0; bottom: 0; height: 74px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 8px 10px 12px; background: #120b1e;
+    border-top: 2px solid color-mix(in srgb, var(--primary-dark) 50%, transparent); z-index: 3; }
+  .dock span { display: grid; place-items: center; align-content: center; gap: 2px; border: 2px solid color-mix(in srgb, var(--primary-dark) 45%, transparent); border-radius: 14px;
+    background: #22163a; color: var(--text); font-weight: 700; font-size: 0.78rem; }
+  .dock span i { font-style: normal; font-size: 1.1rem; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="page-head">
+    <h1>You against them: four layouts for the match</h1>
+    <p>Today your island fills the front of the screen and theirs floats small, far off, at the top right. Here are four other ways to stand the two sides in a duel, on the phone at 375 px. <b>Only the staging changes</b>: the same islands, buildings, heroes, attacks, bridge, crystal and dock, the same rules.</p>
+    <p>Each one is drawn at the same moment of the same match: 1:42 left, you 312 gems, the bot 288, your rats on their way.</p>
+  </header>
+  <div class="views" id="views"></div>
+</div>
+
+<script>
+// ---------- Drawing helpers: an SVG island, crystal, hoard, mascot, buildings, bridge and attacks ----------
+
+const GEMS = ["#ff6b9a", "#5be0a0", "#4aa3df", "#ffd86b", "#c3a3f2", "#ff9a4f"];
+const f = (n) => n.toFixed(1);
+
+function rng(seed) {
+  let s = seed;
+  return () => (s = (s * 16807) % 2147483647) / 2147483647;
+}
+
+const DEFS = `
+<defs>
+  <radialGradient id="topMe" cx="50%" cy="35%" r="70%"><stop offset="0" stop-color="#6e5ea0"/><stop offset="1" stop-color="#463a6a"/></radialGradient>
+  <radialGradient id="topThem" cx="50%" cy="35%" r="70%"><stop offset="0" stop-color="#7a4c72"/><stop offset="1" stop-color="#4c2f48"/></radialGradient>
+  <linearGradient id="cliff" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2d55"/><stop offset="1" stop-color="#140c20"/></linearGradient>
+  <linearGradient id="cr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e6d6ff"/><stop offset=".45" stop-color="#b48cf0"/><stop offset="1" stop-color="#6b3fb8"/></linearGradient>
+  <linearGradient id="cr2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9b0f5"/><stop offset="1" stop-color="#5b2fa0"/></linearGradient>
+  <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
+</defs>`;
+
+/** One crystal shard, its base centred on (x, y). */
+function shard(x, y, w, h, tilt, fill) {
+  const p = [[x - w / 2, y], [x - w / 2 + tilt * 0.3, y - h * 0.72], [x + tilt, y - h], [x + w / 2 + tilt * 0.3, y - h * 0.72], [x + w / 2, y]];
+  return `<polygon points="${p.map((q) => q.map(f).join(",")).join(" ")}" fill="${fill}" stroke="#160f24" stroke-width="${f(Math.max(1.2, w / 9))}" stroke-linejoin="round"/>`;
+}
+function crystal(x, y, s) {
+  return `<ellipse cx="${f(x)}" cy="${f(y - s * 0.4)}" rx="${f(s * 0.7)}" ry="${f(s * 0.6)}" fill="#a77cf0" opacity=".35" filter="url(#soft)"/>` +
+    shard(x - s * 0.3, y, s * 0.3, s * 0.62, -s * 0.1, "url(#cr2)") +
+    shard(x + s * 0.28, y + 1, s * 0.26, s * 0.5, s * 0.07, "url(#cr2)") +
+    shard(x, y + 2, s * 0.38, s, 0, "url(#cr)");
+}
+/** A heap of gems on (x, y), radius r. */
+function hoard(x, y, r, n, seed) {
+  const R = rng(seed);
+  const gems = [];
+  for (let i = 0; i < n; i++) {
+    const a = R() * Math.PI * 2, d = Math.sqrt(R()) * r;
+    const px = x + Math.cos(a) * d, py = y + Math.sin(a) * d * 0.45 - (r - d) * 0.55;
+    gems.push({ py, svg: `<circle cx="${f(px)}" cy="${f(py)}" r="${f((1.2 + R() * 1.4) * r / 26)}" fill="${GEMS[i % GEMS.length]}" stroke="#160f24" stroke-width=".5"/>` });
+  }
+  gems.sort((a, b) => a.py - b.py);
+  return `<ellipse cx="${f(x)}" cy="${f(y + r * 0.1)}" rx="${f(r * 1.05)}" ry="${f(r * 0.42)}" fill="#160f24" opacity=".35"/>` + gems.map((g) => g.svg).join("");
+}
+/** A mascot standing on (x, y), s tall: mine a round rock creature, theirs a wisp of glowing orbs. `back` turns mine away from the camera. */
+function mascot(x, y, s, side, back = false) {
+  const shadow = `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(s * 0.42)}" ry="${f(s * 0.13)}" fill="#0b0712" opacity=".45"/>`;
+  if (side === "me") {
+    const eyes = back ? "" :
+      `<circle cx="${f(x - s * 0.13)}" cy="${f(y - s * 0.52)}" r="${f(s * 0.06)}" fill="#160f24"/><circle cx="${f(x + s * 0.13)}" cy="${f(y - s * 0.52)}" r="${f(s * 0.06)}" fill="#160f24"/>` +
+      `<path d="M${f(x - s * 0.07)},${f(y - s * 0.38)} q${f(s * 0.07)},${f(s * 0.06)} ${f(s * 0.14)},0" stroke="#160f24" stroke-width="${f(s * 0.03)}" fill="none" stroke-linecap="round"/>`;
+    const pick = `<path d="M${f(x + s * 0.3)},${f(y - s * 0.2)} L${f(x + s * 0.58)},${f(y - s * 0.95)}" stroke="#8a5a2e" stroke-width="${f(s * 0.07)}" stroke-linecap="round"/>` +
+      `<path d="M${f(x + s * 0.38)},${f(y - s * 0.98)} q${f(s * 0.22)},${f(-s * 0.12)} ${f(s * 0.42)},${f(s * 0.08)}" stroke="#d8dce8" stroke-width="${f(s * 0.08)}" fill="none" stroke-linecap="round"/>`;
+    const crown = `<path d="M${f(x - s * 0.14)},${f(y - s * 0.8)} l${f(s * 0.05)},${f(-s * 0.16)} l${f(s * 0.09)},${f(s * 0.09)} l${f(s * 0.09)},${f(-s * 0.09)} l${f(s * 0.05)},${f(s * 0.16)} z" fill="#ffd86b" stroke="#160f24" stroke-width="${f(s * 0.025)}"/>`;
+    return shadow + (back ? pick : "") +
+      `<ellipse cx="${f(x)}" cy="${f(y - s * 0.42)}" rx="${f(s * 0.36)}" ry="${f(s * 0.4)}" fill="${back ? "#a87c58" : "#c49a74"}" stroke="#160f24" stroke-width="${f(s * 0.035)}"/>` +
+      `<circle cx="${f(x - s * 0.15)}" cy="${f(y - s * 0.3)}" r="${f(s * 0.05)}" fill="#8a6446"/><circle cx="${f(x + s * 0.12)}" cy="${f(y - s * 0.65)}" r="${f(s * 0.04)}" fill="#8a6446"/>` +
+      eyes + crown + (back ? "" : pick);
+  }
+  const orbs = [[0, -0.55, 0.22, "#7ef0e0"], [-0.24, -0.38, 0.14, "#ff8ad8"], [0.24, -0.42, 0.13, "#9fd8ff"], [0.05, -0.86, 0.1, "#ff8ad8"]];
+  return shadow + orbs.map(([dx, dy, r, c]) =>
+    `<circle cx="${f(x + dx * s)}" cy="${f(y + dy * s)}" r="${f(r * s * 1.6)}" fill="${c}" opacity=".25" filter="url(#soft)"/>` +
+    `<circle cx="${f(x + dx * s)}" cy="${f(y + dy * s)}" r="${f(r * s)}" fill="${c}" stroke="#160f24" stroke-width="${f(s * 0.025)}"/>`).join("") +
+    (back ? "" : `<circle cx="${f(x - s * 0.07)}" cy="${f(y - s * 0.57)}" r="${f(s * 0.035)}" fill="#160f24"/><circle cx="${f(x + s * 0.07)}" cy="${f(y - s * 0.57)}" r="${f(s * 0.035)}" fill="#160f24"/>`);
+}
+/** Buildings: a Prospector's tent, a Mine shaft, a Guard post. */
+function tent(x, y, s) {
+  return `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(s * 0.55)}" ry="${f(s * 0.15)}" fill="#0b0712" opacity=".4"/>` +
+    `<path d="M${f(x - s * 0.5)},${f(y)} L${f(x)},${f(y - s * 0.75)} L${f(x + s * 0.5)},${f(y)} Z" fill="#d79a52" stroke="#160f24" stroke-width="${f(s * 0.05)}" stroke-linejoin="round"/>` +
+    `<path d="M${f(x - s * 0.12)},${f(y)} L${f(x)},${f(y - s * 0.32)} L${f(x + s * 0.12)},${f(y)} Z" fill="#3a2414"/>`;
+}
+function shaft(x, y, s) {
+  return `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(s * 0.5)}" ry="${f(s * 0.15)}" fill="#0b0712" opacity=".5"/>` +
+    `<path d="M${f(x - s * 0.38)},${f(y)} L${f(x - s * 0.22)},${f(y - s * 0.85)} M${f(x + s * 0.38)},${f(y)} L${f(x + s * 0.22)},${f(y - s * 0.85)} M${f(x - s * 0.3)},${f(y - s * 0.85)} L${f(x + s * 0.3)},${f(y - s * 0.85)}" stroke="#8a5a2e" stroke-width="${f(s * 0.09)}" stroke-linecap="round"/>` +
+    `<circle cx="${f(x)}" cy="${f(y - s * 0.85)}" r="${f(s * 0.15)}" fill="none" stroke="#c9b7e6" stroke-width="${f(s * 0.05)}"/>`;
+}
+function guard(x, y, s) {
+  return `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(s * 0.36)}" ry="${f(s * 0.12)}" fill="#0b0712" opacity=".45"/>` +
+    `<rect x="${f(x - s * 0.24)}" y="${f(y - s * 0.8)}" width="${f(s * 0.48)}" height="${f(s * 0.8)}" rx="${f(s * 0.04)}" fill="#8b8fa8" stroke="#160f24" stroke-width="${f(s * 0.05)}"/>` +
+    `<path d="M${f(x - s * 0.3)},${f(y - s * 0.8)} h${f(s * 0.6)} v${f(-s * 0.14)} h${f(-s * 0.14)} v${f(s * 0.07)} h${f(-s * 0.1)} v${f(-s * 0.07)} h${f(-s * 0.12)} v${f(s * 0.07)} h${f(-s * 0.1)} v${f(-s * 0.07)} h${f(-s * 0.14)} z" fill="#8b8fa8" stroke="#160f24" stroke-width="${f(s * 0.05)}" stroke-linejoin="round"/>` +
+    `<rect x="${f(x - s * 0.07)}" y="${f(y - s * 0.55)}" width="${f(s * 0.14)}" height="${f(s * 0.2)}" rx="${f(s * 0.06)}" fill="#ffd86b"/>`;
+}
+function torch(x, y, s) {
+  return `<path d="M${f(x)},${f(y)} L${f(x)},${f(y - s)}" stroke="#8a5a2e" stroke-width="${f(s * 0.1)}" stroke-linecap="round"/>` +
+    `<circle cx="${f(x)}" cy="${f(y - s * 1.08)}" r="${f(s * 0.3)}" fill="#ffb347" opacity=".4" filter="url(#soft)"/>` +
+    `<path d="M${f(x)},${f(y - s * 1.35)} q${f(s * 0.14)},${f(s * 0.16)} 0,${f(s * 0.3)} q${f(-s * 0.14)},${f(-s * 0.14)} 0,${f(-s * 0.3)}" fill="#ffd86b"/>`;
+}
+const BUILD = { tent, shaft, guard, torch };
+
+/**
+ * An island: (x, y) the centre of its top, rx and ry its radii. `side` is "me" or "them".
+ * Things stand at [u, v] in the island's own frame, from -1 to 1 across and back to front.
+ */
+function island({ x, y, rx, ry, side, crystalAt = [0.1, -0.15], crystalS, hoardAt = [-0.5, -0.05], hoardR, mascotAt = [0.35, 0.15], mascotS, things = [], back = false, depth = 2.6 }) {
+  const trim = side === "me" ? "#ffd86b" : "#ff7a6b";
+  const at = ([u, v]) => [x + u * rx, y + v * ry];
+  const cliff = `<path d="M${f(x - rx)},${f(y)} A${f(rx)},${f(ry)} 0 0 0 ${f(x + rx)},${f(y)} L${f(x + rx * 0.66)},${f(y + ry * 1.45)} L${f(x + rx * 0.22)},${f(y + ry * depth)} L${f(x - rx * 0.24)},${f(y + ry * (depth * 0.66))} L${f(x - rx * 0.7)},${f(y + ry * 1.25)} Z" fill="url(#cliff)"/>`;
+  const halo = side === "me"
+    ? `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(rx + 4)}" ry="${f(ry + 3)}" fill="none" stroke="#ffd86b" stroke-width="6" opacity=".35" filter="url(#soft)"/>`
+    : "";
+  const top = `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(rx)}" ry="${f(ry)}" fill="url(#${side === "me" ? "topMe" : "topThem"})" stroke="${trim}" stroke-width="${side === "me" ? 3 : 2.5}"/>`;
+  const items = [];
+  const [cx, cy] = at(crystalAt);
+  items.push({ y: cy, svg: crystal(cx, cy, crystalS) });
+  const [hx, hy] = at(hoardAt);
+  items.push({ y: hy, svg: hoard(hx, hy, hoardR, Math.round(hoardR * 4.2), side === "me" ? 7 : 11) });
+  const [mx, my] = at(mascotAt);
+  items.push({ y: my, svg: mascot(mx, my, mascotS, side, back) });
+  for (const [kind, u, v, s] of things) {
+    const [tx, ty] = at([u, v]);
+    items.push({ y: ty, svg: BUILD[kind](tx, ty, s) });
+  }
+  items.sort((a, b) => a.y - b.y);
+  return cliff + halo + top + items.map((i) => i.svg).join("");
+}
+/** A rope bridge from (x1, y1) to (x2, y2), w1 and w2 wide at its two ends. */
+function bridge(x1, y1, x2, y2, w1, w2) {
+  const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L;
+  const n = Math.max(4, Math.round(L / 8));
+  let planks = "";
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, cx = x1 + dx * t, cy = y1 + dy * t, w = (w1 + (w2 - w1) * t) / 2;
+    planks += `<line x1="${f(cx - nx * w)}" y1="${f(cy - ny * w)}" x2="${f(cx + nx * w)}" y2="${f(cy + ny * w)}" stroke="#b08458" stroke-width="${f(1.5 + 2.5 * (w1 + (w2 - w1) * t) / 26)}" stroke-linecap="round"/>`;
+  }
+  const rope = (s) => `<line x1="${f(x1 + s * nx * w1 / 2)}" y1="${f(y1 + s * ny * w1 / 2)}" x2="${f(x2 + s * nx * w2 / 2)}" y2="${f(y2 + s * ny * w2 / 2)}" stroke="#5a3d22" stroke-width="2"/>`;
+  return rope(-1) + planks + rope(1);
+}
+/** A rat on its way, at (x, y), s long, facing right (dir 1) or left (-1). */
+function rat(x, y, s, dir = 1) {
+  return `<g transform="translate(${f(x)},${f(y)}) scale(${dir},1)">` +
+    `<path d="M${f(-s * 0.45)},${f(-s * 0.1)} q${f(-s * 0.35)},${f(-s * 0.05)} ${f(-s * 0.5)},${f(-s * 0.35)}" stroke="#c9a3b8" stroke-width="${f(s * 0.07)}" fill="none" stroke-linecap="round"/>` +
+    `<ellipse cx="0" cy="${f(-s * 0.2)}" rx="${f(s * 0.48)}" ry="${f(s * 0.24)}" fill="#8f8399" stroke="#160f24" stroke-width="${f(s * 0.05)}"/>` +
+    `<circle cx="${f(s * 0.32)}" cy="${f(-s * 0.4)}" r="${f(s * 0.12)}" fill="#c9a3b8" stroke="#160f24" stroke-width="${f(s * 0.04)}"/>` +
+    `<circle cx="${f(s * 0.4)}" cy="${f(-s * 0.22)}" r="${f(s * 0.04)}" fill="#160f24"/></g>`;
+}
+/** A gem knot on the bridge: where the tug of war stands. */
+function knot(x, y) {
+  return `<circle cx="${f(x)}" cy="${f(y)}" r="22" fill="#ffd86b" opacity=".35" filter="url(#soft)"/>` +
+    `<path d="M${f(x)},${f(y - 13)} L${f(x + 11)},${f(y)} L${f(x)},${f(y + 13)} L${f(x - 11)},${f(y)} Z" fill="#ffd86b" stroke="#160f24" stroke-width="2.5" stroke-linejoin="round"/>`;
+}
+/** Rocks and stalactites far off, the same behind every option. */
+function cave(seed) {
+  const R = rng(seed);
+  let out = "";
+  for (let i = 0; i < 9; i++) {
+    const x = R() * 375, w = 14 + R() * 26, h = 30 + R() * 70;
+    out += `<path d="M${f(x - w / 2)},0 L${f(x)},${f(h)} L${f(x + w / 2)},0 Z" fill="#241838"/>`;
+  }
+  for (let i = 0; i < 26; i++) out += `<circle cx="${f(R() * 375)}" cy="${f(120 + R() * 560)}" r="${f(0.6 + R() * 1.2)}" fill="#c3a3f2" opacity="${f(0.2 + R() * 0.4)}"/>`;
+  return out;
+}
+
+// ---------- The HTML around the scene ----------
+
+const HUD = `<div class="hud"><span class="round">‹</span><span class="timer">⏱ 1:42</span><span class="round">…</span><span class="round">?</span></div>`;
+const DOCK = `<div class="dock"><span><i>⛏</i>Build</span><span><i>🧑‍🚀</i>Heroes 1/3</span><span><i>⚔</i>Attack</span><span><i>💎</i>Tap</span></div>`;
+const plate = (side, style, extra = "") => side === "me"
+  ? `<div class="plate ${extra}" style="${style}"><img src="/races/growers.webp" alt=""><span><b>312</b><small>You · 4.2 / s</small></span></div>`
+  : `<div class="plate them ${extra}" style="${style}"><img src="/races/wisps.webp" alt=""><span><b>288</b><small>Flint (bot) · 3.9 / s</small></span></div>`;
+const svg = (body) => `<svg class="scene" viewBox="0 0 375 738" xmlns="http://www.w3.org/2000/svg">${DEFS}${cave(3)}${body}</svg>`;
+
+// ---------- The options ----------
+
+const options = [
+  {
+    key: "today",
+    title: "Today · You up front",
+    text: "Your island close up, theirs small and far at the top right, the bridge on a slant. The scores sit side by side under the arena.",
+    pros: [],
+    cons: [],
+    work: "",
+    phone: () => svg(
+      island({ x: 290, y: 175, rx: 80, ry: 38, side: "them", crystalS: 34, hoardR: 16, mascotS: 26, mascotAt: [-0.1, 0.25], hoardAt: [-0.45, -0.1], crystalAt: [0.35, -0.2],
+        things: [["tent", -0.75, 0.35, 16], ["shaft", 0.7, 0.2, 18]] }) +
+      bridge(232, 372, 292, 208, 22, 12) +
+      rat(270, 268, 18, 1) +
+      island({ x: 170, y: 450, rx: 165, ry: 92, side: "me", crystalS: 92, hoardR: 44, mascotS: 66, crystalAt: [-0.05, -0.18], hoardAt: [-0.6, -0.12], mascotAt: [0.42, 0.05],
+        things: [["tent", -0.7, 0.45, 34], ["shaft", 0.72, -0.45, 36], ["torch", -0.92, -0.25, 26], ["torch", 0.95, 0.3, 26], ["guard", 0.05, 0.7, 34]] }),
+    ) + HUD + `<div class="ribbon" style="left:0;top:72px">You lead by 24</div>` +
+      `<div style="position:absolute;z-index:2;left:12px;right:12px;top:614px;display:grid;grid-template-columns:1fr 1fr;gap:8px">` +
+      plate("me", "position:static") + plate("them", "position:static") + `</div>` + DOCK,
+  },
+  {
+    key: "a",
+    title: "A · Face to face",
+    text: "The two islands stand one above the other, almost the same size, the bridge straight up between them. Each score sits on its own island: theirs at the top, yours at the bottom. The lead is a gem knot on the bridge, a tug of war: it slides toward whoever is losing.",
+    pros: [
+      "Fair and easy to read: you see their buildings, heroes and Guard posts as well as yours.",
+      "Every attack walks the whole bridge in plain sight, both ways.",
+      "The lead needs no words: the knot moves.",
+    ],
+    cons: [
+      "Your island is a little smaller than today: the crystal too.",
+      "The camera looks more from above: less depth.",
+    ],
+    work: "Small: the camera, the two islands' places and sizes, the scores moved. About a day.",
+    phone: () => svg(
+      island({ x: 187, y: 212, rx: 132, ry: 58, side: "them", crystalS: 58, hoardR: 28, mascotS: 44, crystalAt: [0.12, -0.25], hoardAt: [-0.5, -0.2], mascotAt: [-0.05, 0.3],
+        things: [["tent", -0.78, 0.25, 26], ["shaft", 0.68, -0.15, 30], ["guard", 0.55, 0.55, 24], ["torch", 0.92, -0.35, 20]], depth: 2.2 }) +
+      bridge(187, 268, 187, 440, 18, 24) +
+      rat(172, 320, 17, 1) + rat(200, 372, 18, -1) +
+      knot(187, 342) +
+      island({ x: 187, y: 518, rx: 168, ry: 80, side: "me", crystalS: 84, hoardR: 40, mascotS: 60, crystalAt: [0.02, -0.12], hoardAt: [-0.58, -0.05], mascotAt: [0.42, 0.1],
+        things: [["tent", -0.72, 0.5, 32], ["shaft", 0.74, -0.42, 34], ["torch", -0.94, -0.3, 24], ["guard", 0.1, 0.72, 30]] }),
+    ) + HUD +
+      plate("them", "left:50%;transform:translateX(-50%);top:70px", "slim") +
+      `<div class="chip" style="left:206px;top:330px">You +24</div>` +
+      `<div class="tag" style="left:96px;top:300px">Your rats →</div>` +
+      plate("me", "left:50%;transform:translateX(-50%);top:650px") + DOCK,
+  },
+  {
+    key: "b",
+    title: "B · Side by side, the crystal below",
+    text: "The two islands stand left and right at the same height, like a fighting game, with two bars over them: your share of the gems and theirs. Your crystal leaves your island and grows big at the bottom of the screen, right above the dock.",
+    pros: [
+      "The biggest crystal of all four, under your thumb: easy to tap fast.",
+      "The most \"versus\" look: two sides, two bars, one VS.",
+      "Turns well into landscape on a tablet or laptop.",
+    ],
+    cons: [
+      "The islands are half as wide: buildings and heroes are small, harder to tap.",
+      "Two places to look: the fight above, the crystal below.",
+    ],
+    work: "Medium: a side camera, smaller layouts on the islands, the crystal as its own scene, the bars. Two to three days.",
+    phone: () => svg(
+      island({ x: 88, y: 268, rx: 76, ry: 36, side: "me", crystalS: 0.01, hoardR: 20, mascotS: 34, hoardAt: [-0.35, -0.2], mascotAt: [0.3, 0.1],
+        things: [["tent", -0.6, 0.45, 20], ["shaft", 0.55, -0.45, 22], ["guard", 0.0, 0.7, 18]], depth: 2.4 }) +
+      island({ x: 288, y: 268, rx: 76, ry: 36, side: "them", crystalS: 0.01, hoardR: 18, mascotS: 32, hoardAt: [0.35, -0.2], mascotAt: [-0.3, 0.1],
+        things: [["tent", 0.62, 0.45, 18], ["shaft", -0.55, -0.45, 20]], depth: 2.4 }) +
+      bridge(160, 280, 216, 280, 16, 16) +
+      rat(186, 279, 15, 1) +
+      `<ellipse cx="187" cy="596" rx="128" ry="34" fill="#2a1d3d" stroke="#ffd86b" stroke-width="2.5" opacity=".9"/>` +
+      `<ellipse cx="187" cy="596" rx="134" ry="38" fill="none" stroke="#ffd86b" stroke-width="6" opacity=".3" filter="url(#soft)"/>` +
+      hoard(90, 600, 26, 70, 5) + crystal(196, 604, 168),
+    ) + HUD +
+      `<div class="bars"><img src="/races/growers.webp" alt=""><span class="bar mine"><i></i></span><span class="vs">VS</span><span class="bar theirs"><i></i></span><img class="them" src="/races/wisps.webp" alt=""></div>` +
+      `<div class="bar-names"><span><b>312</b> You · 4.2/s</span><span>Flint · 3.9/s <b>288</b></span></div>` +
+      `<div class="chip" style="left:50%;transform:translateX(-50%);top:342px">You lead by 24</div>` +
+      `<div class="tap-hint">Tap your crystal</div>` + DOCK,
+  },
+  {
+    key: "c",
+    title: "C · Your island, and a window on theirs",
+    text: "Your island takes the whole arena. Theirs shows in a round window at the top right, live, with their score under it. Your attacks fly into the window; theirs fly out of it. Tap the window to look at their island full size for a moment.",
+    pros: [
+      "The most room for you: the biggest island, crystal, buildings and heroes.",
+      "Clear: what is yours is big, what is theirs is in the window.",
+    ],
+    cons: [
+      "Their island is small: you see less of what they build.",
+      "The bridge is gone: attacks jump into the window instead of walking.",
+    ],
+    work: "Medium to large: a second view drawn into the window, attacks that leave the screen. Three to four days.",
+    phone: () => svg(
+      `<defs><clipPath id="win"><circle cx="300" cy="168" r="58"/></clipPath></defs>` +
+      `<circle cx="300" cy="168" r="66" fill="#ff7a6b" opacity=".25" filter="url(#soft)"/>` +
+      `<g clip-path="url(#win)"><rect x="240" y="108" width="120" height="120" fill="#2a1a33"/>` +
+      island({ x: 300, y: 176, rx: 62, ry: 28, side: "them", crystalS: 30, hoardR: 14, mascotS: 24, crystalAt: [0.3, -0.25], hoardAt: [-0.45, -0.15], mascotAt: [-0.05, 0.3],
+        things: [["tent", -0.7, 0.4, 14], ["shaft", 0.72, 0.15, 16]], depth: 2 }) + `</g>` +
+      `<circle cx="300" cy="168" r="58" fill="none" stroke="#ff7a6b" stroke-width="4"/>` +
+      `<path d="M230,352 C200,280 220,220 252,196" stroke="#ffd86b" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round" fill="none"/>` +
+      rat(222, 262, 17, 1) +
+      island({ x: 187, y: 474, rx: 184, ry: 120, side: "me", crystalS: 128, hoardR: 56, mascotS: 86, crystalAt: [-0.02, -0.18], hoardAt: [-0.6, -0.1], mascotAt: [0.44, 0.12],
+        things: [["tent", -0.72, 0.48, 36], ["shaft", 0.72, -0.48, 38], ["torch", -0.95, -0.28, 28], ["torch", 0.95, 0.3, 28], ["guard", 0.08, 0.72, 36], ["tent", -0.3, -0.75, 28]] }),
+    ) + HUD +
+      `<div class="window-label" style="left:242px;width:116px;top:232px"><b>288</b>Flint (bot) · 3.9/s<br>Tap to look</div>` +
+      `<div class="chip" style="left:14px;top:74px">You lead by 24</div>` +
+      plate("me", "left:50%;transform:translateX(-50%);top:640px") + DOCK,
+  },
+  {
+    key: "d",
+    title: "D · Over your shoulder",
+    text: "The camera stands low behind your miner. Your island fills the bottom of the screen, seen from behind; the bridge runs straight ahead to their island, which faces you in the middle of the screen, at eye level. Both scores meet in a versus bar at the top.",
+    pros: [
+      "The strongest duel feeling: you face them, they face you.",
+      "Their island is big and in the middle: every attack runs straight at you.",
+      "Your crystal stays big and close, under your thumb.",
+    ],
+    cons: [
+      "You see your own buildings less well: the near ones are cut by the bottom of the screen.",
+      "The hardest to stage: the depth hides things behind one another.",
+    ],
+    work: "Medium: a low camera, both islands turned toward each other, the near layout redone. Two to three days.",
+    phone: () => svg(
+      `<ellipse cx="200" cy="300" rx="160" ry="80" fill="#ff7a6b" opacity=".08" filter="url(#soft)"/>` +
+      island({ x: 200, y: 292, rx: 128, ry: 44, side: "them", crystalS: 66, hoardR: 30, mascotS: 50, crystalAt: [0.38, -0.3], hoardAt: [-0.5, -0.25], mascotAt: [0.0, 0.4],
+        things: [["tent", -0.82, 0.2, 26], ["shaft", 0.82, 0.05, 30], ["guard", -0.45, 0.65, 26], ["torch", 0.55, 0.6, 22]], depth: 3 }) +
+      bridge(200, 556, 200, 330, 58, 20) +
+      rat(186, 420, 20, 1) + rat(210, 372, 17, -1) +
+      island({ x: 187, y: 690, rx: 250, ry: 120, side: "me", crystalS: 132, hoardR: 50, mascotS: 96, crystalAt: [0.42, -0.42], hoardAt: [-0.55, -0.62], mascotAt: [-0.22, -0.22], back: true,
+        things: [["tent", -0.82, -0.72, 40], ["shaft", 0.8, -0.78, 40], ["torch", -0.12, -0.9, 26]], depth: 1.4 }),
+    ) + HUD +
+      `<div class="vs-head">${plate("me", "")}<span class="vs">VS</span>${plate("them", "")}</div>` +
+      `<div class="chip" style="left:50%;transform:translateX(-50%);top:128px">You lead by 24</div>` + DOCK,
+  },
+];
+
+const views = document.getElementById("views");
+for (const o of options) {
+  const li = (cls, items) => items.map((t) => `<li class="${cls}">${t}</li>`).join("");
+  views.insertAdjacentHTML("beforeend", `
+    <figure class="view ${o.key === "today" ? "today" : ""}" id="${o.key}">
+      <div class="phone">${o.phone()}</div>
+      <figcaption><b class="title">${o.title}</b>${o.text}
+        ${o.key === "today" ? "" : `<ul>${li("pro", o.pros)}${li("con", o.cons)}<li class="work">${o.work}</li></ul>`}
+      </figcaption>
+    </figure>`);
+}
+</script>
+</body>
+</html>

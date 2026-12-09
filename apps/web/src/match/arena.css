@@ -1,13 +1,13 @@
 /* ── The arena of the match (ArenaView.tsx, arena/Arena.ts) ──
    The 3D scene takes the whole width from the top of the screen; the bar,
-   the lead and the tags of the heroes and attacks sit on it. */
+   the two scores, the lead and the tags of the heroes and attacks sit on it. */
 .arena-mode {
   margin: -16px -16px 0;
 }
 
 .arena {
   position: relative;
-  height: clamp(380px, calc(100cqh - 210px), 720px);
+  height: clamp(380px, calc(100cqh - 160px), 720px);
   overflow: hidden;
   background: #1a1029;
   user-select: none;
@@ -44,7 +44,7 @@
 }
 
 .arena-flat {
-  padding: 110px 12px 8px;
+  padding: 150px 12px 8px;
 }
 
 .arena-hud {
@@ -90,16 +90,75 @@
   color: var(--danger-light);
 }
 
-/* Who leads, and by how much. */
-.arena-lead {
+/* Under the bar, one under the other (MatchArena.tsx): the two scores, who leads, the level's goal. */
+.arena-top {
   position: absolute;
-  top: calc(60px + env(safe-area-inset-top));
-  left: 12px;
-  padding: 5px 22px 6px;
+  top: calc(58px + env(safe-area-inset-top));
+  left: 8px;
+  right: 8px;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+
+/* The two scores face to face: mine on the left, theirs on the right. */
+.arena-versus {
+  justify-self: stretch;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 4px;
+  align-items: center;
+}
+
+/* Two plates side by side on a phone: a little tighter, so that the name and the speed fit, and the paths on one line. */
+.arena-versus .arena-score {
+  gap: 6px;
+  padding: 4px 7px;
+}
+
+.arena-versus .path-chips {
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.arena-versus .path-tag {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.arena-score.them .path-chips {
+  justify-content: safe flex-end;
+}
+
+.arena-versus .arena-score small {
+  font-size: 0.68rem;
+}
+
+.arena-versus .race-art {
+  width: 26px;
+  height: 26px;
+}
+
+.arena-vs {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--primary-dark);
+  border-radius: 50%;
+  background: var(--ink);
+  color: var(--primary);
+  font-family: var(--font-title);
+  font-size: 0.95rem;
+}
+
+/* Who leads, and by how much, under the scores. */
+.arena-lead {
+  padding: 3px 20px 4px;
   border: 3px solid var(--ink);
   clip-path: polygon(0 0, 100% 0, 94% 50%, 100% 100%, 0 100%, 6% 50%);
   font-family: var(--font-title);
-  font-size: 1.1rem;
+  font-size: 1rem;
   white-space: nowrap;
 }
 
@@ -218,7 +277,7 @@
 
 .emote-bubbles {
   position: absolute;
-  top: 92px;
+  top: 146px;
   left: 0;
   right: 0;
   z-index: 11;
@@ -482,7 +541,7 @@
   pointer-events: none;
 }
 
-/* Under the arena: the scores and the alerts, above the dock. */
+/* Under the arena: the coach and the alerts, above the dock. */
 .arena-lower {
   position: relative;
   z-index: 1;
@@ -492,7 +551,7 @@
   padding: 0 12px;
 }
 
-/* What is on its way sits over the bottom of the arena: it comes and goes without moving the scores. */
+/* What is on its way sits over the bottom of the arena: it comes and goes without moving the coach. */
 .arena-lower > .sending {
   position: absolute;
   bottom: calc(100% + 4px);
@@ -511,12 +570,6 @@
 
 .arena-lower .threats {
   margin-bottom: 0;
-}
-
-.arena-scores {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
 }
 
 .arena-score {

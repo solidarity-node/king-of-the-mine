@@ -26,8 +26,8 @@ import { Threats } from "./Threats.tsx";
 import { canSurrender, useSurrender } from "./useSurrender.ts";
 
 // The match on the arena: the 3D scene with the bar,
-// the lead and the countdown over it, then the scores, the alerts and the
-// dock. A spectator (a friend's "Watch") sees the same match from the player
+// the two scores face to face, the lead and the countdown over it, then the
+// alerts and the dock. A spectator (a friend's "Watch") sees the same match from the player
 // they watch, without the dock, the alerts and anything that sends a move.
 
 export interface MatchArenaProps {
@@ -53,6 +53,8 @@ export function MatchArena({ actions, sides, spectator, onTap, banners, onLeave,
   const [menuOpen, setMenuOpen] = useState(false);
   const facts = useHelpFacts(session.server);
   const [saying, setSaying] = useState(false);
+  /** The top of the dock's open sheet: the scene slides up above it. */
+  const [sheetTop, setSheetTop] = useState<number | null>(null);
   /** The forks the player left for later: they wait in the Build or Tap sheet. */
   const [forksLater, setForksLater] = useState<number[]>([]);
   const { quitting, setQuitting, surrendering, surrender } = useSurrender({
@@ -84,6 +86,7 @@ export function MatchArena({ actions, sides, spectator, onTap, banners, onLeave,
         weLead={weLead}
         onTap={onTap}
         spectator={spectator}
+        sheetTop={sheetTop}
         fallback={
           <>
             <Crystal
@@ -117,17 +120,37 @@ export function MatchArena({ actions, sides, spectator, onTap, banners, onLeave,
           />
         )}
         <EmoteBubbles view={view} mySeat={spectator ? null : viewpoint.seat} serverTime={serverTime} />
-        <div className={`arena-lead ${weLead ? "up" : "down"}`}>
-          {spectator
-            ? watchedLeadText(
-                ours,
-                theirs,
-                sideName(view, viewpoint.team, myName),
-                sideName(view, 1 - viewpoint.team, rival),
-              )
-            : leadText(ours, theirs, view.format === Format.Teams, rival)}
+        {/* Under the bar, one under the other: the two scores face to face, who leads, the level's goal. */}
+        <div className="arena-top">
+          <div className="arena-versus">
+            <Score seat={viewpoint} stock={stock} name={myName} isMine={!spectator} running={running} />
+            <span className="arena-vs" aria-hidden="true">
+              VS
+            </span>
+            {shownTarget ? (
+              <Score
+                seat={shownTarget}
+                stock={stockAt(view, shownTarget, serverTime)}
+                name={rival}
+                isMine={false}
+                running={running}
+              />
+            ) : (
+              <span />
+            )}
+          </div>
+          <div className={`arena-lead ${weLead ? "up" : "down"}`}>
+            {spectator
+              ? watchedLeadText(
+                  ours,
+                  theirs,
+                  sideName(view, viewpoint.team, myName),
+                  sideName(view, 1 - viewpoint.team, rival),
+                )
+              : leadText(ours, theirs, view.format === Format.Teams, rival)}
+          </div>
+          {view.campaign && <StoryGoalChip campaign={view.campaign} />}
         </div>
-        {view.campaign && <StoryGoalChip campaign={view.campaign} />}
         <ArenaMoment view={view} serverTime={serverTime} />
       </ArenaView>
 
@@ -140,20 +163,6 @@ export function MatchArena({ actions, sides, spectator, onTap, banners, onLeave,
           ))}
         {banners}
         <TargetPicker enemies={enemies} target={shownTarget} onPick={setTargetSeat} />
-        <div className="arena-scores">
-          <Score seat={viewpoint} stock={stock} name={myName} isMine={!spectator} running={running} />
-          {shownTarget ? (
-            <Score
-              seat={shownTarget}
-              stock={stockAt(view, shownTarget, serverTime)}
-              name={rival}
-              isMine={false}
-              running={running}
-            />
-          ) : (
-            <span />
-          )}
-        </div>
         {mate && (
           <p className="hint center">
             {spectator ? `${myName}'s teammate` : "Teammate"} {playerName(mate)}:{" "}
@@ -168,7 +177,7 @@ export function MatchArena({ actions, sides, spectator, onTap, banners, onLeave,
       </div>
       {!spectator && (
         <>
-          <ActionDock {...shown} glow={guide?.dock} />
+          <ActionDock {...shown} glow={guide?.dock} onSheet={setSheetTop} />
           <PathPick props={shown} later={forksLater} onLater={(fork) => setForksLater([...forksLater, fork])} />
         </>
       )}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { Art } from "../ui/Art.tsx";
 import { Sheet } from "../ui/Sheet.tsx";
 import { ActionButtons, HelpButton } from "./ActionButtons.tsx";
@@ -10,12 +10,34 @@ import { SettingPicker } from "./SettingPicker.tsx";
 
 // The actions of the match screen: what threatens you shows as red bars on
 // top (Threats.tsx); everything else sits behind a dock of four buttons
-// (build, heroes, attack, tap) that opens a sheet of short rows. Every row
-// and every alert has a "?" that unfolds what the action does, in plain words.
+// (build, heroes, attack, tap) that opens a sheet of short rows. The sheet
+// rises half way and dims nothing, so the player keeps tapping the crystal
+// while choosing. Every row and every alert has a "?" that unfolds what the
+// action does, in plain words.
 
 /** The dock at the bottom of the screen, and the sheet it opens; `glow` makes one button pulse, pointed at by the story guide. */
-export function ActionDock({ glow, ...props }: ActionProps & { glow?: DockKey }) {
+export function ActionDock({
+  glow,
+  onSheet,
+  ...props
+}: ActionProps & {
+  glow?: DockKey;
+  /** Where the open sheet's top stands, in pixels from the top of the window, as it opens, grows or closes (null). */
+  onSheet: (top: number | null) => void;
+}) {
   const [open, setOpen] = useState<DockKey | null>(null);
+  const sheet = useRef<HTMLElement>(null);
+  // The sheet's top where it comes to rest: where it stands now, less how far its slide still has to go.
+  useLayoutEffect(() => {
+    const element = sheet.current;
+    if (!open || !element) return onSheet(null);
+    const report = () =>
+      onSheet(element.getBoundingClientRect().top - new DOMMatrix(getComputedStyle(element).transform).m42);
+    report();
+    const watch = new ResizeObserver(report);
+    watch.observe(element);
+    return () => watch.disconnect();
+  }, [open, onSheet]);
   const [help, setHelp] = useState<string | null>(null);
   const [trapSetting, setTrapSetting] = useState(loadTrapSetting);
   const pickTrap = (i: number) => {
@@ -28,6 +50,8 @@ export function ActionDock({ glow, ...props }: ActionProps & { glow?: DockKey })
     <>
       {!open && props.me.workshop && <QuickBar {...props} />}
       <Sheet
+        ref={sheet}
+        half
         open={!!open}
         title={open ? title(open) : ""}
         label={open ? title(open) : undefined}

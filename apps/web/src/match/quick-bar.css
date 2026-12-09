@@ -6,10 +6,10 @@
   padding-bottom: calc(176px + env(safe-area-inset-bottom));
 }
 
-/* The arena gives up the quick bar's height: the scores stay above it. The
+/* The arena gives up the quick bar's height: the coach stays above it. The
    flat arena (no 3D) keeps its own height (arena.css). */
 .with-quick .arena:not(.is-flat) {
-  height: clamp(320px, calc(100cqh - 274px), 720px);
+  height: clamp(320px, calc(100cqh - 224px), 720px);
 }
 
 .quick-bar {

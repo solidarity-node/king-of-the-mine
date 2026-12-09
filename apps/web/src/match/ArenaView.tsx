@@ -24,7 +24,14 @@ function redraw(arena: Arena | null, input: ArenaInput, chases: Chases) {
   arena.update(arenaState(input, chases));
 }
 
-export function ArenaView(input: ArenaInput & { children: ReactNode; fallback: ReactNode }) {
+export function ArenaView(
+  input: ArenaInput & {
+    children: ReactNode;
+    fallback: ReactNode;
+    /** The top of the dock's open sheet, in pixels from the top of the window: the scene slides up above it. Null with no sheet open. */
+    sheetTop: number | null;
+  },
+) {
   const host = useRef<HTMLDivElement>(null);
   const tags = useRef<HTMLDivElement>(null);
   const arena = useRef<Arena | null>(null);
@@ -98,9 +105,11 @@ export function ArenaView(input: ArenaInput & { children: ReactNode; fallback: R
     };
   }, [hitTroll, chases]);
 
-  // Every render (10 times a second) hands the scene the current match.
+  // Every render (10 times a second) hands the scene the current match, and how much of it the open sheet covers.
   useEffect(() => {
     redraw(arena.current, input, chases);
+    const bottom = host.current?.getBoundingClientRect().bottom ?? 0;
+    arena.current?.setCover(input.sheetTop === null ? 0 : bottom - input.sheetTop);
   });
 
   return (

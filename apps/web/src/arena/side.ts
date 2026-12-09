@@ -33,6 +33,8 @@ interface GuardPostParts {
 export class Side {
   readonly island: ReturnType<Kit["island"]>;
   readonly layout: Layout;
+  /** How much bigger than its layout the island stands. */
+  readonly scale: number;
   readonly crystal: THREE.Group;
   readonly hoard: Hoard;
   readonly torches: Torch[] = [];
@@ -63,6 +65,8 @@ export class Side {
     const building = themeOf(skins?.buildings);
     this.island = kit.island(stage.radius, stage.top, stage.trim, themeOf(skins?.island));
     this.island.position.copy(stage.at);
+    this.island.scale.setScalar(stage.scale);
+    this.scale = stage.scale;
     this.crystal = this.place(kit.crystalCluster(true, themeOf(skins?.crystal)), layout.crystal, layout.crystalScale);
     this.hoard = this.place(kit.hoard(...layout.hoardSize), layout.hoard);
     for (const spot of layout.torches) this.torches.push(this.place(kit.torch(), spot));

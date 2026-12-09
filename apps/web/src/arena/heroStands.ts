@@ -6,8 +6,8 @@ import { type Layout, placeOn } from "./staging.ts";
 import type { TagLayer } from "./tags.ts";
 import type { Theme } from "./themes.ts";
 
-// The hired heroes of an island, each on its pedestal in an arc in front of
-// the crystal, with a ring that fills as its active comes back, and on my
+// The hired heroes of an island, each on its pedestal in an arc by the
+// crystal, with a ring that fills as its active comes back, and on my
 // island the tag of its power over it.
 
 /** A hero on its pedestal, and its tag (my island only). */
