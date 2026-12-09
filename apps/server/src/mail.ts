@@ -25,7 +25,10 @@ export function mailjetKeysOf(env: Record<string, string | undefined>): MailjetK
 
 /**
  * Sends an email from `from` with Mailjet. Throws when Mailjet refuses it,
- * with Mailjet's answer for the log, the addresses in it hidden.
+ * with Mailjet's answer for the log, the addresses in it hidden. Nothing is
+ * tracked, whatever the Mailjet account says: tracking clicks sends every
+ * link through Mailjet's own address, a sign-in link included, and tracking
+ * opens notes who reads the email.
  */
 export async function sendEmail(keys: MailjetKeys, from: string | undefined, email: Email): Promise<void> {
   const res = await fetch("https://api.mailjet.com/v3.1/send", {
@@ -43,6 +46,8 @@ export async function sendEmail(keys: MailjetKeys, from: string | undefined, ema
           Subject: email.subject,
           TextPart: email.text,
           ...(email.html ? { HTMLPart: email.html } : {}),
+          TrackOpens: "disabled",
+          TrackClicks: "disabled",
         },
       ],
     }),

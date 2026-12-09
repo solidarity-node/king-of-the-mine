@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>King of the Mine · The sign-in email, three ways</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  /* The app's variables (:root of apps/web/src/styles/base.css). */
+  :root {
+    --primary: #ffd86b; --primary-light: #ffe38f; --primary-dark: #f2c14e;
+    --secondary: #8f5bd6; --secondary-light: #c3a3f2; --secondary-dark: #5b2fa0;
+    --ink: #160f24; --ink-muted: #6b6273;
+    --text: #f4ecff; --text-muted: #c9b7e6;
+    --success: #5be0a0; --cream: #efe7da; --paper: #fffaf2;
+    --font-title: "Lilita One", "Fredoka", "Arial Black", sans-serif;
+    --font-body: "Fredoka", ui-rounded, system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: var(--font-body); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  img { display: block; }
+
+  .page { max-width: 1400px; margin: 0 auto; padding: 28px 20px 64px; }
+  .page-head h1 { margin: 0 0 6px; font-family: var(--font-title); font-weight: 400; font-size: 2rem; color: var(--primary); }
+  .page-head p { margin: 0 0 6px; max-width: 100ch; color: var(--text-muted); line-height: 1.45; }
+  .page-head b { color: var(--text); }
+  .who { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-top: 10px; padding: 4px; border-radius: 22px; background: rgba(0, 0, 0, 0.35); }
+  .who button { padding: 6px 16px; border: 0; border-radius: 999px; background: none; font-weight: 700; color: var(--text-muted); }
+  .who button.on { background: var(--primary-dark); color: var(--ink); }
+  .views { display: flex; flex-wrap: wrap; gap: 36px; margin-top: 26px; align-items: flex-start; }
+  .view { display: grid; gap: 12px; justify-items: center; margin: 0; }
+  .view figcaption { max-width: 375px; color: var(--text-muted); font-weight: 600; font-size: 0.9rem; line-height: 1.38; }
+  .view figcaption b { display: block; margin-bottom: 2px; font-family: var(--font-title); font-weight: 400; font-size: 1.3rem; color: var(--primary); }
+  .view figcaption ul { margin: 6px 0 0; padding-left: 18px; font-weight: 500; }
+
+  /* A phone at 375 px, with a mail app open on the email. */
+  .phone { position: relative; box-sizing: content-box; width: 375px; height: 812px; border: 10px solid #0b0712; border-radius: 50px; overflow: clip; transform: translateZ(0);
+    box-shadow: 0 0 0 2px #4a3668, 0 0 0 5px #0b0712, 0 26px 70px rgba(0, 0, 0, 0.55); background: #fff; }
+  .mailapp { position: absolute; inset: 0; display: flex; flex-direction: column; color: #1f1f1f; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+  .mailbar { padding: 50px 16px 10px; border-bottom: 1px solid #e6e6e6; background: #fff; }
+  .mailbar .subject { margin: 0 0 10px; font-size: 1.12rem; font-weight: 600; line-height: 1.25; }
+  .sender { display: grid; grid-template-columns: 36px 1fr auto; gap: 10px; align-items: center; font-size: 0.8rem; }
+  .sender img { width: 36px; height: 36px; border-radius: 50%; }
+  .sender b { display: block; font-size: 0.88rem; }
+  .sender span, .sender time { color: #6b6b6b; }
+  .mailbody { flex: 1; overflow: auto; scrollbar-width: none; }
+  .mailbody::-webkit-scrollbar { display: none; }
+
+  /* The inbox line, above each phone: what the player sees before opening it. */
+  .inbox { width: 395px; display: grid; grid-template-columns: 40px 1fr auto; gap: 10px; padding: 10px 14px; border-radius: 14px; background: #fff; color: #1f1f1f;
+    font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-size: 0.82rem; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35); }
+  .inbox img { width: 40px; height: 40px; border-radius: 50%; }
+  .inbox b { display: block; font-size: 0.9rem; }
+  .inbox .subj { font-weight: 600; }
+  .inbox .pre { color: #6b6b6b; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .inbox time { color: #1a73e8; font-weight: 700; font-size: 0.75rem; }
+
+  /* What changes between a new player and one who comes back. */
+  [data-who="back"] .new-only, [data-who="new"] .back-only { display: none !important; }
+
+  .logo svg { display: block; width: 100%; height: auto; }
+
+  /* ---------- A · The cave: the app's own dark look ---------- */
+  .a { min-height: 100%; padding: 22px 14px 26px; background: #120b1e; font-family: var(--font-body); color: var(--text); }
+  .a .card { padding: 26px 20px 22px; border-radius: 22px; text-align: center;
+    background: radial-gradient(ellipse at 50% 22%, #4b3170 0%, #2a1c40 45%, #160f24 100%); border: 2px solid #3a2858; }
+  .a .logo { width: 220px; margin: 0 auto 4px; }
+  .a .slogan { margin: 0 0 18px; font-weight: 700; font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--secondary-light); }
+  .a .gem { width: 92px; height: 92px; margin: 0 auto 10px; border-radius: 50%; background: radial-gradient(circle, rgba(195, 163, 242, 0.55), rgba(195, 163, 242, 0) 70%); display: grid; place-items: center; }
+  .a .gem img { width: 64px; height: 64px; }
+  .a h2 { margin: 0 0 8px; font-family: var(--font-title); font-weight: 400; font-size: 2rem; color: var(--primary); }
+  .a p { margin: 0 0 18px; font-size: 0.95rem; line-height: 1.45; color: var(--text); }
+  .a .btn { display: block; margin: 0 6px; padding: 14px; border: 3px solid var(--ink); border-radius: 16px; box-shadow: 0 5px 0 var(--ink);
+    background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink); font-family: var(--font-title); font-size: 1.35rem; text-decoration: none; }
+  .a .small { margin: 14px 0 0; font-size: 0.78rem; color: var(--text-muted); }
+  .a .perks { margin: 22px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; text-align: left; }
+  .a .perks li { display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.07); font-size: 0.85rem; line-height: 1.3; color: var(--text-muted); }
+  .a .perks img { width: 40px; height: 40px; }
+  .a .perks b { display: block; color: var(--text); font-size: 0.92rem; }
+  .a .fallback { margin: 18px 4px 0; font-size: 0.72rem; line-height: 1.4; color: var(--text-muted); word-break: break-all; text-align: left; }
+  .a .fallback a { color: var(--secondary-light); }
+  .a .foot { margin: 18px 8px 0; font-size: 0.72rem; line-height: 1.45; color: #8f80a8; text-align: center; }
+  .a .foot a { color: #b9a6d8; }
+
+  /* ---------- B · The letter: paper and ink, like a page of the app ---------- */
+  .b { min-height: 100%; padding: 18px 12px 26px; background: var(--cream); font-family: var(--font-body); color: var(--ink); }
+  .b .head { padding: 16px 20px 14px; border: 3px solid var(--ink); border-bottom: 0; border-radius: 20px 20px 0 0;
+    background: radial-gradient(ellipse at 50% 0%, #4b3170, #2a1c40 60%, #160f24); text-align: center; }
+  .b .logo { width: 190px; margin: 0 auto; }
+  .b .card { padding: 22px 20px 22px; border: 3px solid var(--ink); border-radius: 0 0 20px 20px; background: var(--paper); box-shadow: 0 5px 0 var(--ink); }
+  .b h2 { margin: 0 0 8px; font-family: var(--font-title); font-weight: 400; font-size: 1.75rem; color: var(--secondary-dark); }
+  .b p { margin: 0 0 16px; font-size: 0.95rem; line-height: 1.45; }
+  .b .btn { display: block; padding: 13px; border: 3px solid var(--ink); border-radius: 14px; box-shadow: 0 4px 0 var(--ink); text-align: center;
+    background: linear-gradient(#ffe38f, #f2c14e); color: var(--ink); font-family: var(--font-title); font-size: 1.3rem; text-decoration: none; }
+  .b .small { margin: 12px 0 0; font-size: 0.78rem; color: var(--ink-muted); text-align: center; }
+  .b hr { margin: 20px 0 16px; border: 0; border-top: 2px dashed #d8ccb8; }
+  .b .perks-title { margin: 0 0 10px; font-weight: 700; font-size: 0.78rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-muted); }
+  .b .perks { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+  .b .perks li { display: grid; grid-template-columns: 44px 1fr; gap: 12px; align-items: center; font-size: 0.85rem; line-height: 1.3; color: var(--ink-muted); }
+  .b .perks .ic { width: 44px; height: 44px; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 12px; background: #f1e6ff; }
+  .b .perks img { width: 34px; height: 34px; }
+  .b .perks b { display: block; color: var(--ink); font-size: 0.92rem; }
+  .b .fallback { margin: 16px 0 0; font-size: 0.72rem; line-height: 1.4; color: var(--ink-muted); word-break: break-all; }
+  .b .fallback a { color: var(--secondary-dark); }
+  .b .foot { margin: 18px 10px 0; font-size: 0.72rem; line-height: 1.45; color: #8a7f74; text-align: center; }
+  .b .foot a { color: #6b5a8a; }
+
+  /* ---------- C · The golden ticket: a pass to the mine ---------- */
+  .c { min-height: 100%; padding: 22px 14px 26px; background: radial-gradient(ellipse at 50% 0%, #3b2759, #1a0f26 70%); font-family: var(--font-body); color: var(--text); text-align: center; }
+  .c .logo { width: 200px; margin: 0 auto 14px; }
+  .c .ticket { position: relative; border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 6px 0 var(--ink); overflow: hidden;
+    background: linear-gradient(160deg, #fff6c2 0%, #ffd86b 45%, #f0a12e 100%); color: var(--ink); }
+  .c .ticket .top { padding: 18px 18px 16px; }
+  .c .tag { display: inline-block; margin-bottom: 8px; padding: 3px 12px; border: 2px solid var(--ink); border-radius: 999px; background: var(--ink); color: var(--primary); font-weight: 700; font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; }
+  .c h2 { margin: 0 0 4px; font-family: var(--font-title); font-weight: 400; font-size: 1.9rem; line-height: 1.05; }
+  .c .who-line { margin: 0 0 12px; font-weight: 600; font-size: 0.85rem; color: #5a3f12; }
+  .c .hero { width: 120px; height: 120px; margin: 0 auto -4px; }
+  .c .tear { position: relative; height: 0; border-top: 3px dashed rgba(22, 15, 36, 0.55); margin: 0 14px; }
+  .c .tear::before, .c .tear::after { content: ""; position: absolute; top: -14px; width: 24px; height: 24px; border: 3px solid var(--ink); border-radius: 50%; background: #241736; }
+  .c .tear::before { left: -29px; } .c .tear::after { right: -29px; }
+  .c .stub { padding: 16px 18px 18px; }
+  .c .btn { display: block; padding: 13px; border: 3px solid var(--ink); border-radius: 14px; box-shadow: 0 4px 0 var(--ink);
+    background: var(--ink); color: var(--primary); font-family: var(--font-title); font-size: 1.35rem; text-decoration: none; }
+  .c .small { margin: 10px 0 0; font-size: 0.76rem; font-weight: 600; color: #5a3f12; }
+  .c .perks { margin: 20px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .c .perks li { padding: 10px 6px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.07); font-size: 0.74rem; line-height: 1.25; color: var(--text-muted); }
+  .c .perks img { width: 46px; height: 46px; margin: 0 auto 6px; }
+  .c .perks b { display: block; color: var(--text); font-size: 0.82rem; margin-bottom: 2px; }
+  .c .fallback { margin: 18px 4px 0; font-size: 0.72rem; line-height: 1.4; color: var(--text-muted); word-break: break-all; text-align: left; }
+  .c .fallback a { color: var(--secondary-light); }
+  .c .foot { margin: 16px 8px 0; font-size: 0.72rem; line-height: 1.45; color: #8f80a8; }
+  .c .foot a { color: #b9a6d8; }
+</style>
+</head>
+<body data-who="new">
+<main class="page">
+  <header class="page-head">
+    <h1>The sign-in email, three ways</h1>
+    <p>Today the email is three lines of plain text. Here is a <b>real one</b>: the name of the game, a big button, how long the link works, and the fallback link for when the button does not open. The same link signs up a new player and signs in one who comes back, so the email says <b>Welcome</b> to the first and <b>Back to the mine</b> to the second (the server knows which: the email has an account or not).</p>
+    <p>Above each phone, the line in the inbox: sender, subject and the preview text. Mail apps show neither SVG nor the game's fonts everywhere: the logo and the drawings will be PNGs served by the game, and Gmail falls back to a bold system font for the titles.</p>
+    <div class="who" role="group" aria-label="Who receives it">
+      <button type="button" class="on" data-who="new">New player (sign up)</button>
+      <button type="button" data-who="back">Coming back (sign in)</button>
+    </div>
+  </header>
+
+  <section class="views">
+
+    <!-- A · The cave -->
+    <figure class="view">
+      <div class="inbox">
+        <img src="../icons/icon-192.png" alt="">
+        <div>
+          <b>King of the Mine</b>
+          <div class="subj new-only">Welcome, miner! Confirm your email</div>
+          <div class="subj back-only">Your King of the Mine sign-in link</div>
+          <div class="pre new-only">One tap and your miner is saved on every device. The link works for 15 minutes.</div>
+          <div class="pre back-only">Tap to sign in. The link works for 15 minutes, once.</div>
+        </div>
+        <time>17:17</time>
+      </div>
+      <div class="phone"><div class="mailapp">
+        <div class="mailbar">
+          <h3 class="subject new-only">Welcome, miner! Confirm your email</h3>
+          <h3 class="subject back-only">Your King of the Mine sign-in link</h3>
+          <div class="sender"><img src="../icons/icon-192.png" alt=""><div><b>King of the Mine</b><span>to me</span></div><time>17:17</time></div>
+        </div>
+        <div class="mailbody"><div class="a">
+          <div class="card">
+            <div class="logo"></div>
+            <p class="slogan">Dig fast. Steal faster.</p>
+            <div class="gem"><img src="../art/gem.svg" alt=""></div>
+            <h2 class="new-only">Welcome, miner!</h2>
+            <h2 class="back-only">Back to the mine</h2>
+            <p class="new-only">Tap the button to confirm your email. No password: this link is your key.</p>
+            <p class="back-only">Tap the button to sign in on this device. No password needed.</p>
+            <a class="btn new-only" href="#">Enter the mine</a>
+            <a class="btn back-only" href="#">Sign in</a>
+            <p class="small">Works for 15 minutes, once, on any device.</p>
+            <ul class="perks new-only">
+              <li><img src="../art/strongbox.svg" alt=""><span><b>Your progress, saved</b>Story, stars and nuggets follow you on every device.</span></li>
+              <li><img src="../art/raid.svg" alt=""><span><b>Ranked matches</b>Win, climb the ranking, earn your title.</span></li>
+              <li><img src="../art/prospector.svg" alt=""><span><b>Friends</b>Add friends and challenge them.</span></li>
+            </ul>
+            <p class="fallback">Button not working? Copy this link into your browser:<br><a href="#">https://beta.king-of-the-mine.com/?signin=Xr4…q9</a></p>
+          </div>
+          <p class="foot">You get this email because someone typed this address in King of the Mine. Not you? Ignore it: nothing happens without the link.<br><br>King of the Mine · a strategy game on Gno.land<br><a href="#">beta.king-of-the-mine.com</a></p>
+        </div></div>
+      </div></div>
+      <figcaption><b>A · The cave</b>The app's own look: the dark cave, the crowned name, the glowing gem and the gold button. Feels like opening the game.
+        <ul><li>Stays dark when the phone is in dark mode: nothing to invert.</li><li>Outlook on Windows drops the gradients: a plain dark purple instead.</li></ul></figcaption>
+    </figure>
+
+    <!-- B · The letter -->
+    <figure class="view">
+      <div class="inbox">
+        <img src="../icons/icon-192.png" alt="">
+        <div>
+          <b>King of the Mine</b>
+          <div class="subj new-only">Confirm your email to start mining</div>
+          <div class="subj back-only">Your King of the Mine sign-in link</div>
+          <div class="pre new-only">Your account is one tap away: your story, ranked matches and friends.</div>
+          <div class="pre back-only">Tap to sign in. The link works for 15 minutes, once.</div>
+        </div>
+        <time>17:17</time>
+      </div>
+      <div class="phone"><div class="mailapp">
+        <div class="mailbar">
+          <h3 class="subject new-only">Confirm your email to start mining</h3>
+          <h3 class="subject back-only">Your King of the Mine sign-in link</h3>
+          <div class="sender"><img src="../icons/icon-192.png" alt=""><div><b>King of the Mine</b><span>to me</span></div><time>17:17</time></div>
+        </div>
+        <div class="mailbody"><div class="b">
+          <div class="head"><div class="logo"></div></div>
+          <div class="card">
+            <h2 class="new-only">Welcome to the mine!</h2>
+            <h2 class="back-only">Back to the mine</h2>
+            <p class="new-only">Hi miner, confirm your email and your account is ready. No password to remember: this link is your key.</p>
+            <p class="back-only">Here is your link to sign in. No password to remember: this link is your key.</p>
+            <a class="btn new-only" href="#">Confirm and play</a>
+            <a class="btn back-only" href="#">Sign in</a>
+            <p class="small">The link works for 15 minutes, once, on any device.</p>
+            <div class="new-only">
+              <hr>
+              <p class="perks-title">With your account</p>
+              <ul class="perks">
+                <li><span class="ic"><img src="../art/strongbox.svg" alt=""></span><span><b>Your progress, saved</b>Story, stars and nuggets on every device.</span></li>
+                <li><span class="ic"><img src="../art/raid.svg" alt=""></span><span><b>Ranked matches</b>Climb the ranking and earn your title.</span></li>
+                <li><span class="ic"><img src="../art/prospector.svg" alt=""></span><span><b>Friends</b>Add friends and challenge them.</span></li>
+              </ul>
+            </div>
+            <p class="fallback">Button not working? Copy this link into your browser:<br><a href="#">https://beta.king-of-the-mine.com/?signin=Xr4…q9</a></p>
+          </div>
+          <p class="foot">You get this email because someone typed this address in King of the Mine. Not you? Ignore it: nothing happens without the link.<br><br>King of the Mine · a strategy game on Gno.land<br><a href="#">beta.king-of-the-mine.com</a></p>
+        </div></div>
+      </div></div>
+      <figcaption><b>B · The letter</b>Paper and ink, like the app's cards: a dark band with the name on top, then a light page that reads like a real letter.
+        <ul><li>The most readable in every mail app, and the closest to the emails of big games.</li><li>In dark mode, Gmail may darken the paper; the band and the button hold.</li></ul></figcaption>
+    </figure>
+
+    <!-- C · The golden ticket -->
+    <figure class="view">
+      <div class="inbox">
+        <img src="../icons/icon-192.png" alt="">
+        <div>
+          <b>King of the Mine</b>
+          <div class="subj new-only">🎟️ Your pass to the mine is here</div>
+          <div class="subj back-only">🎟️ Your pass back to the mine</div>
+          <div class="pre new-only">One tap to confirm your email and claim your miner. Valid for 15 minutes.</div>
+          <div class="pre back-only">One tap to sign in. Valid for 15 minutes, once.</div>
+        </div>
+        <time>17:17</time>
+      </div>
+      <div class="phone"><div class="mailapp">
+        <div class="mailbar">
+          <h3 class="subject new-only">🎟️ Your pass to the mine is here</h3>
+          <h3 class="subject back-only">🎟️ Your pass back to the mine</h3>
+          <div class="sender"><img src="../icons/icon-192.png" alt=""><div><b>King of the Mine</b><span>to me</span></div><time>17:17</time></div>
+        </div>
+        <div class="mailbody"><div class="c">
+          <div class="logo"></div>
+          <div class="ticket">
+            <div class="top">
+              <span class="tag new-only">Miner's pass · new</span>
+              <span class="tag back-only">Miner's pass</span>
+              <h2 class="new-only">Claim your miner</h2>
+              <h2 class="back-only">Back to the mine</h2>
+              <p class="who-line">for m***@gmail.com</p>
+              <img class="hero" src="../art/hero-foreman.svg" alt="">
+            </div>
+            <div class="tear"></div>
+            <div class="stub">
+              <a class="btn new-only" href="#">Enter the mine</a>
+              <a class="btn back-only" href="#">Sign in</a>
+              <p class="small">Valid 15 minutes · one use · any device</p>
+            </div>
+          </div>
+          <ul class="perks new-only">
+            <li><img src="../art/strongbox.svg" alt=""><b>Saved</b>on every device</li>
+            <li><img src="../art/raid.svg" alt=""><b>Ranked</b>climb the ladder</li>
+            <li><img src="../art/prospector.svg" alt=""><b>Friends</b>challenge them</li>
+          </ul>
+          <p class="fallback">Button not working? Copy this link into your browser:<br><a href="#">https://beta.king-of-the-mine.com/?signin=Xr4…q9</a></p>
+          <p class="foot">You get this email because someone typed this address in King of the Mine. Not you? Ignore it: nothing happens without the link.<br><br>King of the Mine · a strategy game on Gno.land<br><a href="#">beta.king-of-the-mine.com</a></p>
+        </div></div>
+      </div></div>
+      <figcaption><b>C · The golden ticket</b>The link is a pass: a gold ticket with a tear line, the foreman on it, and the button on the stub. The most playful, a bit of a reward from the first email.
+        <ul><li>The emoji in the subject stands out in the inbox; some spam filters like it less.</li><li>The ticket is drawn with borders only: it holds in Gmail and Apple Mail, flatter in Outlook.</li></ul></figcaption>
+    </figure>
+
+  </section>
+</main>
+<script>
+  // The crowned name of the game (ui/Logo.tsx, TitleLogo), drawn once in each email.
+  const logo = `<svg viewBox="0 0 420 130" role="img" aria-label="King of the Mine"><defs><linearGradient id="title-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6c2"></stop><stop offset="0.5" stop-color="#ffd86b"></stop><stop offset="1" stop-color="#f0a12e"></stop></linearGradient></defs><g transform="rotate(-14 44 74)"><path d="M8,74 L8,37.4 L26,53.9 L44,29.36 L62,53.9 L80,37.4 L80,74 Z" transform="translate(0 6)" fill="#160f24" stroke="#160f24" stroke-width="12" stroke-linejoin="round"></path><path d="M8,74 L8,37.4 L26,53.9 L44,29.36 L62,53.9 L80,37.4 L80,74 Z" fill="url(#title-gold)" stroke="#160f24" stroke-width="8" stroke-linejoin="round" paint-order="stroke fill"></path><rect x="10" y="61.5" width="68" height="7.14" fill="#f0a12e"></rect><circle cx="8" cy="37.4" r="5.4" fill="#e05a4f" stroke="#160f24" stroke-width="4"></circle><circle cx="44" cy="29.36" r="5.4" fill="#8f5bd6" stroke="#160f24" stroke-width="4"></circle><circle cx="80" cy="37.4" r="5.4" fill="#4f8fe0" stroke="#160f24" stroke-width="4"></circle><circle cx="44" cy="65.07" r="6.48" fill="#5be0a0" stroke="#160f24" stroke-width="4"></circle></g><text x="10" text-anchor="start" font-family="Lilita One, Fredoka, sans-serif" font-size="64" letter-spacing="1" stroke-linejoin="round" y="119.76" fill="#160f24" stroke="#160f24" stroke-width="11.6">KING</text><text x="10" text-anchor="start" font-family="Lilita One, Fredoka, sans-serif" font-size="64" letter-spacing="1" stroke-linejoin="round" y="114" fill="url(#title-gold)" stroke="#160f24" stroke-width="9.6" paint-order="stroke fill">KING</text><text x="205" text-anchor="middle" font-family="Lilita One, Fredoka, sans-serif" font-size="30" letter-spacing="1" stroke-linejoin="round" y="84" fill="#160f24" stroke="#160f24" stroke-width="7">OF</text><text x="205" text-anchor="middle" font-family="Lilita One, Fredoka, sans-serif" font-size="30" letter-spacing="1" stroke-linejoin="round" y="80" fill="url(#title-gold)" stroke="#160f24" stroke-width="5" paint-order="stroke fill">OF</text><text x="205" text-anchor="middle" font-family="Lilita One, Fredoka, sans-serif" font-size="30" letter-spacing="1" stroke-linejoin="round" y="114" fill="#160f24" stroke="#160f24" stroke-width="7">THE</text><text x="205" text-anchor="middle" font-family="Lilita One, Fredoka, sans-serif" font-size="30" letter-spacing="1" stroke-linejoin="round" y="110" fill="url(#title-gold)" stroke="#160f24" stroke-width="5" paint-order="stroke fill">THE</text><text x="410" text-anchor="end" font-family="Lilita One, Fredoka, sans-serif" font-size="64" letter-spacing="1" stroke-linejoin="round" y="119.76" fill="#160f24" stroke="#160f24" stroke-width="11.6">MINE</text><text x="410" text-anchor="end" font-family="Lilita One, Fredoka, sans-serif" font-size="64" letter-spacing="1" stroke-linejoin="round" y="114" fill="url(#title-gold)" stroke="#160f24" stroke-width="9.6" paint-order="stroke fill">MINE</text></svg>`;
+  for (const slot of document.querySelectorAll(".logo")) slot.innerHTML = logo;
+
+  // New player or coming back: the subject, the title, the button and the perks change.
+  for (const button of document.querySelectorAll(".who button")) {
+    button.addEventListener("click", () => {
+      document.body.dataset.who = button.dataset.who;
+      for (const other of document.querySelectorAll(".who button")) other.classList.toggle("on", other === button);
+    });
+  }
+</script>
+</body>
+</html>

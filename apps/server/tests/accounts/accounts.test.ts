@@ -28,13 +28,13 @@ const chain: AccountsChain = {
 };
 
 let now = 1_000_000;
-let sent: Array<{ email: string; link: string }>;
+let sent: Array<{ email: string; link: string; isNew: boolean }>;
 const accounts = () =>
   new EmailAccounts({
     store: new MemoryStorage(),
     chain,
     appUrl: "https://play.example",
-    send: async (email, link) => void sent.push({ email, link }),
+    send: async (email, link, isNew) => void sent.push({ email, link, isNew }),
     clock: () => now,
   });
 const tokenOf = (link: string) => new URL(link).searchParams.get("signin")!;
@@ -164,9 +164,9 @@ describe("sign-in by email", () => {
       store: new MemoryStorage(),
       chain,
       appUrl: "https://play.example",
-      send: async (email, link) => {
+      send: async (email, link, isNew) => {
         if (refuse) throw new Error("the email could not be sent (Mailjet answered 401)");
-        sent.push({ email, link });
+        sent.push({ email, link, isNew });
       },
       clock: () => now,
     });
@@ -178,6 +178,16 @@ describe("sign-in by email", () => {
     refuse = false;
     await service.start("g", "fay@example.com"); // the refused links were not counted against the limit
     expect(sent).toHaveLength(1);
+  });
+
+  it("welcomes an email without an account, and only signs in one that has an account", async () => {
+    const service = accounts();
+    await service.start("g", "gus@example.com");
+    await service.start("g", "gus@example.com"); // a link not opened yet: still no account
+    expect(sent.map((s) => s.isNew)).toEqual([true, true]);
+    await service.finish("key1", tokenOf(sent[0]!.link));
+    await service.start("key1", "gus@example.com");
+    expect(sent[2]!.isNew).toBe(false);
   });
 
   it("normalizes and masks emails", () => {

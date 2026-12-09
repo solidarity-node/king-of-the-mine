@@ -18,6 +18,7 @@ import type { KeyValueStorage } from "@kingofthemine/core";
 import { DomainError, Invalid, LimitReached, Unavailable } from "../errors.ts";
 import { type MailjetKeys, sendEmail } from "../mail.ts";
 import { isNumber, isString, objectOf, optional, parseJson } from "../shape.ts";
+import { signInEmail } from "./signInEmail.ts";
 
 /** What the accounts need from the chain. */
 export interface AccountsChain {
@@ -31,8 +32,8 @@ export interface AccountsChain {
 export interface AccountDeps {
   store: KeyValueStorage;
   chain: AccountsChain;
-  /** Sends the sign-in link to an email. */
-  send: (email: string, link: string) => Promise<void>;
+  /** Sends the sign-in link to an email; `isNew` when the email has no account yet, to welcome a new player. */
+  send: (email: string, link: string, isNew: boolean) => Promise<void>;
   /** The app's address, where the link leads. */
   appUrl: string;
   clock?: () => number;
@@ -118,8 +119,9 @@ export class EmailAccounts {
     const pending: Pending = { email, from, expires: now + linkLife };
     this.deps.store.set(`signin/${hash(token)}`, JSON.stringify(pending));
     const link = `${this.deps.appUrl}/?signin=${token}`;
+    const isNew = !this.deps.store.get(`account/${email}`);
     try {
-      await this.deps.send(email, link);
+      await this.deps.send(email, link, isNew);
     } catch (err) {
       // The player sees why in plain words; the log keeps the mail service's own answer.
       console.error(`sign-in: the link for ${maskEmail(email)} could not be sent:`, err);
@@ -243,20 +245,16 @@ export class EmailAccounts {
 }
 
 /**
- * Sends sign-in links with Mailjet when its keys are set;
+ * Sends sign-in links with Mailjet when its keys are set (signInEmail.ts);
  * otherwise only writes them to the server's log, for local development.
  */
-export function mailer(cfg: { keys?: MailjetKeys; from?: string }): (email: string, link: string) => Promise<void> {
-  return async (email, link) => {
+export function mailer(cfg: { keys?: MailjetKeys; from?: string; appUrl: string }): AccountDeps["send"] {
+  return async (email, link, isNew) => {
     if (!cfg.keys) {
       console.log(`sign-in link for ${maskEmail(email)}: ${link}`);
       return;
     }
-    await sendEmail(cfg.keys, cfg.from, {
-      to: email,
-      subject: "Your King of the Mine sign-in link",
-      text: `Open this link to sign in to King of the Mine. It works for 15 minutes, once.\n\n${link}\n\nIf you did not ask for it, ignore this email.`,
-      html: `<p>Open this link to sign in to King of the Mine. It works for 15 minutes, once.</p><p><a href="${link}">Sign in to King of the Mine</a></p><p>If you did not ask for it, ignore this email.</p>`,
-    });
+    const minutes = linkLife / 60;
+    await sendEmail(cfg.keys, cfg.from, { to: email, ...signInEmail({ link, appUrl: cfg.appUrl, isNew, minutes }) });
   };
 }

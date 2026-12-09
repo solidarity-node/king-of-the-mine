@@ -30,7 +30,7 @@ describe("emails sent with Mailjet", () => {
     expect(mailjetKeysOf({})).toBeUndefined();
   });
 
-  it("go through Mailjet's API, signed with both keys", async () => {
+  it("go through Mailjet's API, signed with both keys, and track nothing", async () => {
     const calls = answering(200, '{"Messages":[{"Status":"success"}]}');
     await sendEmail(keys, "team@example.com", email);
     expect(calls).toHaveLength(1);
@@ -47,6 +47,8 @@ describe("emails sent with Mailjet", () => {
           Subject: "Your link",
           TextPart: "Open it",
           HTMLPart: "<p>Open it</p>",
+          TrackOpens: "disabled",
+          TrackClicks: "disabled",
         },
       ],
     });
