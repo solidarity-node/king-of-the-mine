@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { Decorations, Skins } from "@kingofthemine/core";
+import { animateBuildings } from "./buildings.ts";
 import { GemBursts } from "./bursts.ts";
 import { disposeObject } from "./dispose.ts";
 import { playGesture, squashes } from "./gestures.ts";
@@ -136,7 +137,10 @@ export class Showcase {
     this.frameId = requestAnimationFrame(this.frame);
     const delta = Math.min(0.05, this.clock.getDelta());
     const time = this.clock.elapsedTime;
-    if (this.island && !this.reduced) this.island.rotation.y += delta * 0.22;
+    if (this.island && !this.reduced) {
+      this.island.rotation.y += delta * 0.22;
+      animateBuildings(this.island.children, time, delta);
+    }
     if (this.crystal)
       (this.crystal.userData.material as THREE.MeshStandardMaterial).emissiveIntensity =
         1.2 + (this.reduced ? 0 : Math.sin(time * 2) * 0.2);

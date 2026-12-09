@@ -1,11 +1,16 @@
-<!-- Crystal Forge: a stone furnace crowned with crystals, glowing inside. -->
+<!-- Crystal Forge: a round brick kiln with a glowing mouth, a crystal on top and a chimney that smokes. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" stroke="#231a2e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
-  <path d="M22 114 V60 Q64 30 106 60 V114 Z" fill="#9a8f84"/>
-  <path d="M22 78 H44 M84 78 H106 M22 96 H40 M88 96 H106 M34 60 V78 M94 60 V78" stroke-width="3"/>
-  <path d="M42 114 V88 Q64 68 86 88 V114 Z" fill="#f2c14e"/>
-  <path d="M50 114 Q48 100 58 92 Q56 102 64 104 Q62 94 70 88 Q80 100 76 114 Z" fill="#e05a4f" stroke-width="3"/>
-  <path d="M54 44 L64 12 L74 44 Z" fill="#8f5bd6"/>
-  <path d="M38 52 L46 28 L54 50 Z" fill="#4aa3df"/>
-  <path d="M74 50 L82 26 L90 52 Z" fill="#3bb37f"/>
-  <path d="M62 20 L64 34 M44 34 L46 42 M80 32 L82 40" stroke="#ffffff" stroke-width="3"/>
+  <circle cx="98" cy="22" r="8" fill="#e2c8ff" stroke-width="4"/>
+  <circle cx="108" cy="9" r="5" fill="#e2c8ff" stroke-width="3"/>
+  <rect x="84" y="30" width="20" height="34" fill="#94503d"/>
+  <rect x="80" y="26" width="28" height="9" rx="2" fill="#3a3346" stroke-width="4"/>
+  <path d="M14 92 Q14 40 64 40 Q114 40 114 92 Z" fill="#94503d"/>
+  <path d="M28 76 H44 M84 76 H100 M38 60 H52 M72 58 H86 M56 76 H70" stroke-width="3"/>
+  <path d="M40 46 L49 16 L58 46 Z" fill="#a47bff"/>
+  <path d="M48 24 L50 34" stroke="#ffffff" stroke-width="3"/>
+  <rect x="10" y="88" width="108" height="10" rx="3" fill="#3a3346" stroke-width="4"/>
+  <rect x="16" y="98" width="96" height="14" rx="2" fill="#5c5470" stroke-width="4"/>
+  <path d="M44 112 V96 Q44 74 64 74 Q84 74 84 96 V112 Z" fill="#d9a8ff"/>
+  <path d="M54 112 Q52 100 60 92 Q60 102 66 102 Q64 94 70 88 Q78 100 74 112 Z" fill="#ffffff" stroke-width="3"/>
+  <path d="M4 114 H124" stroke-width="5"/>
 </svg>

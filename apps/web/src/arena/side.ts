@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { Skins } from "@kingofthemine/core";
 import type { SideState } from "./arenaState.ts";
+import { animateBuildings } from "./buildings.ts";
 import { disposeObject } from "./dispose.ts";
 import { playGesture, squashes } from "./gestures.ts";
 import { HeroStands } from "./heroStands.ts";
@@ -16,6 +17,9 @@ import { skinsKey, themeOf } from "./themes.ts";
 // skins its player wears; a change of skins builds it again.
 
 type BuildingKind = keyof SideState["buildings"];
+
+/** The buildings with moving parts. */
+const MOVING = ["prospector", "shaft", "forge"] as const;
 
 /** A guard post's lantern: pale blue at rest; while it guards, light blue, white at the height of a jab (`flash`, 0 to 1). */
 function lanternColor(guarding: boolean, flash: number): string {
@@ -178,7 +182,7 @@ export class Side {
     disposeObject(model, this.kit.shared);
   }
 
-  /** The side moves on by `delta` seconds: the hoard, the shield, the sparkles, the intruders, the Guard posts, the heroes and the miner. */
+  /** The side moves on by `delta` seconds: the hoard, the shield, the sparkles, the intruders, the buildings' moving parts, the Guard posts, the heroes and the miner. */
   animate(state: SideState, time: number, delta: number, reduced: boolean) {
     this.hoard.userData.fill(state.hoard);
     this.hoard.visible = true;
@@ -197,6 +201,7 @@ export class Side {
       positions.needsUpdate = true;
     }
     this.intruders.animate(delta, time, reduced);
+    if (!reduced) for (const kind of MOVING) animateBuildings(this.buildings[kind], time, delta);
     this.animateGuards(state.guardEvery ?? 0, time, reduced);
     this.heroes.animate(time, delta, reduced);
     this.animateMiner(state.gesture ?? null, time, delta, reduced);

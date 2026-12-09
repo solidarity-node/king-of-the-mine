@@ -32,7 +32,7 @@ export function createKit(seedStart = 7) {
   const islands = createIslands(toolkit, skins);
   const characters = createCharacters(toolkit, islands);
   const outfits = createOutfits(toolkit, characters);
-  const buildings = createBuildings(toolkit, islands, characters, skins);
+  const buildings = createBuildings(toolkit, characters, skins);
   const { hat, prop, wearHat } = createDecorations(toolkit, characters, outfits);
   const { random, shared, disposeShared, material, mesh, at, roughen, crystalMaterial, base, plainJelly, crystalOf } =
     toolkit;

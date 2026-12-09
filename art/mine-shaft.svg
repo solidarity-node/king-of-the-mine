@@ -1,16 +1,21 @@
-<!-- Mine Shaft: a timber headframe over a dark shaft, and a loaded cart. -->
+<!-- Mine Shaft: a tunnel dug into a rock, a headframe with its wheel and red roof, and a cart of crystals on rails. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" stroke="#231a2e" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
-  <path d="M40 60 L64 14 L88 60" fill="none" stroke-width="13"/>
-  <path d="M40 60 L64 14 L88 60" fill="none" stroke="#a86b3c" stroke-width="6"/>
-  <circle cx="64" cy="20" r="10" fill="#9fb3c8" stroke-width="4"/>
-  <path d="M34 106 V74 Q64 50 94 74 V106 Z" fill="#3a2f45"/>
-  <rect x="28" y="66" width="10" height="42" rx="2" fill="#a86b3c" stroke-width="4"/>
-  <rect x="90" y="66" width="10" height="42" rx="2" fill="#a86b3c" stroke-width="4"/>
-  <rect x="24" y="58" width="80" height="11" rx="3" fill="#a86b3c" stroke-width="4"/>
-  <path d="M46 84 L52 76 L58 84 Z M60 84 L68 72 L76 84 Z M74 84 L80 77 L86 84 Z" fill="#8f5bd6" stroke-width="3"/>
-  <path d="M60 84 L68 72 L76 84 Z" fill="#3bb37f" stroke-width="3"/>
-  <path d="M42 86 H90 L84 104 H48 Z" fill="#9fb3c8"/>
-  <circle cx="54" cy="108" r="6" fill="#6f7f92" stroke-width="4"/>
-  <circle cx="78" cy="108" r="6" fill="#6f7f92" stroke-width="4"/>
-  <path d="M4 114 H124" stroke-width="5"/>
+  <path d="M6 112 Q8 66 64 60 Q120 66 122 112 Z" fill="#8a85a0"/>
+  <path d="M18 92 L26 86 M100 84 L108 90" stroke-width="3"/>
+  <path d="M36 64 L52 30 M92 64 L76 30" stroke-width="13"/>
+  <path d="M36 64 L52 30 M92 64 L76 30" stroke="#8a5a35" stroke-width="6"/>
+  <path d="M42 30 L64 8 L86 30 Z" fill="#b04a35"/>
+  <circle cx="64" cy="38" r="13" fill="#b8c4d2" stroke-width="4"/>
+  <path d="M51 38 H77 M64 25 V51" stroke-width="3"/>
+  <path d="M40 112 V84 Q64 62 88 84 V112 Z" fill="#1a1022"/>
+  <rect x="34" y="72" width="9" height="40" rx="2" fill="#8a5a35" stroke-width="4"/>
+  <rect x="85" y="72" width="9" height="40" rx="2" fill="#8a5a35" stroke-width="4"/>
+  <rect x="28" y="64" width="72" height="11" rx="3" fill="#8a5a35" stroke-width="4"/>
+  <path d="M50 90 L56 80 L62 90 Z M66 90 L72 81 L78 90 Z" fill="#8f5bd6" stroke-width="3"/>
+  <path d="M57 90 L64 76 L71 90 Z" fill="#a47bff" stroke-width="3"/>
+  <path d="M44 90 H84 L80 106 H48 Z" fill="#5c3b22"/>
+  <path d="M54 90 V106 M74 90 V106" stroke="#b8c4d2" stroke-width="4"/>
+  <circle cx="54" cy="110" r="5" fill="#3a3346" stroke-width="4"/>
+  <circle cx="74" cy="110" r="5" fill="#3a3346" stroke-width="4"/>
+  <path d="M4 116 H124" stroke-width="5"/>
 </svg>

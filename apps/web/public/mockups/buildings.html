@@ -1,0 +1,645 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>King of the Mine · Prettier buildings: three directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  /* The app's variables (:root of apps/web/src/styles/base.css). */
+  :root {
+    --primary: #ffd86b; --primary-light: #ffe38f; --primary-dark: #f2c14e;
+    --secondary: #8f5bd6; --ink: #160f24; --text: #f4ecff; --text-muted: #c9b7e6;
+    --success: #5be0a0; --danger-light: #ff8a7d;
+    --font-title: "Lilita One", "Fredoka", sans-serif;
+    --font-body: "Fredoka", ui-rounded, system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: var(--font-body); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  .page { max-width: 1500px; margin: 0 auto; padding: 28px 20px 64px; }
+  .page-head h1 { margin: 0 0 6px; font-family: var(--font-title); font-weight: 400; font-size: 2rem; color: var(--primary); }
+  .page-head p { margin: 0 0 6px; max-width: 100ch; color: var(--text-muted); line-height: 1.45; }
+  .page-head b { color: var(--text); }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 14px; }
+  .toggle { display: inline-flex; gap: 4px; padding: 4px; border-radius: 22px; background: rgba(0, 0, 0, 0.35); }
+  .toggle button { padding: 6px 16px; border: 0; border-radius: 999px; background: none; font-weight: 700; color: var(--text-muted); }
+  .toggle button.on { background: var(--primary-dark); color: var(--ink); }
+  .bar small { color: var(--text-muted); }
+
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 26px; margin-top: 22px; }
+  .card { margin: 0; display: grid; gap: 10px; align-content: start; }
+  .stage { position: relative; height: 320px; border: 2px solid rgba(242, 193, 78, 0.45); border-radius: 22px; overflow: hidden; background: #1a1029; touch-action: none; cursor: grab; }
+  .stage canvas { display: block; width: 100%; height: 100%; }
+  .card.today .stage { border-color: rgba(201, 183, 230, 0.35); }
+  .names { position: absolute; left: 0; right: 0; bottom: 8px; display: flex; justify-content: space-around; pointer-events: none; }
+  .names span { padding: 1px 8px; border-radius: 999px; background: rgba(20, 12, 34, 0.75); color: var(--text-muted); font-weight: 700; font-size: 0.72rem; }
+  .card figcaption { color: var(--text-muted); font-size: 0.9rem; line-height: 1.38; }
+  .card figcaption b.title { display: block; margin-bottom: 4px; font-family: var(--font-title); font-weight: 400; font-size: 1.3rem; color: var(--primary); }
+  .card.today figcaption b.title { color: var(--text-muted); }
+  .card figcaption p { margin: 0 0 8px; color: #e4d8f5; }
+  .pick { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--success); color: var(--ink); font-family: var(--font-body); font-weight: 700; font-size: 0.75rem; vertical-align: 3px; }
+  .pc { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 0.86rem; line-height: 1.35; }
+  .pc li { padding-left: 18px; text-indent: -18px; }
+  .pc li::before { display: inline-block; width: 18px; text-indent: 0; font-weight: 900; }
+  .pc .plus::before { content: "+"; color: var(--success); }
+  .pc .minus::before { content: "−"; color: #ff8a41; }
+  .pc .work::before { content: "⚒"; color: var(--primary); }
+  .costs { max-width: 90ch; margin-top: 36px; padding: 14px 18px; border: 2px solid rgba(242, 193, 78, 0.5); border-radius: 16px; background: rgba(20, 12, 34, 0.6); }
+  .costs h2 { margin: 0 0 8px; font-family: var(--font-title); font-weight: 400; color: var(--primary); }
+  .error { padding: 12px 16px; border-radius: 12px; background: #5a1f2a; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="page-head">
+    <h1>Prettier buildings: three directions</h1>
+    <p>The Prospector, the Mine Shaft and the Crystal Forge, drawn by the game itself, in the match's cel look: today's, then three new looks. <b>Drag an island to turn it.</b> "As in the match" shows them at the size they have on a phone, where they must still read at a glance.</p>
+    <p>Only the look changes: the same places on your island (up to 5 Prospectors, 2 Mine Shafts, 1 Crystal Forge), the same rules, and the shop's skins still paint them in their colours.</p>
+    <div class="bar">
+      <div class="toggle" id="zoom" role="group" aria-label="Distance">
+        <button type="button" class="on" data-zoom="near">Close up</button>
+        <button type="button" data-zoom="far">As in the match</button>
+      </div>
+      <small>The parts move: the wheel, the smoke, the lantern, the gears.</small>
+    </div>
+  </header>
+  <div id="error"></div>
+  <div class="cards" id="cards"></div>
+  <section class="costs">
+    <h2>What it changes, whichever you pick</h2>
+    <ul class="pc">
+      <li class="plus">Drawn by the code like the rest of the arena: nothing more to download.</li>
+      <li class="plus">The icons of the Build sheet get redrawn to match the chosen look.</li>
+      <li class="minus">More pieces per building: the phone draws a little more. The moving parts stop on phones set to reduce motion, and the small lights go on slow phones, like the glow today.</li>
+    </ul>
+  </section>
+</div>
+
+<script type="module">
+// This page needs the dev server of the web app (pnpm dev): it builds the
+// buildings with the arena's own kit, from /src, in its cel look, and loads
+// three.js from the same place the arena does.
+
+const errorBox = document.getElementById("error");
+const fail = (message) => { errorBox.innerHTML = `<p class="error">${message}</p>`; };
+
+async function sameModule(file, pattern) {
+  const source = await (await fetch(file)).text();
+  const url = source.match(pattern)?.[1];
+  if (!url) throw new Error(`No import of ${pattern} in ${file}`);
+  return import(url);
+}
+
+let THREE, createKit, themeOf;
+try {
+  THREE = await sameModule("/src/arena/Arena.ts", /from "([^"]*\/deps\/three\.js[^"]*)"/);
+  ({ createKit } = await import("/src/arena/models.ts"));
+  ({ themeOf } = await import("/src/arena/themes.ts"));
+} catch (error) {
+  fail(`This page needs the dev server of the web app (pnpm dev), which serves the arena's code. ${error}`);
+  throw error;
+}
+
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const TAU = Math.PI * 2;
+const GEMS = ["#ff6b9a", "#5be0a0", "#4aa3df", "#ffd86b", "#c3a3f2"];
+
+// ═══ The tools of one island: the kit's paints and parts, and a few shapes ═══
+
+function toolsOf(kit) {
+  const paint = (color, options) => kit.material(color, options);
+  const glow = (color, intensity = 2) => kit.material(color, { emissive: color, emissiveIntensity: intensity });
+  const flat = (color) => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
+  const see = (color, opacity) => kit.material(color, { transparent: true, opacity, roughness: 0.1, depthWrite: false });
+  const crystal = kit.crystalOf(themeOf("base"));
+  /** A part: a shape in a paint, at (x, y, z), turned by (rx, ry, rz). */
+  const put = (parent, geometry, material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, options) => {
+    const part = kit.mesh(geometry, material, options);
+    part.position.set(x, y, z);
+    part.rotation.set(rx, ry, rz);
+    parent.add(part);
+    return part;
+  };
+  /** A round beam from one point to another. */
+  const beam = (parent, from, to, radius, material) => {
+    const a = new THREE.Vector3(...from), b = new THREE.Vector3(...to);
+    const direction = b.clone().sub(a);
+    const part = kit.mesh(new THREE.CylinderGeometry(radius, radius, direction.length(), 8), material);
+    part.position.copy(a).addScaledVector(direction, 0.5);
+    part.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+    parent.add(part);
+    return part;
+  };
+  const light = (parent, color, intensity, distance, x, y, z) => {
+    const lamp = new THREE.PointLight(color, intensity, distance, 2);
+    lamp.position.set(x, y, z);
+    parent.add(lamp);
+    return lamp;
+  };
+  /** A pitched roof or a tent: a prism on its side, its ridge up, as long as `length` along z. */
+  const prism = (parent, radius, length, material, x, y, z) => put(parent, new THREE.CylinderGeometry(radius, radius, length, 3), material, x, y + radius / 2, z, -Math.PI / 2);
+  /** A cogwheel facing the front. */
+  const gear = (parent, radius, teeth, material, x, y, z) => {
+    const wheel = new THREE.Group();
+    wheel.position.set(x, y, z);
+    put(wheel, new THREE.CylinderGeometry(radius, radius, 0.05, 18), material, 0, 0, 0, Math.PI / 2);
+    for (let i = 0; i < teeth; i++) {
+      const angle = (i / teeth) * TAU;
+      put(wheel, new THREE.BoxGeometry(0.05, 0.05, 0.05), material, Math.cos(angle) * radius, Math.sin(angle) * radius, 0, 0, 0, angle);
+    }
+    put(wheel, new THREE.CylinderGeometry(radius * 0.3, radius * 0.3, 0.08, 10), paint("#c4703f", { metalness: 0.75 }), 0, 0, 0.01, Math.PI / 2);
+    parent.add(wheel);
+    return wheel;
+  };
+  /** A small pile of gems around (x, z). */
+  const gems = (parent, x, y, z, count = 5, size = 0.05) => {
+    for (let i = 0; i < count; i++) {
+      const angle = (i / count) * TAU + 0.4;
+      const d = i === 0 ? 0 : size * 1.4;
+      put(parent, new THREE.OctahedronGeometry(size, 0), paint(GEMS[i % GEMS.length], { roughness: 0.4 }), x + Math.cos(angle) * d, y + (i === 0 ? size * 1.2 : size * 0.7), z + Math.sin(angle) * d, 0.3 * i, i);
+    }
+  };
+  /** Puffs that rise from (x, y, z), swell and fade, on a loop. */
+  const puffs = (parent, color, x, y, z, count = 3, rise = 0.6, size = 0.08) => {
+    const list = [];
+    for (let i = 0; i < count; i++) {
+      // A plain mesh: no ink around a puff.
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(size, 10, 8), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5, depthWrite: false }));
+      parent.add(puff);
+      list.push(puff);
+    }
+    return (time) => list.forEach((puff, i) => {
+      const t = (time * 0.45 + i / count) % 1;
+      puff.position.set(x + Math.sin(t * 5 + i) * 0.05, y + t * rise, z);
+      puff.scale.setScalar(0.6 + t * 1.2);
+      puff.material.opacity = Math.min(0.95, (1 - t) * 1.6);
+    });
+  };
+  return { kit, paint, glow, flat, see, crystal, put, beam, light, prism, gear, gems, puffs, rough: kit.roughen };
+}
+
+// ═══ A · The miners' camp ═══
+
+function campProspector(T) {
+  const group = new THREE.Group(), ticks = [];
+  const canvas = T.paint("#f1dfbc"), red = T.paint("#d9603b"), wood = T.paint("#8a5a33");
+  T.prism(group, 0.35, 0.62, canvas, -0.05, 0, -0.08);
+  T.put(group, new THREE.BoxGeometry(0.06, 0.035, 0.66), red, -0.05, 0.525, -0.08);
+  T.put(group, new THREE.CircleGeometry(0.17, 3), T.flat("#2a1a10"), -0.05, 0.085, 0.233, 0, 0, Math.PI / 2);
+  // A pennant on the back.
+  T.put(group, new THREE.CylinderGeometry(0.012, 0.012, 0.4, 6), wood, -0.05, 0.68, -0.36);
+  const flag = T.put(group, new THREE.CircleGeometry(0.08, 3), T.flat("#e0703f"), 0.03, 0.82, -0.36);
+  // The lantern on a stump, by the door.
+  T.put(group, new THREE.CylinderGeometry(0.06, 0.07, 0.12, 8), T.paint("#5c3b22"), 0.3, 0.06, 0.2);
+  T.put(group, new THREE.BoxGeometry(0.09, 0.03, 0.09), T.paint("#3a3346", { metalness: 0.6 }), 0.3, 0.135, 0.2);
+  T.put(group, new THREE.SphereGeometry(0.045, 10, 8), T.glow("#ffd27a", 2.5), 0.3, 0.19, 0.2);
+  T.put(group, new THREE.ConeGeometry(0.065, 0.07, 4), T.paint("#3a3346", { metalness: 0.6 }), 0.3, 0.26, 0.2, 0, Math.PI / 4);
+  const lamp = T.light(group, "#ffb347", 1.4, 1.8, 0.3, 0.25, 0.3);
+  // The pan of gems, and the pickaxe against the tent.
+  T.put(group, new THREE.CylinderGeometry(0.11, 0.08, 0.03, 12), T.paint("#6f7f92", { metalness: 0.7 }), -0.26, 0.015, 0.27);
+  T.gems(group, -0.26, 0.03, 0.27, 5, 0.04);
+  T.put(group, new THREE.CylinderGeometry(0.015, 0.015, 0.38, 6), wood, 0.22, 0.18, -0.12, 0, 0, -0.35);
+  T.put(group, new THREE.TorusGeometry(0.09, 0.018, 6, 10, Math.PI * 0.9), T.paint("#b8c4d2", { metalness: 0.85 }), 0.29, 0.34, -0.12, 0, 0, 0.2);
+  ticks.push((time) => {
+    flag.rotation.y = Math.sin(time * 3) * 0.35;
+    lamp.intensity = 1.4 + Math.sin(time * 13) * 0.15 + Math.sin(time * 7.3) * 0.12;
+  });
+  group.userData.tick = (time) => ticks.forEach((tick) => tick(time));
+  return group;
+}
+
+function campShaft(T) {
+  const group = new THREE.Group();
+  const stone = T.paint("#7d7091"), wood = T.paint("#8a5a33"), steel = T.paint("#b8c4d2", { metalness: 0.85 });
+  const mound = T.put(group, T.rough(new THREE.SphereGeometry(0.5, 14, 10, 0, TAU, 0, Math.PI / 2), 0.05), stone, 0, 0, -0.15, 0, 0, 0, { receive: true });
+  mound.scale.set(1.1, 0.75, 0.9);
+  // The tunnel's mouth, in its wooden frame.
+  T.put(group, new THREE.CircleGeometry(0.19, 14, 0, Math.PI), T.flat("#0d0814"), 0, 0, 0.3);
+  for (const x of [-0.21, 0.21]) T.put(group, new THREE.BoxGeometry(0.05, 0.27, 0.06), wood, x, 0.135, 0.31);
+  T.put(group, new THREE.BoxGeometry(0.52, 0.06, 0.08), wood, 0, 0.28, 0.31);
+  // The headframe on top: two legs, a beam, the wheel and its roof.
+  for (const side of [-1, 1]) T.beam(group, [side * 0.3, 0.3, -0.12], [side * 0.14, 1.18, -0.1], 0.03, wood);
+  T.put(group, new THREE.BoxGeometry(0.38, 0.05, 0.06), wood, 0, 0.9, -0.11);
+  const wheel = new THREE.Group();
+  wheel.position.set(0, 1.18, -0.04);
+  T.put(wheel, new THREE.TorusGeometry(0.17, 0.025, 8, 22), steel);
+  for (let i = 0; i < 3; i++) T.put(wheel, new THREE.BoxGeometry(0.32, 0.02, 0.02), steel, 0, 0, 0, 0, 0, (i * Math.PI) / 3);
+  T.put(wheel, new THREE.CylinderGeometry(0.04, 0.04, 0.06, 10), T.paint("#3a3346", { metalness: 0.6 }), 0, 0, 0, Math.PI / 2);
+  group.add(wheel);
+  T.prism(group, 0.21, 0.3, T.paint("#b04a35"), 0, 1.38, -0.08);
+  // The rails, and a cart full of crystals.
+  for (const x of [-0.09, 0.09]) T.put(group, new THREE.BoxGeometry(0.025, 0.02, 0.56), steel, x, 0.01, 0.6);
+  for (const z of [0.38, 0.55, 0.72, 0.86]) T.put(group, new THREE.BoxGeometry(0.28, 0.02, 0.05), wood, 0, 0.005, z);
+  const cart = new THREE.Group();
+  cart.position.set(0, 0, 0.66);
+  T.put(cart, new THREE.BoxGeometry(0.3, 0.15, 0.22), T.paint("#5c3b22"), 0, 0.13, 0);
+  for (const x of [-0.1, 0.1]) T.put(cart, new THREE.BoxGeometry(0.03, 0.16, 0.23), steel, x, 0.13, 0);
+  for (const [x, z] of [[-0.11, -0.07], [0.11, -0.07], [-0.11, 0.07], [0.11, 0.07]]) T.put(cart, new THREE.CylinderGeometry(0.04, 0.04, 0.03, 10), T.paint("#3a3346", { metalness: 0.6 }), x * 1.25, 0.045, z, 0, 0, Math.PI / 2);
+  for (const [x, z, s] of [[-0.06, 0, 0.07], [0.06, 0.03, 0.06], [0.02, -0.05, 0.055]]) {
+    const shard = T.put(cart, new THREE.OctahedronGeometry(s, 0), T.crystal, x, 0.24, z);
+    shard.scale.y = 1.6;
+  }
+  group.add(cart);
+  T.put(group, new THREE.SphereGeometry(0.035, 10, 8), T.glow("#ffd27a", 2.5), 0.27, 0.36, 0.33);
+  const lamp = T.light(group, "#ffb347", 1.2, 1.6, 0.27, 0.4, 0.45);
+  group.userData.tick = (time, delta) => {
+    wheel.rotation.z -= delta * 1.6;
+    cart.position.z = 0.66 + Math.sin(time * 0.9) * 0.06;
+    lamp.intensity = 1.2 + Math.sin(time * 11) * 0.12;
+  };
+  return group;
+}
+
+function campForge(T) {
+  const group = new THREE.Group();
+  const stone = T.paint("#7d7091"), brick = T.paint("#94503d"), iron = T.paint("#3a3346", { metalness: 0.6 });
+  T.put(group, T.rough(new THREE.CylinderGeometry(0.46, 0.5, 0.36, 12), 0.025), stone, 0, 0.18, 0, 0, 0, 0, { receive: true });
+  T.put(group, T.rough(new THREE.SphereGeometry(0.46, 14, 10, 0, TAU, 0, Math.PI / 2), 0.03), brick, 0, 0.36, 0);
+  T.put(group, new THREE.TorusGeometry(0.47, 0.03, 6, 28), iron, 0, 0.37, 0, Math.PI / 2);
+  // The glowing mouth, framed in stone.
+  T.put(group, new THREE.CircleGeometry(0.17, 14, 0, Math.PI), T.flat("#d9a8ff"), 0, 0.01, 0.497);
+  T.put(group, new THREE.TorusGeometry(0.19, 0.04, 6, 12, Math.PI), T.paint("#5a4f6e"), 0, 0.01, 0.5);
+  const glow = T.light(group, "#b070ff", 2.6, 2.4, 0, 0.2, 0.75);
+  // The chimney and its purple smoke.
+  T.put(group, new THREE.CylinderGeometry(0.09, 0.11, 0.5, 10), brick, 0.2, 0.86, -0.16);
+  T.put(group, new THREE.CylinderGeometry(0.13, 0.13, 0.05, 10), iron, 0.2, 1.12, -0.16);
+  const smoke = T.puffs(group, "#e2c8ff", 0.2, 1.18, -0.16, 3, 0.7, 0.08);
+  // A crystal crowning the kiln, and a hot one on the anvil.
+  const crown = T.put(group, new THREE.OctahedronGeometry(0.1, 0), T.crystal, -0.12, 0.88, 0.08);
+  crown.scale.y = 1.8;
+  T.put(group, new THREE.BoxGeometry(0.09, 0.12, 0.08), iron, -0.5, 0.06, 0.32);
+  T.put(group, new THREE.BoxGeometry(0.22, 0.06, 0.1), iron, -0.5, 0.15, 0.32);
+  T.put(group, new THREE.ConeGeometry(0.04, 0.1, 6), iron, -0.65, 0.15, 0.32, 0, 0, Math.PI / 2);
+  T.put(group, new THREE.OctahedronGeometry(0.05, 0), T.glow("#ff9a4f", 2.2), -0.48, 0.22, 0.32);
+  // A pile of logs.
+  for (const [x, y, z] of [[0.48, 0.05, 0.28], [0.48, 0.05, 0.16], [0.48, 0.13, 0.22]]) T.put(group, new THREE.CylinderGeometry(0.05, 0.05, 0.24, 8), T.paint("#8a5a33"), x, y, z, 0, 0, Math.PI / 2);
+  group.userData.tick = (time) => {
+    smoke(time);
+    glow.intensity = 2.6 + Math.sin(time * 4) * 0.5;
+  };
+  return group;
+}
+
+// ═══ B · Brass machines ═══
+
+function brassMetals(T) {
+  return {
+    brass: T.paint("#d9a441", { metalness: 0.85 }),
+    copper: T.paint("#c4703f", { metalness: 0.75 }),
+    iron: T.paint("#4f5568", { metalness: 0.6 }),
+  };
+}
+
+function brassProspector(T) {
+  const group = new THREE.Group();
+  const { brass, copper, iron } = brassMetals(T);
+  const rock = T.put(group, T.rough(new THREE.DodecahedronGeometry(0.26, 0), 0.04), T.paint("#7d7091"), 0, 0.1, 0, 0, 0, 0, { receive: true });
+  rock.scale.set(1.2, 0.6, 1);
+  for (const [x, z, tilt] of [[0.16, 0.1, -0.5], [-0.14, 0.12, 0.6]]) {
+    const shard = T.put(group, new THREE.OctahedronGeometry(0.06, 0), T.crystal, x, 0.2, z, 0, 0, tilt);
+    shard.scale.y = 1.8;
+  }
+  for (let i = 0; i < 3; i++) {
+    const angle = (i / 3) * TAU + 0.5;
+    T.beam(group, [Math.cos(angle) * 0.34, 0, Math.sin(angle) * 0.34], [0, 0.66, 0], 0.02, iron);
+  }
+  T.put(group, new THREE.CylinderGeometry(0.1, 0.1, 0.16, 14), brass, 0, 0.68, 0);
+  T.put(group, new THREE.SphereGeometry(0.1, 14, 8, 0, TAU, 0, Math.PI / 2), copper, 0, 0.76, 0);
+  T.put(group, new THREE.CircleGeometry(0.045, 16), T.flat("#fff6dc"), 0, 0.68, 0.102);
+  T.put(group, new THREE.BoxGeometry(0.006, 0.04, 0.004), T.flat("#d9483b"), 0.01, 0.69, 0.104, 0, 0, -0.6);
+  const drill = new THREE.Group();
+  drill.position.set(0, 0.6, 0);
+  T.put(drill, new THREE.CylinderGeometry(0.02, 0.02, 0.14, 8), iron, 0, -0.07, 0);
+  T.put(drill, new THREE.ConeGeometry(0.055, 0.2, 7), copper, 0, -0.23, 0, Math.PI);
+  group.add(drill);
+  T.put(group, new THREE.CylinderGeometry(0.02, 0.02, 0.14, 8), copper, 0.09, 0.8, 0);
+  const steam = T.puffs(group, "#f4f0ff", 0.09, 0.88, 0, 3, 0.45, 0.05);
+  group.userData.tick = (time, delta) => {
+    drill.rotation.y += delta * 9;
+    drill.position.y = 0.6 + Math.sin(time * 6) * 0.015;
+    steam(time);
+  };
+  return group;
+}
+
+function brassShaft(T) {
+  const group = new THREE.Group();
+  const { brass, copper, iron } = brassMetals(T);
+  T.put(group, new THREE.BoxGeometry(0.78, 0.06, 0.78), iron, 0, 0.03, 0, 0, 0, 0, { receive: true });
+  T.put(group, new THREE.CylinderGeometry(0.2, 0.2, 0.02, 16), T.flat("#0d0814"), 0, 0.065, 0);
+  const posts = [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]];
+  for (const [x, z] of posts) T.put(group, new THREE.BoxGeometry(0.05, 1.3, 0.05), iron, x, 0.71, z);
+  for (const y of [0.55, 1.05]) {
+    T.beam(group, [-0.3, y - 0.45, 0.3], [0.3, y, 0.3], 0.015, iron);
+    T.beam(group, [-0.3, y - 0.45, -0.3], [-0.3, y, 0.3], 0.015, iron);
+    T.beam(group, [0.3, y - 0.45, 0.3], [0.3, y, -0.3], 0.015, iron);
+  }
+  T.put(group, new THREE.BoxGeometry(0.68, 0.06, 0.68), iron, 0, 1.36, 0);
+  const big = T.gear(group, 0.2, 10, brass, -0.12, 1.5, 0.36);
+  const small = T.gear(group, 0.12, 7, brass, 0.2, 1.42, 0.36);
+  // The cage goes up and down on its cable.
+  const cage = new THREE.Group();
+  for (const [x, z] of [[-0.13, -0.13], [0.13, -0.13], [-0.13, 0.13], [0.13, 0.13]]) T.put(cage, new THREE.BoxGeometry(0.025, 0.3, 0.025), copper, x, 0.15, z);
+  for (const y of [0.01, 0.3]) T.put(cage, new THREE.BoxGeometry(0.3, 0.025, 0.3), brass, 0, y, 0);
+  const load = T.put(cage, new THREE.OctahedronGeometry(0.07, 0), T.crystal, 0, 0.12, 0);
+  load.scale.y = 1.6;
+  group.add(cage);
+  const cable = T.put(group, new THREE.CylinderGeometry(0.008, 0.008, 1, 5), iron, 0, 1, 0);
+  const lampPaint = T.glow("#ff5a4a", 2.4);
+  T.put(group, new THREE.SphereGeometry(0.05, 10, 8), lampPaint, 0.28, 1.45, 0.28);
+  group.userData.tick = (time, delta) => {
+    big.rotation.z += delta * 1.2;
+    small.rotation.z -= delta * 2;
+    const y = 0.08 + (1 - Math.cos(time * 0.8)) * 0.42;
+    cage.position.y = y;
+    cable.scale.y = 1.36 - (y + 0.31);
+    cable.position.y = (1.36 + y + 0.31) / 2;
+    lampPaint.emissiveIntensity = Math.sin(time * 4) > 0 ? 2.6 : 0.4;
+  };
+  return group;
+}
+
+function brassForge(T) {
+  const group = new THREE.Group();
+  const { brass, copper } = brassMetals(T);
+  T.put(group, new THREE.CylinderGeometry(0.42, 0.48, 0.3, 16), brass, 0, 0.15, 0, 0, 0, 0, { receive: true });
+  for (let i = 0; i < 10; i++) {
+    const angle = (i / 10) * TAU;
+    T.put(group, new THREE.SphereGeometry(0.022, 8, 6), copper, Math.cos(angle) * 0.455, 0.2, Math.sin(angle) * 0.455);
+  }
+  T.put(group, new THREE.TorusGeometry(0.37, 0.035, 8, 30), copper, 0, 0.31, 0, Math.PI / 2);
+  T.put(group, new THREE.SphereGeometry(0.36, 22, 14, 0, TAU, 0, Math.PI / 2), T.see("#bfe6ff", 0.28), 0, 0.31, 0);
+  const core = T.put(group, new THREE.OctahedronGeometry(0.13, 0), T.crystal, 0, 0.55, 0);
+  core.scale.y = 1.7;
+  const glow = T.light(group, "#b070ff", 2.4, 2.4, 0, 0.55, 0.2);
+  // Pipes into the back, and a copper chimney that lets off steam.
+  T.put(group, new THREE.TorusGeometry(0.2, 0.035, 8, 14, Math.PI), copper, -0.42, 0.3, -0.12, 0, Math.PI / 2);
+  T.put(group, new THREE.CylinderGeometry(0.07, 0.09, 0.7, 12), copper, 0.36, 0.5, -0.26);
+  T.put(group, new THREE.CylinderGeometry(0.11, 0.11, 0.05, 12), brass, 0.36, 0.86, -0.26);
+  const steam = T.puffs(group, "#f4f0ff", 0.36, 0.92, -0.26, 3, 0.6, 0.07);
+  T.put(group, new THREE.CircleGeometry(0.06, 16), T.flat("#fff6dc"), 0, 0.15, 0.481);
+  group.userData.tick = (time, delta) => {
+    core.rotation.y += delta * 1.4;
+    core.position.y = 0.55 + Math.sin(time * 2) * 0.04;
+    glow.intensity = 2.4 + Math.sin(time * 3) * 0.4;
+    steam(time);
+  };
+  return group;
+}
+
+// ═══ C · Grown from crystal ═══
+
+function geodeProspector(T) {
+  const group = new THREE.Group();
+  const bowl = T.put(group, T.rough(new THREE.SphereGeometry(0.28, 14, 10, 0, TAU, Math.PI / 2, Math.PI / 2), 0.03), T.paint("#4a3d66", { side: THREE.DoubleSide }), 0, 0.26, 0, 0, 0, 0, { receive: true });
+  bowl.scale.y = 0.9;
+  for (let i = 0; i < 6; i++) {
+    const angle = (i / 6) * TAU;
+    const tip = T.put(group, new THREE.ConeGeometry(0.05, 0.24, 6), T.crystal, Math.cos(angle) * 0.12, 0.32, Math.sin(angle) * 0.12, Math.sin(angle) * 0.4, 0, -Math.cos(angle) * 0.4);
+    tip.scale.setScalar(i % 2 ? 0.8 : 1);
+  }
+  T.put(group, new THREE.ConeGeometry(0.06, 0.32, 6), T.crystal, 0, 0.38, 0);
+  const wisp = T.put(group, new THREE.SphereGeometry(0.05, 12, 10), T.glow("#7ef0e0", 2.6), 0.18, 0.66, 0.1);
+  const lamp = T.light(group, "#7ef0e0", 1.2, 1.6, 0.18, 0.66, 0.1);
+  for (const [x, z, s] of [[-0.3, 0.2, 1], [-0.22, 0.3, 0.7]]) {
+    T.put(group, new THREE.CylinderGeometry(0.015 * s, 0.02 * s, 0.08 * s, 6), T.paint("#f1dfbc"), x, 0.04 * s, z);
+    T.put(group, new THREE.SphereGeometry(0.05 * s, 10, 6, 0, TAU, 0, Math.PI / 2), T.glow("#ff8ad8", 1.6), x, 0.08 * s, z);
+  }
+  group.userData.tick = (time) => {
+    wisp.position.set(0.18 * Math.cos(time * 0.9), 0.66 + Math.sin(time * 2.1) * 0.05, 0.18 * Math.sin(time * 0.9));
+    lamp.position.copy(wisp.position);
+  };
+  return group;
+}
+
+function archShaft(T) {
+  const group = new THREE.Group();
+  const stone = T.paint("#4a3d66");
+  T.put(group, new THREE.CircleGeometry(0.34, 28), T.flat("#10303a"), 0, 0.012, 0.05, -Math.PI / 2);
+  T.put(group, new THREE.RingGeometry(0.3, 0.38, 32), T.flat("#7ef0e0"), 0, 0.014, 0.05, -Math.PI / 2);
+  T.put(group, T.rough(new THREE.TorusGeometry(0.46, 0.1, 8, 18, Math.PI), 0.03), stone, 0, 0, -0.12);
+  for (const angle of [0.35, 0.9, 1.5, 2.1, 2.7]) {
+    const shard = T.put(group, new THREE.OctahedronGeometry(0.07, 0), T.crystal, Math.cos(angle) * 0.5, Math.sin(angle) * 0.5 + 0.06, -0.12, 0, 0, angle - Math.PI / 2);
+    shard.scale.y = 2;
+  }
+  for (const x of [-0.46, 0.46]) T.put(group, new THREE.SphereGeometry(0.09, 10, 8), T.paint("#6fbf73"), x, 0.05, -0.04);
+  const motes = [];
+  for (let i = 0; i < 6; i++) motes.push(T.put(group, new THREE.SphereGeometry(0.022, 8, 6), T.glow("#7ef0e0", 2.6), 0, 0, 0));
+  const floaters = [0, 1].map(() => {
+    const shard = T.put(group, new THREE.OctahedronGeometry(0.07, 0), T.crystal, 0, 0.9, 0);
+    shard.scale.y = 1.7;
+    return shard;
+  });
+  T.light(group, "#7ef0e0", 1.6, 2, 0, 0.25, 0.25);
+  group.userData.tick = (time, delta) => {
+    motes.forEach((mote, i) => {
+      const t = (time * 0.35 + i / motes.length) % 1;
+      const angle = i * 2.1;
+      mote.position.set(Math.cos(angle) * 0.2, 0.02 + t * 0.9, 0.05 + Math.sin(angle) * 0.2);
+      mote.scale.setScalar(1 - t * 0.7);
+    });
+    floaters.forEach((shard, i) => {
+      const angle = time * 0.7 + i * Math.PI;
+      shard.position.set(Math.cos(angle) * 0.22, 0.95 + Math.sin(time * 1.6 + i) * 0.05, -0.12 + Math.sin(angle) * 0.12);
+      shard.rotation.y += delta * 1.5;
+    });
+  };
+  return group;
+}
+
+function obeliskForge(T) {
+  const group = new THREE.Group();
+  T.put(group, T.rough(new THREE.CylinderGeometry(0.34, 0.42, 0.2, 6), 0.02), T.paint("#4a3d66"), 0, 0.1, 0, 0, 0, 0, { receive: true });
+  T.put(group, new THREE.CylinderGeometry(0.12, 0.17, 0.72, 6), T.crystal, 0, 0.56, 0);
+  T.put(group, new THREE.ConeGeometry(0.12, 0.26, 6), T.crystal, 0, 1.05, 0);
+  T.put(group, new THREE.RingGeometry(0.44, 0.5, 40), T.flat("#7ef0e0"), 0, 0.012, 0, -Math.PI / 2);
+  const ring = new THREE.Group();
+  ring.position.y = 0.5;
+  for (let i = 0; i < 3; i++) {
+    const angle = (i / 3) * TAU;
+    const stone = new THREE.Group();
+    stone.position.set(Math.cos(angle) * 0.42, 0, Math.sin(angle) * 0.42);
+    stone.rotation.y = -angle + Math.PI / 2;
+    T.put(stone, T.rough(new THREE.BoxGeometry(0.13, 0.19, 0.07), 0.01), T.paint("#8a7fa6"));
+    T.put(stone, new THREE.BoxGeometry(0.02, 0.12, 0.01), T.glow("#7ef0e0", 2.4), 0, 0, 0.04);
+    T.put(stone, new THREE.BoxGeometry(0.07, 0.02, 0.01), T.glow("#7ef0e0", 2.4), 0, 0.03, 0.04);
+    ring.add(stone);
+  }
+  group.add(ring);
+  T.light(group, "#b070ff", 2.2, 2.2, 0, 0.7, 0.3);
+  T.light(group, "#7ef0e0", 1, 1.6, 0, 0.1, 0.4);
+  group.userData.tick = (time, delta) => {
+    ring.rotation.y += delta * 0.6;
+    ring.children.forEach((stone, i) => { stone.position.y = Math.sin(time * 1.8 + i * 2) * 0.05; });
+  };
+  return group;
+}
+
+// ═══ The options ═══
+
+const OPTIONS = [
+  {
+    key: "today",
+    title: "Today",
+    text: "A rock with a pickaxe, four beams with a wheel over a hole, a stone oven with a crystal on top. Small and plain: from afar the Prospector is a pebble, and nothing moves.",
+    build: (kit) => ({ prospector: kit.prospector(), shaft: kit.mineShaft(), forge: kit.crystalForge() }),
+  },
+  {
+    key: "a",
+    pick: true,
+    title: "A · The miners' camp",
+    text: "A canvas tent with its lantern, a pan of gems and a pennant; a tunnel dug into a rock, its headframe and turning wheel above, a cart of crystals on rails; a round brick kiln with a glowing mouth, purple smoke and an anvil.",
+    pros: [
+      "Each building says what it does: you dig, you go down, you melt.",
+      "Warm lights and moving parts (the wheel, the cart, the smoke, the lantern): the island feels lived in.",
+      "Made of wood, canvas, stone and brick, like the cave and the heroes: it fits the cel look as it is.",
+    ],
+    cons: [
+      "The tent is wider than today's rock: five of them fill the island a little more.",
+    ],
+    work: "About a day, with the shop's skins (their colours on the canvas, the wood and the brick) and the Build icons.",
+    build: (kit) => { const T = toolsOf(kit); return { prospector: campProspector(T), shaft: campShaft(T), forge: campForge(T) }; },
+  },
+  {
+    key: "b",
+    title: "B · Brass machines",
+    text: "A drill on a tripod boring into a crystal rock; an iron tower with turning gears, a lift going up and down and a red lamp; a glass dome on a brass base, a crystal floating inside, copper pipes and steam.",
+    pros: [
+      "The richer you get, the more machines: a strong feeling of an industry that grows.",
+      "Something moves on each one: you see at once that it works.",
+    ],
+    cons: [
+      "Further from the hand-made cave: brass and iron read less well in three tones of light.",
+      "The most pieces of the three (gear teeth, braces), so a little heavier for small phones.",
+    ],
+    work: "About a day and a half, with the skins and the Build icons.",
+    build: (kit) => { const T = toolsOf(kit); return { prospector: brassProspector(T), shaft: brassShaft(T), forge: brassForge(T) }; },
+  },
+  {
+    key: "c",
+    title: "C · Grown from crystal",
+    text: "A geode split open, full of crystal teeth, with a glowing wisp; a stone arch covered in crystals over a glowing pit, shards floating above it; a crystal obelisk with three runestones turning around it.",
+    pros: [
+      "The most magical: the island looks precious, all in the colours of the crystal you tap.",
+      "Glows a lot: easy to spot in the dark cave.",
+    ],
+    cons: [
+      "Says less what each does: a geode, an arch and an obelisk say \"mine\" less than a tent, a shaft and a forge.",
+      "With the big crystal and the hoard, the island may glitter too much.",
+    ],
+    work: "About a day, with the skins and the Build icons.",
+    build: (kit) => { const T = toolsOf(kit); return { prospector: geodeProspector(T), shaft: archShaft(T), forge: obeliskForge(T) }; },
+  },
+];
+
+// ═══ One island per option ═══
+
+/** Where the three stand on the small island: [x, z, turn]. */
+const SPOTS = { prospector: [-1.35, 0.45, 0.35], shaft: [0.05, -0.75, 0], forge: [1.35, 0.45, -0.35] };
+const CAMERAS = {
+  near: { position: [0, 3.4, 7.2], look: [0, 0.8, 0], fov: 32 },
+  // As far, and as wide, as the match's camera on a phone: about 52 pixels a unit.
+  far: { position: [0, 8.9, 16.9], look: [0, 0.5, 0], fov: 17.5 },
+};
+let zoom = "near";
+const stages = [];
+
+function makeStage(option, host) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  host.prepend(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color("#1a1029");
+  scene.add(new THREE.HemisphereLight("#9a86e0", "#140b22", 2));
+  const sun = new THREE.DirectionalLight("#ffe2b8", 2.7);
+  sun.position.set(-5, 10, 6);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4 });
+  scene.add(sun);
+  const rim = new THREE.DirectionalLight("#8f5bd6", 1);
+  rim.position.set(5, 4, -8);
+  scene.add(rim);
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 80);
+  const kit = createKit(7);
+  const island = kit.island(2.4, "#54467c", "#ffd86b");
+  island.rotation.y = -0.25;
+  scene.add(island);
+  const built = option.build(kit);
+  const parts = [];
+  for (const [name, [x, z, turn]] of Object.entries(SPOTS)) {
+    const part = built[name];
+    part.position.set(x, 0.3, z);
+    part.rotation.y = turn;
+    part.traverse((piece) => { if (piece.isMesh) { piece.castShadow = piece.castShadow !== false; } });
+    island.add(part);
+    parts.push(part);
+  }
+  const fit = () => {
+    const width = Math.max(1, host.clientWidth), height = Math.max(1, host.clientHeight);
+    renderer.setSize(width, height);
+    kit.look.resize(width, height);
+    camera.aspect = width / height;
+    const view = CAMERAS[zoom];
+    camera.fov = view.fov;
+    camera.position.set(...view.position);
+    camera.lookAt(...view.look);
+    camera.updateProjectionMatrix();
+  };
+  new ResizeObserver(fit).observe(host);
+  fit();
+  // Drag to turn; it turns slowly by itself otherwise.
+  let dragging = null;
+  host.addEventListener("pointerdown", (event) => { dragging = { x: event.clientX, angle: island.rotation.y }; host.setPointerCapture(event.pointerId); });
+  host.addEventListener("pointermove", (event) => { if (dragging) island.rotation.y = dragging.angle + (event.clientX - dragging.x) * 0.012; });
+  host.addEventListener("pointerup", () => { dragging = null; });
+  return { renderer, scene, camera, island, parts, fit, dragging: () => dragging };
+}
+
+const cards = document.getElementById("cards");
+for (const option of OPTIONS) {
+  const li = (cls, items) => (items ?? []).map((text) => `<li class="${cls}">${text}</li>`).join("");
+  cards.insertAdjacentHTML("beforeend", `
+    <figure class="card ${option.key === "today" ? "today" : ""}" id="${option.key}">
+      <div class="stage"><div class="names"><span>Prospector</span><span>Mine Shaft</span><span>Crystal Forge</span></div></div>
+      <figcaption><b class="title">${option.title}${option.pick ? `<span class="pick">Recommended</span>` : ""}</b><p>${option.text}</p>
+        ${option.key === "today" ? "" : `<ul class="pc">${li("plus", option.pros)}${li("minus", option.cons)}<li class="work">${option.work}</li></ul>`}
+      </figcaption>
+    </figure>`);
+  try {
+    stages.push(makeStage(option, cards.lastElementChild.querySelector(".stage")));
+  } catch (error) {
+    fail(`Could not build ${option.title}: ${error}`);
+    console.error(error);
+  }
+}
+
+document.getElementById("zoom").addEventListener("click", (event) => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  zoom = button.dataset.zoom;
+  for (const other of document.querySelectorAll("#zoom button")) other.classList.toggle("on", other === button);
+  stages.forEach((stage) => stage.fit());
+});
+
+const clock = new THREE.Clock();
+function frame() {
+  requestAnimationFrame(frame);
+  const delta = Math.min(0.05, clock.getDelta()), time = clock.elapsedTime;
+  for (const stage of stages) {
+    if (!reduced && !stage.dragging()) stage.island.rotation.y += delta * 0.12;
+    if (!reduced) for (const part of stage.parts) part.userData.tick?.(time, delta);
+    stage.renderer.render(stage.scene, stage.camera);
+  }
+}
+frame();
+</script>
+</body>
+</html>

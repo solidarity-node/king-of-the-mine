@@ -126,15 +126,25 @@ function island(theme: string, x: number, y: number, width: number) {
 
 function shaft(theme: string, x: number, y: number) {
   const palette = paletteOf(theme);
+  // The rock and the roof as the skin paints them in the arena (buildings.rock and buildings.plank).
+  const rock = ({ lava: "#4a3438", frost: "#b9d8ec", moss: "#7d8f68" } as Record<string, string>)[theme] ?? "#8a85a0";
+  const roof = ({ lava: "#ff8a2a", frost: "#86a6c4", moss: "#7d5a34" } as Record<string, string>)[theme] ?? "#b04a35";
   let extra = "";
-  if (theme === "lava") extra = `<path d="M${x - 20} ${y - 6} h40" stroke="${palette.trim}" stroke-width="4"/>`;
+  if (theme === "lava")
+    extra = `<path d="M${x - 24} ${y - 8} l6 -5 l4 4 M${x + 18} ${y - 14} l5 4" stroke="${palette.trim}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
   if (theme === "frost")
-    extra = `<path d="M${x - 16} ${y - 34} q16 -8 32 0" stroke="#fff" stroke-width="6" stroke-linecap="round"/>`;
+    extra = `<path d="M${x - 13} ${y - 57} L${x} ${y - 69} L${x + 13} ${y - 57}" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`;
   if (theme === "moss")
-    extra = `<circle cx="${x - 12}" cy="${y - 50}" r="6" fill="#3bb37f" stroke="${INK}" stroke-width="2"/><circle cx="${x + 14}" cy="${y - 24}" r="5" fill="#5fcf7f" stroke="${INK}" stroke-width="2"/>`;
-  return `<path d="M${x - 24} ${y} L${x - 6} ${y - 62} M${x + 24} ${y} L${x + 6} ${y - 62} M${x - 16} ${y - 30} H${x + 16}" stroke="${palette.wood}" stroke-width="7" stroke-linecap="round"/>
-    <circle cx="${x}" cy="${y - 66}" r="12" fill="${palette.trim}" stroke="${INK}" stroke-width="3"/><circle cx="${x}" cy="${y - 66}" r="3.5" fill="${INK}"/>
-    <rect x="${x - 18}" y="${y - 22}" width="36" height="24" rx="4" fill="${palette.wood}" stroke="${INK}" stroke-width="3"/><rect x="${x - 7}" y="${y - 14}" width="14" height="16" rx="3" fill="${INK}"/>${extra}`;
+    extra = `<circle cx="${x - 20}" cy="${y - 20}" r="5" fill="#3bb37f" stroke="${INK}" stroke-width="2"/><circle cx="${x + 22}" cy="${y - 14}" r="4" fill="#5fcf7f" stroke="${INK}" stroke-width="2"/>`;
+  return `<path d="M${x - 30} ${y} Q${x - 29} ${y - 30} ${x} ${y - 34} Q${x + 29} ${y - 30} ${x + 30} ${y} Z" fill="${rock}" stroke="${INK}" stroke-width="3"/>
+    <path d="M${x - 15} ${y - 30} L${x - 6} ${y - 56} M${x + 15} ${y - 30} L${x + 6} ${y - 56}" stroke="${palette.wood}" stroke-width="6" stroke-linecap="round"/>
+    <path d="M${x - 14} ${y - 56} L${x} ${y - 70} L${x + 14} ${y - 56} Z" fill="${roof}" stroke="${INK}" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="${x}" cy="${y - 50}" r="8" fill="${palette.trim}" stroke="${INK}" stroke-width="3"/><circle cx="${x}" cy="${y - 50}" r="2.5" fill="${INK}"/>
+    <path d="M${x - 12} ${y} V${y - 16} Q${x} ${y - 28} ${x + 12} ${y - 16} V${y} Z" fill="${INK}"/>
+    <rect x="${x - 18}" y="${y - 31}" width="36" height="6" rx="2" fill="${palette.wood}" stroke="${INK}" stroke-width="2.5"/>
+    <rect x="${x - 18}" y="${y - 26}" width="5" height="26" rx="1.5" fill="${palette.wood}" stroke="${INK}" stroke-width="2.5"/><rect x="${x + 13}" y="${y - 26}" width="5" height="26" rx="1.5" fill="${palette.wood}" stroke="${INK}" stroke-width="2.5"/>
+    <path d="M${x - 7} ${y - 11} L${x - 3} ${y - 19} L${x + 1} ${y - 11} Z M${x} ${y - 11} L${x + 4} ${y - 18} L${x + 8} ${y - 11} Z" fill="${palette.crystals[1]}" stroke="${INK}" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M${x - 10} ${y - 11} H${x + 10} L${x + 7} ${y - 2} H${x - 7} Z" fill="#5c3b22" stroke="${INK}" stroke-width="2.5" stroke-linejoin="round"/>${extra}`;
 }
 
 function gnome(theme: string, x: number, y: number, scale: number, ring: boolean) {

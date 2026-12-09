@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import type { Characters } from "./characters.ts";
-import type { Islands } from "./islands.ts";
 import type { Skins } from "./skins.ts";
 import type { Theme } from "./themes.ts";
 import type { Toolkit } from "./toolkit.ts";
@@ -13,6 +12,11 @@ export interface Torch extends THREE.Group {
   userData: { flame: THREE.Mesh; light: THREE.PointLight; seed: number };
 }
 
+/** The moving parts of the buildings in view: the pennants, the wheels, the carts, the smoke, the forge's light. */
+export function animateBuildings(buildings: readonly THREE.Object3D[], time: number, delta: number) {
+  for (const building of buildings) if (building.visible) building.userData.tick?.(time, delta);
+}
+
 /**
  * The buildings of a mine, and everything else that stands in a match: the
  * torches, the leader's crown, the heroes' pedestals, the intruders (rats,
@@ -21,87 +25,256 @@ export interface Torch extends THREE.Group {
  */
 export function createBuildings(
   toolkit: Toolkit,
-  { prism }: Pick<Islands, "prism">,
-  { pickaxe, halfSphere }: Pick<Characters, "pickaxe" | "halfSphere">,
+  { halfSphere }: Pick<Characters, "halfSphere">,
   { glowOf, metalOf, buildingDecor }: Pick<Skins, "glowOf" | "metalOf" | "buildingDecor">,
 ) {
-  const { at, base, crystalOf, gold, hitArea, material, mesh, random, roughen } = toolkit;
+  const { at, bake, base, crystalOf, gold, hitArea, material, mesh, random, roughen } = toolkit;
+  const TAU = Math.PI * 2;
+  /** A part of a model: a shape in a paint at (x, y, z), turned by (rx, ry, rz). */
+  const part = (
+    parent: THREE.Object3D,
+    geometry: THREE.BufferGeometry,
+    paint: THREE.Material,
+    [x, y, z]: [number, number, number],
+    [rx, ry, rz]: [number, number, number] = [0, 0, 0],
+  ) => {
+    const made = at(mesh(geometry, paint), x, y, z);
+    made.rotation.set(rx, ry, rz);
+    parent.add(made);
+    return made;
+  };
+  /** A round beam from one point to another. */
+  const beam = (
+    parent: THREE.Object3D,
+    from: [number, number, number],
+    to: [number, number, number],
+    radius: number,
+    paint: THREE.Material,
+  ) => {
+    const start = new THREE.Vector3(...from),
+      direction = new THREE.Vector3(...to).sub(start);
+    const made = mesh(new THREE.CylinderGeometry(radius, radius, direction.length(), 8), paint);
+    made.position.copy(start).addScaledVector(direction, 0.5);
+    made.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+    parent.add(made);
+    return made;
+  };
+  /** A prism on its side, ridge up, `length` long from front to back, standing on y: a tent, a roof. */
+  const ridge = (
+    parent: THREE.Object3D,
+    radius: number,
+    length: number,
+    paint: THREE.Material,
+    [x, y, z]: [number, number, number],
+  ) =>
+    part(
+      parent,
+      new THREE.CylinderGeometry(radius, radius, length, 3),
+      paint,
+      [x, y + radius / 2, z],
+      [-Math.PI / 2, 0, 0],
+    );
+  /** What is drawn as it is, with no light and no ink: a dark doorway, a glowing mouth, a pennant. */
+  const flat = (color: string) => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
+  /** A lamp's glass: it glows. */
+  const lampGlow = () => material("#ffd27a", { emissive: "#ffd27a", emissiveIntensity: 2.5 });
+  /** The dark metal of a building, or the skin's. */
+  const ironOf = (theme: Theme) => (theme === base ? material("#3a3346", { metalness: 0.6 }) : metalOf(theme));
+  /** The bright metal of a building (rails, wheels, a pan), or the skin's. */
+  const brightOf = (theme: Theme) => (theme === base ? material("#b8c4d2", { metalness: 0.85 }) : metalOf(theme));
+  /** Puffs of smoke that rise from (x, y, z), swell and fade, on a loop: plain shapes, with no ink. */
+  function smoke(parent: THREE.Object3D, color: string, [x, y, z]: [number, number, number]) {
+    const puffs = [0, 1, 2].map(() => {
+      const puff = new THREE.Mesh(
+        new THREE.SphereGeometry(0.08, 10, 8),
+        new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0, depthWrite: false }),
+      );
+      parent.add(puff);
+      return puff;
+    });
+    return (time: number) =>
+      puffs.forEach((puff, i) => {
+        const rise = (time * 0.45 + i / puffs.length) % 1;
+        puff.position.set(x + Math.sin(rise * 5 + i) * 0.05, y + rise * 0.7, z);
+        puff.scale.setScalar(0.6 + rise * 1.2);
+        puff.material.opacity = Math.min(0.95, (1 - rise) * 1.6);
+      });
+  }
+  const GEM_COLOURS = ["#ff6b9a", "#5be0a0", "#4aa3df", "#ffd86b", "#c3a3f2"];
+
+  // The buildings of a mine, as a miners' camp: what stays still is merged
+  // into a few parts (bake), so five tents cost the phone little; what moves
+  // (the pennant, the wheel, the cart, the smoke, the forge's light) runs in
+  // userData.tick, called by the island each frame.
+
+  /** The Prospector: a canvas tent, its lantern on a stump, a pan of gems, a pickaxe against the side, a pennant that flaps. */
   function prospector(theme: Theme = base) {
-    const group = new THREE.Group();
-    const rock = at(
-      mesh(roughen(new THREE.DodecahedronGeometry(0.3, 0), 0.05), material(theme.buildings.rock), { receive: true }),
-      0,
-      0.16,
-      0,
+    const group = new THREE.Group(),
+      body = new THREE.Group();
+    const plain = theme === base;
+    const wood = material(theme.buildings.wood),
+      bright = brightOf(theme),
+      iron = ironOf(theme);
+    ridge(body, 0.35, 0.62, material(plain ? "#f1dfbc" : theme.buildings.rock), [-0.05, 0, -0.08]);
+    part(
+      body,
+      new THREE.BoxGeometry(0.06, 0.035, 0.66),
+      plain ? material("#d9603b") : metalOf(theme),
+      [-0.05, 0.525, -0.08],
     );
-    rock.scale.set(1.2, 0.7, 1);
-    const tool = at(pickaxe(), -0.1, 0.18, 0);
-    tool.rotation.z = 0.6;
-    tool.scale.setScalar(0.8);
-    group.add(rock, at(mesh(new THREE.OctahedronGeometry(0.1, 0), crystalOf(theme)), 0.12, 0.3, 0.12), tool);
-    buildingDecor(group, theme, 0.34, 0.3);
+    part(body, new THREE.CylinderGeometry(0.012, 0.012, 0.4, 6), wood, [-0.05, 0.68, -0.36]);
+    part(body, new THREE.CylinderGeometry(0.06, 0.07, 0.12, 8), wood, [0.3, 0.06, 0.2]);
+    part(body, new THREE.BoxGeometry(0.09, 0.03, 0.09), iron, [0.3, 0.135, 0.2]);
+    part(body, new THREE.SphereGeometry(0.045, 10, 8), lampGlow(), [0.3, 0.19, 0.2]);
+    part(body, new THREE.ConeGeometry(0.065, 0.07, 4), iron, [0.3, 0.26, 0.2], [0, Math.PI / 4, 0]);
+    part(body, new THREE.CylinderGeometry(0.11, 0.08, 0.03, 12), bright, [-0.26, 0.015, 0.27]);
+    GEM_COLOURS.forEach((colour, i) => {
+      const angle = (i / GEM_COLOURS.length) * TAU + 0.4,
+        away = i === 0 ? 0 : 0.056;
+      part(
+        body,
+        new THREE.OctahedronGeometry(0.04, 0),
+        material(colour),
+        [-0.26 + Math.cos(angle) * away, i === 0 ? 0.078 : 0.058, 0.27 + Math.sin(angle) * away],
+        [0.3 * i, i, 0],
+      );
+    });
+    part(body, new THREE.CylinderGeometry(0.015, 0.015, 0.38, 6), wood, [0.22, 0.18, -0.12], [0, 0, -0.35]);
+    part(body, new THREE.TorusGeometry(0.09, 0.018, 6, 10, Math.PI * 0.9), bright, [0.29, 0.34, -0.12], [0, 0, 0.2]);
+    group.add(bake(body));
+    part(group, new THREE.CircleGeometry(0.17, 3), flat("#2a1a10"), [-0.05, 0.085, 0.233], [0, 0, Math.PI / 2]);
+    const pennant = part(
+      group,
+      new THREE.CircleGeometry(0.08, 3),
+      flat(plain ? "#e0703f" : theme.buildings.metal),
+      [0.03, 0.82, -0.36],
+    );
+    buildingDecor(group, theme, 0.53, 0.35);
+    const phase = random() * 10;
+    group.userData.tick = (time: number) => {
+      pennant.rotation.y = Math.sin(time * 3 + phase) * 0.35;
+    };
     return group;
   }
+  /** The Mine Shaft: a tunnel dug into a rock, its headframe and turning wheel on top, rails and a cart of crystals that rolls. */
   function mineShaft(theme: Theme = base) {
-    const group = new THREE.Group();
-    const wood = material(theme.buildings.wood);
-    const legs: Array<[number, number, number, number]> = [
-      [-0.35, -0.25, -0.18, 0.12],
-      [0.35, -0.25, 0.18, 0.12],
-      [-0.35, 0.25, -0.18, -0.12],
-      [0.35, 0.25, 0.18, -0.12],
-    ];
-    for (const [x, z, rotationZ, rotationX] of legs) {
-      const leg = at(mesh(new THREE.BoxGeometry(0.09, 1.2, 0.09), wood), x, 0.6, z);
-      leg.rotation.set(rotationX, 0, rotationZ);
-      group.add(leg);
-    }
-    group.add(at(mesh(new THREE.BoxGeometry(0.6, 0.09, 0.09), wood), 0, 1.18, 0));
-    group.add(at(mesh(new THREE.TorusGeometry(0.2, 0.045, 8, 18), metalOf(theme)), 0, 1.3, 0));
-    group.add(
-      at(mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.04, 16), material("#0d0814"), { cast: false }), 0, 0.02, 0),
+    const group = new THREE.Group(),
+      body = new THREE.Group();
+    const plain = theme === base;
+    const wood = material(theme.buildings.wood),
+      bright = brightOf(theme),
+      iron = ironOf(theme);
+    const mound = part(
+      body,
+      roughen(new THREE.SphereGeometry(0.5, 14, 10, 0, TAU, 0, Math.PI / 2), 0.05),
+      material(theme.buildings.rock),
+      [0, 0, -0.15],
     );
-    group.add(
-      at(
-        mesh(new THREE.BoxGeometry(0.34, 0.2, 0.24), material(theme === base ? "#6d5a85" : theme.buildings.plank)),
-        0.55,
-        0.13,
-        0.25,
-      ),
+    mound.scale.set(1.1, 0.75, 0.9);
+    for (const x of [-0.21, 0.21]) part(body, new THREE.BoxGeometry(0.05, 0.27, 0.06), wood, [x, 0.135, 0.31]);
+    part(body, new THREE.BoxGeometry(0.52, 0.06, 0.08), wood, [0, 0.28, 0.31]);
+    for (const side of [-1, 1]) beam(body, [side * 0.3, 0.3, -0.12], [side * 0.14, 1.18, -0.1], 0.03, wood);
+    part(body, new THREE.BoxGeometry(0.38, 0.05, 0.06), wood, [0, 0.9, -0.11]);
+    ridge(body, 0.21, 0.3, material(plain ? "#b04a35" : theme.buildings.plank), [0, 1.38, -0.08]);
+    for (const x of [-0.09, 0.09]) part(body, new THREE.BoxGeometry(0.025, 0.02, 0.56), bright, [x, 0.01, 0.6]);
+    for (const z of [0.38, 0.55, 0.72, 0.86]) part(body, new THREE.BoxGeometry(0.28, 0.02, 0.05), wood, [0, 0.005, z]);
+    part(body, new THREE.SphereGeometry(0.035, 10, 8), lampGlow(), [0.27, 0.36, 0.33]);
+    group.add(bake(body));
+    part(group, new THREE.CircleGeometry(0.19, 14, 0, Math.PI), flat("#0d0814"), [0, 0, 0.3]);
+    const wheel = new THREE.Group();
+    wheel.position.set(0, 1.18, -0.04);
+    part(wheel, new THREE.TorusGeometry(0.17, 0.025, 8, 22), bright, [0, 0, 0]);
+    for (let i = 0; i < 3; i++)
+      part(wheel, new THREE.BoxGeometry(0.32, 0.02, 0.02), bright, [0, 0, 0], [0, 0, (i * Math.PI) / 3]);
+    part(wheel, new THREE.CylinderGeometry(0.04, 0.04, 0.06, 10), iron, [0, 0, 0], [Math.PI / 2, 0, 0]);
+    group.add(bake(wheel));
+    const cart = new THREE.Group();
+    cart.position.set(0, 0, 0.66);
+    part(
+      cart,
+      new THREE.BoxGeometry(0.3, 0.15, 0.22),
+      material(plain ? "#5c3b22" : theme.buildings.plank),
+      [0, 0.13, 0],
     );
-    group.add(at(mesh(new THREE.OctahedronGeometry(0.1, 0), crystalOf(theme)), 0.55, 0.28, 0.25));
-    buildingDecor(group, theme, 1.36, 0.45);
+    for (const x of [-0.1, 0.1]) part(cart, new THREE.BoxGeometry(0.03, 0.16, 0.23), bright, [x, 0.13, 0]);
+    for (const [x, z] of [
+      [-0.14, -0.07],
+      [0.14, -0.07],
+      [-0.14, 0.07],
+      [0.14, 0.07],
+    ] as const)
+      part(cart, new THREE.CylinderGeometry(0.04, 0.04, 0.03, 10), iron, [x, 0.045, z], [0, 0, Math.PI / 2]);
+    for (const [x, z, size] of [
+      [-0.06, 0, 0.07],
+      [0.06, 0.03, 0.06],
+      [0.02, -0.05, 0.055],
+    ] as const)
+      part(cart, new THREE.OctahedronGeometry(size, 0), crystalOf(theme), [x, 0.24, z]).scale.y = 1.6;
+    group.add(bake(cart));
+    buildingDecor(group, theme, 1.7, 0.45);
+    const phase = random() * 10;
+    group.userData.tick = (time: number, delta: number) => {
+      wheel.rotation.z -= delta * 1.6;
+      cart.position.z = 0.66 + Math.sin(time * 0.9 + phase) * 0.06;
+    };
     return group;
   }
+  /** The Crystal Forge: a round brick kiln with a glowing mouth, a crystal on top, a chimney that smokes, an anvil and logs. */
   function crystalForge(theme: Theme = base) {
-    const group = new THREE.Group();
-    const stone = material(theme.buildings.stone);
-    group.add(
-      at(mesh(roughen(new THREE.CylinderGeometry(0.42, 0.5, 0.7, 8), 0.03), stone, { receive: true }), 0, 0.35, 0),
+    const group = new THREE.Group(),
+      body = new THREE.Group();
+    const plain = theme === base;
+    const brick = material(plain ? "#94503d" : theme.buildings.plank),
+      iron = ironOf(theme);
+    part(
+      body,
+      roughen(new THREE.CylinderGeometry(0.46, 0.5, 0.36, 12), 0.025),
+      material(theme.buildings.stone),
+      [0, 0.18, 0],
     );
-    group.add(
-      at(
-        mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.5, 8), theme === base ? material("#3a3346") : metalOf(theme)),
-        0.18,
-        0.9,
-        -0.1,
-      ),
+    part(body, roughen(new THREE.SphereGeometry(0.46, 14, 10, 0, TAU, 0, Math.PI / 2), 0.03), brick, [0, 0.36, 0]);
+    part(body, new THREE.TorusGeometry(0.47, 0.03, 6, 28), iron, [0, 0.37, 0], [Math.PI / 2, 0, 0]);
+    part(
+      body,
+      new THREE.TorusGeometry(0.19, 0.04, 6, 12, Math.PI),
+      material(plain ? "#5a4f6e" : theme.buildings.stone),
+      [0, 0.01, 0.5],
     );
-    const mouth = at(
-      mesh(
-        new THREE.CircleGeometry(0.17, 12),
-        new THREE.MeshBasicMaterial({ color: theme === base ? "#c08cff" : theme.crystal.light }),
-        { cast: false },
-      ),
-      0,
-      0.32,
-      0.47,
+    part(body, new THREE.CylinderGeometry(0.09, 0.11, 0.5, 10), brick, [0.2, 0.86, -0.16]);
+    part(body, new THREE.CylinderGeometry(0.13, 0.13, 0.05, 10), iron, [0.2, 1.12, -0.16]);
+    part(body, new THREE.OctahedronGeometry(0.1, 0), crystalOf(theme), [-0.12, 0.88, 0.08]).scale.y = 1.8;
+    part(body, new THREE.BoxGeometry(0.09, 0.12, 0.08), iron, [-0.5, 0.06, 0.32]);
+    part(body, new THREE.BoxGeometry(0.22, 0.06, 0.1), iron, [-0.5, 0.15, 0.32]);
+    part(body, new THREE.ConeGeometry(0.04, 0.1, 6), iron, [-0.65, 0.15, 0.32], [0, 0, Math.PI / 2]);
+    part(
+      body,
+      new THREE.OctahedronGeometry(0.05, 0),
+      material("#ff9a4f", { emissive: "#ff9a4f", emissiveIntensity: 2.2 }),
+      [-0.48, 0.22, 0.32],
     );
-    group.add(mouth);
-    const core = prism(0.35, 0.12, crystalOf(theme));
-    core.position.set(0, 0.7, 0);
-    group.add(core, at(new THREE.PointLight(theme.crystal.light, 2.5, 3, 1.8), 0, 0.5, 0.6));
-    buildingDecor(group, theme, 1.16, 0.4);
+    const wood = material(theme.buildings.wood);
+    for (const [x, y, z] of [
+      [0.48, 0.05, 0.28],
+      [0.48, 0.05, 0.16],
+      [0.48, 0.13, 0.22],
+    ] as const)
+      part(body, new THREE.CylinderGeometry(0.05, 0.05, 0.24, 8), wood, [x, y, z], [0, 0, Math.PI / 2]);
+    group.add(bake(body));
+    part(
+      group,
+      new THREE.CircleGeometry(0.17, 14, 0, Math.PI),
+      flat(plain ? "#d9a8ff" : theme.crystal.light),
+      [0, 0.01, 0.497],
+    );
+    const light = at(new THREE.PointLight(theme.crystal.light, 2.5, 3, 1.8), 0, 0.25, 0.7);
+    group.add(light);
+    const puffs = smoke(group, plain ? "#e2c8ff" : theme.crystal.light, [0.2, 1.18, -0.16]);
+    buildingDecor(group, theme, 0.82, 0.4);
+    const phase = random() * 10;
+    group.userData.tick = (time: number) => {
+      puffs(time + phase);
+      light.intensity = 2.5 + Math.sin(time * 4 + phase) * 0.5;
+    };
     return group;
   }
   function strongbox(theme: Theme = base) {
