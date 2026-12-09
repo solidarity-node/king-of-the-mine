@@ -32,7 +32,7 @@ import { Unavailable } from "../src/errors.ts";
 import { setUpHttp } from "../src/http/app.ts";
 
 const dataDir = mkdtempSync(join(tmpdir(), "kingofthemine-"));
-const config: Config = { ...new Config(), dev: false, brevoKey: undefined, dataDir, bots: 4 };
+const config: Config = { ...new Config(), dev: false, mail: undefined, dataDir, bots: 4 };
 
 const chainDown = () => new Unavailable("the chain cannot be reached; try again in a minute");
 /** A chain that does not answer: no player is known there yet. */

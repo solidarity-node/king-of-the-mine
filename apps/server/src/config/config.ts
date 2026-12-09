@@ -5,7 +5,7 @@
 //   SERVER_MNEMONIC  seed of the server key           (required unless DEV=1; read by chain/serverKey.ts only)
 //   DEV=1            use the public gnodev test key, for a local chain only: the
 //                    server refuses to start with it on any other chain, since it
-//                    also shows sign-in links in the app when there is no Brevo key
+//                    also shows sign-in links in the app when there is no email service
 //   TRUST_PROXY      how many proxies in front of the server rewrite X-Forwarded-For
 //                    (default 0: the limits per network read the connection's address)
 //   TOPUP_UGNOT_PER_DAY  the most GNOT sent to players' keys for their cards in a day,
@@ -18,13 +18,16 @@
 //   BOTS             how many bots may play at once   (default 24)
 //   DATA_DIR         the bots' keys, secrets kept out of the database (default .data)
 //   APP_URL          the app, where sign-in links lead  (default http://localhost:5173)
-//   BREVO_API_KEY    sends sign-in emails; without it, links only go to the log (DEV=1 only)
+//   MAILJET_API_KEY, MAILJET_SECRET_KEY  send emails with Mailjet (both are needed)
+//   BREVO_API_KEY    sends emails with Brevo, when Mailjet's keys are not set;
+//                    with neither service, sign-in links only go to the log (DEV=1 only)
 //   MAIL_FROM        the sender of sign-in emails and support tickets
-//   SUPPORT_EMAIL    where support tickets are sent (with BREVO_API_KEY); without it, they stay in the database
+//   SUPPORT_EMAIL    where support tickets are sent (with an email service); without it, they stay in the database
 //   SHOP_DEMO=0      closes the demo payment page; ADS=off plays no ad between matches
 
 import type { AdsView } from "@kingofthemine/core";
 import { realmPaths } from "../chain/setup.ts";
+import { type MailService, mailServiceOf } from "../mail.ts";
 
 const env = process.env;
 const dev = env.DEV === "1";
@@ -49,7 +52,8 @@ export class Config {
   readonly recordGas2v2 = Number(env.RECORD_GAS_2V2 ?? 50_000_000);
 
   readonly appUrl = (env.APP_URL ?? "http://localhost:5173").replace(/\/$/, "");
-  readonly brevoKey = env.BREVO_API_KEY;
+  /** The email service and its keys: Mailjet, else Brevo, else none (mail.ts). */
+  readonly mail: MailService | undefined = mailServiceOf(env);
   readonly mailFrom = env.MAIL_FROM;
   /** The team's address, where support tickets go (support/). */
   readonly supportEmail = env.SUPPORT_EMAIL;

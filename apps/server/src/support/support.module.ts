@@ -1,5 +1,5 @@
 // Support tickets: kept in the database,
-// and sent by email to SUPPORT_EMAIL when Brevo is set up.
+// and sent by email to SUPPORT_EMAIL when an email service is set up.
 
 import type { KeyValueStorage } from "@kingofthemine/core";
 import { Module } from "@nestjs/common";
@@ -8,7 +8,7 @@ import { Config } from "../config/config.ts";
 import { STORE } from "../db/db.module.ts";
 import { GamesModule } from "../game/games.module.ts";
 import { Games } from "../game/games.ts";
-import { sendWithBrevo } from "../mail.ts";
+import { sendEmail } from "../mail.ts";
 import { ShopModule } from "../shop/shop.module.ts";
 import { SupportController } from "./support.controller.ts";
 import { Support } from "./support.ts";
@@ -25,14 +25,14 @@ import { Support } from "./support.ts";
           store,
           clock: () => games.clock(),
           send: async (email) => {
-            const { brevoKey, supportEmail } = config;
-            if (!brevoKey || !supportEmail) {
+            const { mail, supportEmail } = config;
+            if (!mail || !supportEmail) {
               console.log(
-                `support: ${email.subject}, kept in the database (no SUPPORT_EMAIL or BREVO_API_KEY to send it)`,
+                `support: ${email.subject}, kept in the database (no SUPPORT_EMAIL or email service to send it)`,
               );
               return;
             }
-            await sendWithBrevo(brevoKey, config.mailFrom, { ...email, to: supportEmail });
+            await sendEmail(mail, config.mailFrom, { ...email, to: supportEmail });
           },
         }),
     },

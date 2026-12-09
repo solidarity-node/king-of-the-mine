@@ -39,7 +39,7 @@ export class SessionController {
   @UseGuards(SessionGuard)
   async startEmail(@Caller() me: string, @ClientIp() ip: string, @Body("email") email: unknown) {
     const { config } = this;
-    if (!config.brevoKey && !config.dev) {
+    if (!config.mail && !config.dev) {
       throw new ServiceUnavailableException("sign-in by email is not set up on this server yet");
     }
     if (!this.signins.take(ip)) {
@@ -47,7 +47,7 @@ export class SessionController {
     }
     const out = await this.accounts.start(me, email);
     // Without an email service, in development, the app shows the link itself.
-    return { sent: true, ...(config.dev && !config.brevoKey ? { devLink: out.link } : {}) };
+    return { sent: true, ...(config.dev && !config.mail ? { devLink: out.link } : {}) };
   }
 
   @Post("auth/email/finish")
