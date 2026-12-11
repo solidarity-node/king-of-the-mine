@@ -30,11 +30,11 @@ export const lengthHints: Record<number, string> = {
   [Length.Long]: "A long war of economies",
 };
 
-/** What each bots' level means, under its choice. */
+/** What each bots' level means, under its choice: whom they play like, as the server's bots do. */
 export const botHints: Record<number, string> = {
-  [BotLevel.Easy]: "They tap slowly and rarely attack",
-  [BotLevel.Normal]: "A fair fight",
-  [BotLevel.Hard]: "They play like a strong player",
+  [BotLevel.Easy]: "Like a newcomer: slow taps, few attacks",
+  [BotLevel.Normal]: "Like a player who knows the game",
+  [BotLevel.Hard]: "They tap nonstop and buy at once",
 };
 
 /** A format's name on its button: "1 vs 1", "2 vs 2". */

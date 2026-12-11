@@ -31,6 +31,7 @@ import {
   inFever,
   modsOf,
   pathsOf,
+  incomeOf,
   protectionOf,
   rateOf,
   reinforced,
@@ -51,6 +52,7 @@ export function seatView(
   const revealed = racePublic(match);
   const race = seat.race;
   const current = rateOf(seat, now);
+  const income = incomeOf(match, seat, now);
   const hired = Rules.heroCount(seat.heroes);
   return {
     seat: seatIndex,
@@ -69,7 +71,7 @@ export function seatView(
     rate: running ? current : 0,
     nextChangeAt: nextChange(match, seat, now),
     ...buildingsView(match, seat, now, revealed),
-    ...(revealed ? racedView(match, seat, now, current) : secretRaceView),
+    ...(revealed ? racedView(match, seat, now, income) : secretRaceView),
     ratsLoss: match.seats.map((target) => ratsEstimate(match, seat, target, now)),
     raidLoot: match.seats.map((target) => raidEstimate(match, seat, target, now)),
     caveInLoss: match.seats.map((target) => caveInEstimate(match, seat, target, now)),
@@ -94,12 +96,12 @@ export function seatView(
       seat.cooldowns[CooldownSlot.CaveIn]!,
     ],
     sendReadyAt: seat.cooldowns[CooldownSlot.Send]!,
-    trapCost: revealed ? Rules.attackCost(AttackKind.Trap, race, current) : 0,
+    trapCost: revealed ? Rules.attackCost(AttackKind.Trap, race, income) : 0,
     trapReadyAt: seat.cooldowns[CooldownSlot.Trap]!,
     trapTravel: revealed ? Rules.travel(AttackKind.Trap, race, pace(match)) : 0,
     trapTaps: match.seats.map((target) => trapEstimate(match, seat, target, now)),
     trapLoss: match.seats.map((target) => trapLossEstimate(match, seat, target, now)),
-    interceptCost: revealed ? Rules.attackCost(AttackKind.Intercept, race, current) : 0,
+    interceptCost: revealed ? Rules.attackCost(AttackKind.Intercept, race, income) : 0,
     interceptReadyAt: seat.cooldowns[CooldownSlot.Intercept]!,
     interceptTravel: revealed ? Rules.travel(AttackKind.Intercept, race, pace(match)) : 0,
     decoyCost: revealed ? Rules.decoyCost(current) : 0,
@@ -175,7 +177,8 @@ const secretRaceView: RacedView = {
   attackTravel: [0, 0, 0],
 };
 
-function racedView(match: MatchState, seat: SeatState, now: number, current: number): RacedView {
+/** What depends on the seat's race; `income` prices its attacks (incomeOf). */
+function racedView(match: MatchState, seat: SeatState, now: number, income: number): RacedView {
   const race = seat.race;
   const rush = now >= endOf(match) - Rules.FinalRushSeconds;
   const tap = { ...tapOf(seat, now), rush, fever: inFever(seat, now) };
@@ -189,10 +192,10 @@ function racedView(match: MatchState, seat: SeatState, now: number, current: num
       Rules.tapGain(race, { ...tap, instinct: tap.instinct + 1 }),
     ],
     attackCost: [
-      Rules.attackCost(AttackKind.Rats, race, current),
+      Rules.attackCost(AttackKind.Rats, race, income),
       // With Wallwalk armed, the next raid is free.
-      seat.wallwalk ? 0 : Rules.attackCost(AttackKind.Raid, race, current),
-      Rules.attackCost(AttackKind.CaveIn, race, current),
+      seat.wallwalk ? 0 : Rules.attackCost(AttackKind.Raid, race, income),
+      Rules.attackCost(AttackKind.CaveIn, race, income),
     ],
     attackTravel: [travel(AttackKind.Rats), travel(AttackKind.Raid), travel(AttackKind.CaveIn)],
   };
@@ -279,7 +282,7 @@ function activeValue(match: MatchState, seat: SeatState, hero: Hero, shown: numb
 function raidEstimate(match: MatchState, from: SeatState, to: SeatState, now: number): number {
   if (from.team === to.team || !racePublic(match)) return 0;
   const more = producedBy(match, to, now + Rules.travel(AttackKind.Raid, from.race, pace(match))).amount;
-  const cost = Rules.attackCost(AttackKind.Raid, from.race, rateOf(from, now));
+  const cost = Rules.attackCost(AttackKind.Raid, from.race, incomeOf(match, from, now));
   const protection = from.wallwalk ? 0 : protectionOf(to);
   return Rules.raidLoot(to.stock + more, protection, from.race, from.heroes, cost);
 }
@@ -287,7 +290,7 @@ function raidEstimate(match: MatchState, from: SeatState, to: SeatState, now: nu
 /** The taps `to` would need to clear a trap from `from` set now, for each setting: as its health is set when it lands. */
 function trapEstimate(match: MatchState, from: SeatState, to: SeatState, now: number): number[] {
   if (from.team === to.team || !racePublic(match)) return [];
-  const cost = Rules.attackCost(AttackKind.Trap, from.race, rateOf(from, now));
+  const cost = Rules.attackCost(AttackKind.Trap, from.race, incomeOf(match, from, now));
   const power = Rules.tapPower(to.race, to.heroes);
   const targetTap = tapGain(match, to, now, { rush: false, onCrystal: false });
   return Array.from({ length: Rules.NumTrapSettings }, (_, setting) => {
@@ -376,7 +379,7 @@ function workshopView(match: MatchState, seat: SeatState, now: number, revealed:
       cooldown: Rules.boostCooldown(boost),
     })),
     boostGain: boosts.map((boost) => (open ? boostGain(match, seat, boost, now) : 0)),
-    quakeCost: open ? Rules.attackCost(AttackKind.Quake, seat.race, current) : 0,
+    quakeCost: open ? Rules.attackCost(AttackKind.Quake, seat.race, incomeOf(match, seat, now)) : 0,
     quakeReadyAt: seat.cooldowns[CooldownSlot.Quake]!,
     quakeTravel: open ? Rules.travel(AttackKind.Quake, seat.race, pace(match)) : 0,
     quakeLasts: Rules.quakeLasts(pace(match)),

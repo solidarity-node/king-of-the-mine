@@ -5,12 +5,12 @@
 
 import { AnyRace, Format, Length, NoGoal, type LevelDef, type Race } from "@kingofthemine/core";
 import * as Rules from "../rules.ts";
-import { fail, NumCooldownSlots, StartingStock, zeros, type Joiner, type MatchState, type SeatState } from "./state.ts";
+import { fail, NumCooldownSlots, zeros, type Joiner, type MatchState, type SeatState } from "./state.ts";
 import { NumStats } from "./log.ts";
 import { levelRules } from "./story.ts";
 import { callerSeat, isFull, indexOfSeat, seatOf, status, teamSize, timings } from "./time.ts";
 
-function newSeat(joiner: Joiner, team: number, stock = StartingStock): SeatState {
+function newSeat(joiner: Joiner, team: number, stock: number): SeatState {
   return {
     address: joiner.address,
     playerId: joiner.playerId,
@@ -71,7 +71,7 @@ export function newMatch(id: number, format: Format, length: Length, now: number
     winner: -1,
     endedAt: 0,
     surrenderTeam: -1,
-    seats: [newSeat(creator, 0)],
+    seats: [newSeat(creator, 0, Rules.startingStock(length))],
     events: [],
     intrusions: [],
     guardTick: 0,
@@ -147,7 +147,7 @@ export function join(match: MatchState, joiner: Joiner, team: number, now: numbe
   if (teamSize(match, team) >= perTeam) fail("this team is full");
   if (match.level && !joiner.bot) fail("a story level is played alone, against a bot");
   const rules = match.level?.rules;
-  const seat = newSeat(joiner, team, rules ? rules.botStock : (match.startStock ?? StartingStock));
+  const seat = newSeat(joiner, team, rules ? rules.botStock : (match.startStock ?? Rules.startingStock(match.length)));
   if (rules && rules.botProdBP !== Rules.BP) seat.mods = { ...Rules.noMods, prodBP: rules.botProdBP };
   match.seats.push(seat);
   if (isFull(match)) match.startAt = now + timings(match).countdown;

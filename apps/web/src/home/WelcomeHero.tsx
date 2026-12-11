@@ -36,14 +36,14 @@ export function WelcomeHero() {
         Rival<small>a player, or a bot</small>
         <span className="vs-pile">
           <Art name="gem" size={16} />
-          100
+          300
         </span>
       </div>
       <div className="vs-name you">
         You<small>pick your race</small>
         <span className="vs-pile">
           <Art name="gem" size={16} />
-          100
+          300
         </span>
       </div>
       <div className="vs-vs" aria-hidden="true">

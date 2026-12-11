@@ -15,7 +15,7 @@ import {
   type MatchView,
   type SeatView,
 } from "@kingofthemine/core";
-import { decide, type BotAction, type BotStyle } from "../bots/brain.ts";
+import { decide, remember, type BotAction, type BotMemory, type BotStyle } from "../bots/brain.ts";
 import { toMoves } from "../bots/pool.ts";
 import { seedLevels } from "../progress/campaignLevels.ts";
 import { Games, type GameStore } from "../game/games.ts";
@@ -155,9 +155,15 @@ export function playLevel(
   const id = games.createLevel("player", race, def);
   games.join(id, "bot", def.race, -1);
   const style = { ...profile.style(random), ...forGoal(def) };
-  const seats: Array<{ address: string; level: BotLevel; tweak?: Partial<BotStyle>; acts: number }> = [
-    { address: "player", level: BotLevel.Normal, tweak: style, acts: profile.acts },
-    { address: "bot", level: def.bot, tweak: botTweak, acts: 0.67 },
+  const seats: Array<{
+    address: string;
+    level: BotLevel;
+    tweak?: Partial<BotStyle>;
+    acts: number;
+    memory: BotMemory;
+  }> = [
+    { address: "player", level: BotLevel.Normal, tweak: style, acts: profile.acts, memory: {} },
+    { address: "bot", level: def.bot, tweak: botTweak, acts: 0.67, memory: {} },
   ];
   const end = () => games.view(id).endAt + 15;
   while (games.view(id).status !== "settled" && now < end() + 5) {
@@ -168,8 +174,10 @@ export function playLevel(
       const me = botView.players?.find((seatView) => seatView.seat === i);
       if (!me) continue;
       try {
-        const action = (i === 0 ? goalMove(def, botView, me) : null) ?? decide(botView, me, seat.level, seat.tweak);
+        const action =
+          (i === 0 ? goalMove(def, botView, me) : null) ?? decide(botView, me, seat.level, seat.tweak, seat.memory);
         games.play(id, seat.address, toMoves(action).slice(0, 16));
+        remember(seat.memory, action, now);
       } catch {
         // refused: it tries something else later
       }

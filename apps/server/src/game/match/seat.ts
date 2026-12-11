@@ -56,7 +56,7 @@ export function buildingPriceOf(
 ): number {
   const cost =
     building === Building.GuardPost
-      ? Rules.guardPostCost(owned, rateOf(seat, at))
+      ? Rules.guardPostCost(owned, incomeOf(match, seat, at))
       : Rules.lengthPrice(pace(match), Rules.buildingCost(building, owned, seat.race, seat.heroes, paths));
   return Rules.modded(cost, modsOf(seat).buildBP);
 }
@@ -104,6 +104,19 @@ export function tapGain(
     fever: rush && inFever(seat, at),
     tapBP: onCrystal ? modsOf(seat).tapBP : Rules.BP,
   });
+}
+
+/**
+ * What the prices of attacks and Guard posts follow: the seat's production,
+ * and what its upgrades and paths add to its taps at the limit, so that a
+ * player who lives on taps pays them as much as one who lives on mines. A
+ * player who bought nothing pays as before; neither the Final Rush nor Gem
+ * Fever counts.
+ */
+export function incomeOf(match: MatchState, seat: SeatState, at: number): number {
+  const bare = Rules.tapGain(seat.race, { pickaxe: 0, instinct: 0, rate: 0, tapBP: modsOf(seat).tapBP });
+  const added = Math.max(0, tapGain(match, seat, at, { rush: false }) - bare);
+  return rateOf(seat, at) + added * Rules.MaxTapsPerSecond;
 }
 
 /** The copies of each building that cave-ins disable in the seat's mine at `at`. */

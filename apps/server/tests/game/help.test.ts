@@ -21,12 +21,12 @@ describe("the numbers of How to play", () => {
     // The price of a first Prospector for a race without a price change, and no hero.
     expect(facts.buildings[1]!.cost).toBe(60 * MG);
     expect(buildingCost(Building.Prospector, 0, Race.Gnome, [0, 0, 0, 0, 0, 0])).toBe(60 * MG);
-    // And in each length offered: 40 % in 3 minutes, 80 % in 5.
+    // And in each length offered: 30 % in 3 minutes, 60 % in 5.
     expect(facts.buildings.map((building) => building.costs)).toEqual([
       [0, 0],
-      [24_000, 48_000],
-      [160_000, 320_000],
-      [1_200_000, 2_400_000],
+      [18_000, 36_000],
+      [120_000, 240_000],
+      [900_000, 1_800_000],
     ]);
     // The long length stays closed while there are few players.
     expect(facts.offered).toEqual([Length.Short, Length.Medium]);

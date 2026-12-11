@@ -16,7 +16,7 @@ import {
   type MatchView,
   type SeatView,
 } from "@kingofthemine/core";
-import { decide } from "../../src/bots/brain.ts";
+import { decide, remember, type BotMemory } from "../../src/bots/brain.ts";
 
 function hero(over: Partial<HeroView> = {}): HeroView {
   return {
@@ -213,7 +213,10 @@ describe("bot brain", () => {
       gems: 180_000,
     }); // a minute at most
     const banked = seat({ minedAt: 1_000, mineBank: 40_000 }); // 40 s in hand, plus 10 s since
-    expect(decide(match([banked, enemy()], { now: 1_010 }), banked)).toEqual({ kind: "mine", gems: 150_000 });
+    expect(decide(match([banked, enemy()], { now: 1_010, startAt: 900 }), banked)).toEqual({
+      kind: "mine",
+      gems: 150_000,
+    });
     const late = seat({ minedAt: 1_287 });
     expect(decide(match([late, enemy()], { now: 1_289 }), late)).not.toMatchObject({ kind: "mine" }); // 2 s: not yet
     // Time is up (end 1290): the last 3 s of tapping, saved during the grace.
@@ -228,6 +231,39 @@ describe("bot brain", () => {
     }); // "Good game!"
     const said = match([saved, enemy()], { status: "ended", now: 1_296, emotes: [{ at: 1_295, seat: 0, emote: 0 }] });
     expect(decide(said, saved)).toEqual({ kind: "wait" });
+  });
+
+  it("taps at its pace: it gives the taps made since it last gave some, and leaves the rest in its bank", () => {
+    const memory: BotMemory = { tappedAt: 1_000 };
+    const me = seat({ minedAt: 1_000, mineBank: 30_000 }); // 30 s in hand, 40 s ten seconds later
+    // Normal taps 42 % of the limit: 10 s are 4.2 s of the limit, 12.6 taps of 1 gem.
+    expect(decide(match([me, enemy()], { now: 1_010 }), me, BotLevel.Normal, undefined, memory)).toEqual({
+      kind: "mine",
+      gems: 12_000,
+    });
+    expect(decide(match([me, enemy()], { now: 1_003 }), me, BotLevel.Normal, undefined, memory)).not.toMatchObject({
+      kind: "mine",
+    }); // 3 s since: not yet
+    remember(memory, { kind: "build", building: Building.Prospector }, 1_012);
+    expect(memory.tappedAt).toBe(1_000); // a building spends no taps
+    remember(memory, { kind: "mine", gems: 12_000 }, 1_010);
+    expect(memory.tappedAt).toBe(1_010);
+  });
+
+  it("looks at the shop now and then at Easy and Normal, every turn at Hard and in the story", () => {
+    const build = { kind: "build", building: Building.Prospector };
+    const at = (now: number, level: BotLevel, over: Partial<MatchView> = {}) => {
+      const me = seat({ minedAt: now }); // nothing to save
+      return decide(match([me, enemy()], { now, ...over }), me, level);
+    };
+    // The match started at 990: Normal looks for 3 s every 6 s, Easy every 12 s.
+    expect(at(1_000, BotLevel.Normal)).toEqual({ kind: "wait" });
+    expect(at(1_002, BotLevel.Normal)).toEqual(build);
+    expect(at(1_000, BotLevel.Easy)).toEqual({ kind: "wait" });
+    expect(at(1_002, BotLevel.Easy)).toEqual(build);
+    expect(at(1_000, BotLevel.Hard)).toEqual(build);
+    const story = { campaign: { level: 30 } as MatchView["campaign"] };
+    expect(at(1_000, BotLevel.Normal, story)).toEqual(build);
   });
 
   it("buys a tap upgrade when it beats the buildings", () => {
@@ -447,7 +483,7 @@ describe("bot brain", () => {
 
   it("plays softer at the easy level", () => {
     const me = seat({ minedAt: 990 });
-    expect(decide(match([me, enemy()], { now: 1_000 }), me, BotLevel.Easy)).toEqual({ kind: "mine", gems: 13_000 }); // 45 % of 30 gems
+    expect(decide(match([me, enemy()], { now: 1_000 }), me, BotLevel.Easy)).toEqual({ kind: "mine", gems: 7_000 }); // 25 % of 30 gems
     const raider = seat({ stock: 100_000, nextCost: [0, 0, 0, 0, 0], raidLoot: [0, 255_000] });
     expect(decide(match([raider, enemy({ stock: 2_000_000 })]), raider, BotLevel.Easy)).not.toMatchObject({
       kind: "attack",
@@ -489,6 +525,27 @@ describe("bot brain", () => {
     );
     expect(moves).toContain("troll");
     expect(moves).toContain("mine");
+  });
+
+  it("in a story level about trolls, gives every tap to the troll, even an Easy bot of the first chapters", () => {
+    const me = seat({ minedAt: 990 });
+    const troll = { at: 995, until: 1_035, hp: 90, maxHp: 90, chest: 160_000, damage: [0, 0], over: false };
+    const campaign = {
+      level: 10,
+      name: "Troll Toll",
+      goal: Goal.Trolls,
+      target: 2,
+      botAttacks: 0,
+      value: 0,
+      reached: false,
+      stars: [1, 2, 3] as [number, number, number],
+      rules: neutralRules(0),
+    };
+    const moves = [1_000, 1_001, 1_002, 1_003, 1_004, 1_005, 1_006, 1_007].map(
+      (now) => decide(match([me, enemy()], { now, trolls: [troll], campaign }), me, BotLevel.Easy).kind,
+    );
+    expect(moves).toContain("troll");
+    expect(moves).not.toContain("mine");
   });
 
   it("sets a trap, the setting that would cost them most; an Easy bot sets none", () => {

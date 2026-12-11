@@ -22,7 +22,7 @@ import { chaseOut } from "./intrusions.ts";
 import { addToTally, logEvent, Stat } from "./log.ts";
 import { accrue } from "./production.ts";
 import { resolveUntil } from "./resolution.ts";
-import { buildingPriceOf, buildingsRateOf, craftsOf, pathsOf, rateOf } from "./seat.ts";
+import { buildingPriceOf, buildingsRateOf, craftsOf, incomeOf, pathsOf, rateOf } from "./seat.ts";
 import { CooldownSlot, fail, type EventState, type MatchState, type SeatState } from "./state.ts";
 import { assertAttack, assertOpen, assertWorkshop, closedByLevel } from "./story.ts";
 import { callerSeat, endOf, pace, indexOfSeat, settleableAt, startOf, status, timings } from "./time.ts";
@@ -232,7 +232,7 @@ export function attack(match: MatchState, address: string, target: number, kind:
     fail("unknown trap setting");
   }
   if (now < seat.cooldowns[slot]!) fail("this attack is cooling down");
-  launch(match, seat, target, kind, Rules.attackCost(kind, seat.race, rateOf(seat, now)), now, { setting });
+  launch(match, seat, target, kind, Rules.attackCost(kind, seat.race, incomeOf(match, seat, now)), now, { setting });
   seat.cooldowns[slot] = now + timings(match).attackCooldown;
 }
 
@@ -390,7 +390,7 @@ export function intercept(match: MatchState, address: string, convoyId: number, 
   if (seat.inFlight >= Rules.MaxInFlight) fail("too many attacks in flight");
   const arrive = now + Rules.travel(AttackKind.Intercept, seat.race, pace(match));
   if (arrive >= convoy.arrive) fail("too late to catch this convoy");
-  const cost = Rules.attackCost(AttackKind.Intercept, seat.race, rateOf(seat, now));
+  const cost = Rules.attackCost(AttackKind.Intercept, seat.race, incomeOf(match, seat, now));
   pay(seat, cost);
   seat.inFlight++;
   match.nextEventId++;

@@ -208,15 +208,15 @@ describe("rules", () => {
 });
 
 describe("prices by length", () => {
-  test("the shop's fixed prices are 40 % in 3 minutes, 80 % in 5, whole in 15 minutes and in a story level", () => {
+  test("the shop's fixed prices are 30 % in 3 minutes, 60 % in 5, whole in 15 minutes and in a story level", () => {
     const prospector = Rules.buildingCost(Building.Prospector, 0, Race.Goblin, [0, 0, 0, 0, 0, 0]);
     expect(prospector).toBe(60_000);
-    expect(Rules.lengthPrice(Length.Short, prospector)).toBe(24_000);
-    expect(Rules.lengthPrice(Length.Medium, prospector)).toBe(48_000);
+    expect(Rules.lengthPrice(Length.Short, prospector)).toBe(18_000);
+    expect(Rules.lengthPrice(Length.Medium, prospector)).toBe(36_000);
     expect(Rules.lengthPrice(Length.Long, prospector)).toBe(60_000);
     expect(Rules.lengthPrice(Rules.StoryPace, prospector)).toBe(60_000);
-    expect(Rules.lengthPrice(Length.Short, Rules.hireCost(2))).toBe(960_000); // the third hero
-    expect(Rules.lengthPrice(Length.Short, 3_000_000)).toBe(1_200_000); // a Crystal Forge
+    expect(Rules.lengthPrice(Length.Short, Rules.hireCost(2))).toBe(720_000); // the third hero
+    expect(Rules.lengthPrice(Length.Short, 3_000_000)).toBe(900_000); // a Crystal Forge
     expect(Rules.lengthPrice(Length.Short, 1)).toBe(0); // truncated, as Go does
     expect(() => Rules.lengthPrice(9 as Length, 1_000)).toThrow("unknown length");
   });

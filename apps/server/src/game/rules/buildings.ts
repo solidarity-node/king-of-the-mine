@@ -63,11 +63,12 @@ export function buildingCost(
 
 /**
  * The shop's fixed prices (buildings, Strongboxes, Pickaxe and Instinct,
- * heroes and their levels) by Length, then StoryPace: 40 % in 3 minutes,
- * 80 % in 5. Prices indexed on production (attacks,
- * Guard posts) follow the match by themselves.
+ * heroes and their levels) by Length, then StoryPace: 30 % in 3 minutes,
+ * 60 % in 5, so that a person who taps 2 or 3 times a second reaches the
+ * Crystal Forge (measured with the simulator's people). Prices indexed on
+ * production (attacks, Guard posts) follow the match by themselves.
  */
-export const priceScaleBP = [4000, 8000, BP, BP];
+export const priceScaleBP = [3000, 6000, BP, BP];
 
 /** A fixed price of the shop at this pace (priceScaleBP). */
 export function lengthPrice(pace: Pace, cost: number): number {

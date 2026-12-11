@@ -70,7 +70,9 @@ export function useHero(match: MatchState, address: string, which: number, targe
       seat.heroUntil[hero] = now + duration;
       break;
     case Hero.RatTamer:
-      // The Pack: a free wave of Rats, as strong as a paid one.
+      // The Pack: a free wave of Rats, as strong as one paid on production.
+      // Paid on production and taps, as the Rats are, it made the strongest
+      // hero of 5-minute matches stronger still: it costs nothing.
       assertAttack(match, seat, AttackKind.Rats);
       launch(
         match,

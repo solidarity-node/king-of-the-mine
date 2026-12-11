@@ -22,10 +22,12 @@ const player = (address: string, race: Race): MatchEngine.Joiner => ({
 });
 
 /** A running 1v1 between alice (seat 0) and bob (seat 1), Rock Golems both, at its start, without its trolls. */
+/** A running duel of `length` between two Rock Golems, each with 100 gems: the tests count from there. */
 function duel(length: Length): MatchEngine.MatchState {
   const match = MatchEngine.newMatch(1, Format.Duel, length, now, player("alice", Race.Dwarf));
   match.trolls = [];
   MatchEngine.join(match, player("bob", Race.Dwarf), -1, now);
+  for (const one of match.seats) one.stock = 100 * MG;
   wait(10);
   return match;
 }
@@ -61,9 +63,9 @@ describe("the workshop", () => {
     const medium = duel(Length.Medium);
     const open = seat(medium, 0);
     expect(open.workshop).toBe(true);
-    // 80 % of 1,000, 1,200, 2,500 and 2,500, and of the Deep Drill's 8,000, in 5 minutes.
-    expect(open.craftCost).toEqual([800_000, 960_000, 2_000_000, 2_000_000]);
-    expect(open.nextCost[Building.DeepDrill]).toBe(6_400_000);
+    // 60 % of 1,000, 1,200, 2,500 and 2,500, and of the Deep Drill's 8,000, in 5 minutes.
+    expect(open.craftCost).toEqual([600_000, 720_000, 1_500_000, 1_500_000]);
+    expect(open.nextCost[Building.DeepDrill]).toBe(4_800_000);
     // Priced on production, as the attacks: 50 gems and 10, 11 and 15 s of 1 gem a second.
     expect(open.boosts.map((boost) => [boost.cost, boost.lasts, boost.cooldown])).toEqual([
       [60_000, 15, 90],
@@ -78,13 +80,13 @@ describe("the workshop", () => {
   test("a craft makes a kind of mine mine 50 % more, once", () => {
     const match = duel(Length.Medium);
     give(match, 0, 10_000);
-    MatchEngine.build(match, "alice", Building.Prospector, now); // 48: 60 at 80 % in 5 minutes
-    MatchEngine.build(match, "alice", Building.Prospector, now); // 55.2
+    MatchEngine.build(match, "alice", Building.Prospector, now); // 36: 60 at 60 % in 5 minutes
+    MatchEngine.build(match, "alice", Building.Prospector, now); // 41.4
     expect(seat(match, 0).rate).toBe(3_000);
     expect(seat(match, 0).craftGain).toEqual([1_000, 0, 0, 0]); // half of the 2 g/s of two Prospectors
     MatchEngine.craft(match, "alice", Craft.Lanterns, now);
     const me = seat(match, 0);
-    expect([me.stock, me.rate, me.crafts, me.craftCost[Craft.Lanterns]]).toEqual([9_096_800, 4_000, [1, 0, 0, 0], 0]);
+    expect([me.stock, me.rate, me.crafts, me.craftCost[Craft.Lanterns]]).toEqual([9_322_600, 4_000, [1, 0, 0, 0], 0]);
     expect(me.buildingGain[Building.Prospector]).toBe(1_500); // the next one mines 50 % more too
     expect(() => MatchEngine.craft(match, "alice", Craft.Lanterns, now)).toThrow("already crafted");
   });
@@ -94,8 +96,8 @@ describe("the workshop", () => {
     give(match, 0, 10_000);
     MatchEngine.build(match, "alice", Building.DeepDrill, now);
     expect([seat(match, 0).stock, seat(match, 0).rate, seat(match, 0).nextCost[Building.DeepDrill]]).toEqual([
-      3_600_000, 101_000, 7_360_000,
-    ]); // 6,400 at 80 %, then 15 % more
+      5_200_000, 101_000, 5_520_000,
+    ]); // 4,800 at 60 %, then 15 % more
   });
 
   test("the Reinforced Strongboxes protect 30 % more, up to 80 % (85 % for the Rock Golems)", () => {

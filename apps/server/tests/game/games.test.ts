@@ -142,21 +142,21 @@ describe("games", () => {
     const games = newGames();
     const id = games.create("alice", Format.Duel, Length.Short, Race.Gnome);
     games.join(id, "bob", Race.Gnome);
-    now += 20; // 10 s into the match: 110 gems, 10 s of tapping in hand
+    now += 20; // 10 s into the match: 310 gems (300 to start in 3 minutes), 10 s of tapping in hand
     expect(() =>
       games.play(id, "alice", [
         { kind: "mine", gems: 3_000 },
         { kind: "build", building: Building.CrystalForge },
       ]),
     ).toThrow("not enough gems");
-    expect(games.view(id).players![0]!.stock).toBe(110_000); // the mined gems did not stay either
+    expect(games.view(id).players![0]!.stock).toBe(310_000); // the mined gems did not stay either
     expect(
       games.play(id, "alice", [
         { kind: "mine", gems: 3_000 },
         { kind: "build", building: Building.Prospector },
       ]),
     ).toEqual([3_000, 0]);
-    expect(games.view(id).players![0]!.stock).toBe(89_000); // 110 + 3 − 24 (a Prospector at 40 % of 60 in 3 minutes)
+    expect(games.view(id).players![0]!.stock).toBe(295_000); // 310 + 3 − 18 (a Prospector at 30 % of 60 in 3 minutes)
     expect(() => games.play(id, "alice", [])).toThrow("send 1 to 16 moves");
     expect(() => games.play(id, "alice", [{ kind: "dance" } as never])).toThrow("unknown move");
     expect(() => games.play(id, "alice", [{ kind: "build", building: "1" } as never])).toThrow("unknown building");

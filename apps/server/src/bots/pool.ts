@@ -8,7 +8,7 @@ import { randomBytes } from "node:crypto";
 import { BotLevel, KeyIdentity, type KeyValueStorage, messageOf, type Move, type Race } from "@kingofthemine/core";
 import type { Games } from "../game/games.ts";
 import { MaxMoves, NumRaces, seatsOf } from "../game/rules.ts";
-import { decide, type BotAction } from "./brain.ts";
+import { decide, remember, type BotAction, type BotMemory } from "./brain.ts";
 import { DomainError } from "../errors.ts";
 import { arrayOf, isString, oneOf, parseJson, recordOf } from "../shape.ts";
 
@@ -42,6 +42,8 @@ const botLevels = [BotLevel.Easy, BotLevel.Normal, BotLevel.Hard] as const;
 
 export class BotPool {
   private bots: Bot[] = [];
+  /** What each bot keeps from one turn to the next in each of its matches, by "match:address". */
+  private readonly memories = new Map<string, BotMemory>();
 
   constructor(
     private readonly games: Games,
@@ -130,14 +132,26 @@ export class BotPool {
 
   /** Plays one action for every bot in a match. */
   tick(): void {
+    const playing = new Set<string>();
+    for (const bot of this.bots) {
+      for (const id of this.games.activeMatchesOf(bot.address)) playing.add(`${id}:${bot.address}`);
+    }
+    for (const key of this.memories.keys()) if (!playing.has(key)) this.memories.delete(key);
     for (const bot of this.bots) {
       for (const id of this.games.activeMatchesOf(bot.address)) {
         try {
           const view = this.games.view(id);
           const me = view.players?.find((player) => player.playerId === this.games.playerOf(bot.address)?.id);
           if (!me) continue;
-          const moves = toMoves(decide(view, me, this.levelOf(id)));
-          if (moves.length > 0) this.games.play(id, bot.address, moves.slice(0, MaxMoves));
+          const key = `${id}:${bot.address}`;
+          const memory = this.memories.get(key) ?? {};
+          this.memories.set(key, memory);
+          const action = decide(view, me, this.levelOf(id), undefined, memory);
+          const moves = toMoves(action);
+          if (moves.length > 0) {
+            this.games.play(id, bot.address, moves.slice(0, MaxMoves));
+            remember(memory, action, view.now);
+          }
         } catch (err) {
           // A move the rules refuse: the bot tries something else next turn.
           console.warn(`bot ${bot.name} in match ${id}: ${messageOf(err)}`);

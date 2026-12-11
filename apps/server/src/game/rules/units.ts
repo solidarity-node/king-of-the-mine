@@ -52,6 +52,18 @@ export const offeredLengths: readonly Length[] = [Length.Short, Length.Medium];
 export const AllLengths: readonly Length[] = [Length.Short, Length.Medium, Length.Long];
 
 /**
+ * The gems each player starts a match with, by Length: in 3 and 5 minutes,
+ * enough for a Mine Shaft or a hero from the first second, so that a person
+ * who taps 2 or 3 times a second sees the whole shop before the end
+ * (measured with the simulator's people). A story level gives its own.
+ */
+const startingStocks = [300 * MG, 500 * MG, 100 * MG];
+
+export function startingStock(length: Length): number {
+  return startingStocks[length] ?? fail("unknown length");
+}
+
+/**
  * Seconds a player waits before "Find a player" takes them again, once they
  * surrendered a ranked match: leaving costs the others their match. Bots
  * and the story stay open.

@@ -39,7 +39,7 @@ const miningBuildings = [Building.Prospector, Building.MineShaft, Building.Cryst
 /** What the server says of a building, when it said it. */
 const buildingFacts = (facts: HelpFacts | null, building: Building) =>
   facts?.buildings.find((entry) => entry.building === building);
-/** The buildings' prices in each length: "In a 3-minute match they cost 24, 160 and 1,200 gems; in 5 minutes, 60, 400 and 3,000". */
+/** The buildings' prices in each length: "In a 3-minute match they cost 18, 120 and 900 gems; in 5 minutes, 36, 240 and 1,800". */
 const prices = (facts: HelpFacts) =>
   facts.lengths
     .map((length, lengthIndex) => {

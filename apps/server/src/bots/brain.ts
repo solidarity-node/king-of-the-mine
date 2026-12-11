@@ -82,6 +82,8 @@ const styles: Record<
     hireOrder?: Hero[];
     /** Taps every intruder, worth it or not: the story simulator's player on a level whose goal is to chase them. */
     chaseAll?: boolean;
+    /** Seconds between two looks at the shop (mines, tap upgrades, heroes, Guard posts), as a player opens the sheets now and then; 0 or absent: every turn. */
+    shopEvery?: number;
   }
 > = {
   [BotLevel.Easy]: {
@@ -126,6 +128,28 @@ const styles: Record<
 };
 export type BotStyle = (typeof styles)[BotLevel];
 
+/**
+ * Outside the story, Easy and Normal play at a person's pace: Easy as
+ * someone who has just found the game (1.5 taps a second, a look at the
+ * shop every 12 s), Normal as a player who knows it (2.5 taps a second,
+ * every 6 s). Hard keeps the limit and shops every turn. A story level
+ * sets its bot's pace itself (levelStyle).
+ */
+export const versusPace: Record<BotLevel, Partial<BotStyle>> = {
+  [BotLevel.Easy]: { tapping: 0.25, shopEvery: 12 },
+  [BotLevel.Normal]: { tapping: 0.42, shopEvery: 6 },
+  [BotLevel.Hard]: {},
+};
+
+/** How long a look at the shop lasts: a turn or two of the bot. */
+const shopLook = 3;
+
+/** Whether the bot looks at the shop at `now`: always without shopEvery, else for shopLook seconds every shopEvery, each seat at a moment of its own. */
+function shopOpen(view: MatchView, me: SeatView, style: BotStyle): boolean {
+  if (!style.shopEvery) return true;
+  return (view.now - view.startAt + 1.7 * me.seat) % style.shopEvery < shopLook;
+}
+
 /** In a story level, whether this seat may send an attack, and whether something is open; anything goes elsewhere. */
 const mayAttack = (me: SeatView, kind: AttackKind) => !me.allowed || (me.allowed.attacks & (1 << kind)) !== 0;
 const isOpen = (me: SeatView, bit: number) => !me.allowed || (me.allowed.open & bit) !== 0;
@@ -139,22 +163,25 @@ const mayChase = (me: SeatView) => me.allowed?.chase !== false;
  * after 15 s, so that a level about rats has rats in it. Elsewhere it plays
  * its own game: spending everything on attacks would only make it poorer.
  * In a level about hiring a hero, it hires none, so that the player's hero
- * wins it. A
- * second goal about defending counts as much as the first. In the first
- * chapters, except where the player defends, it taps no faster than
- * earlyStoryTapping.
+ * wins it. In a level about knocking out trolls, it hits every troll at its
+ * own pace: a troll takes 180 hits in 40 s, more than a person taps alone. A
+ * second goal about defending or trolls counts as much as the first. In the
+ * first chapters, except where the player defends or fights trolls, it taps
+ * no faster than earlyStoryTapping.
  */
 function levelStyle(view: MatchView, me: SeatView, base: BotStyle): Partial<BotStyle> {
   const goals = [view.campaign?.goal, view.campaign?.goal2];
   const defend = !!me.allowed?.attacks && (goals.includes(Goal.Chase) || goals.includes(Goal.RaidLoss));
-  // Where the player defends, the bot's mining pays for what it sends: it keeps its pace.
-  const early = defend ? undefined : storyTapping(view, me);
+  const trolls = goals.includes(Goal.Trolls);
+  // Where the player defends, the bot's mining pays for what it sends: it keeps its pace; and where trolls must fall, its taps help.
+  const early = defend || trolls ? undefined : storyTapping(view, me);
   const pace = early === undefined ? {} : { tapping: Math.min(base.tapping, early) };
   const heroes = view.campaign?.goal === Goal.WinWithHero ? { heroes: 0 } : {};
-  if (!me.allowed?.attacks) return { ...pace, ...heroes };
+  const hits = trolls ? { troll: 1 } : {};
+  if (!me.allowed?.attacks) return { ...pace, ...heroes, ...hits };
   return defend
-    ? { margin: 0, calmFor: 15, traps: mayAttack(me, AttackKind.Trap) }
-    : { ...pace, ...heroes, traps: mayAttack(me, AttackKind.Trap) };
+    ? { margin: 0, calmFor: 15, traps: mayAttack(me, AttackKind.Trap), ...hits }
+    : { ...pace, ...heroes, traps: mayAttack(me, AttackKind.Trap), ...hits };
 }
 
 /**
@@ -182,25 +209,37 @@ export const heroPlan: Record<Race, [Hero, Hero, Hero]> = {
   [Race.Sprite]: [Hero.Foreman, Hero.Engineer, Hero.RatTamer],
 };
 
-/** One action for the bot in seat `me`. `tweak` changes its style: the simulator gives each bot reflexes of its own. */
+/** What the caller keeps for a bot from one turn to the next: when it last gave its taps (a save, or hits on the troll). */
+export interface BotMemory {
+  tappedAt?: number;
+}
+
+/** Notes in `memory` what an action the game took did: a save or hits on the troll spend the taps made since the last one. */
+export function remember(memory: BotMemory, action: BotAction, now: number) {
+  if (action.kind === "mine" || action.kind === "troll") memory.tappedAt = now;
+}
+
+/**
+ * One action for the bot in seat `me`. `tweak` changes its style: the
+ * simulator gives each bot reflexes of its own. `memory` is what the caller
+ * keeps for it (remember): without it, the bot counts its taps from the
+ * start of the match.
+ */
 export function decide(
   view: MatchView,
   me: SeatView,
   level: BotLevel = BotLevel.Hard,
   tweak?: Partial<BotStyle>,
+  memory: BotMemory = {},
 ): BotAction {
   const now = view.now;
   const base = styles[level] ?? styles[BotLevel.Hard];
-  const style = { ...base, ...levelStyle(view, me, base), ...tweak };
-  const paced = (action: BotAction | null): BotAction | null =>
-    action?.kind === "mine"
-      ? { kind: "mine", gems: Math.max(1000, Math.floor((action.gems * style.tapping) / 1000) * 1000) }
-      : action;
+  const style = { ...base, ...(view.campaign ? levelStyle(view, me, base) : versusPace[level]), ...tweak };
   switch (view.status) {
     case "ended":
       // The last mined gems can still be saved for a few seconds; then the server settles.
       if (now < view.endAt + view.mineGrace) {
-        const save = mayTap(me) ? paced(mineNow(view, me, now, true)) : null;
+        const save = mayTap(me) ? mineNow(view, me, now, style.tapping, memory, true) : null;
         if (save) return save;
       }
       // A good sport: "Good game!" once the time is up.
@@ -219,13 +258,13 @@ export function decide(
   // A troll in the tunnel: part of the taps go to it, so as not to be the one it robs.
   const troll = view.trolls?.find((it) => !it.over && it.hp > 0 && it.at <= now && now < it.until);
   if (troll && mood(now + 0.5, me.seat) < style.troll) {
-    const taps = mineNow(view, me, now);
+    const taps = mineNow(view, me, now, style.tapping, memory);
     if (taps?.kind === "mine") {
-      const hits = Math.min(troll.hp, Math.floor((taps.gems / me.tapGain) * style.tapping));
+      const hits = Math.min(troll.hp, Math.floor(taps.gems / me.tapGain));
       if (hits > 0) return { kind: "troll", hits };
     }
   }
-  const mine = mayTap(me) ? paced(mineNow(view, me, now)) : null;
+  const mine = mayTap(me) ? mineNow(view, me, now, style.tapping, memory) : null;
   if (mine) return mine;
   // A path costs nothing: take it as soon as the milestone is reached.
   const path = pickPath(view, me, now, style);
@@ -241,6 +280,7 @@ export function decide(
     const attack = bestAttack(view, me, now, style.margin, style.traps);
     if (attack) return attack;
   }
+  if (!shopOpen(view, me, style)) return { kind: "wait" };
   if (style.guards) {
     const guard = guardPost(view, me, now);
     if (guard) return guard;
@@ -292,13 +332,27 @@ function pickPath(view: MatchView, me: SeatView, now: number, style: BotStyle): 
 }
 
 /**
- * The bot mines by hand at the maximum rate, and saves the gems every few
- * seconds, as the app does, and a last time once time is up.
+ * The bot taps the crystal at `tapping` of the limit, and saves the gems
+ * every few seconds, as the app does, and a last time once time is up: the
+ * taps of the seconds since it last gave them (BotMemory), which its bank
+ * holds at most. A bot slower than the limit leaves time in its bank, as a
+ * player who taps slowly does: saving whenever the bank holds a few seconds
+ * would make it tap at the limit each time it has nothing else to do.
  */
-function mineNow(view: MatchView, me: SeatView, now: number, last = false): BotAction | null {
-  const seconds = Math.floor(mineBankAt(view, me, Math.min(now, view.endAt)) / 1000);
-  if (seconds <= 0 || (!last && seconds < saveEvery)) return null;
-  return { kind: "mine", gems: seconds * view.maxTapsPerSecond * me.tapGain };
+function mineNow(
+  view: MatchView,
+  me: SeatView,
+  now: number,
+  tapping: number,
+  memory: BotMemory,
+  last = false,
+): BotAction | null {
+  const at = Math.min(now, view.endAt);
+  const since = at - Math.max(memory.tappedAt ?? view.startAt, view.startAt);
+  const seconds = Math.min(mineBankAt(view, me, at) / 1000, since * tapping);
+  if (seconds <= 0 || (!last && (since < saveEvery || seconds < saveEvery * tapping))) return null;
+  const gems = Math.floor((seconds * view.maxTapsPerSecond * me.tapGain) / 1000) * 1000;
+  return gems > 0 ? { kind: "mine", gems } : null;
 }
 
 /** Whether a hero of the bot is hired and its active ready at t. */

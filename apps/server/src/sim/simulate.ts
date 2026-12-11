@@ -1,7 +1,10 @@
 // The balance simulator: plays thousands of matches
 // between bots, with the real referee (game/) and the real brain (bot/),
 // and reports who wins, race against race, and what each race does.
-// Run it with `pnpm --filter @kingofthemine/server sim [matches] [length]`.
+// Run it with `pnpm --filter @kingofthemine/server sim [matches] [length]`;
+// `sim human [duels] [length]` plays people (a beginner, a player who knows
+// the game: see `people`) against each bot level, and says when they first
+// buy each thing.
 //
 // Bots act at random moments, about every 1.5 s as in the server, and each
 // one, like a player, taps the crystal at its own pace (92 to 100 % of the
@@ -21,7 +24,7 @@ import {
   type Move,
 } from "@kingofthemine/core";
 import { Games, type GameStore } from "../game/games.ts";
-import { decide, heroPlan, type BotStyle } from "../bots/brain.ts";
+import { decide, heroPlan, remember, type BotMemory, type BotStyle } from "../bots/brain.ts";
 import { toMoves } from "../bots/pool.ts";
 import { storyCheck, storyReport } from "./story.ts";
 
@@ -49,6 +52,8 @@ export interface MatchOutcome {
   could: number[];
   /** The path each seat took at each fork, by Fork: 0 for none. */
   paths: number[][];
+  /** When each seat first bought each thing, in seconds from the start: "build:2" for a Mine Shaft, "upgrade:1" for the Instinct, "hire". */
+  firstAt: Array<Record<string, number>>;
 }
 
 /**
@@ -105,6 +110,8 @@ export function playMatch(
   const took = races.map(() => 0),
     could = races.map(() => 0);
   const paths = races.map(() => [0, 0, 0]);
+  const firstAt = races.map(() => ({}) as Record<string, number>);
+  const memories = races.map((): BotMemory => ({}));
   while (view.status !== "settled" && now <= end() + 5) {
     now++;
     view = games.view(id);
@@ -113,16 +120,19 @@ export function playMatch(
       const botView = games.view(id);
       const me = botView.players?.find((seatView) => seatView.seat === i);
       if (!me) continue;
-      const action = decide(botView, me, levels?.[i] ?? BotLevel.Hard, reflexes[i]);
+      const action = decide(botView, me, levels?.[i] ?? BotLevel.Hard, reflexes[i], memories[i]);
       if (action.kind === "mine") action.gems = Math.max(1000, Math.floor(action.gems * tapping[i]!));
       const list = toMoves(action);
       if (list.length === 0) continue;
       try {
         games.play(id, addresses[i]!, list.slice(0, 16));
+        remember(memories[i]!, action, now);
         for (const move of list) {
           if (move.kind === "path") paths[i]![move.fork] = move.path;
           const key = moveKey(move);
           moves[i]![key] = (moves[i]![key] ?? 0) + (move.kind === "chase" ? move.hits : 1);
+          const bought = purchaseKey(move);
+          if (bought) firstAt[i]![bought] ??= now - view.startAt;
         }
       } catch {
         // refused: the bot tries again later
@@ -148,7 +158,16 @@ export function playMatch(
     took,
     could,
     paths,
+    firstAt,
   };
+}
+
+/** What a move buys, for MatchOutcome.firstAt: a building or a tap upgrade by kind, a hero; null for the rest. */
+function purchaseKey(move: Move): string | null {
+  if (move.kind === "build") return `build:${move.building}`;
+  if (move.kind === "upgrade") return `upgrade:${move.upgrade}`;
+  if (move.kind === "hire") return "hire";
+  return null;
 }
 
 /** How a move counts in MatchOutcome.moves: an attack by kind (a trap by setting), a Guard post apart, the others by kind. */
@@ -187,7 +206,102 @@ function levels(perPair: number, length: Length) {
   }
 }
 
+/**
+ * People, the reference of the balance: how fast they tap, how often they
+ * look at the shop, how fast they see intruders and how much they dare.
+ * A beginner taps 1.5 times a second and looks at the shop every 12 s; a
+ * player who knows the game, 2.5 times and every 6 s. They play with the
+ * brain's choices, at their own pace.
+ */
+export const people: Array<{ name: string; style: Partial<BotStyle> }> = [
+  {
+    name: "beginner",
+    style: {
+      tapping: 0.25,
+      shopEvery: 12,
+      react: 4,
+      chase: 6,
+      answers: 0.4,
+      margin: 3,
+      calmFor: 60,
+      heroes: 1,
+      levels: false,
+      troll: 0.35,
+      traps: false,
+      guards: false,
+    },
+  },
+  {
+    name: "player",
+    style: {
+      tapping: 0.42,
+      shopEvery: 6,
+      react: 2.5,
+      chase: 10,
+      answers: 0.7,
+      margin: 2,
+      calmFor: 20,
+      heroes: 2,
+      levels: true,
+      troll: 0.6,
+      traps: true,
+      guards: true,
+    },
+  },
+];
+
+/** What each person buys, and when, and how often they beat bots of each level; races at random. */
+function humans(perLevel: number, length: Length) {
+  const random = rng(13);
+  const levelNames = ["Easy", "Normal", "Hard"];
+  const things: Array<[string, string]> = [
+    ["upgrade:0", "Pickaxe"],
+    ["build:1", "Prospector"],
+    ["build:2", "Mine Shaft"],
+    ["upgrade:1", "Instinct"],
+    ["hire", "Hero"],
+    ["build:3", "Forge"],
+  ];
+  console.log(`\nPeople against bots, ${perLevel} duels of ${lengthNames[length]} per level, races at random:`);
+  for (const person of people) {
+    const wins: number[] = [];
+    const firsts = things.map(() => ({ sum: 0, n: 0 }));
+    let score = 0;
+    for (const level of [BotLevel.Easy, BotLevel.Normal, BotLevel.Hard]) {
+      let won = 0;
+      for (let run = 0; run < perLevel; run++) {
+        const races = [Math.floor(random() * 4), Math.floor(random() * 4)] as Race[];
+        const outcome = playMatch(races, length, random, [BotLevel.Hard, level], [person.style]);
+        if (outcome.winner === 0) won++;
+        score += outcome.scores[0] ?? 0;
+        things.forEach(([key], i) => {
+          const at = outcome.firstAt[0]?.[key];
+          if (at !== undefined) {
+            firsts[i]!.sum += at;
+            firsts[i]!.n++;
+          }
+        });
+      }
+      wins.push(won);
+    }
+    const games = 3 * perLevel;
+    const when = (i: number) => {
+      const { sum, n } = firsts[i]!;
+      if (n === 0) return "never";
+      const at = Math.round(sum / n);
+      return `${Math.floor(at / 60)}:${String(at % 60).padStart(2, "0")}${n < games ? ` (${Math.round((100 * n) / games)} %)` : ""}`;
+    };
+    console.log(
+      `${person.name.padEnd(9)} wins ${levelNames.map((name, i) => `${name} ${pct(wins[i]!, perLevel).trim()}`).join(", ")}; score ${Math.round(score / games / 1000)}`,
+    );
+    console.log(`${"".padEnd(9)} first ${things.map(([, name], i) => `${name} ${when(i)}`).join(", ")}`);
+  }
+}
+
 export function main() {
+  if (process.argv[2] === "human") {
+    return humans(Number(process.argv[3] ?? 40), Number(process.argv[4] ?? 0) as Length);
+  }
   if (process.argv[2] === "levels") {
     return levels(Number(process.argv[3] ?? 40), Number(process.argv[4] ?? 0) as Length);
   }

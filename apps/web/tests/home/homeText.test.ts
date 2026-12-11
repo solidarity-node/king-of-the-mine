@@ -25,7 +25,8 @@ describe("the home page's words", () => {
     expect(playersName(Format.Teams)).toBe("2 vs 2");
     expect(formatHint(Format.Duel, true)).toBe("You against one bot");
     expect(formatHint(Format.Teams, false)).toBe("With a teammate: your gems add up");
-    expect(botHints[BotLevel.Hard]).toBe("They play like a strong player");
+    expect(botHints[BotLevel.Easy]).toBe("Like a newcomer: slow taps, few attacks");
+    expect(botHints[BotLevel.Hard]).toBe("They tap nonstop and buy at once");
   });
 
   it("says whether the next match is ranked", () => {
