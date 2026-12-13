@@ -56,6 +56,7 @@ class FakeRealm implements ShopChain {
       rate: 17_000_000,
       lastPayment: this.lastPayment,
       diamonds: this.balance.get(address) ?? 0,
+      rename: 400,
       packs: diamondPacks.map((pack) => ({
         id: pack.id,
         diamonds: pack.diamonds,

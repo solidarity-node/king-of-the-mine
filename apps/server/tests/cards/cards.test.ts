@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { type CardDeps, Cards, TopUpRefused, TopUps, checkName, saveNeeds } from "../../src/cards/cards.ts";
-import { Forbidden, LimitReached, NotFound, Unavailable } from "../../src/errors.ts";
+import type { RealmCall } from "@kingofthemine/core";
+import { type CardDeps, Cards, checkName } from "../../src/cards/cards.ts";
+import { Forbidden, Invalid, LimitReached, NotFound, Unavailable } from "../../src/errors.ts";
 
 describe("cards", () => {
   // r/players as qeval answers it: ValidateName returns a string, NameOwner an id and a bool.
@@ -28,101 +29,43 @@ describe("cards", () => {
   };
 
   test("a name must follow the rules of the chain and be free", async () => {
-    expect(await checkName(read, "ab", 7)).toEqual({ ok: false, reason: "A name has 3 to 16 characters" });
-    expect(await checkName(read, "Flint!", 7)).toEqual({ ok: false, reason: "A name only uses a-z, 0-9 and _" });
-    expect(await checkName(read, "flint", 7)).toEqual({ ok: false, reason: "Another player has this name" });
-    expect(await checkName(read, "copper_kit", 7)).toEqual({ ok: true, reason: "" }); // already mine
-    expect(await checkName(read, "pebble_kid", 7)).toEqual({ ok: true, reason: "" });
-    expect(await checkName(read, 'x") + Admin() + ("', null)).toMatchObject({ ok: false }); // stays one string
-  });
-
-  test("a first name, and a profile not created yet, need more GNOT", () => {
-    expect(saveNeeds({ name: "", matches: 0, avatar: -1 })).toBe(90_000);
-    expect(saveNeeds({ name: "", matches: 3, avatar: -1 })).toBe(60_000);
-    expect(saveNeeds({ name: "flint", matches: 0, avatar: 2 })).toBe(30_000);
-  });
-
-  test("a key is topped up to what the save needs, three times a day at most", async () => {
-    let now = 0;
-    const balances: Record<string, number> = { low: 10_000, rich: 300_000 };
-    const sends: string[] = [];
-    const topUps = new TopUps({
-      balance: async (address) => balances[address] ?? 0,
-      send: async (address, ugnot) => {
-        sends.push(address);
-        balances[address] = (balances[address] ?? 0) + ugnot;
-      },
-      clock: () => now,
+    expect(await checkName(read, "ab", 7)).toEqual({ ok: false, reason: "A name has 3 to 16 characters", cost: 0 });
+    expect(await checkName(read, "Flint!", 7)).toEqual({
+      ok: false,
+      reason: "A name only uses a-z, 0-9 and _",
+      cost: 0,
     });
-    expect(await topUps.topUp("rich", 60_000)).toEqual({ sent: 0, balance: 300_000 });
-    expect(await topUps.topUp("low", 450_000)).toEqual({ sent: 440_000, balance: 450_000 });
-    for (const _ of [1, 2]) {
-      balances.low = 0;
-      await topUps.topUp("low", 60_000);
-    }
-    balances.low = 0;
-    await expect(topUps.topUp("low", 60_000)).rejects.toBeInstanceOf(TopUpRefused);
-    now = 24 * 3600;
-    expect((await topUps.topUp("low", 60_000)).sent).toBe(60_000);
-    expect(sends).toEqual(["low", "low", "low", "low"]);
-  });
-
-  test("all the keys together get at most the day's budget, even when they ask at the same time", async () => {
-    let now = 0;
-    const sends: string[] = [];
-    const topUps = new TopUps(
-      {
-        balance: async () => 0,
-        send: async (address) => {
-          await Promise.resolve(); // the transaction takes a while
-          sends.push(address);
-        },
-        clock: () => now,
-      },
-      3,
-      100_000, // the day's budget: three saves of 30,000, not four
-    );
-    // Many email aliases, one key each, all at once.
-    const asked = await Promise.allSettled(["a", "b", "c", "d", "e"].map((address) => topUps.topUp(address, 30_000)));
-    expect(asked.filter((result) => result.status === "fulfilled")).toHaveLength(3);
-    const refused = asked.find((result) => result.status === "rejected") as PromiseRejectedResult;
-    expect(refused.reason).toBeInstanceOf(TopUpRefused);
-    expect(sends).toHaveLength(3);
-    // A send that fails gives its share back.
-    now = 24 * 3600;
-    const failing = new TopUps(
-      { balance: async () => 0, send: async () => Promise.reject(new Error("node down")), clock: () => now },
-      3,
-      30_000,
-    );
-    await expect(failing.topUp("a", 30_000)).rejects.toThrow("node down");
-    await expect(failing.topUp("b", 30_000)).rejects.toThrow("node down"); // not "all the GNOT": the budget is still there
+    expect(await checkName(read, "flint", 7)).toEqual({ ok: false, reason: "Another player has this name", cost: 0 });
+    expect(await checkName(read, "copper_kit", 7)).toEqual({ ok: true, reason: "", cost: 0 }); // already mine
+    expect(await checkName(read, "pebble_kid", 7)).toEqual({ ok: true, reason: "", cost: 0 });
+    expect(await checkName(read, 'x") + Admin() + ("', null)).toMatchObject({ ok: false }); // stays one string
   });
 });
 
 describe("the card service", () => {
   const look = { frame: "", title: "", badges: [], medals: 0, allMedals: 0 };
-  /** A chain where "wallet" is player 3, ranked; the network's uses of the save limit, in order. */
-  function setup(over: Partial<CardDeps> = {}) {
+  /**
+   * A chain where "wallet" is player 3, ranked, with `name` and at `level`;
+   * the network's uses of the save limit, in order, and the calls sent.
+   */
+  function setup({ name = "", level = 5, ...over }: Partial<CardDeps> & { name?: string; level?: number } = {}) {
     const uses: string[] = [];
+    const sent: RealmCall[][] = [];
     const deps: CardDeps = {
       chainIds: { of: async (address) => (address === "wallet" ? 3 : null) },
       rankings: {
         card: async (id) => {
           if (id === 9) throw new Error("fetch failed");
-          return (
-            id === 3 ? { ranked: true, since: 1, xp: 0, name: "", matches: 0, avatar: -1 } : { since: 0 }
-          ) as never;
+          return (id === 3 ? { ranked: true, since: 1, xp: 0, name, matches: 0, avatar: -1 } : { since: 0 }) as never;
         },
         forget: () => undefined,
         forgetCard: () => undefined,
       },
       accounts: { pendingOf: () => null, ensureBound: async () => null },
-      profiles: { get: () => ({ xp: 0 }) as never },
+      profiles: { get: () => ({ xp: 0, level }) as never },
       challenges: { look: () => look, learn: () => undefined, addressOf: () => null },
-      shop: { decorations: () => ({}) },
+      shop: { decorations: () => ({}), renameQuote: async () => ({ price: 400, diamonds: 500 }) },
       xpCarry: { carry: async () => undefined },
-      topUps: { topUp: async () => ({ sent: 0, balance: 90_000 }) },
       serverKey: { connected: true },
       savesByNetwork: {
         take: () => uses.push("take") > 0,
@@ -130,26 +73,129 @@ describe("the card service", () => {
       },
       playerIdOnChain: async (address) => (address === "wallet" ? 3 : null),
       readPlayers: async () => [],
+      send: async (calls) => {
+        sent.push(calls);
+        return { hash: "h", height: 42, data: "", gasUsed: 0 };
+      },
+      gamePath: "game",
+      shopPath: "shop",
       ...over,
     };
-    return { cards: new Cards(deps), uses };
+    return { cards: new Cards(deps), uses, sent };
   }
 
-  test("a save counts against the network only when the server spent GNOT for it", async () => {
-    await expect(setup({ serverKey: { connected: false } }).cards.readySave("wallet", "ip")).rejects.toThrow(
+  test("the server saves a first name from the name level, and the avatar, in one transaction it pays", async () => {
+    const young = setup({ level: 4 });
+    await expect(young.cards.save("wallet", "ip", { name: "flint" })).rejects.toThrow(
+      new Forbidden("reach level 5 to choose your name"),
+    );
+    expect(young.uses).toEqual(["take", "giveBack"]);
+    expect(young.sent).toEqual([]);
+
+    const ready = setup();
+    expect(await ready.cards.save("wallet", "ip", { name: "flint", avatar: 2 })).toEqual({ height: 42 });
+    expect(ready.sent).toEqual([
+      [
+        { pkgPath: "game", func: "SetNameFor", args: ["wallet", "flint"] },
+        { pkgPath: "game", func: "SetAvatarFor", args: ["wallet", "2"] },
+      ],
+    ]);
+    expect(ready.uses).toEqual(["take"]);
+  });
+
+  test("a new name costs diamonds, which the shop takes", async () => {
+    const poor = setup({
+      name: "flint",
+      shop: { decorations: () => ({}), renameQuote: async () => ({ price: 400, diamonds: 100 }) },
+    });
+    await expect(poor.cards.save("wallet", "ip", { name: "pebble" })).rejects.toThrow(
+      new Forbidden("a new name costs 400 diamonds; you have 100"),
+    );
+    expect(poor.uses).toEqual(["take", "giveBack"]);
+    const closed = setup({
+      name: "flint",
+      shop: { decorations: () => ({}), renameQuote: async () => ({ price: 0, diamonds: 900 }) },
+    });
+    await expect(closed.cards.save("wallet", "ip", { name: "pebble" })).rejects.toThrow(
+      new Forbidden("new names are not for sale right now"),
+    );
+    const rich = setup({ name: "flint" });
+    await rich.cards.save("wallet", "ip", { name: "pebble", avatar: 0 });
+    expect(rich.sent).toEqual([
+      [
+        { pkgPath: "shop", func: "RenameFor", args: ["wallet", "pebble"] },
+        { pkgPath: "game", func: "SetAvatarFor", args: ["wallet", "0"] },
+      ],
+    ]);
+    // The same name is no change: only the avatar goes.
+    const same = setup({ name: "flint" });
+    await same.cards.save("wallet", "ip", { name: "flint", avatar: 1 });
+    expect(same.sent).toEqual([[{ pkgPath: "game", func: "SetAvatarFor", args: ["wallet", "1"] }]]);
+  });
+
+  test("a save is checked before it costs anything, and counts against the network only when the server spent", async () => {
+    await expect(setup({ serverKey: { connected: false } }).cards.save("wallet", "ip", { avatar: 1 })).rejects.toThrow(
       Unavailable,
     );
+    const invalid = setup();
+    await expect(invalid.cards.save("wallet", "ip", { name: "Flint!" })).rejects.toThrow(Invalid);
+    await expect(invalid.cards.save("wallet", "ip", { avatar: 99 })).rejects.toThrow(Invalid);
+    expect(invalid.uses).toEqual([]);
     const guest = setup();
-    await expect(guest.cards.readySave("guest", "ip")).rejects.toThrow(Forbidden);
+    await expect(guest.cards.save("guest", "ip", { avatar: 1 })).rejects.toThrow(Forbidden);
     expect(guest.uses).toEqual(["take", "giveBack"]);
-    const rich = setup();
-    expect(await rich.cards.readySave("wallet", "ip")).toEqual({ sent: 0, balance: 90_000 });
-    expect(rich.uses).toEqual(["take", "giveBack"]);
-    const poor = setup({ topUps: { topUp: async () => ({ sent: 60_000, balance: 90_000 }) } });
-    await poor.cards.readySave("wallet", "ip");
-    expect(poor.uses).toEqual(["take"]);
+    const locked = setup({ level: 3 });
+    await expect(locked.cards.save("wallet", "ip", { avatar: 3 })).rejects.toThrow(
+      new Forbidden("reach level 5 for this avatar"),
+    );
+    const nothing = setup({ name: "flint" });
+    await expect(nothing.cards.save("wallet", "ip", { name: "flint" })).rejects.toThrow(Invalid);
+    expect(nothing.uses).toEqual(["take", "giveBack"]);
     const full = setup({ savesByNetwork: { take: () => false, giveBack: () => undefined } });
-    await expect(full.cards.readySave("wallet", "ip")).rejects.toThrow(LimitReached);
+    await expect(full.cards.save("wallet", "ip", { avatar: 1 })).rejects.toThrow(LimitReached);
+  });
+
+  test("a refusal of the chain comes back in its own words", async () => {
+    const taken = setup({
+      send: async () => Promise.reject(new Error('VM call panic: "players: this name is taken"')),
+    });
+    await expect(taken.cards.save("wallet", "ip", { name: "flint" })).rejects.toThrow(
+      new Forbidden("this name is taken"),
+    );
+    // The server paid for the refused transaction: it counts against the network.
+    expect(taken.uses).toEqual(["take"]);
+  });
+
+  test("the name check says what a name needs: the level for a first one, diamonds for a new one", async () => {
+    const free = [[JSON.stringify(""), "string"]] as Array<[string, string]>;
+    const readPlayers = async (expression: string): Promise<Array<[string, string]>> =>
+      expression.startsWith("ValidateName")
+        ? free
+        : [
+            ["0", "uint64"],
+            ["false", "bool"],
+          ];
+    expect(await setup({ level: 4, readPlayers }).cards.checkName("wallet", "flint")).toEqual({
+      ok: false,
+      reason: "Reach level 5 to choose your name",
+      cost: 0,
+    });
+    expect(await setup({ readPlayers }).cards.checkName("wallet", "flint")).toEqual({ ok: true, reason: "", cost: 0 });
+    expect(await setup({ name: "flint", readPlayers }).cards.checkName("wallet", "pebble")).toEqual({
+      ok: true,
+      reason: "",
+      cost: 400,
+    });
+    const poor = setup({
+      name: "flint",
+      readPlayers,
+      shop: { decorations: () => ({}), renameQuote: async () => ({ price: 400, diamonds: 100 }) },
+    });
+    expect(await poor.cards.checkName("wallet", "pebble")).toEqual({
+      ok: false,
+      reason: "A new name costs 400 diamonds; you have 100",
+      cost: 400,
+    });
   });
 
   test("a card the chain does not have is not found; a chain that does not answer, unavailable", async () => {

@@ -1,10 +1,10 @@
 // The miner's card: who a player is on chain, their
-// level and their look; the name check, and the GNOT a card's save costs.
+// level and their look; the name check, and the save of a card on chain.
 
-import { Controller, Inject, Param, Query, UseGuards } from "@nestjs/common";
+import { Body, Controller, Inject, Param, Query, UseGuards } from "@nestjs/common";
 import { Caller, SessionGuard } from "../auth/session.guard.ts";
 import { ClientIp } from "../http/clientIp.ts";
-import { Flag, IdParam } from "../http/pipes.ts";
+import { Flag, IdParam, WholeBody } from "../http/pipes.ts";
 import { Get, Post } from "../http/routes.ts";
 import { Cards } from "./cards.ts";
 
@@ -30,8 +30,12 @@ export class CardsController {
     return this.cards.checkName(me, name ?? "");
   }
 
-  @Post("card/gas")
-  cardGas(@Caller() me: string, @ClientIp() ip: string) {
-    return this.cards.readySave(me, ip);
+  /** Saves the session's name and avatar on chain; the server signs and pays the transaction. */
+  @Post("card")
+  saveCard(@Caller() me: string, @ClientIp() ip: string, @Body(WholeBody) body: Record<string, unknown>) {
+    return this.cards.save(me, ip, {
+      ...(typeof body.name === "string" ? { name: body.name } : {}),
+      ...(typeof body.avatar === "number" ? { avatar: body.avatar } : {}),
+    });
   }
 }

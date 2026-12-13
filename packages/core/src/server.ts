@@ -15,6 +15,7 @@ import type {
   LookKind,
   MatchChallenges,
   MatchView,
+  CardSave,
   NameCheck,
   OpenMatch,
   PlayerCard,
@@ -301,9 +302,9 @@ export class GameServer implements MatchReader {
     return this.request("GET", `/names/check?name=${encodeURIComponent(name)}`);
   }
 
-  /** Asks the server for the GNOT the session's key needs to save its name and avatar; it sends some only when the key is low. */
-  fundCard(): Promise<{ sent: number; balance: number }> {
-    return this.request("POST", "/card/gas", {});
+  /** Saves the session's name and avatar on chain: the server signs and pays the transaction. A new name costs diamonds. */
+  saveCard(change: { name?: string; avatar?: number }): Promise<CardSave> {
+    return this.request("POST", "/card", change);
   }
 
   /** The best players of a ranking, and where the player of the session stands. */

@@ -128,6 +128,8 @@ export interface ChainCatalog {
   lastPayment: number;
   /** The diamonds of the address read; 0 for the empty address. */
   diamonds: number;
+  /** What a new name costs, in diamonds; 0 when new names are not for sale. */
+  rename: number;
   packs: Array<{ id: string; diamonds: number; cents: number; ugnot: number; forSale: boolean }>;
   items: Array<{ id: string; diamonds: number; forSale: boolean; owned: boolean; contents: string[] }>;
 }
@@ -137,6 +139,7 @@ export const isChainCatalog: Check<ChainCatalog> = objectOf({
   rate: isNumber,
   lastPayment: isNumber,
   diamonds: isNumber,
+  rename: isNumber,
   packs: arrayOf(objectOf({ id: isString, diamonds: isNumber, cents: isNumber, ugnot: isNumber, forSale: isBoolean })),
   items: arrayOf(
     objectOf({ id: isString, diamonds: isNumber, forSale: isBoolean, owned: isBoolean, contents: arrayOf(isString) }),
@@ -215,6 +218,23 @@ export class Shop {
       }
     }
     return this.build(address, catalog);
+  }
+
+  /**
+   * What a new name costs a player, in diamonds (0: new names are not for
+   * sale), and the diamonds they have, read on chain; null while the chain
+   * does not answer.
+   */
+  async renameQuote(address: string): Promise<{ price: number; diamonds: number } | null> {
+    const chain = this.deps.chain();
+    if (!chain) return null;
+    try {
+      const catalog = await chain.catalog(address);
+      return { price: catalog.rename, diamonds: catalog.diamonds };
+    } catch (err) {
+      console.warn(`shop: could not read the price of a new name (${messageOf(err)})`);
+      return null;
+    }
   }
 
   /** Whether a player owns No ads, read on chain when it answers, else as last read. */

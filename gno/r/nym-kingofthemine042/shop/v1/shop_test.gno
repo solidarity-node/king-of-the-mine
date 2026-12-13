@@ -34,6 +34,7 @@ func reset() {
 	pendingAdmin = ""
 	serverKey = func() address { return serverAddr }
 	rate = DefaultRate
+	renameDiamonds = DefaultRenameDiamonds
 	owned = packed.Map{}
 	balances = packed.Map{}
 	lastPayment = 0
@@ -168,7 +169,7 @@ func TestBuyDiamonds(cur realm, t *testing.T) {
 	uassert.Equal(t, int64(400), DiamondsOf(alice))
 	BuyDiamonds(cross(cur), "pouch")
 	uassert.Equal(t, int64(800), DiamondsOf(alice))
-	uassert.True(t, strings.Contains(CatalogJSON(alice), `"diamonds":800,"packs"`))
+	uassert.True(t, strings.Contains(CatalogJSON(alice), `"diamonds":800,"rename":400,"packs"`))
 
 	testing.SetOriginSend(ugnot(1))
 	uassert.AbortsWithMessage(t, cur, "shop: send exactly 133500000ugnot", func() {

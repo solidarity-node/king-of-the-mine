@@ -451,6 +451,6 @@ export interface HelpFacts {
   titles: Array<{ level: number; title: string; frame: string }>;
   /** The rating of a player before their first ranked match in a format. */
   startingRating: number;
-  /** What a player name may be: its shortest and longest length, and every character it may use. */
-  names: { min: number; max: number; allowed: string };
+  /** What a player name may be: its shortest and longest length, every character it may use, and the level a player reaches before choosing their first one. */
+  names: { min: number; max: number; allowed: string; level: number };
 }

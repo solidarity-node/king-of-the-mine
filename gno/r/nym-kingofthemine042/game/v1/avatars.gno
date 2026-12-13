@@ -9,11 +9,12 @@ import (
 
 // Avatars: the face of a player on their card and
 // in the rankings. A player who signed in, by email or with a wallet,
-// chooses one with SetAvatar, in a transaction signed by their own key, as
-// they choose their name with SetName in r/players. An avatar unlocks at a
-// level, like the races and the heroes: the four race mascots, the six
-// heroes, then the level avatars, tinted for the titles of levels 10, 25,
-// 50 and 100. The app draws them; the chain keeps only the number.
+// chooses one on their card in the app, and the game server saves it
+// (SetAvatarFor), as it saves their first name (SetNameFor, names.gno); a
+// wallet can also send SetAvatar itself. An avatar unlocks at a level,
+// like the races and the heroes: the four race mascots, the six heroes,
+// then the level avatars, tinted for the titles of levels 10, 25, 50 and
+// 100. The app draws them; the chain keeps only the number.
 
 const numAvatars = 14
 
@@ -50,13 +51,22 @@ var avatars = [numAvatars]avatarInfo{
 // SetAvatar sets the avatar of the caller's player: a ranked player, at the
 // avatar's level at least.
 func SetAvatar(cur realm, avatar int) {
+	setAvatar(cur.Previous().Address(), avatar)
+}
+
+// SetAvatarFor sets the avatar of the player of addr, when they save their
+// card in the app; the game server pays the transaction. Only the server key
+// can call it.
+func SetAvatarFor(cur realm, addr address, avatar int) {
+	assertServer(cur, "game: only the game server saves a card")
+	setAvatar(addr, avatar)
+}
+
+func setAvatar(addr address, avatar int) {
 	if avatar < 0 || avatar >= numAvatars {
 		panic("game: unknown avatar")
 	}
-	id, ok := players.PlayerIDOf(cur.Previous().Address())
-	if !ok || !players.IsRanked(id) {
-		panic("game: sign in to choose an avatar")
-	}
+	id := signedInPlayer(addr, "game: sign in to choose an avatar")
 	playerProfile := profileOf(id)
 	if need := avatars[avatar].level; levelOf(playerProfile.xp) < need {
 		panic("game: reach level " + strconv.FormatInt(need, 10) + " for this avatar")
@@ -68,6 +78,16 @@ func SetAvatar(cur realm, avatar int) {
 		"id", strconv.FormatUint(id, 10),
 		"avatar", strconv.Itoa(avatar),
 	)
+}
+
+// signedInPlayer is the player of addr, who signed in by email or with a
+// wallet; otherwise it panics with message.
+func signedInPlayer(addr address, message string) uint64 {
+	id, ok := players.PlayerIDOf(addr)
+	if !ok || !players.IsRanked(id) {
+		panic(message)
+	}
+	return id
 }
 
 // avatarOf is the avatar a player chose, -1 before any.

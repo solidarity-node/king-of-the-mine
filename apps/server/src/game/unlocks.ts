@@ -1,7 +1,8 @@
 // What each level unlocks: the races, the heroes,
-// the avatars and the ranked matches. The game server checks them when a
-// player joins a match or plays a hero; the chain checks the avatars and
-// the ranked level again on its side (game/v1).
+// the avatars, the ranked matches and the first name. The game server checks
+// them when a player joins a match, plays a hero or saves their card; the
+// chain checks the avatars, the ranked level and the first name again on its
+// side (game/v1).
 
 import { Race } from "@kingofthemine/core";
 
@@ -9,6 +10,8 @@ import { Race } from "@kingofthemine/core";
 export const raceLevels: number[] = [1, 1, 3, 5];
 /** The level a signed-in player needs for a ranked match: the same as rankedLevel in game/v1, which checks it on chain. */
 export const rankedLevel = 5;
+/** The level a signed-in player reaches before choosing their first name: the ranked level, as NameLevel in game/v1 (names.gno), which checks it on chain. */
+export const nameLevel = rankedLevel;
 /** The level that unlocks each hero, by Hero. */
 export const heroLevels: number[] = [1, 2, 1, 4, 1, 5];
 /**

@@ -8,8 +8,6 @@
 //                    also shows sign-in links in the app when Mailjet's keys are not set
 //   TRUST_PROXY      how many proxies in front of the server rewrite X-Forwarded-For
 //                    (default 0: the limits per network read the connection's address)
-//   TOPUP_UGNOT_PER_DAY  the most GNOT sent to players' keys for their cards in a day,
-//                    all keys together, in ugnot (default 5000000: 5 GNOT)
 //   GAME_PATH, PLAYERS_PATH, SHOP_PATH, CAMPAIGN_PATH (defaults: the v1 realms)
 //   PORT             HTTP port                        (default 8787)
 //   FEE_PER_GAS      ugnot per gas                    (default 0.001)
@@ -64,16 +62,14 @@ export class Config {
 
   /** Proxies in front of the server that write X-Forwarded-For; 0 trusts none (http/clientIp.ts). */
   readonly trustProxy = Number(env.TRUST_PROXY ?? 0);
-  // What one network may ask: sign-in emails, demo purchases and bots in an hour, GNOT for cards in a day.
+  // What one network may ask: sign-in emails, demo purchases and bots in an hour, cards saved in a day.
   readonly signinsPerIpPerHour = dev ? 1000 : 5;
   readonly demoBuysPerIpPerHour = dev ? 1000 : 20;
   readonly fillsPerIpPerHour = dev ? 1000 : 20;
-  readonly topUpsPerIpPerDay = dev ? 1000 : 10;
+  readonly cardSavesPerIpPerDay = dev ? 1000 : 10;
   /** Support tickets in an hour, per player (all their keys) and per network. */
   readonly ticketsPerPlayerPerHour = dev ? 1000 : 5;
   readonly ticketsPerIpPerHour = dev ? 1000 : 20;
-  /** The GNOT sent to keys for their cards (cards/cards.ts), all keys together, in ugnot a day. */
-  readonly topUpBudgetPerDay = Number(env.TOPUP_UGNOT_PER_DAY ?? 5_000_000);
 }
 
 /**

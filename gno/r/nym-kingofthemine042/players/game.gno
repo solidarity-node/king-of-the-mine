@@ -38,3 +38,15 @@ func ApplyElo(cur realm, format uint8, playerIDs []uint64, deltas []int64) {
 		)
 	}
 }
+
+// SetFirstName gives player id its first name. Only the authorized game realm
+// can call it, once the player reaches the level it asks for; a name, once
+// chosen, changes only in the shop (Rename).
+func SetFirstName(cur realm, id uint64, name string) {
+	assertGame(cur)
+	player := mustPlayer(id)
+	if player.name != "" {
+		panic("players: this player has a name already; a new one is bought in the shop")
+	}
+	setName(player, name)
+}

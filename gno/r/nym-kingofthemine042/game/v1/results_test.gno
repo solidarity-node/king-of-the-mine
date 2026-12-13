@@ -113,7 +113,7 @@ func TestRecordRankedDuel(cur realm, t *testing.T) {
 	has(t, bobPage, "**Level 5** — 40 / 250 XP to the next level\n\n▰▱▱▱▱▱▱▱▱▱\n\n")
 	has(t, bobPage, "<gno-columns>\n\n![](data:image/svg+xml;base64,")
 	has(t, page, "**Team 1 · winner**\n\n![](data:image/svg+xml;base64,")
-	has(t, home, `<gno-button href="/r/nym-kingofthemine042/players$help&func=SetName" label="Choose your name" />`)
+	has(t, home, `<gno-button href="/r/nym-kingofthemine042/game/v1$help&func=SetName" label="Choose your name" />`)
 	has(t, home, "[Silver Golem](/r/nym-kingofthemine042/game/v1$help&func=SetAvatar&avatar=11) (25)")
 	has(t, home, "2 matches on record · 2 ranked players")
 	has(t, PlayerResultsJSON(bobID), `[{"id":7,"format":0,"length":0,"won":false,"draw":false,"ranked":true,"eloDelta":-16,"xp":40},{"id":6,`)
@@ -522,6 +522,16 @@ func TestAvatars(cur realm, t *testing.T) {
 
 	testing.SetRealm(testing.NewUserRealm(testutils.TestAddress("avatar_nobody")))
 	uassert.AbortsWithMessage(t, cur, "game: sign in to choose an avatar", func() { SetAvatar(cross(cur), 0) })
+
+	// The game server saves the card of a player who chose in the app, with the same checks.
+	uassert.AbortsWithMessage(t, cur, "game: only the game server saves a card", func() { SetAvatarFor(cross(cur), ana, 0) })
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
+	SetAvatarFor(cross(cur), ana, 4)
+	has(t, CardJSON(anaID), `"avatar":4,`)
+	uassert.AbortsWithMessage(t, cur, "game: reach level 5 for this avatar", func() { SetAvatarFor(cross(cur), ana, 3) })
+	uassert.AbortsWithMessage(t, cur, "game: sign in to choose an avatar", func() {
+		SetAvatarFor(cross(cur), testutils.TestAddress("avatar_nobody"), 0)
+	})
 }
 
 func TestRenderPaths(cur realm, t *testing.T) {

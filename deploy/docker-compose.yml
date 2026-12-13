@@ -44,7 +44,6 @@ services:
       APP_URL: https://${DOMAIN:?set DOMAIN in deploy/.env}
       # Caddy is the one proxy in front of the server: it passes the client's address (king-of-the-mine.caddy).
       TRUST_PROXY: "1"
-      TOPUP_UGNOT_PER_DAY: ${TOPUP_UGNOT_PER_DAY:-5000000}
       MAILJET_API_KEY: ${MAILJET_API_KEY:-}
       MAILJET_SECRET_KEY: ${MAILJET_SECRET_KEY:-}
       MAIL_FROM: ${MAIL_FROM:-}

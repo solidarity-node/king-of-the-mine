@@ -35,6 +35,12 @@ func Render(_ string) string {
 		}
 		page.WriteString("| " + entry.id + " | " + price + " | " + gives + " |\n")
 	}
+	page.WriteString("\n## A new name\n\nA player's first name is free, from level 5. ")
+	if renameDiamonds > 0 {
+		page.WriteString("A new name after that costs " + strconv.FormatInt(renameDiamonds, 10) + " diamonds.\n")
+	} else {
+		page.WriteString("New names are not for sale right now.\n")
+	}
 	return page.String()
 }
 

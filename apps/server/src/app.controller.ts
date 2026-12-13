@@ -8,7 +8,7 @@ import { BotPool } from "./bots/pool.ts";
 import { ServerKey } from "./chain/serverKey.ts";
 import { Games } from "./game/games.ts";
 import { helpFacts } from "./game/rules.ts";
-import { rankedLevel } from "./game/unlocks.ts";
+import { nameLevel, rankedLevel } from "./game/unlocks.ts";
 import { titleLevels } from "./game/xp.ts";
 import { MaxNameLength, MinNameLength, NameCharacters, StartingRating } from "./players/names.ts";
 import { Get } from "./http/routes.ts";
@@ -41,7 +41,7 @@ export class AppController {
       rankedLevel,
       titles: titleLevels.map((title) => ({ ...title })),
       startingRating: StartingRating,
-      names: { min: MinNameLength, max: MaxNameLength, allowed: NameCharacters },
+      names: { min: MinNameLength, max: MaxNameLength, allowed: NameCharacters, level: nameLevel },
     };
   }
 }

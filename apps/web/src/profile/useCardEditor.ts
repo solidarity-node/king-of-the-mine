@@ -1,15 +1,14 @@
 import { useEffect, useState } from "react";
-import { messageOf, type NameCheck, type PlayerCard, type RealmCall } from "@kingofthemine/core";
-import { config } from "../lib/config.ts";
-import { signerOf, type Session } from "../lib/session.ts";
+import { messageOf, type NameCheck, type PlayerCard } from "@kingofthemine/core";
+import type { Session } from "../lib/session.ts";
 import { plainRefusal } from "./cardText.ts";
 
 /**
  * The back of one's own card: the avatar and the name being chosen, the name
  * checked on the chain once typing stops, and the save that sets both on
- * Gno.land in one transaction signed by the key of this device: SetName in
- * r/players, SetAvatar in game/v1. The server sends the key the GNOT
- * it costs.
+ * Gno.land in one transaction the game server signs and pays. A first name
+ * waits for a level, a new name costs diamonds: the server says so in its
+ * check.
  */
 export function useCardEditor({
   session,
@@ -39,13 +38,13 @@ export function useCardEditor({
   // The name is checked on the chain, through the server, once typing stops.
   useEffect(() => {
     if (!flipped || !card) return;
-    if (draftName === card.name) return setCheck({ ok: true, reason: "" });
+    if (draftName === card.name) return setCheck({ ok: true, reason: "", cost: 0 });
     setCheck(null);
     const timer = setTimeout(() => {
       session.server
         .checkName(draftName)
         .then(setCheck)
-        .catch(() => setCheck({ ok: false, reason: "The name cannot be checked right now" }));
+        .catch(() => setCheck({ ok: false, reason: "The name cannot be checked right now", cost: 0 }));
     }, 350);
     return () => clearTimeout(timer);
   }, [session, flipped, card, draftName]);
@@ -68,15 +67,12 @@ export function useCardEditor({
   const save = async () => {
     if (!card || !ready) return;
     onError(null);
-    const calls: RealmCall[] = [];
-    if (nameChanged) calls.push({ pkgPath: config.playersPath, func: "SetName", args: [draftName] });
-    if (avatarChanged) calls.push({ func: "SetAvatar", args: [String(draftAvatar)] });
     try {
-      setStep("Getting the GNOT for the fee…");
-      await session.server.fundCard();
-      setStep("Signing with your game key, waiting for the block…");
-      const signer = await signerOf(session);
-      const res = await signer.callMany(config.gamePath, calls);
+      setStep("Saving on chain, waiting for the block…");
+      const res = await session.server.saveCard({
+        ...(nameChanged ? { name: draftName } : {}),
+        ...(avatarChanged ? { avatar: draftAvatar } : {}),
+      });
       const fresh = await session.server.card(undefined, true);
       if (fresh) onFresh(fresh);
       setSaved(res.height);

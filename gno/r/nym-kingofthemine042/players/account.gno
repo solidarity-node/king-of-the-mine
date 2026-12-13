@@ -7,13 +7,14 @@ import (
 	"strconv"
 )
 
-// SetName sets the caller's name, creating their player if needed. Names are
-// unique; the previous name is released.
-func SetName(cur realm, name string) {
+// setName gives player its name, once ValidateName accepts it and no other
+// player holds it, and releases its previous one. Names are unique. The game
+// realm gives a player their first name (SetFirstName), the shop changes it
+// (Rename).
+func setName(player playerRecord, name string) {
 	if reason := ValidateName(name); reason != "" {
 		panic(reason)
 	}
-	player := loadOrCreatePlayer(cur.Previous().Address())
 	if owner, taken := nameOwner(name); taken && owner != player.id {
 		panic("players: this name is taken")
 	}

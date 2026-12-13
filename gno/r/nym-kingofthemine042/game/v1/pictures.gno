@@ -17,12 +17,9 @@ import (
 // raceArt is the mascot of each race.
 var raceArt = [numRaces]string{"gnome-tinkerer", "goblin-raider", "dwarf-warden", "sprite-swarm"}
 
-// Where gnoweb shows the pages and takes the calls of this realm and of
-// r/players. A new version of this realm changes gamePath.
-const (
-	gamePath    = "/r/nym-kingofthemine042/game/v1"
-	playersPath = "/r/nym-kingofthemine042/players"
-)
+// Where gnoweb shows the pages and takes the calls of this realm. A new
+// version of this realm changes gamePath.
+const gamePath = "/r/nym-kingofthemine042/game/v1"
 
 func picture(name string) string {
 	return "![](" + art.DataURL(name) + ")"
@@ -78,13 +75,14 @@ func podium(board int) string {
 }
 
 // profileLinks lists the transactions a player who signed in with a wallet
-// can send from gnoweb: their name in r/players, and each avatar here.
+// can send from gnoweb: their first name and each avatar.
 func profileLinks() string {
 	var links strings.Builder
 	links.WriteString("## Your card\n\n")
 	links.WriteString("> [!TIP] Signed in with a wallet?\n")
 	links.WriteString("> These links open a transaction for your wallet. Players who signed in by email change their name and avatar on their card, in the game.\n\n")
-	links.WriteString(button(playersPath+"$help&func=SetName", "Choose your name") + "\n\n")
+	links.WriteString(button(gamePath+"$help&func=SetName", "Choose your name") + "\n\n")
+	links.WriteString("Your first name, from level " + strconv.FormatInt(NameLevel, 10) + ". A new name after that is bought in the shop, with diamonds.\n\n")
 	links.WriteString("Avatars, with the level each needs: ")
 	for i, avatar := range avatars {
 		if i > 0 {

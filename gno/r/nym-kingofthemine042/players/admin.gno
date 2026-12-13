@@ -49,7 +49,16 @@ func SetGameRealm(cur realm, pkgPath string) {
 	chain.Emit("GameRealmChanged", "path", pkgPath)
 }
 
-// ResetName clears an offensive name.
+// SetShopRealm authorizes the shop realm at pkgPath to change the names of
+// players who paid for it. An empty path revokes the authorization.
+func SetShopRealm(cur realm, pkgPath string) {
+	assertAdmin(cur)
+	shopRealm = pkgPath
+	chain.Emit("ShopRealmChanged", "path", pkgPath)
+}
+
+// ResetName clears an offensive name: the player can then choose a new one
+// for free, as a first name.
 func ResetName(cur realm, playerID uint64) {
 	assertAdmin(cur)
 	player := mustPlayer(playerID)

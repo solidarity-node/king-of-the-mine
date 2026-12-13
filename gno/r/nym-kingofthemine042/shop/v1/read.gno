@@ -7,9 +7,10 @@ import "gno.land/p/nym-kingofthemine042/codec/v1"
 // collection costs less when addr owns some of its items. diamonds is what
 // addr has. With an empty address, the full prices and no diamonds.
 // lastPayment is the number of the last payment that gave something: the
-// game server numbers the next one above it.
+// game server numbers the next one above it. rename is the price of a new
+// name, 0 when new names are not for sale.
 //
-//	{"rate":15000000,"lastPayment":12,"diamonds":250,
+//	{"rate":15000000,"lastPayment":12,"diamonds":250,"rename":400,
 //	 "packs":[{"id":"pouch","diamonds":400,"cents":390,"ugnot":58500000,"forSale":true}, …],
 //	 "items":[{"id":"lava-crystal","diamonds":150,"forSale":true,"owned":false,"contents":[]}, …]}
 func CatalogJSON(addr address) string {
@@ -47,6 +48,7 @@ func CatalogJSON(addr address) string {
 		codec.Field("rate", codec.Int(rate)),
 		codec.Field("lastPayment", codec.Int(lastPayment)),
 		codec.Field("diamonds", codec.Int(have)),
+		codec.Field("rename", codec.Int(renameDiamonds)),
 		codec.Field("packs", codec.Arr(packRows)),
 		codec.Field("items", codec.Arr(rows)),
 	)

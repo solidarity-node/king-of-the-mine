@@ -5,9 +5,11 @@ import {
   friendLink,
   nameCheckText,
   nameCheckTone,
+  nameWaitsFor,
   plainRefusal,
   rankText,
   ratingText,
+  saveCostText,
 } from "../../src/profile/cardText.ts";
 import { friendsView, friendView, playerCard } from "../fixtures.ts";
 
@@ -16,6 +18,9 @@ const card = (fields: Partial<PlayerCard>) => playerCard({ ratings: [1250], rank
 describe("the card's words", () => {
   it("drops the realm from a refusal", () => {
     expect(plainRefusal("players: this name is taken")).toBe("This name is taken");
+    expect(plainRefusal("shop: a new name costs 400 diamonds; you have 0")).toBe(
+      "A new name costs 400 diamonds; you have 0",
+    );
     expect(plainRefusal("too short")).toBe("Too short");
   });
 
@@ -37,15 +42,35 @@ describe("the card's words", () => {
   });
 
   it("says what the name check found", () => {
-    expect(nameCheckText(false, "ann", null)).toBe("Your name now");
+    expect(nameCheckText(false, "ann", null)).toBe("Your name now · a new one costs diamonds");
     expect(nameCheckText(false, "", null)).toBe("No name yet");
+    expect(nameCheckText(false, "", null, 5)).toBe("Reach level 5 to choose your name");
     expect(nameCheckText(true, "bob", null)).toBe("Checking…");
-    expect(nameCheckText(true, "bob", { ok: true, reason: "" })).toBe("✓ Available");
-    expect(nameCheckText(true, "bob", { ok: false, reason: "Taken" })).toBe("Taken");
-    expect(nameCheckTone(true, { ok: true, reason: "" })).toBe("good");
-    expect(nameCheckTone(false, { ok: true, reason: "" })).toBe("");
-    expect(nameCheckTone(true, { ok: false, reason: "Taken" })).toBe("bad");
+    expect(nameCheckText(true, "bob", { ok: true, reason: "", cost: 0 })).toBe("✓ Available");
+    expect(nameCheckText(true, "bob", { ok: true, reason: "", cost: 400 })).toBe("✓ Available · 400 diamonds");
+    expect(nameCheckText(true, "bob", { ok: false, reason: "Taken", cost: 0 })).toBe("Taken");
+    expect(nameCheckTone(true, { ok: true, reason: "", cost: 0 })).toBe("good");
+    expect(nameCheckTone(false, { ok: true, reason: "", cost: 0 })).toBe("");
+    expect(nameCheckTone(true, { ok: false, reason: "Taken", cost: 0 })).toBe("bad");
     expect(nameCheckTone(true, null)).toBe("");
+  });
+
+  it("waits for the name level before a first name, never for a new one", () => {
+    const rule = { min: 3, max: 16, allowed: "abc", level: 5 };
+    expect(nameWaitsFor(false, 4, rule)).toBe(5);
+    expect(nameWaitsFor(false, 5, rule)).toBeNull();
+    expect(nameWaitsFor(true, 1, rule)).toBeNull();
+    expect(nameWaitsFor(false, 1, null)).toBeNull();
+  });
+
+  it("says who pays the save, and what a new name costs", () => {
+    expect(saveCostText(false, null)).toBe("One transaction on Gno.land; the game pays its fee.");
+    expect(saveCostText(true, { ok: true, reason: "", cost: 400 })).toBe(
+      "One transaction on Gno.land; the game pays its fee. Your new name costs 400 diamonds.",
+    );
+    expect(saveCostText(true, { ok: false, reason: "Poor", cost: 400 })).toBe(
+      "One transaction on Gno.land; the game pays its fee.",
+    );
   });
 });
 

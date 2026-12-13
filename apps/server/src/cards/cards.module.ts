@@ -1,7 +1,7 @@
 // The miner's card: it shows the player's level
-// (PlayersModule), their look (ProgressModule and ShopModule), and a
-// signed-in player saves their name and avatar on chain with GNOT the
-// server sends their key.
+// (PlayersModule), their look (ProgressModule and ShopModule), and the
+// server saves a signed-in player's name and avatar on chain, in a
+// transaction its key signs and pays.
 
 import { ChainReader, qevalValues } from "@kingofthemine/core";
 import { Module } from "@nestjs/common";
@@ -20,41 +20,18 @@ import { ProgressModule } from "../progress/progress.module.ts";
 import { ShopModule } from "../shop/shop.module.ts";
 import { Shop } from "../shop/shop.ts";
 import { CardsController } from "./cards.controller.ts";
-import { Cards, TopUps } from "./cards.ts";
+import { Cards } from "./cards.ts";
+
+/** The most gas a card's save asks: a first name or a new one, and an avatar, ~20 M used in all. */
+const cardGas = 50_000_000;
 
 @Module({
   imports: [AccountsModule, PlayersModule, ProgressModule, ShopModule],
   controllers: [CardsController],
   providers: [
     {
-      // At most 3 sends a day per key, and TOPUP_UGNOT_PER_DAY in all.
-      provide: TopUps,
-      inject: [ServerKey, Config],
-      useFactory: (serverKey: ServerKey, config: Config) =>
-        new TopUps(
-          {
-            balance: (address) => serverKey.balance(address),
-            send: (address, ugnot) => serverKey.transfer(address, ugnot),
-          },
-          3,
-          config.topUpBudgetPerDay,
-        ),
-    },
-    {
       provide: Cards,
-      inject: [
-        ChainIds,
-        Rankings,
-        EmailAccounts,
-        Profiles,
-        Challenges,
-        Shop,
-        XpCarry,
-        TopUps,
-        ServerKey,
-        ChainReader,
-        Config,
-      ],
+      inject: [ChainIds, Rankings, EmailAccounts, Profiles, Challenges, Shop, XpCarry, ServerKey, ChainReader, Config],
       useFactory: (
         chainIds: ChainIds,
         rankings: Rankings,
@@ -63,7 +40,6 @@ import { Cards, TopUps } from "./cards.ts";
         challenges: Challenges,
         shop: Shop,
         xpCarry: XpCarry,
-        topUps: TopUps,
         serverKey: ServerKey,
         reader: ChainReader,
         config: Config,
@@ -76,11 +52,13 @@ import { Cards, TopUps } from "./cards.ts";
           challenges,
           shop,
           xpCarry,
-          topUps,
           serverKey,
-          savesByNetwork: new RateLimit(config.topUpsPerIpPerDay, 24 * 3600_000),
+          savesByNetwork: new RateLimit(config.cardSavesPerIpPerDay, 24 * 3600_000),
           playerIdOnChain: (address) => reader.playerIdOf(address),
           readPlayers: async (expression) => qevalValues(await reader.qeval(config.playersPath, expression)),
+          send: (calls) => serverKey.call("Save a card", config.gamePath, calls, cardGas),
+          gamePath: config.gamePath,
+          shopPath: config.shopPath,
         }),
     },
   ],

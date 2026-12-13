@@ -11,7 +11,10 @@ import (
 	"gno.land/p/nym-kingofthemine042/packed/v1"
 )
 
-const testGameRealm = "gno.land/r/nym-kingofthemine042/game/v1"
+const (
+	testGameRealm = "gno.land/r/nym-kingofthemine042/game/v1"
+	testShopRealm = "gno.land/r/nym-kingofthemine042/shop/v1"
+)
 
 var (
 	adminAddr  = testutils.TestAddress("admin")
@@ -31,6 +34,7 @@ func reset() {
 	pendingAdmin = ""
 	server = serverAddr
 	gameRealm = testGameRealm
+	shopRealm = testShopRealm
 	nextID = 0
 	records = packed.Map{}
 	ratings = packed.Map{}
@@ -213,29 +217,53 @@ func TestNames(cur realm, t *testing.T) {
 	uassert.NotEqual(t, "", ValidateName("ali ce"), "space")
 	uassert.NotEqual(t, "", ValidateName("al[i](x)"), "markdown")
 
-	testing.SetRealm(testing.NewUserRealm(alice))
-	SetName(cross(cur), "alice")
-	id, ok := NameOwner("alice")
+	testing.SetRealm(testing.NewCodeRealm(testGameRealm))
+	id := PlayerOf(cross(cur), alice)
+	bobID := PlayerOf(cross(cur), bob)
+	SetFirstName(cross(cur), id, "alice")
+	owner, ok := NameOwner("alice")
 	uassert.True(t, ok)
+	uassert.Equal(t, id, owner)
 	info, _ := Player(id)
 	uassert.Equal(t, "alice", info.Name)
 
 	uassert.AbortsWithMessage(t, cur, "players: a name only uses a-z, 0-9 and _", func() {
-		SetName(cross(cur), "Alice!")
+		SetFirstName(cross(cur), bobID, "Bob!")
 	})
-
-	testing.SetRealm(testing.NewUserRealm(bob))
 	uassert.AbortsWithMessage(t, cur, "players: this name is taken", func() {
-		SetName(cross(cur), "alice")
+		SetFirstName(cross(cur), bobID, "alice")
+	})
+	// A first name is given once: a new one is bought in the shop.
+	uassert.AbortsWithMessage(t, cur, "players: this player has a name already; a new one is bought in the shop", func() {
+		SetFirstName(cross(cur), id, "queen")
+	})
+	uassert.AbortsWithMessage(t, cur, "players: only the authorized shop realm can do this", func() {
+		Rename(cross(cur), id, "queen")
 	})
 
-	// Renaming releases the old name.
+	// Neither a player nor the server names a player directly.
 	testing.SetRealm(testing.NewUserRealm(alice))
-	SetName(cross(cur), "queen")
+	uassert.AbortsWithMessage(t, cur, "players: only the authorized game realm can do this", func() {
+		SetFirstName(cross(cur), id, "queen")
+	})
+	testing.SetRealm(testing.NewUserRealm(serverAddr))
+	uassert.AbortsWithMessage(t, cur, "players: only the authorized shop realm can do this", func() {
+		Rename(cross(cur), id, "queen")
+	})
+
+	// The shop renames a player who has a name, and the old name is released.
+	testing.SetRealm(testing.NewCodeRealm(testShopRealm))
+	uassert.AbortsWithMessage(t, cur, "players: this player has no name yet", func() {
+		Rename(cross(cur), bobID, "bob")
+	})
+	uassert.AbortsWithMessage(t, cur, "players: this is the player's name already", func() {
+		Rename(cross(cur), id, "alice")
+	})
+	Rename(cross(cur), id, "queen")
 	_, taken := NameOwner("alice")
 	uassert.False(t, taken)
-	testing.SetRealm(testing.NewUserRealm(bob))
-	SetName(cross(cur), "alice")
+	testing.SetRealm(testing.NewCodeRealm(testGameRealm))
+	SetFirstName(cross(cur), bobID, "alice")
 
 	// The admin can reset an offensive name.
 	testing.SetRealm(testing.NewUserRealm(adminAddr))
@@ -244,6 +272,24 @@ func TestNames(cur realm, t *testing.T) {
 	uassert.Equal(t, "", info.Name)
 	_, taken = NameOwner("queen")
 	uassert.False(t, taken)
+	// A player whose name was reset chooses a new one for free.
+	testing.SetRealm(testing.NewCodeRealm(testGameRealm))
+	SetFirstName(cross(cur), id, "miner")
+	info, _ = Player(id)
+	uassert.Equal(t, "miner", info.Name)
+
+	// Only the admin authorizes another shop realm.
+	testing.SetRealm(testing.NewUserRealm(stranger))
+	uassert.AbortsWithMessage(t, cur, "players: only the admin can do this", func() {
+		SetShopRealm(cross(cur), "gno.land/r/nym-kingofthemine042/shop/v2")
+	})
+	testing.SetRealm(testing.NewUserRealm(adminAddr))
+	SetShopRealm(cross(cur), "gno.land/r/nym-kingofthemine042/shop/v2")
+	uassert.Equal(t, "gno.land/r/nym-kingofthemine042/shop/v2", ShopRealm())
+	testing.SetRealm(testing.NewCodeRealm(testShopRealm))
+	uassert.AbortsWithMessage(t, cur, "players: only the authorized shop realm can do this", func() {
+		Rename(cross(cur), id, "digger")
+	})
 }
 
 func TestDelegatedKey(cur realm, t *testing.T) {
@@ -477,9 +523,8 @@ func TestRender(cur realm, t *testing.T) {
 
 	uassert.True(t, strings.Contains(Render(""), "No player yet."))
 
-	testing.SetRealm(testing.NewUserRealm(alice))
-	SetName(cross(cur), "alice")
 	testing.SetRealm(testing.NewCodeRealm(testGameRealm))
+	SetFirstName(cross(cur), PlayerOf(cross(cur), alice), "alice")
 	PlayerOf(cross(cur), bob)
 	ApplyElo(cross(cur), 0, []uint64{1}, []int64{8})
 

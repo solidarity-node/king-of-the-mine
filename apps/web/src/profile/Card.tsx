@@ -137,6 +137,7 @@ export function CardScreen({
                 onAvatar={editor.setDraftAvatar}
                 draftName={editor.draftName}
                 onName={editor.setDraftName}
+                hasName={!!card?.name}
                 nameRule={facts?.names ?? null}
                 nameChanged={editor.nameChanged}
                 check={editor.check}

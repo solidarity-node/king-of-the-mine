@@ -31,6 +31,9 @@ func renderHome() string {
 	if gameRealm != "" {
 		page.WriteString("- Game realm: `" + sanitize.InlineText(gameRealm) + "`\n")
 	}
+	if shopRealm != "" {
+		page.WriteString("- Shop realm, which sells new names: `" + sanitize.InlineText(shopRealm) + "`\n")
+	}
 	page.WriteString("\n## Latest players\n\n")
 	if records.Size() == 0 {
 		page.WriteString("No player yet.\n")

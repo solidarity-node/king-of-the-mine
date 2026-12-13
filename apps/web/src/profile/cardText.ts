@@ -1,11 +1,11 @@
 // The words of the miner's card: the name, the ratings, the name check, and
 // where the reader stands with the player as friends.
 import type { FriendsView, NameCheck, PlayerCard } from "@kingofthemine/core";
-import { count } from "../lib/names.ts";
+import { count, type NameRule } from "../lib/names.ts";
 
 /** The chain's refusals, as a sentence: "players: this name is taken" → "This name is taken". */
 export function plainRefusal(message: string): string {
-  const text = message.replace(/^.*?(players|game): /, "");
+  const text = message.replace(/^.*?(players|game|shop): /, "");
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
@@ -41,11 +41,34 @@ export function rankText(card: PlayerCard | null | undefined, board: number): st
   return rank > 0 ? `#${rank}` : "unranked";
 }
 
-/** What the name field says under it: the name as it is, the check on its way, or the check's answer. */
-export function nameCheckText(nameChanged: boolean, draftName: string, check: NameCheck | null): string {
-  if (!nameChanged) return draftName ? "Your name now" : "No name yet";
+/** The level a player's first name waits for (names.level of GET /help); null when they can choose or change it. */
+export function nameWaitsFor(hasName: boolean, level: number, rule: NameRule | null): number | null {
+  return !hasName && rule !== null && level < rule.level ? rule.level : null;
+}
+
+/**
+ * What the name field says under it: the level a first name waits for, the
+ * name as it is, the check on its way, or the check's answer, with the
+ * diamonds a new name costs.
+ */
+export function nameCheckText(
+  nameChanged: boolean,
+  draftName: string,
+  check: NameCheck | null,
+  waitsFor: number | null = null,
+): string {
+  if (waitsFor !== null) return `Reach level ${waitsFor} to choose your name`;
+  if (!nameChanged) return draftName ? "Your name now · a new one costs diamonds" : "No name yet";
   if (!check) return "Checking…";
-  return check.ok ? "✓ Available" : check.reason;
+  if (!check.ok) return check.reason;
+  return check.cost > 0 ? `✓ Available · ${count(check.cost)} diamonds` : "✓ Available";
+}
+
+/** Under the save button: who pays the transaction, and what a new name costs. */
+export function saveCostText(nameChanged: boolean, check: NameCheck | null): string {
+  const cost = nameChanged && check?.ok ? check.cost : 0;
+  const paid = "One transaction on Gno.land; the game pays its fee.";
+  return cost > 0 ? `${paid} Your new name costs ${count(cost)} diamonds.` : paid;
 }
 
 /** The colour of the name check: green for a new name that is free, red for a refusal. */

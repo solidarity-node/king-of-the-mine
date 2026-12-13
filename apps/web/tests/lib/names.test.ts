@@ -96,7 +96,7 @@ describe("names", () => {
   });
 
   it("says the server's rule of names", () => {
-    const rule = { min: 3, max: 16, allowed: "abcdefghijklmnopqrstuvwxyz0123456789_" };
+    const rule = { min: 3, max: 16, allowed: "abcdefghijklmnopqrstuvwxyz0123456789_", level: 5 };
     expect(charactersText(rule.allowed)).toBe("a-z, 0-9, _");
     expect(charactersText("ab_")).toBe("a, b, _");
     expect(nameRuleText(rule)).toBe("3 to 16: a-z, 0-9, _");

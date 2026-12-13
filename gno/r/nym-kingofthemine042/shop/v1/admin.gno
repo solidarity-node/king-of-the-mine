@@ -95,6 +95,15 @@ func SetPrice(cur realm, id string, diamonds int64) {
 	)
 }
 
+// SetRenamePrice changes the price of a new name, in diamonds; 0 stops the
+// sale of new names.
+func SetRenamePrice(cur realm, diamonds int64) {
+	assertAdmin(cur)
+	assertDiamonds(diamonds)
+	renameDiamonds = diamonds
+	chain.Emit("RenamePriceSet", "diamonds", strconv.FormatInt(diamonds, 10))
+}
+
 // AddPack adds a pack of diamonds at a price in US cents (0: not for sale
 // yet). There are at most MaxPacks packs, never removed, only taken off sale.
 func AddPack(cur realm, id string, diamonds, cents int64) {

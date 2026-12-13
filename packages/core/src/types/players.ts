@@ -64,10 +64,16 @@ export type QueueStatus =
   | { status: "none" }
   | { status: "waiting"; since: number; botsAt: number; format: Format; length: Length }
   | { status: "found"; matchId: number };
-/** Whether a name can be chosen; reason says why not. */
+/** Whether a name can be chosen; reason says why not. cost is what taking it costs, in diamonds: 0 for a first name. */
 export interface NameCheck {
   ok: boolean;
   reason: string;
+  cost: number;
+}
+
+/** A card the server saved on chain: the block of its transaction. */
+export interface CardSave {
+  height: number;
 }
 
 /** The top of a ranking, and the player of the session when the chain knows them. */

@@ -60,6 +60,7 @@ var (
 	pendingAdmin address
 	server       address // the server key; empty means none
 	gameRealm    string  // package path of the authorized game realm
+	shopRealm    string  // package path of the authorized shop realm, which sells new names
 
 	// The registry is packed: many entries share one list, so a player costs
 	// the bytes of their entries, not objects of a few hundred bytes each.
@@ -78,11 +79,17 @@ var (
 // authorize a later version with SetGameRealm.
 const InitialGameRealm = "gno.land/r/nym-kingofthemine042/game/v1"
 
+// InitialShopRealm is the shop realm authorized at deployment, to change a
+// player's name once they have paid for it. The admin can authorize a later
+// version with SetShopRealm.
+const InitialShopRealm = "gno.land/r/nym-kingofthemine042/shop/v1"
+
 // init records the deployer as the first admin and authorizes the first game
-// realm.
+// and shop realms.
 func init(cur realm) {
 	admin = cur.Previous().Address()
 	gameRealm = InitialGameRealm
+	shopRealm = InitialShopRealm
 }
 
 // idKey is the key of player id in records and ratings: its id in

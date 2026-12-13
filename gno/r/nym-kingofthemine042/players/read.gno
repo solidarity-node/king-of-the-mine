@@ -84,3 +84,6 @@ func Server() address { return server }
 // GameRealm is the package path of the authorized game realm; empty when
 // none is authorized.
 func GameRealm() string { return gameRealm }
+
+// ShopRealm returns the package path of the authorized shop realm.
+func ShopRealm() string { return shopRealm }

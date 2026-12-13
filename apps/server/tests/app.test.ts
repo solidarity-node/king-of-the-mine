@@ -138,7 +138,7 @@ describe("the server, through HTTP", () => {
           { level: 100, title: "Mountain King", frame: "crystal" },
         ],
         startingRating: 1000,
-        names: { min: 3, max: 16, allowed: "abcdefghijklmnopqrstuvwxyz0123456789_" },
+        names: { min: 3, max: 16, allowed: "abcdefghijklmnopqrstuvwxyz0123456789_", level: 5 },
       },
     });
     expect(await call("GET", "/nowhere")).toEqual({ status: 404, body: { error: "not found" } });
@@ -252,7 +252,7 @@ describe("the server, through HTTP", () => {
   test("without the chain, a guest's card is empty and what needs the chain answers 503", async () => {
     const dan = await signIn(10);
     expect(await call("GET", "/card", { token: dan.token })).toMatchObject({ status: 200, body: { card: null } });
-    expect(await call("POST", "/card/gas", { token: dan.token })).toEqual({
+    expect(await call("POST", "/card", { token: dan.token, body: { avatar: 1 } })).toEqual({
       status: 503,
       body: { error: "the chain cannot be reached right now" },
     });
