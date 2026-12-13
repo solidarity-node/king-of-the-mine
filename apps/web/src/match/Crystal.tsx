@@ -122,7 +122,7 @@ export function Crystal(props: {
       <div className="crystal-stage">
         <button
           type="button"
-          className={`crystal ${crystalState(open, counting)}`}
+          className={`crystal-button ${crystalState(open, counting)}`}
           aria-label={open ? "Mine gems" : "The mine opens when the match starts"}
           aria-disabled={!open}
           onPointerDown={(event) => {

@@ -6,7 +6,7 @@
 }
 
 /* Before the start the crystal is lit, but cannot be tapped yet. */
-.crystal.waking svg {
+.crystal-button.waking svg {
   filter: saturate(0.8);
   opacity: 0.85;
 }

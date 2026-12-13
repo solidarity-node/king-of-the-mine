@@ -15,7 +15,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.crystal {
+.crystal-button {
   position: relative;
   width: min(68cqw, 260px);
   aspect-ratio: 1;
@@ -27,12 +27,12 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.crystal.open {
+.crystal-button.open {
   cursor: pointer;
 }
 
 /* A purple light that breathes behind the crystal while the mine is open. */
-.crystal::before {
+.crystal-button::before {
   content: "";
   position: absolute;
   inset: 6%;
@@ -41,11 +41,11 @@
   pointer-events: none;
 }
 
-.crystal.open::before {
+.crystal-button.open::before {
   animation: crystal-breathe 1.8s ease-in-out infinite alternate;
 }
 
-.crystal svg {
+.crystal-button svg {
   position: relative;
   width: 100%;
   height: 100%;
@@ -53,11 +53,11 @@
   pointer-events: none;
 }
 
-.crystal.open svg {
+.crystal-button.open svg {
   animation: crystal-press 0.15s ease-out;
 }
 
-.crystal.closed svg {
+.crystal-button.closed svg {
   filter: grayscale(0.7);
   opacity: 0.6;
 }
