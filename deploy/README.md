@@ -25,7 +25,7 @@ cd /tmp/kingofthemine-release
 deploy/onyx-deploy.sh kingofthemine-admin
 ```
 
-It registers `nym-kingofthemine042`, then adds the nine packages in order, each signed by the admin key. A package whose import is not active yet fails in simulation, which costs nothing: wait a minute and run it again.
+It asks the admin key's password once and checks it on your computer, then registers `nym-kingofthemine042` and adds the nine packages in order, each signed by the admin key. When Onyx does not answer, it tries again by itself. A package whose import is not active yet fails in simulation, which costs nothing: wait a minute and run it again.
 
 ## 3. The admin setup (your computer, in the repository)
 
