@@ -26,6 +26,8 @@ import { MG } from "../../src/game/rules.ts";
 
 let now = 0;
 let nextId = 0;
+/** The seconds between a full lobby and the start, the same for every length. */
+const countdown = Rules.timingsFor(Length.Short).countdown;
 const wait = (seconds: number) => {
   now += seconds;
 };
@@ -55,7 +57,7 @@ function duel(ra: Race, rb: Race): MatchEngine.MatchState {
   const match = create("alice", ra);
   join(match, "bob", rb);
   for (const one of match.seats) one.stock = 100 * MG;
-  wait(10);
+  wait(countdown);
   return match;
 }
 
@@ -95,7 +97,7 @@ describe("lobby and lifecycle", () => {
     expect(view(match).status).toBe("starting");
     expect(view(match).players!.map((seatView) => seatView.race)).toEqual([Race.Gnome, Race.Goblin]);
 
-    wait(10);
+    wait(countdown);
     expect(view(match).status).toBe("running");
 
     wait(60);
@@ -175,7 +177,7 @@ describe("lobby and lifecycle", () => {
     expect(() => join(match, "alice", Race.Gnome)).toThrow("already in this match");
     join(match, "bob", Race.Gnome);
     expect(() => build(match, "alice", Building.Prospector)).toThrow("the match is not running");
-    wait(10);
+    wait(countdown);
     expect(() => build(match, "stranger", Building.Prospector)).toThrow("you do not play in this match");
     expect(() => build(match, "alice", Building.CrystalForge)).toThrow("not enough gems");
     expect(() => build(match, "alice", Building.Burrow)).toThrow("unknown building");
@@ -633,7 +635,7 @@ describe("the tunnel troll", () => {
     const match = MatchEngine.newMatch(1, Format.Duel, Length.Short, now, player("alice", Race.Gnome));
     join(match, "bob", Race.Gnome);
     for (const one of match.seats) one.stock = 100 * MG;
-    wait(10);
+    wait(countdown);
     return match;
   };
 
@@ -676,7 +678,7 @@ describe("team play", () => {
     join(match, "a2", Race.Gnome, 0);
     join(match, "b1", Race.Dwarf, 1);
     join(match, "b2", Race.Dwarf, 1);
-    wait(10);
+    wait(countdown);
     expect(MatchEngine.send(match, "a1", 1, 50_000, now)).toBe(40_000);
     expect(seat(match, 0).stock).toBe(250_000); // 300 to start, less the 50 sent
     expect(seat(match, 1).stock).toBe(340_000);
@@ -694,7 +696,7 @@ describe("team play", () => {
     join(match, "a2", Race.Gnome, 0);
     join(match, "b1", Race.Sprite, 1);
     join(match, "b2", Race.Dwarf, 1);
-    wait(10);
+    wait(countdown);
     give(match, 0, 1_000);
     give(match, 2, 1_000);
     expect(MatchEngine.send(match, "a1", 1, 500_000, now, true)).toBe(460_000); // 8 % lost
@@ -735,7 +737,7 @@ describe("team play", () => {
     join(match, "a2", Race.Gnome, 0);
     join(match, "b1", Race.Sprite, 1);
     join(match, "b2", Race.Dwarf, 1);
-    wait(10);
+    wait(countdown);
     give(match, 0, 1_000);
     give(match, 2, 1_000);
     expect(seat(match, 0).decoyCost).toBe(38_000); // 30 + 8 s × 1 g/s
@@ -788,7 +790,7 @@ describe("surrender", () => {
     expect(() => surrender(match, "alice")).toThrow("nothing to surrender"); // in the lobby, leave instead
     join(match, "bob", Race.Goblin);
     surrender(match, "alice"); // dodging after seeing the opponent costs a loss
-    wait(10);
+    wait(Rules.MineGrace);
     settle(match);
     expect(view(match).winner).toBe(1);
   });
@@ -800,7 +802,7 @@ describe("surrender", () => {
     join(match, "b1", Race.Gnome, 1);
     join(match, "b2", Race.Gnome, 1);
     expect(view(match).status).toBe("starting");
-    wait(10);
+    wait(countdown);
     attack(match, "a1", 3, AttackKind.Rats); // the attacker picks one of the two opponents
     expect(() => attack(match, "a1", 1, AttackKind.Raid)).toThrow("attack an opponent"); // a2 is a teammate
     surrender(match, "b1");
@@ -819,7 +821,7 @@ describe("surrender", () => {
     MatchEngine.join(match, bot("flint"), 0, now);
     MatchEngine.join(match, bot("grit"), 1, now);
     MatchEngine.join(match, bot("moss"), 1, now);
-    wait(10);
+    wait(countdown);
     surrender(match, "alice");
     expect(view(match).status).toBe("ended");
     expect(view(match).surrenderTeam).toBe(0);
@@ -836,7 +838,7 @@ describe("prices by length", () => {
     const medium = MatchEngine.newMatch(2, Format.Duel, Length.Medium, now, player("carol", Race.Goblin));
     medium.trolls = [];
     MatchEngine.join(medium, player("dave", Race.Goblin), -1, now);
-    wait(10);
+    wait(countdown);
     const at = (match: MatchEngine.MatchState) => MatchEngine.view(match, now).players![0]!;
     expect([at(short).nextCost[Building.Prospector], at(short).hireCost, at(short).upgradeCost]).toEqual([
       18_000,
@@ -1081,7 +1083,7 @@ describe("story levels", () => {
     const match = MatchEngine.newLevelMatch(1, now, player("alice", Race.Sprite), def);
     expect(() => join(match, "bob", Race.Gnome)).toThrow("a story level is played alone, against a bot");
     MatchEngine.join(match, bot(Race.Gnome), -1, now);
-    wait(10);
+    wait(countdown);
     expect(view(match).status).toBe("running");
     expect(view(match).endAt).toBe(now + 120);
     expect([seat(match, 0).stock, seat(match, 1).stock]).toEqual([50 * MG, 50 * MG]);
@@ -1118,7 +1120,7 @@ describe("story levels", () => {
     const play = (mined: number) => {
       const match = MatchEngine.newLevelMatch(1, now, player("alice", Race.Gnome), def);
       MatchEngine.join(match, bot(Race.Gnome), -1, now);
-      wait(10 + 20); // 20 s of tapping in hand
+      wait(countdown + 20); // 20 s of tapping in hand
       mine(match, "alice", mined * MG);
       expect(view(match).campaign!.value).toBe(mined * MG);
       // A goal counted as it goes is reached as soon as the value gets there.
@@ -1133,7 +1135,7 @@ describe("story levels", () => {
     // A goal decided at the end, as a win, is not reached before the end, whatever the hoard.
     const win = MatchEngine.newLevelMatch(1, now, player("alice", Race.Gnome), { ...def, goal: Goal.Win, target: 0 });
     MatchEngine.join(win, bot(Race.Gnome), -1, now);
-    wait(10);
+    wait(countdown);
     give(win, 0, 1_000);
     expect(view(win).campaign!.reached).toBe(false);
     wait(120 + Rules.MineGrace);
@@ -1153,7 +1155,7 @@ describe("story levels", () => {
     };
     const plain = start({});
     const odd = start({ tapBP: 20_000, buildBP: 15_000, prodBP: 5_000, botProdBP: 20_000, botStock: 300 * MG });
-    wait(10);
+    wait(countdown);
     expect(seat(odd, 0).tapGain).toBe(2 * seat(plain, 0).tapGain);
     const price = seat(plain, 0).nextCost[Building.Prospector]!;
     expect(seat(odd, 0).nextCost[Building.Prospector]).toBe(Math.floor((price * 15_000) / 10_000));
@@ -1186,7 +1188,7 @@ describe("story levels", () => {
   test("NoTap and NoChase close the crystal and the chase to the player, never to the bot", () => {
     const match = MatchEngine.newLevelMatch(1, now, player("alice", Race.Gnome), { ...def, flags: NoTap | NoChase });
     MatchEngine.join(match, bot(Race.Gnome), -1, now);
-    wait(10 + 5);
+    wait(countdown + 5);
     expect(seat(match, 0).allowed).toMatchObject({ tap: false, chase: false });
     expect(seat(match, 1).allowed).toMatchObject({ tap: true, chase: true });
     expect(() => mine(match, "alice", MG)).toThrow("tapping the crystal is not open in this level");
@@ -1199,7 +1201,7 @@ describe("story levels", () => {
     const play = (prospector: boolean) => {
       const match = MatchEngine.newLevelMatch(1, now, player("alice", Race.Gnome), both);
       MatchEngine.join(match, bot(Race.Gnome), -1, now);
-      wait(10 + 20);
+      wait(countdown + 20);
       mine(match, "alice", 30 * MG);
       if (prospector) {
         give(match, 0, 1_000);

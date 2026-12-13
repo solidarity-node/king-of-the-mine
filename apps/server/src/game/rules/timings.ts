@@ -23,7 +23,7 @@ export interface Timings {
 const timings: Timings[] = [
   {
     lobby: 300,
-    countdown: 10,
+    countdown: 5,
     travelRats: 12,
     travelRaid: 15,
     travelCaveIn: 18,
@@ -37,7 +37,7 @@ const timings: Timings[] = [
   },
   {
     lobby: 300,
-    countdown: 10,
+    countdown: 5,
     travelRats: 15,
     travelRaid: 20,
     travelCaveIn: 25,
@@ -51,7 +51,7 @@ const timings: Timings[] = [
   },
   {
     lobby: 600,
-    countdown: 10,
+    countdown: 5,
     travelRats: 30,
     travelRaid: 45,
     travelCaveIn: 60,
@@ -66,7 +66,7 @@ const timings: Timings[] = [
   {
     // StoryPace: a 4-minute match.
     lobby: 300,
-    countdown: 10,
+    countdown: 5,
     travelRats: 16,
     travelRaid: 20,
     travelCaveIn: 24,

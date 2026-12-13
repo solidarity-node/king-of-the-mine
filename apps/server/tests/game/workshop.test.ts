@@ -9,6 +9,8 @@ import * as Rules from "../../src/game/rules.ts";
 import { MG } from "../../src/game/rules.ts";
 
 let now = 0;
+/** The seconds between a full lobby and the start, the same for every length. */
+const countdown = Rules.timingsFor(Length.Short).countdown;
 let nextId = 0;
 const wait = (seconds: number) => {
   now += seconds;
@@ -28,7 +30,7 @@ function duel(length: Length): MatchEngine.MatchState {
   match.trolls = [];
   MatchEngine.join(match, player("bob", Race.Dwarf), -1, now);
   for (const one of match.seats) one.stock = 100 * MG;
-  wait(10);
+  wait(countdown);
   return match;
 }
 

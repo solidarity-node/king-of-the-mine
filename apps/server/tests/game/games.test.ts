@@ -3,8 +3,11 @@ import { AttackKind, Building, Format, Hero, Length, Race } from "@kingofthemine
 import { NotFound } from "../../src/errors.ts";
 import { MemoryGameStore } from "../../src/db/games.ts";
 import { Games, type GameStore, type GamesChanges } from "../../src/game/games.ts";
+import * as Rules from "../../src/game/rules.ts";
 
 let now = 0;
+/** The seconds between a full lobby and the start, the same for every length. */
+const countdown = Rules.timingsFor(Length.Short).countdown;
 let store = new MemoryGameStore();
 const newGames = () => new Games(store, () => now);
 
@@ -29,7 +32,7 @@ describe("games", () => {
     games.seatExtras = (address) => (address === "alice" ? { skins: lava, emotesOwned: [9] } : {});
     const id = games.create("alice", Format.Duel, Length.Short, Race.Gnome);
     games.join(id, "bob", Race.Goblin);
-    now += 10;
+    now += countdown;
     const [alice, bob] = games.view(id).players!;
     expect(alice!.skins).toEqual(lava);
     expect(bob!.skins).toBeUndefined();
@@ -42,7 +45,7 @@ describe("games", () => {
     const games = newGames();
     const id = games.create("alice", Format.Duel, Length.Short, Race.Gnome);
     games.join(id, "bob", Race.Goblin);
-    now += 10;
+    now += countdown;
     games.play(id, "alice", [{ kind: "build", building: Building.Prospector }]);
     games.play(id, "bob", [{ kind: "emote", emote: 1 }]); // emotes stay out of the journal
     expect(games.view(id).emotes).toEqual([{ at: now, seat: 1, emote: 1 }]);
@@ -142,7 +145,7 @@ describe("games", () => {
     const games = newGames();
     const id = games.create("alice", Format.Duel, Length.Short, Race.Gnome);
     games.join(id, "bob", Race.Gnome);
-    now += 20; // 10 s into the match: 310 gems (300 to start in 3 minutes), 10 s of tapping in hand
+    now += countdown + 10; // 10 s into the match: 310 gems (300 to start in 3 minutes), 10 s of tapping in hand
     expect(() =>
       games.play(id, "alice", [
         { kind: "mine", gems: 3_000 },
@@ -169,9 +172,9 @@ describe("games", () => {
     games.markOnChain(id); // a ranked match found by the queue
     const friendly = games.create("carol", Format.Duel, Length.Short, Race.Gnome);
     games.join(friendly, "dave", Race.Gnome);
-    now += 10 + 180;
+    now += countdown + 180;
     expect(games.sweep()).toEqual([]);
-    now += 10;
+    now += Rules.MineGrace;
     expect(games.sweep()).toEqual([id, friendly]);
     expect(games.sweep()).toEqual([]);
     expect(games.view(id)).toMatchObject({ status: "settled", winner: -1, recorded: false, onChain: true });
@@ -211,7 +214,7 @@ describe("games", () => {
       if (match.id === fine) throw new Error("the hook fails");
       counted.push(match.id);
     };
-    now += 10 + 180 + 10;
+    now += countdown + 180 + Rules.MineGrace;
     expect(games.sweep()).toEqual([fine, hooked]);
     expect(counted).toEqual([hooked]);
     // Left as it was, its attack still on its way: the next sweep tries again.
@@ -327,7 +330,7 @@ describe("levels", () => {
       [0, 2, 0, 4, 0, 5],
       [0, 0, 0, 0, 0, 0],
     ]);
-    now += 10;
+    now += countdown;
     games.match(id).seats[0]!.stock = 10_000_000;
     expect(() => games.play(id, "newbie", [{ kind: "hire", hero: Hero.Pilferer }])).toThrow(
       "reach level 4 to hire this hero",
