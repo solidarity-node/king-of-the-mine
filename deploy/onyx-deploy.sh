@@ -9,12 +9,11 @@
 # it to each gnokey call on its standard input; the password is never written
 # to a file. When Onyx does not answer, it tries again, up to 20 times.
 #
-# It registers the namespace, then adds each package in the order of their
+# It registers the namespace, then sends every package in the order of their
 # imports, skipping those already on chain: run it again after an error. On
 # Onyx a new package waits for the gpao oracle to activate it
 # (code_submission_policy = inert): a few seconds when the oracle runs, much
-# longer when it is behind. A package that waits is not sent again, and the
-# next one waits for it, since a package whose import is not active yet fails.
+# longer when it is behind. A package that waits is not sent again.
 set -eu
 KEY=${1:?usage: deploy/onyx-deploy.sh <admin key name in gnokey>}
 RPC=${RPC:-https://rpc.onyx.testnets.gno.land:443}
@@ -137,13 +136,16 @@ else
   done
 fi
 
-for pkg in "p/$NS/codec/v1" "p/$NS/packed/v1" "p/$NS/elo/v1" "p/$NS/art/v1" "p/$NS/glossary/v1" "r/$NS/players" "r/$NS/game/v1" "r/$NS/shop/v1" "r/$NS/campaign/v1"; do
+PKGS="p/$NS/codec/v1 p/$NS/packed/v1 p/$NS/elo/v1 p/$NS/art/v1 p/$NS/glossary/v1 r/$NS/players r/$NS/game/v1 r/$NS/shop/v1 r/$NS/campaign/v1"
+
+# Every package is sent at once, in the order of their imports. A parked package
+# is not type-checked, so it does not need its imports active: gpao keeps a
+# package whose import is parked pending, and enables it once the import is.
+for pkg in $PKGS; do
   if exists "$pkg"; then
     echo "$pkg: on chain already"
-    continue
-  fi
-  if parked "$pkg"; then
-    echo "$pkg: sent already"
+  elif parked "$pkg"; then
+    echo "$pkg: sent already, waiting for gpao"
   else
     echo "$pkg: deploying"
     if ! send maketx addpkg -insecure-password-stdin -pkgdir "$pkg" -pkgpath "gno.land/$pkg" \
@@ -155,18 +157,26 @@ for pkg in "p/$NS/codec/v1" "p/$NS/packed/v1" "p/$NS/elo/v1" "p/$NS/art/v1" "p/$
       esac
     fi
   fi
-  printf '%s: waiting for its activation' "$pkg"
-  tries=0
-  until exists "$pkg"; do
-    tries=$((tries + 1))
-    if [ "$tries" -gt 60 ]; then
-      echo
-      echo "$pkg: not active after 5 minutes; check https://gpas.onyx.testnets.gno.land, then run this again (it is not sent twice)"
-      exit 1
-    fi
-    printf '.'
-    sleep 5
-  done
-  echo " active"
 done
+
+# Then the activations, for up to 5 minutes.
+printf 'Waiting for gpao to activate them'
+since=$(date +%s)
+while :; do
+  waiting=""
+  for pkg in $PKGS; do
+    exists "$pkg" || waiting="$waiting $pkg"
+  done
+  [ -z "$waiting" ] && break
+  if [ $(($(date +%s) - since)) -gt 300 ]; then
+    echo
+    echo "Not active yet:$waiting"
+    echo "They are sent: gpao activates them by itself when it runs (https://gpas.onyx.testnets.gno.land)."
+    echo "Run this again later to check; nothing is sent twice."
+    exit 1
+  fi
+  printf '.'
+  sleep 10
+done
+echo
 echo "All the packages are on $CHAIN. Next: the admin setup (deploy/README.md, step 3)."
