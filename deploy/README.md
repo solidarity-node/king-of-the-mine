@@ -25,7 +25,7 @@ cd /tmp/kingofthemine-release
 deploy/onyx-deploy.sh kingofthemine-admin
 ```
 
-It asks the admin key's password once and checks it on your computer, then registers `nym-kingofthemine042` and adds the nine packages in order, each signed by the admin key. When Onyx does not answer, it tries again by itself. A package whose import is not active yet fails in simulation, which costs nothing: wait a minute and run it again.
+It asks the admin key's password once and checks it on your computer, then registers `nym-kingofthemine042` and adds the nine packages in order, each signed by the admin key. When Onyx does not answer, it tries again by itself. Each package waits for Onyx's gpao oracle to activate it (https://gpas.onyx.testnets.gno.land) before the next one is sent; when that takes more than 5 minutes the script stops, and running it again picks up where it left off without sending a package twice.
 
 ## 3. The admin setup (your computer, in the repository)
 

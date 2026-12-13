@@ -11,9 +11,10 @@
 #
 # It registers the namespace, then adds each package in the order of their
 # imports, skipping those already on chain: run it again after an error. On
-# Onyx a new package waits a few seconds for the gpao oracle to activate it
-# (code_submission_policy = inert); a package whose import is not active yet
-# fails in simulation, which costs nothing: wait a minute and run it again.
+# Onyx a new package waits for the gpao oracle to activate it
+# (code_submission_policy = inert): a few seconds when the oracle runs, much
+# longer when it is behind. A package that waits is not sent again, and the
+# next one waits for it, since a package whose import is not active yet fails.
 set -eu
 KEY=${1:?usage: deploy/onyx-deploy.sh <admin key name in gnokey>}
 RPC=${RPC:-https://rpc.onyx.testnets.gno.land:443}
@@ -89,8 +90,23 @@ send() {
   done
 }
 
-# Whether a package is on chain: its files can be listed.
-exists() { ask vm/qfile -data "gno.land/$1" | grep -q '\.gno'; }
+# Whether a package is on chain and active: Onyx lists its files. Only an answer
+# counts: an error names the RPC address, and "testnets.gno.land" matches too.
+exists() {
+  files=$(ask vm/qfile -data "gno.land/$1") || return 1
+  printf '%s\n' "$files" | grep -q '\.gno$'
+}
+
+# Whether a package was sent and waits for the gpao oracle to activate it. It is
+# not sent again: the oracle ignores a resubmission of the same files. Without
+# an answer it stops rather than send it twice.
+parked() {
+  if ! paths=$(ask vm/qinertpaths); then
+    echo "Onyx does not answer; run this again later"
+    exit 1
+  fi
+  printf '%s\n' "$paths" | grep -qx -e "gno.land/$1" -e "data: gno.land/$1"
+}
 
 # Whether the namespace is registered. Onyx's last answer stays in ANS.
 registered() {
@@ -126,14 +142,18 @@ for pkg in "p/$NS/codec/v1" "p/$NS/packed/v1" "p/$NS/elo/v1" "p/$NS/art/v1" "p/$
     echo "$pkg: on chain already"
     continue
   fi
-  echo "$pkg: deploying"
-  if ! send maketx addpkg -insecure-password-stdin -pkgdir "$pkg" -pkgpath "gno.land/$pkg" \
-    -gas-wanted 400000000 -gas-fee 400000ugnot -broadcast -chainid "$CHAIN" -remote "$RPC" "$KEY"; then
-    # A package Onyx took just before it stopped answering comes back as already there.
-    case $OUT in
-    *"package already exists"*) echo "$pkg: sent already" ;;
-    *) exit 1 ;;
-    esac
+  if parked "$pkg"; then
+    echo "$pkg: sent already"
+  else
+    echo "$pkg: deploying"
+    if ! send maketx addpkg -insecure-password-stdin -pkgdir "$pkg" -pkgpath "gno.land/$pkg" \
+      -gas-wanted 400000000 -gas-fee 400000ugnot -broadcast -chainid "$CHAIN" -remote "$RPC" "$KEY"; then
+      # A package Onyx took just before it stopped answering comes back as already there.
+      case $OUT in
+      *"package already exists"*) echo "$pkg: sent already" ;;
+      *) exit 1 ;;
+      esac
+    fi
   fi
   printf '%s: waiting for its activation' "$pkg"
   tries=0
@@ -141,7 +161,7 @@ for pkg in "p/$NS/codec/v1" "p/$NS/packed/v1" "p/$NS/elo/v1" "p/$NS/art/v1" "p/$
     tries=$((tries + 1))
     if [ "$tries" -gt 60 ]; then
       echo
-      echo "$pkg: not active after 5 minutes; check https://gpas.latest.testnets.gno.land, then run this again"
+      echo "$pkg: not active after 5 minutes; check https://gpas.onyx.testnets.gno.land, then run this again (it is not sent twice)"
       exit 1
     fi
     printf '.'
