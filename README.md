@@ -7,8 +7,8 @@ You can play without a wallet and without GNOT. Only cosmetics are sold, so noth
 | | |
 |---|---|
 | ▶️ Play | https://beta.king-of-the-mine.com |
-| 🎬 Demo video | _link added after the deployment_ |
-| ⛓️ Realms on Onyx (testnet) | _links added after the deployment_ |
+| 🎬 Demo video | _coming soon_ |
+| ⛓️ Realms on Onyx (testnet) | [game/v1](https://onyx.testnets.gno.land/r/nym-kingofthemine042/game/v1) (rankings and matches) · [players](https://onyx.testnets.gno.land/r/nym-kingofthemine042/players) · [shop/v1](https://onyx.testnets.gno.land/r/nym-kingofthemine042/shop/v1) · [campaign/v1](https://onyx.testnets.gno.land/r/nym-kingofthemine042/campaign/v1) |
 
 Built for the [Gnome Tavern hackathon](https://dorahacks.io/hackathon/gnome-tavern/detail) on Gno v1.8.0-rc.1.
 
@@ -105,15 +105,15 @@ Races are chosen blind. The server keeps each choice secret until the lobby is f
 
 | Package | Role |
 |---|---|
-| `r/nym-kingofthemine042/players` | Players: their addresses (up to 16 keys each), names, Elo ratings, guest and verified marks. Deployed once, so it holds every function the game will need |
-| `r/nym-kingofthemine042/game/v1` | Results of ranked matches, Elo updates, three rankings (1v1, 2v2, level), experience and levels, avatars, and the gnoweb pages |
-| `r/nym-kingofthemine042/shop/v1` | The premium catalogue, diamond balances and the items players own |
-| `r/nym-kingofthemine042/campaign/v1` | The story's chapters and levels |
-| `p/nym-kingofthemine042/elo/v1` | Elo in integers: starts at 1000, K = 32, team average in 2v2 |
-| `p/nym-kingofthemine042/packed/v1` | A sorted table stored in compact pages, which keeps the storage deposit of the rankings low |
-| `p/nym-kingofthemine042/art/v1` | The game's SVG art, shown on the realms' pages |
-| `p/nym-kingofthemine042/codec/v1` | Helpers the realms share: id keys, numbers, and a JSON writer that escapes every string |
-| `p/nym-kingofthemine042/glossary/v1` | The names of the formats and races, as the realms' pages show them |
+| [`r/nym-kingofthemine042/players`](https://onyx.testnets.gno.land/r/nym-kingofthemine042/players) | Players: their addresses (up to 16 keys each), names, Elo ratings, guest and verified marks. Deployed once, so it holds every function the game will need |
+| [`r/nym-kingofthemine042/game/v1`](https://onyx.testnets.gno.land/r/nym-kingofthemine042/game/v1) | Results of ranked matches, Elo updates, three rankings (1v1, 2v2, level), experience and levels, avatars, and the gnoweb pages |
+| [`r/nym-kingofthemine042/shop/v1`](https://onyx.testnets.gno.land/r/nym-kingofthemine042/shop/v1) | The premium catalogue, diamond balances and the items players own |
+| [`r/nym-kingofthemine042/campaign/v1`](https://onyx.testnets.gno.land/r/nym-kingofthemine042/campaign/v1) | The story's chapters and levels |
+| [`p/nym-kingofthemine042/elo/v1`](https://onyx.testnets.gno.land/p/nym-kingofthemine042/elo/v1) | Elo in integers: starts at 1000, K = 32, team average in 2v2 |
+| [`p/nym-kingofthemine042/packed/v1`](https://onyx.testnets.gno.land/p/nym-kingofthemine042/packed/v1) | A sorted table stored in compact pages, which keeps the storage deposit of the rankings low |
+| [`p/nym-kingofthemine042/art/v1`](https://onyx.testnets.gno.land/p/nym-kingofthemine042/art/v1) | The game's SVG art, shown on the realms' pages |
+| [`p/nym-kingofthemine042/codec/v1`](https://onyx.testnets.gno.land/p/nym-kingofthemine042/codec/v1) | Helpers the realms share: id keys, numbers, and a JSON writer that escapes every string |
+| [`p/nym-kingofthemine042/glossary/v1`](https://onyx.testnets.gno.land/p/nym-kingofthemine042/glossary/v1) | The names of the formats and races, as the realms' pages show them |
 
 What to look at:
 
