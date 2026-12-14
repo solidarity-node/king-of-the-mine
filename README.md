@@ -7,7 +7,7 @@ You can play without a wallet and without GNOT. Only cosmetics are sold, so noth
 | | |
 |---|---|
 | ▶️ Play | https://beta.king-of-the-mine.com |
-| 🎬 Demo video | _coming soon_ |
+| 🎬 Demo video | https://youtu.be/hAiOf-3COdo |
 | ⛓️ Realms on Onyx (testnet) | [game/v1](https://onyx.testnets.gno.land/r/nym-kingofthemine042/game/v1) (rankings and matches) · [players](https://onyx.testnets.gno.land/r/nym-kingofthemine042/players) · [shop/v1](https://onyx.testnets.gno.land/r/nym-kingofthemine042/shop/v1) · [campaign/v1](https://onyx.testnets.gno.land/r/nym-kingofthemine042/campaign/v1) |
 
 Built for the [Gnome Tavern hackathon](https://dorahacks.io/hackathon/gnome-tavern/detail) on Gno v1.8.0-rc.1.
