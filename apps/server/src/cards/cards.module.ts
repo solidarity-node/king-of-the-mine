@@ -8,6 +8,7 @@ import { Module } from "@nestjs/common";
 import { AccountsModule } from "../accounts/accounts.module.ts";
 import { EmailAccounts } from "../accounts/accounts.ts";
 import { ChainIds } from "../accounts/chainIds.ts";
+import { WalletAccounts } from "../accounts/wallets.ts";
 import { ServerKey } from "../chain/serverKey.ts";
 import { Config } from "../config/config.ts";
 import { RateLimit } from "../http/limits.ts";
@@ -31,11 +32,24 @@ const cardGas = 50_000_000;
   providers: [
     {
       provide: Cards,
-      inject: [ChainIds, Rankings, EmailAccounts, Profiles, Challenges, Shop, XpCarry, ServerKey, ChainReader, Config],
+      inject: [
+        ChainIds,
+        Rankings,
+        EmailAccounts,
+        WalletAccounts,
+        Profiles,
+        Challenges,
+        Shop,
+        XpCarry,
+        ServerKey,
+        ChainReader,
+        Config,
+      ],
       useFactory: (
         chainIds: ChainIds,
         rankings: Rankings,
         accounts: EmailAccounts,
+        wallets: WalletAccounts,
         profiles: Profiles,
         challenges: Challenges,
         shop: Shop,
@@ -48,6 +62,7 @@ const cardGas = 50_000_000;
           chainIds,
           rankings,
           accounts,
+          wallets,
           profiles,
           challenges,
           shop,

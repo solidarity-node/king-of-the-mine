@@ -47,6 +47,19 @@ export class ChainReader {
     const [id, found] = qevalValues(await this.qeval(this.config.playersPath, `PlayerIDOf("${address}")`));
     return found?.[0] === "true" && id ? Number(id[0]) : null;
   }
+
+  /** The chain's id, as wallets sign with it: "onyx-1" on Onyx, "dev" on gnodev. */
+  async chainId(): Promise<string> {
+    const status = await rpcRequest<{ node_info?: { network?: string } }>(
+      this.config.rpcUrl,
+      "status",
+      {},
+      this.fetchFn,
+    );
+    const id = status?.node_info?.network;
+    if (!id) throw new ChainError("the node gave no chain id");
+    return id;
+  }
 }
 
 type Qeval = Pick<ChainReader, "qeval">;

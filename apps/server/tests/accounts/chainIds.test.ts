@@ -23,10 +23,18 @@ describe("the player on chain of a key", () => {
       expr === 'NameOwner("flint")' ? "(4 uint64)\n(true bool)" : "(0 uint64)\n(false bool)",
   };
   const accounts = { pendingOf: (address: string) => pending[address] ?? null };
-  const ids = new ChainIds(reader, accounts, { playersPath: "gno.land/r/test/players" });
+  // "tablet" and "laptop" play for wallets signed in off chain: "wallet", known on chain, and "new-wallet", not yet.
+  const walletOf: Record<string, string> = { tablet: "wallet", laptop: "new-wallet" };
+  const wallets = {
+    walletOf: (address: string) => walletOf[address] ?? null,
+    chainAddressOf: (address: string) => walletOf[address] ?? address,
+  };
+  const ids = new ChainIds(reader, accounts, wallets, { playersPath: "gno.land/r/test/players" });
 
-  test("the chain's, else its email account's; a new account has none", async () => {
+  test("the chain's, its wallet's, else its email account's; a new account has none", async () => {
     expect(await ids.of("wallet")).toBe(3);
+    expect(await ids.of("tablet")).toBe(3);
+    expect(await ids.of("laptop")).toBeNull();
     expect(await ids.of("phone")).toBe(5);
     expect(await ids.of("fresh")).toBeNull();
     expect(await ids.of("guest")).toBeNull();
@@ -46,9 +54,9 @@ describe("the player on chain of a key", () => {
     expect(await ids.ofName("nobody")).toBeNull();
   });
 
-  test("signed in: an email account's key, or a player the chain ranks", async () => {
+  test("signed in: an email account's key, a wallet's key, or a player the chain ranks", async () => {
     const ranked: Record<number, boolean> = { 3: true, 4: false };
-    const signIns = new SignIns(accounts, {
+    const signIns = new SignIns(accounts, wallets, {
       card: async (id) => {
         if (!(id in ranked)) throw new Error("fetch failed");
         return { ranked: ranked[id]! };
@@ -57,6 +65,7 @@ describe("the player on chain of a key", () => {
     expect(await signIns.signedIn("phone", 5)).toBe(true);
     expect(await signIns.signedIn("fresh", null)).toBe(true);
     expect(await signIns.signedIn("wallet", 3)).toBe(true);
+    expect(await signIns.signedIn("laptop", null)).toBe(true); // its wallet has no player on chain yet
     expect(await signIns.signedIn("guest", 4)).toBe(false);
     expect(await signIns.signedIn("guest", null)).toBe(false);
     expect(await signIns.signedIn("guest", 9)).toBe(false); // the chain does not answer

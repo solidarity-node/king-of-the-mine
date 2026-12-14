@@ -1,8 +1,9 @@
 // Sends the chain the result of every ranked match, one transaction
 // per match, paid by the server key once the chain answers, after the key's other
 // transactions; game/v1 applies the Elo. Guests and bots stay off chain. The key of an
-// email account the chain does not know yet is bound in the same transaction, and
-// the experience gained off chain goes with it (CarryXP). A result that fails is
+// email account the chain does not know yet is bound in the same transaction; the key
+// of a wallet signed in off chain is named by its wallet, whose player the chain makes
+// at its first result. The experience gained off chain goes with it (CarryXP). A result that fails is
 // tried again later, with a growing delay; one that ran out of gas, with twice the gas,
 // then four times.
 
@@ -39,11 +40,13 @@ const isResult = objectOf({
 interface SeatIdentity {
   /** The account of a key the chain does not know yet, or null. */
   pending: PendingKey | null;
-  /** Whether the chain knows the seat's key. */
+  /** The address the chain knows the seat by: its key's, or its wallet's for a key of a wallet. */
+  address: string;
+  /** Whether the chain knows the seat's key, or its wallet. */
   known: boolean;
   /** The seat's player on chain: its key's, else its account's; 0 when it has none yet. */
   chainPlayerId: number;
-  /** Whether the seat's player signed in: a wallet's key the chain knows, or an email account's key. Guests and bots stay off chain. */
+  /** Whether the seat's player signed in: a wallet's key, or an email account's key. Guests and bots stay off chain. */
   onChain: boolean;
   /** The seat as RecordMatch names it (recordArgs): its address, "guest" or "bot" off chain, "#id" for the player noted when the lobby filled when its key left that player since. */
   who: string;
@@ -176,14 +179,23 @@ export class ResultRecorder {
     const out: SeatIdentity[] = [];
     for (const seat of match.seats) {
       const pending = this.pendingOf(seat);
-      const now = seat.bot ? null : await this.deps.reader.playerIdOf(seat.address);
-      const onChain = now !== null || (!seat.bot && (pending !== null || seat.chainId !== undefined));
-      let who = seat.address;
+      const address = seat.bot ? seat.address : this.deps.games.chainAddressOf(seat.address);
+      const wallet = address !== seat.address; // a key of a wallet signed in off chain
+      const now = seat.bot ? null : await this.deps.reader.playerIdOf(address);
+      const onChain = now !== null || (!seat.bot && (pending !== null || wallet || seat.chainId !== undefined));
+      let who = address;
       if (!onChain) who = seat.bot ? "bot" : "guest";
       else if (seat.chainId !== undefined && now !== seat.chainId && pending?.chainPlayerId !== seat.chainId) {
         who = `#${seat.chainId}`;
       }
-      out.push({ pending, known: now !== null, chainPlayerId: now ?? pending?.chainPlayerId ?? 0, onChain, who });
+      out.push({
+        pending,
+        address,
+        known: now !== null,
+        chainPlayerId: now ?? pending?.chainPlayerId ?? 0,
+        onChain,
+        who,
+      });
     }
     return out;
   }
@@ -216,16 +228,17 @@ export class ResultRecorder {
     const calls: RealmCall[] = [];
     const homes = new Set<string>();
     for (const [i, seat] of match.seats.entries()) {
+      const { address, who, chainPlayerId } = seats[i]!;
       const home = carry.homeOf(seat.address);
-      if (seats[i]!.who !== seat.address || homes.has(home)) continue;
+      if (who !== address || homes.has(home)) continue;
       homes.add(home);
       const xp = await xpToCarry(
         reader,
         (address) => carry.homeOf(address),
-        { address: seat.address, counted: seat.xpBefore ?? 0, chainPlayerId: seats[i]!.chainPlayerId },
+        { address: seat.address, counted: seat.xpBefore ?? 0, chainPlayerId },
         earlier,
       );
-      if (xp > 0) calls.push({ func: "CarryXP", args: [seat.address, String(xp)] });
+      if (xp > 0) calls.push({ func: "CarryXP", args: [address, String(xp)] });
     }
     return calls;
   }

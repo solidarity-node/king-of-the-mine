@@ -46,7 +46,7 @@ export class XpCarry {
   constructor(
     private readonly reader: ChainReads,
     private readonly profiles: Pick<Profiles, "homeOf" | "get">,
-    private readonly games: Pick<Games, "toRecord">,
+    private readonly games: Pick<Games, "toRecord" | "chainAddressOf">,
     private readonly serverKey: KeyQueue,
     private readonly config: Pick<Config, "gamePath">,
   ) {}
@@ -61,19 +61,27 @@ export class XpCarry {
     );
   }
 
-  /** Sends it before the player saves their card: SetAvatar checks their level on chain. Nothing while the chain does not answer. */
+  /**
+   * Sends it before the player saves their card: SetAvatar checks their level
+   * on chain. For a key of a wallet signed in off chain, it goes under the
+   * wallet, and the first one makes the wallet's player. Nothing while the
+   * chain does not answer.
+   */
   async carry(address: string): Promise<void> {
     if (!this.serverKey.connected) return;
     await this.serverKey.send("Carry experience", async (signer) => {
-      const id = await this.reader.playerIdOf(address);
-      if (id === null) return;
-      const xp = await this.owed(address, id);
+      const at = this.games.chainAddressOf(address);
+      const id = await this.reader.playerIdOf(at);
+      if (id === null && at === address) return; // a guest's key, or an email account's key not bound yet
+      const xp = await this.owed(address, id ?? 0);
       if (xp <= 0) return;
-      const res = await signer.callMany(this.config.gamePath, [{ func: "CarryXP", args: [address, String(xp)] }], {
+      const res = await signer.callMany(this.config.gamePath, [{ func: "CarryXP", args: [at, String(xp)] }], {
         gasWanted: carryGas,
         simulate: true,
       });
-      console.log(`${xp} XP of player ${id} carried on chain at height ${res.height} (${res.gasUsed} gas)`);
+      console.log(
+        `${xp} XP of ${id === null ? `wallet ${at}` : `player ${id}`} carried on chain at height ${res.height} (${res.gasUsed} gas)`,
+      );
     });
   }
 }

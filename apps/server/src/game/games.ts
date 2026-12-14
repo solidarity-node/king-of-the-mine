@@ -82,6 +82,8 @@ export class Games {
    * Without it, each key is its own home.
    */
   homeOf: (address: string) => string = (address) => address;
+  /** The address the chain knows a key by: its wallet's for a key of a wallet signed in off chain (wallets.ts), else its own. */
+  chainAddressOf: (address: string) => string = (address) => address;
   /** What a player brings into a match from the shop: the skins and decorations they wear and the emotes they own. */
   seatExtras: ((address: string) => { skins?: Skins; decorations?: Decorations; emotesOwned?: number[] }) | null = null;
   /** A player's level, which unlocks races and heroes; every level is open without it. */

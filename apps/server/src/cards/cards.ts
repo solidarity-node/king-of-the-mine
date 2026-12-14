@@ -4,7 +4,8 @@
 // transaction it signs and pays: their first name (SetNameFor in game/v1),
 // from nameLevel, then a new name only for diamonds (RenameFor in shop/v1),
 // and their avatar (SetAvatarFor in game/v1). The player's key sends nothing,
-// so the server never sends it GNOT.
+// so the server never sends it GNOT. A key of a wallet signed in off chain
+// saves under its wallet's address.
 
 import {
   type CallResult,
@@ -17,6 +18,7 @@ import {
 } from "@kingofthemine/core";
 import type { EmailAccounts } from "../accounts/accounts.ts";
 import type { ChainIds } from "../accounts/chainIds.ts";
+import type { WalletAccounts } from "../accounts/wallets.ts";
 import type { ServerKey } from "../chain/serverKey.ts";
 import { DomainError, Forbidden, Invalid, LimitReached, NotFound, Unavailable } from "../errors.ts";
 import { avatarLevels, nameLevel } from "../game/unlocks.ts";
@@ -60,6 +62,7 @@ export interface CardDeps {
   chainIds: Pick<ChainIds, "of">;
   rankings: Pick<Rankings, "card" | "forget" | "forgetCard">;
   accounts: Pick<EmailAccounts, "pendingOf" | "ensureBound">;
+  wallets: Pick<WalletAccounts, "walletOf">;
   profiles: Pick<Profiles, "get">;
   challenges: Pick<Challenges, "look" | "learn" | "addressOf">;
   shop: Pick<Shop, "decorations" | "renameQuote">;
@@ -93,13 +96,15 @@ export class Cards {
    * as ranked before its key is bound. Fresh reads the chain again.
    */
   async card(me: string, of: number | null, fresh: boolean): Promise<CardView> {
-    const { accounts, challenges, chainIds, profiles, rankings } = this.deps;
+    const { accounts, challenges, chainIds, profiles, rankings, wallets } = this.deps;
     const mine = of === null;
     try {
       const id = mine ? await chainIds.of(me) : of;
       if (id === null) {
-        // A new email account has no player on chain until its first action: an empty card it can fill.
-        if (accounts.pendingOf(me)) return { card: { ...(await rankings.card(0)), ranked: true }, look: this.look(me) };
+        // A new email or wallet account has no player on chain until its first action: an empty card it can fill.
+        if (accounts.pendingOf(me) || wallets.walletOf(me)) {
+          return { card: { ...(await rankings.card(0)), ranked: true }, look: this.look(me) };
+        }
         return { card: null, look: this.look(me) }; // a guest the chain has not seen yet
       }
       if (mine) challenges.learn(id, me);
@@ -152,12 +157,13 @@ export class Cards {
   /**
    * Saves the caller's name and avatar on chain, from the network `ip`: binds
    * the key of an email account to its player, carries the experience gained
-   * off chain, which game/v1 checks, then sends what changed in one
-   * transaction the server signs and pays. A first name needs nameLevel; a
-   * new name costs the player's diamonds, which shop/v1 takes.
+   * off chain, which game/v1 checks (and which makes the player of a wallet
+   * signed in off chain), then sends what changed in one transaction the
+   * server signs and pays. A first name needs nameLevel; a new name costs
+   * the player's diamonds, which shop/v1 takes.
    */
   async save(me: string, ip: string, change: { name?: string; avatar?: number }): Promise<CardSave> {
-    const { accounts, gamePath, rankings, savesByNetwork, serverKey, shop, shopPath, xpCarry } = this.deps;
+    const { accounts, gamePath, rankings, savesByNetwork, serverKey, shop, shopPath, wallets, xpCarry } = this.deps;
     if (change.name !== undefined && !validName(change.name)) throw new Invalid(nameRule);
     if (
       change.avatar !== undefined &&
@@ -176,7 +182,17 @@ export class Cards {
         spent = true;
         rankings.forget();
       }
-      const id = await this.deps.playerIdOnChain(me);
+      // A key of a wallet signed in off chain saves under its wallet.
+      const at = wallets.walletOf(me) ?? me;
+      let id = await this.deps.playerIdOnChain(at);
+      if (id === null && at !== me) {
+        // The chain makes a wallet's player with its first experience carried there.
+        await xpCarry.carry(me);
+        id = await this.deps.playerIdOnChain(at);
+        if (id === null) throw new Forbidden("finish a match first, then save your card");
+        spent = true;
+        rankings.forget();
+      }
       const card = id === null ? null : await rankings.card(id);
       if (id === null || !card?.ranked) throw new Forbidden("sign in to choose a name and an avatar");
       const level = this.deps.profiles.get(me).level;
@@ -184,7 +200,7 @@ export class Cards {
       if (change.name !== undefined && change.name !== card.name) {
         if (card.name === "") {
           if (level < nameLevel) throw new Forbidden(`reach level ${nameLevel} to choose your name`);
-          calls.push({ pkgPath: gamePath, func: "SetNameFor", args: [me, change.name] });
+          calls.push({ pkgPath: gamePath, func: "SetNameFor", args: [at, change.name] });
         } else {
           const quote = await shop.renameQuote(me);
           if (!quote) throw new Unavailable("the price of a new name cannot be read right now");
@@ -192,13 +208,13 @@ export class Cards {
           if (quote.diamonds < quote.price) {
             throw new Forbidden(`a new name costs ${quote.price} diamonds; you have ${quote.diamonds}`);
           }
-          calls.push({ pkgPath: shopPath, func: "RenameFor", args: [me, change.name] });
+          calls.push({ pkgPath: shopPath, func: "RenameFor", args: [at, change.name] });
         }
       }
       if (change.avatar !== undefined && change.avatar !== card.avatar) {
         const need = avatarLevels[change.avatar] ?? 1;
         if (level < need) throw new Forbidden(`reach level ${need} for this avatar`);
-        calls.push({ pkgPath: gamePath, func: "SetAvatarFor", args: [me, String(change.avatar)] });
+        calls.push({ pkgPath: gamePath, func: "SetAvatarFor", args: [at, String(change.avatar)] });
       }
       if (calls.length === 0) throw new Invalid("nothing to save: the card is the same");
       // game/v1 checks the level of a first name and of an avatar on chain.

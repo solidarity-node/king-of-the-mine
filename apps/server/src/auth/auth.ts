@@ -14,7 +14,7 @@ import { isNumber, isString, objectOf, parseJson } from "../shape.ts";
 export const addressPattern = /^g1[02-9ac-hj-np-z]{38}$/;
 
 /** A signed session text is accepted this long, in seconds, either side of the server's clock. */
-const maxSkew = 300;
+export const maxSkew = 300;
 /** A session lasts 30 days; the device opens a new one when it expires. */
 const sessionLength = 30 * 24 * 3600;
 

@@ -7,6 +7,7 @@ import { AccountsModule } from "../accounts/accounts.module.ts";
 import { EmailAccounts } from "../accounts/accounts.ts";
 import { GnoAccountsChain } from "../accounts/gnoAccountsChain.ts";
 import { Homes } from "../accounts/homes.ts";
+import { WalletAccounts } from "../accounts/wallets.ts";
 import { ServerKey } from "../chain/serverKey.ts";
 import { Config } from "../config/config.ts";
 import { STORE } from "../db/db.module.ts";
@@ -36,8 +37,9 @@ import { XpCarry } from "./xpCarry.ts";
     },
     {
       provide: SignIns,
-      inject: [EmailAccounts, Rankings],
-      useFactory: (accounts: EmailAccounts, rankings: Rankings) => new SignIns(accounts, rankings),
+      inject: [EmailAccounts, WalletAccounts, Rankings],
+      useFactory: (accounts: EmailAccounts, wallets: WalletAccounts, rankings: Rankings) =>
+        new SignIns(accounts, wallets, rankings),
     },
     {
       provide: XpCarry,

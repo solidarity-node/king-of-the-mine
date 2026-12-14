@@ -47,6 +47,40 @@ export function sessionMessage(address: string, at: number): string {
   return `King of the Mine session: player ${address}, at ${at}`;
 }
 
+/**
+ * The text a wallet signs off chain (Adena's SignArbitrary) to sign in: the
+ * new game key of the device, and the time. One line, as a Ledger signs no
+ * line break. Signing it is free: it is no transaction.
+ */
+export function walletSignInText(key: string, at: number): string {
+  const time = new Date(at * 1000).toISOString().replace(/\.000Z$/, "Z");
+  return `Sign in to King of the Mine: the game key ${key} of this device plays for this wallet. ${time}. No transaction, no fee.`;
+}
+
+/** The use a wallet sign-in names, which Adena shows and signs with the text. */
+export const walletSignInPurpose = "auth/SignIn";
+
+/** The text a guest key signs to hand its progress to the key a sign-in with a wallet makes. */
+export function guestHandoverText(guest: string, key: string, at: number): string {
+  return `King of the Mine guest ${guest} hands its progress to ${key}, at ${at}`;
+}
+
+/**
+ * A sign-in with a wallet, as the device's new key sends it: what the wallet
+ * signed (walletSignInText, at the page's origin), and, for a guest who keeps
+ * their progress, the guest key's signature of guestHandoverText.
+ */
+export interface WalletSignIn {
+  wallet: string;
+  at: number;
+  /** The page's origin, which the wallet signs with the text. */
+  origin: string;
+  /** The wallet's public key, base64, and its signature, base64 r ‖ s. */
+  pubKey: string;
+  signature: string;
+  guest?: { address: string; pubKey: string; signature: string };
+}
+
 /** A key that can prove which address it holds. */
 export interface Identity {
   address(): Promise<string>;
@@ -140,6 +174,11 @@ export class GameServer implements MatchReader {
   /** Finishes a sign-in by email with the token of the link: the key of this session joins the player of the email. */
   finishEmailSignIn(token: string): Promise<{ email: string }> {
     return this.request("POST", "/auth/email/finish", { token });
+  }
+
+  /** Signs in with a wallet: the key of this session becomes a key of the wallet. Nothing goes on chain. */
+  signInWithWallet(proof: WalletSignIn): Promise<{ wallet: string }> {
+    return this.request("POST", "/auth/wallet", proof);
   }
 
   /** The player of the session: level, experience, and what each level unlocks. */

@@ -62,6 +62,7 @@ describe("the card service", () => {
         forgetCard: () => undefined,
       },
       accounts: { pendingOf: () => null, ensureBound: async () => null },
+      wallets: { walletOf: () => null },
       profiles: { get: () => ({ xp: 0, level }) as never },
       challenges: { look: () => look, learn: () => undefined, addressOf: () => null },
       shop: { decorations: () => ({}), renameQuote: async () => ({ price: 400, diamonds: 500 }) },
@@ -153,6 +154,41 @@ describe("the card service", () => {
     expect(nothing.uses).toEqual(["take", "giveBack"]);
     const full = setup({ savesByNetwork: { take: () => false, giveBack: () => undefined } });
     await expect(full.cards.save("wallet", "ip", { avatar: 1 })).rejects.toThrow(LimitReached);
+  });
+
+  test("a key of a wallet signed in off chain saves under its wallet, whose player its experience makes", async () => {
+    // "phone" plays for the wallet g1wallet, which the chain does not know until the server carries its experience.
+    let made = false;
+    const deps = (xp: boolean) =>
+      ({
+        wallets: { walletOf: (address: string) => (address === "phone" ? "g1wallet" : null) },
+        xpCarry: {
+          carry: async () => {
+            made = xp;
+          },
+        },
+        playerIdOnChain: async (address: string) => (address === "g1wallet" && made ? 3 : null),
+      }) satisfies Partial<CardDeps>;
+
+    const fresh = setup(deps(false)); // no experience yet: nothing makes the player
+    await expect(fresh.cards.save("phone", "ip", { avatar: 1 })).rejects.toThrow(
+      new Forbidden("finish a match first, then save your card"),
+    );
+    expect(fresh.uses).toEqual(["take", "giveBack"]);
+
+    const played = setup(deps(true));
+    expect(await played.cards.save("phone", "ip", { name: "flint", avatar: 2 })).toEqual({ height: 42 });
+    expect(played.sent).toEqual([
+      [
+        { pkgPath: "game", func: "SetNameFor", args: ["g1wallet", "flint"] },
+        { pkgPath: "game", func: "SetAvatarFor", args: ["g1wallet", "2"] },
+      ],
+    ]);
+    expect(played.uses).toEqual(["take"]);
+
+    // Before it, its card is an empty one it can fill, ranked.
+    made = false;
+    expect((await played.cards.card("phone", null, false)).card).toMatchObject({ ranked: true });
   });
 
   test("a refusal of the chain comes back in its own words", async () => {

@@ -6,6 +6,7 @@ import { Inject, Module, type OnModuleInit } from "@nestjs/common";
 import { AccountsModule } from "../accounts/accounts.module.ts";
 import { EmailAccounts } from "../accounts/accounts.ts";
 import { Homes } from "../accounts/homes.ts";
+import { WalletAccounts } from "../accounts/wallets.ts";
 import { ensureCatalogue } from "../chain/setup.ts";
 import { ServerKey } from "../chain/serverKey.ts";
 import { Config } from "../config/config.ts";
@@ -27,21 +28,23 @@ const grantGas = 15_000_000;
   providers: [
     {
       provide: Shop,
-      inject: [STORE, Challenges, ServerKey, ChainReader, EmailAccounts, Homes, Games, Config],
+      inject: [STORE, Challenges, ServerKey, ChainReader, EmailAccounts, WalletAccounts, Homes, Games, Config],
       useFactory: (
         store: KeyValueStorage,
         challenges: Challenges,
         serverKey: ServerKey,
         reader: ChainReader,
         accounts: EmailAccounts,
+        wallets: WalletAccounts,
         homes: Homes,
         games: Games,
         config: Config,
       ) => {
         const chain: ShopChain = {
-          // The key of an email account not bound yet reads what its account's player owns.
+          // The key of an email account not bound yet reads what its account's player owns;
+          // a key of a wallet signed in off chain buys and reads under its wallet.
           catalog: async (address) => {
-            const at = accounts.pendingOf(address)?.chainAddress || address;
+            const at = accounts.pendingOf(address)?.chainAddress || wallets.chainAddressOf(address);
             return parseJson(
               await readString(reader, config.shopPath, `CatalogJSON("${at}")`),
               isChainCatalog,
@@ -52,14 +55,14 @@ const grantGas = 15_000_000;
             void (await serverKey.call(
               "Grant diamonds",
               config.shopPath,
-              [{ func: "GrantDiamonds", args: [address, pack, String(payment)] }],
+              [{ func: "GrantDiamonds", args: [wallets.chainAddressOf(address), pack, String(payment)] }],
               grantGas,
             )),
           buyFor: async (address, item) =>
             void (await serverKey.call(
               "Buy a shop item",
               config.shopPath,
-              [{ func: "BuyFor", args: [address, item] }],
+              [{ func: "BuyFor", args: [wallets.chainAddressOf(address), item] }],
               grantGas,
             )),
         };

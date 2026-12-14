@@ -1,11 +1,12 @@
 // The player on chain of a key: the one the chain
-// knows for it, or, for the key of an email account that has not acted on
-// chain yet, its account's player.
+// knows for it, its wallet's for a key of a wallet, or, for the key of an
+// email account that has not acted on chain yet, its account's player.
 
 import { qevalValues } from "@kingofthemine/core";
 import type { ChainReads } from "../chain/serverKey.ts";
 import type { Config } from "../config/config.ts";
 import type { EmailAccounts } from "./accounts.ts";
+import type { WalletAccounts } from "./wallets.ts";
 
 export class ChainIds {
   /** The players found, by key: a key's player never changes. */
@@ -14,12 +15,13 @@ export class ChainIds {
   constructor(
     private readonly reader: Pick<ChainReads, "playerIdOf" | "qeval">,
     private readonly accounts: Pick<EmailAccounts, "pendingOf">,
+    private readonly wallets: Pick<WalletAccounts, "chainAddressOf">,
     private readonly config: Pick<Config, "playersPath">,
   ) {}
 
   /** The player of a key; null when there is none yet. */
   async of(address: string): Promise<number | null> {
-    const id = await this.reader.playerIdOf(address);
+    const id = await this.reader.playerIdOf(this.wallets.chainAddressOf(address));
     if (id !== null) return id;
     return this.accounts.pendingOf(address)?.chainPlayerId || null;
   }

@@ -1,12 +1,20 @@
-import { ChainReader, KeyIdentity, KeySigner, newPrivateKey } from "@kingofthemine/core";
+import {
+  GameServer,
+  KeyIdentity,
+  guestHandoverText,
+  loadOrCreateGuestKey,
+  newPrivateKey,
+  walletSignInPurpose,
+  walletSignInText,
+} from "@kingofthemine/core";
 import { config } from "./config.ts";
-import { saveAccount } from "./session.ts";
+import { browserStorage, saveAccount } from "./session.ts";
 
-// Sign-in with a wallet: the device makes a game
-// key; Adena signs one transaction, AuthorizeKey, that puts the key on hold
-// for the wallet's player and sends it a little GNOT; the key then calls
-// AcceptKey and joins the player. From then on the key plays, without asking
-// the wallet: the game server sees the wallet's player, ranked, behind it.
+// Sign-in with a wallet, free and off chain: the device makes a game key,
+// and Adena signs a text that names it, without a transaction. The game
+// server then lets the key play for the wallet; the chain hears of the
+// wallet only at its first ranked result, paid by the server. The guest
+// who signs in hands their progress over with a signature of their own key.
 
 interface AdenaResponse<T = unknown> {
   status: "success" | "failure";
@@ -28,14 +36,16 @@ interface Adena {
     gasWanted: number;
     memo?: string;
   }): Promise<AdenaResponse>;
+  /** Missing before Adena 1.24. */
+  SignArbitrary?(request: { signer: string; data: string; purpose: string }): Promise<
+    AdenaResponse<{
+      /** The document Adena signed: tm2's sign-data, with the page's origin. */
+      signed?: { msgs?: Array<{ type?: string; value?: { data?: string; origin?: string; purpose?: string } }> };
+      signature?: { pubKey?: { value?: string }; signature?: string };
+    }>
+  >;
 }
 
-/**
- * GNOT sent to the game key for its AcceptKey: its fee (0.02 GNOT) and the
- * few bytes it stores, with a margin for a page of the registry that splits
- * in two.
- */
-const keyAllowance = "100000ugnot";
 const gasWanted = 30_000_000;
 
 export const hasAdena = () => typeof window !== "undefined" && "adena" in window;
@@ -80,35 +90,42 @@ export async function buyDiamondsWithWallet(shopPath: string, pack: string, ugno
   if (res.status !== "success") throw new Error(res.message || "Adena did not send the purchase.");
 }
 
-/** Signs in with Adena; `step` reports progress in words. */
+const updateAdena = "Update Adena to its latest version, then try again.";
+
+/** Signs in with Adena, free: one signature, no transaction. `step` reports progress in words. */
 export async function connectWallet(step: (text: string) => void): Promise<void> {
   step("Waiting for Adena…");
   const { adena, wallet } = await adenaAccount();
+  if (!adena.SignArbitrary) throw new Error(updateAdena);
 
   const keyHex = newPrivateKey();
-  const key = await (await KeyIdentity.create(keyHex)).address();
-  step("Approve the game key in Adena…");
-  const authorized = await adena.DoContract({
-    messages: [
-      {
-        type: "/vm.m_call",
-        value: { caller: wallet, send: keyAllowance, pkg_path: config.playersPath, func: "AuthorizeKey", args: [key] },
-      },
-    ],
-    gasFee: Math.ceil(gasWanted * config.feePerGas),
-    gasWanted,
-    memo: "King of the Mine game key",
-  });
-  if (authorized.status !== "success") throw new Error(authorized.message || "Adena did not authorize the game key.");
+  const key = await KeyIdentity.create(keyHex);
+  const address = await key.address();
+  const at = Math.floor(Date.now() / 1000);
+  const data = walletSignInText(address, at);
+  step("Sign the message in Adena: it is free, no transaction…");
+  const res = await adena.SignArbitrary({ signer: wallet, data, purpose: walletSignInPurpose });
+  if (res.status !== "success") throw new Error(res.message || "Adena did not sign the message.");
+  const doc = res.data.signed?.msgs?.[0];
+  const { pubKey, signature } = res.data.signature ?? {};
+  // An older Adena signs another document, which the server cannot check.
+  if (doc?.type !== "sign/MsgSignData" || doc.value?.data !== data || !doc.value.origin || !pubKey?.value || !signature)
+    throw new Error(updateAdena);
 
-  step("Linking the game key…");
-  const reader = new ChainReader({ rpcUrl: config.rpcUrl, gamePath: config.gamePath, playersPath: config.playersPath });
-  const playerId = await reader.playerIdOf(wallet);
-  if (playerId === null) throw new Error("The wallet has no player yet; try again in a few seconds.");
-  const signer = await KeySigner.create(keyHex, config.rpcUrl, {
-    defaultGasWanted: 20_000_000,
-    feePerGas: config.feePerGas,
+  step("Signing in…");
+  // The guest of this device hands over their progress, if it is still theirs.
+  const guest = await KeyIdentity.create(loadOrCreateGuestKey(browserStorage));
+  const guestAddress = await guest.address();
+  const handover = await guest.signText(guestHandoverText(guestAddress, address, at));
+  const server = new GameServer(config.serverUrl);
+  await server.openSession(key);
+  await server.signInWithWallet({
+    wallet,
+    at,
+    origin: doc.value.origin,
+    pubKey: pubKey.value,
+    signature,
+    guest: { address: guestAddress, ...handover },
   });
-  await signer.call(config.playersPath, "AcceptKey", [String(playerId)]);
   saveAccount(keyHex, { kind: "wallet", label: wallet });
 }

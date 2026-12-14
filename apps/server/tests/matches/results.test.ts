@@ -275,6 +275,70 @@ describe("results", () => {
     expect(chain).toEqual({ 3: profiles.get("ana").xp, 4: profiles.get("bob").xp });
   });
 
+  test("a key of a wallet signed in off chain is named by its wallet, whose player the chain makes then", async () => {
+    let now = 1_000_000;
+    const games = new Games(new MemoryGameStore(), () => now);
+    const profiles = new Profiles(new MemoryStorage(), (address) => address);
+    games.onSettle = (match) => profiles.countExperience(match);
+    // ana-phone plays for the wallet ana-wallet, which the chain does not know yet; bob is player 4.
+    games.chainAddressOf = (address) => (address === "ana-phone" ? "ana-wallet" : address);
+    const duel = (ranked: boolean) => {
+      const id = games.create("ana-phone", Format.Duel, Length.Short, Race.Gnome);
+      games.join(id, "bob", Race.Goblin);
+      if (ranked) games.markOnChain(id);
+      now += 400;
+      games.sweep();
+    };
+    const idOf: Record<string, number> = { bob: 4 };
+    const txs: Array<Array<{ func: string; args: string[] }>> = [];
+    const signer = {
+      callMany: async (_path: string, calls: Array<{ func: string; args: string[] }>) => {
+        txs.push(calls);
+        // CarryXP and RecordMatch make the player of an address the chain does not know.
+        for (const call of calls) if (call.func === "CarryXP") idOf[call.args[0]!] ??= 7;
+        return called(1);
+      },
+    } satisfies RealmSigner;
+    const reader = {
+      config: paths,
+      playerIdOf: async (address: string) => idOf[address] ?? null,
+      qeval: async (_path: string, expr: string) => {
+        const json = expr.startsWith("ProfileJSON")
+          ? { xp: 0 }
+          : {
+              ranked: true,
+              players: [
+                { playerId: 7, eloDelta: 16, xp: 0 },
+                { playerId: 4, eloDelta: -16, xp: 0 },
+              ],
+            };
+        return `(${JSON.stringify(JSON.stringify(json))} string)`;
+      },
+    } satisfies ChainReads;
+    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const recorder = new ResultRecorder({
+      games,
+      reader,
+      serverKey: keyOf(signer),
+      gasWanted: () => 10_000_000,
+      carry: profiles,
+    });
+
+    duel(false); // with a friend: on the server only
+    await recorder.send();
+    duel(true);
+    await recorder.send();
+    // No mark and no bind: the key stays on the server; the wallet is the seat.
+    expect(txs[0]!.map((call) => `${call.func}(${call.args[0]})`)).toEqual([
+      "CarryXP(ana-wallet)",
+      "CarryXP(bob)",
+      expect.stringMatching(/^RecordMatch/),
+    ]);
+    const record = txs[0]!.at(-1)!;
+    expect(record.args[7]).toContain(field("ana-wallet"));
+    expect(record.args[7]).not.toContain("ana-phone");
+  });
+
   test("a result that failed is not carried by the next one: its experience goes once", async () => {
     vi.useFakeTimers();
     let now = 1_000_000;

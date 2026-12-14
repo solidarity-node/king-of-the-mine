@@ -123,7 +123,7 @@ What to look at:
   SERVER_URL=https://beta.king-of-the-mine.com/api RPC_URL=https://rpc.onyx.testnets.gno.land:443 make verify MATCH=12
   ```
 - **`Render()` is a full interface.** The pages are a home page, `match/{id}`, `player/{id}` and `ranking`. They show podiums, player cards and SVG art stored on the chain, and use gnoweb's columns, buttons and alerts. Every name a player types goes through `p/nt/markdown/sanitize/v0`.
-- **A game key for wallets.** Adena signs one transaction, `AuthorizeKey`, then a key on the device plays and opens sessions on the wallet's behalf. The wallet can revoke the key with `RevokeKey`.
+- **A free wallet sign-in.** Adena signs a message (tm2's sign-data format, no transaction, no fee) that names a game key of the device; the server checks it and lets the key play for the wallet. The wallet reaches the chain at its first ranked result, which the server pays. A wallet can also attach a key on chain with `AuthorizeKey` and revoke it with `RevokeKey`.
 - **Gas is measured, not guessed.** The server has the node simulate each transaction (free), then asks for the gas used plus a margin.
 - **Nothing personal goes on the chain:** no emails, IP addresses or payment ids.
 

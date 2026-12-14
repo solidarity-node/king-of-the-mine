@@ -1,4 +1,4 @@
-// Sessions and sign-in by email.
+// Sessions, and sign-in by email or with a wallet.
 
 import { Body, ConflictException, Controller, Inject, ServiceUnavailableException, UseGuards } from "@nestjs/common";
 import { Sessions } from "../auth/auth.ts";
@@ -12,6 +12,7 @@ import { WholeBody } from "../http/pipes.ts";
 import { Post } from "../http/routes.ts";
 import { EmailAccounts } from "./accounts.ts";
 import { Homes } from "./homes.ts";
+import { WalletAccounts } from "./wallets.ts";
 
 @Controller()
 export class SessionController {
@@ -21,6 +22,7 @@ export class SessionController {
     @Inject(Config) private readonly config: Config,
     @Inject(Sessions) private readonly sessions: Sessions,
     @Inject(EmailAccounts) private readonly accounts: EmailAccounts,
+    @Inject(WalletAccounts) private readonly wallets: WalletAccounts,
     @Inject(Homes) private readonly homes: Homes,
     @Inject(Games) private readonly games: Games,
   ) {
@@ -58,5 +60,15 @@ export class SessionController {
     const out = await this.accounts.finish(me, token);
     await this.homes.findHome(me);
     return { email: out.email };
+  }
+
+  /** The session's fresh key joins the wallet that signed for it, off chain (wallets.ts): free, nothing on chain. */
+  @Post("auth/wallet")
+  @UseGuards(SessionGuard)
+  async signInWithWallet(@Caller() me: string, @Body(WholeBody) body: Record<string, unknown>) {
+    if (this.games.inMatch(me)) throw new ConflictException("finish your match first, then sign in");
+    const out = await this.wallets.connect(me, body);
+    await this.homes.findHome(me);
+    return { wallet: out.wallet };
   }
 }

@@ -209,8 +209,8 @@ function WalletWay({ busy, onConnect }: { busy: boolean; onConnect: () => void }
   return (
     <div className="welcome-body">
       <p>
-        Adena asks you to approve one transaction. It sends 0.1 GNOT to a game key on this device, so that you play
-        without approving every move. Your level and rating belong to your wallet, on Gno.land.
+        Adena asks you to sign a message: free, no transaction, no GNOT. A game key on this device then plays for your
+        wallet, without asking for every move. Your level and rating belong to your wallet, on Gno.land.
       </p>
       <button type="button" className="vs-go wallet" disabled={busy} onClick={onConnect}>
         Connect Adena

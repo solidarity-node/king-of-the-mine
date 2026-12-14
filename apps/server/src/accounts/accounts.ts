@@ -145,7 +145,9 @@ export class EmailAccounts {
       throw new Invalid("this link has expired or was already used; ask for a new one");
     }
     const { chain, store } = this.deps;
-    if ((await chain.playerIdOf(address)) !== null) throw new DomainError("sign in from a fresh key");
+    if (store.get(`wallet-key/${address}`) || (await chain.playerIdOf(address)) !== null) {
+      throw new DomainError("sign in from a fresh key");
+    }
 
     const accountKey = `account/${pending.email}`;
     if (!store.get(accountKey)) {
@@ -157,7 +159,10 @@ export class EmailAccounts {
         account.chainAddress = pending.from;
         account.home = pending.from;
         store.set(`player-email/${guest}`, pending.email);
-      } else if (guest === null && !store.get(`key/${pending.from}`) && !store.get(`guest-email/${pending.from}`)) {
+      } else if (
+        guest === null &&
+        ![`key/`, `wallet-key/`, `guest-email/`, `guest-wallet/`].some((kind) => store.get(kind + pending.from))
+      ) {
         // A guest who never played on chain (only the story, say) keeps the progress the server holds.
         account.home = pending.from;
       }

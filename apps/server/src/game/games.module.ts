@@ -24,14 +24,14 @@ export class GamesModule implements OnModuleInit, BeforeApplicationShutdown {
 
   onModuleInit(): void {
     // Once a lobby is full, each seat keeps the player the chain knows for its
-    // key: a loser who detaches the key during the match (RevokeKey) cannot
+    // key, or for its wallet: a loser who detaches the key during the match (RevokeKey) cannot
     // move the result away. A chain that does not answer leaves the
     // seats as they are.
     this.games.onFull = (match) =>
       void (async () => {
         for (const seat of match.seats) {
           if (seat.bot || seat.chainId !== undefined) continue;
-          const id = await this.reader.playerIdOf(seat.address).catch(() => null);
+          const id = await this.reader.playerIdOf(this.games.chainAddressOf(seat.address)).catch(() => null);
           if (id !== null) this.games.freezeChainId(match.id, seat.address, id);
         }
       })();

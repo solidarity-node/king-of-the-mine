@@ -60,6 +60,9 @@ describe.skipIf(!url)("Postgres storage", () => {
       "9": { state: "sent", since: 1_000_300 },
     }),
     "guest-email/g1guest": "a@example.com",
+    "wallet/g1wallet": JSON.stringify({ home: "g1phone", createdAt: 1_000_150 }),
+    "wallet-key/g1phone": "g1wallet",
+    "guest-wallet/g1guest2": "g1wallet",
     "home/g1key": "g1guest",
     "player-home/7": "g1bob",
     "challenges/g1guest": JSON.stringify({
