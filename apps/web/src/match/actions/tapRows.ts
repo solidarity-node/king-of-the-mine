@@ -12,19 +12,23 @@ export function tapRows(props: ActionProps, whyNotSpend: WhyNotSpend): ActionRow
   const withPickaxe = gems(me.tapGainAfter[Upgrade.Pickaxe], 1);
   const withInstinct = gems(me.tapGainAfter[Upgrade.Instinct], 1);
   const fullSpeed = view.maxTapsPerSecond;
-  // What one more level mines a second when the player taps at full speed, and how soon it pays back that way: the Build rows' terms.
+  // What one more level mines a second when the player taps at full speed, and how soon it pays back that way: the Build rows' terms, for the Instinct.
   const tapping = (upgrade: Upgrade) => {
     const gain = (me.tapGainAfter[upgrade] - me.tapGain) * fullSpeed;
     return { gain, back: gain > 0 ? seconds(me.upgradeCost[upgrade] / gain) : "never" };
   };
   const withPick = tapping(Upgrade.Pickaxe);
   const withInst = tapping(Upgrade.Instinct);
+  // The Pickaxe speaks per tap: what one more level adds to a tap, and how many taps pay it back.
+  const pickPerTap = me.tapGainAfter[Upgrade.Pickaxe] - me.tapGain;
+  const pickTaps = pickPerTap > 0 ? Math.ceil(pickaxe / pickPerTap) : 0;
+  const pickBack = pickTaps > 0 ? `${pickTaps} tap${pickTaps === 1 ? "" : "s"}` : "never";
   return [
     {
       key: "pickaxe",
       art: "gem",
       name: `Pickaxe (${me.upgrades[Upgrade.Pickaxe]})`,
-      what: `+${perSecond(withPick.gain)} at full speed · back in ${withPick.back}`,
+      what: `+${gems(pickPerTap, 2)} gems per tap · back in ${pickBack}`,
       help: `Every tap on the crystal mines more: ${now} → ${withPickaxe} gems per tap, so +${perSecond(withPick.gain)} if you tap at full speed (${fullSpeed} taps a second). Each level costs more than the last.`,
       buttons: [
         {

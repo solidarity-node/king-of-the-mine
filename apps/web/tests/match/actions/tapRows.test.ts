@@ -22,14 +22,21 @@ const rows = (me: SeatView, stock = 5_000, client: ClientDouble = {}) => {
 };
 
 describe("tapRows", () => {
-  it("shows what each upgrade adds at full speed and how soon it pays back, like the Build rows", () => {
-    const [pickaxe, instinct] = rows(seat());
+  it("shows what the Pickaxe adds to a tap and how many taps pay it back", () => {
+    const [pickaxe] = rows(seat());
     expect(pickaxe?.name).toBe("Pickaxe (2)");
-    // 0.5 more gems a tap, 6 taps a second: +3 a second; 4 gems back in 1.33 s, rounded up.
-    expect(pickaxe?.what).toBe("+3.00 / s at full speed · back in 2 s");
+    // 0.5 more gems a tap: 4 gems back in 8 taps.
+    expect(pickaxe?.what).toBe("+0.50 gems per tap · back in 8 taps");
+    // The help keeps the gain of one tap now and with the next level, and what it makes at full speed.
+    expect(pickaxe?.help).toContain("1.5 → 2.0 gems per tap, so +3.00 / s if you tap at full speed");
+    // A part of a tap left over still takes a whole tap.
+    expect(rows(seat({ upgradeCost: [4_100, 9_000] }))[0]?.what).toBe("+0.50 gems per tap · back in 9 taps");
+  });
+
+  it("shows what the Instinct adds at full speed and how soon it pays back, like the Build rows", () => {
+    const [pickaxe, instinct] = rows(seat());
+    // 1 more gem a tap, 6 taps a second: +6 a second; 9 gems back in 1.5 s, rounded up.
     expect(instinct?.what).toBe("+6.00 / s at full speed · back in 2 s · grows with your buildings");
-    // The help keeps the gain of one tap now and with the next level.
-    expect(pickaxe?.help).toContain("1.5 → 2.0 gems per tap");
     expect(instinct?.help).toContain("1.5 → 2.5 gems per tap now");
     expect(pickaxe?.buttons[0]?.label).toBe("Buy · 4");
     expect(instinct?.buttons[0]?.why).toBe("Need 4");
