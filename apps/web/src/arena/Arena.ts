@@ -11,6 +11,7 @@ import { Cave } from "./cave.ts";
 import { disposeObject } from "./dispose.ts";
 import { createKit } from "./models.ts";
 import { Side } from "./side.ts";
+import { SpeechBubble } from "./speech.ts";
 import {
   ABOVE_SHEET,
   CAMERA,
@@ -39,7 +40,8 @@ import { BridgeTroll } from "./troll.ts";
 // This class wires the parts together: the staging (staging.ts), the two
 // islands (side.ts, with heroStands.ts and intruders.ts), the bridge and the
 // attacks on it (bridge.ts), the troll (troll.ts), the cave (cave.ts), the
-// gems of the taps (bursts.ts) and the HTML tags over the scene (tags.ts).
+// gems of the taps (bursts.ts), the HTML tags over the scene (tags.ts) and
+// the bubbles of what the players say (speech.ts).
 
 export type {
   ArenaCallbacks,
@@ -74,6 +76,9 @@ export class Arena {
   private readonly attacks: FlyingAttacks;
   private readonly cave: Cave;
   private readonly bursts: GemBursts;
+  /** What each side says, over its mascot. */
+  private readonly mySpeech: SpeechBubble;
+  private readonly theirSpeech: SpeechBubble;
   private readonly raycaster = new THREE.Raycaster();
   private readonly clock = new THREE.Clock();
   private readonly resize: ResizeObserver;
@@ -120,6 +125,8 @@ export class Arena {
     this.troll = new BridgeTroll(this.kit, scene, bridge.getPointAt(0.5), this.tags);
     this.attacks = new FlyingAttacks(this.kit, scene, bridge, this.tags);
     this.cave = new Cave(this.kit, scene);
+    this.mySpeech = new SpeechBubble(this.tags, true, "above");
+    this.theirSpeech = new SpeechBubble(this.tags, false, "beside");
     this.bursts = new GemBursts(
       scene,
       this.kit,
@@ -172,6 +179,8 @@ export class Arena {
     this.troll.dispose();
     this.attacks.dispose();
     this.bursts.clear();
+    this.mySpeech.dispose();
+    this.theirSpeech.dispose();
     this.tags.dispose();
     // What is left: the bridge, the crown, the cave and its lights.
     disposeObject(this.scene, this.kit.shared);
@@ -287,6 +296,12 @@ export class Arena {
     this.me.animate(state.me, time, delta, this.reduced);
     if (state.them) this.them.animate(state.them, time, delta, this.reduced);
     this.animateCrown(state, time);
+    this.mySpeech.animate(state.me.saying, this.me.miner, this.me.layout.minerScale * this.me.scale);
+    this.theirSpeech.animate(
+      state.them?.saying,
+      state.them ? this.them.miner : null,
+      this.them.layout.minerScale * this.them.scale,
+    );
     this.animateCave(state.open, time, delta);
     this.animateTaps(delta);
     this.troll.animate(state.troll, time, delta, this.reduced);

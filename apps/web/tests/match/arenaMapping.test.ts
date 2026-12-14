@@ -1,6 +1,7 @@
 import { AttackKind, Hero } from "@kingofthemine/core";
 import { describe, expect, it } from "vitest";
-import { arenaState, heroSpots, hoardSizes, intrudersOf, onTheBridge } from "../../src/match/arenaMapping.ts";
+import { arenaState, heroSpots, hoardSizes, intrudersOf, onTheBridge, sayingOf } from "../../src/match/arenaMapping.ts";
+import { lastHeard } from "../../src/match/Emotes.tsx";
 import { chaseKey, type Chases } from "../../src/match/useChaseTaps.ts";
 import { actionProps, heroView, incomingAttack, intrusionView, matchView, seatView, sixHeroes } from "../fixtures.ts";
 
@@ -91,5 +92,51 @@ describe("arenaState", () => {
     expect(state.open).toBe(false);
     expect(state.me.heroes[0]?.state).toBe("ready");
     expect(state.them).not.toBeNull();
+  });
+});
+
+describe("sayingOf", () => {
+  // Seat 0 said "Good game!" at 96 and "Oops!" at 97; seat 1 said "Thanks!" at 95.
+  const view = matchView({
+    emotes: [
+      { at: 96, seat: 0, emote: 0 },
+      { at: 95, seat: 1, emote: 5 },
+      { at: 97, seat: 0, emote: 2 },
+    ],
+  });
+
+  it("gives a seat's last phrase, signed, with a key new with each phrase", () => {
+    expect(sayingOf(view, 0, 100, "You")).toEqual({ name: "You", text: "Oops!", key: "97-2" });
+    expect(sayingOf(view, 1, 100, "Flint")).toEqual({ name: "Flint", text: "Thanks!", key: "95-5" });
+  });
+
+  it("says nothing once the bubble's 6 seconds are over", () => {
+    expect(sayingOf(view, 1, 101, "Flint")).toBeNull();
+    expect(sayingOf(view, 0, 103, "You")).toBeNull();
+  });
+
+  it("puts what each side said over its mascot, the viewpoint as You", () => {
+    const state = arenaState({ props: actionProps({ view }), theirStock: 0, weLead: true, onTap: null }, new Map());
+    expect(state.me.saying?.name).toBe("You");
+    expect(state.them?.saying).toEqual({ name: "p1", text: "Thanks!", key: "95-5" });
+    const watched = arenaState(
+      { props: actionProps({ view }), theirStock: 0, weLead: true, onTap: null, spectator: true },
+      new Map(),
+    );
+    expect(watched.me.saying?.name).toBe("p0");
+  });
+});
+
+describe("lastHeard", () => {
+  it("is when someone else last talked, 0 when nobody did", () => {
+    const view = matchView({
+      emotes: [
+        { at: 92, seat: 1, emote: 5 },
+        { at: 97, seat: 0, emote: 2 },
+      ],
+    });
+    expect(lastHeard(view, 0)).toBe(92);
+    expect(lastHeard(view, 1)).toBe(97);
+    expect(lastHeard(matchView(), 0)).toBe(0);
   });
 });

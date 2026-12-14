@@ -109,7 +109,10 @@ export function ArenaView(
   useEffect(() => {
     redraw(arena.current, input, chases);
     const bottom = host.current?.getBoundingClientRect().bottom ?? 0;
-    arena.current?.setCover(input.sheetTop === null ? 0 : bottom - input.sheetTop);
+    const cover = input.sheetTop === null ? 0 : Math.max(0, bottom - input.sheetTop);
+    arena.current?.setCover(cover);
+    // What sits at the bottom of the arena (the 💬 button) climbs above the sheet.
+    host.current?.style.setProperty("--cover", `${cover}px`);
   });
 
   return (

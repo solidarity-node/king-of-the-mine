@@ -39,6 +39,8 @@ export interface SideState {
   decorations?: Decorations;
   /** The gesture its mascot plays now (an emote of the shop), or null. */
   gesture?: string | null;
+  /** What its player said lately, in a bubble over its mascot: who, the phrase, and a key new with each phrase; null when nothing. */
+  saying?: { name: string; text: string; key: string } | null;
 }
 
 /** One intruder in a mine: a rat that eats, a thief that runs to the bridge, a trap that cuts the mining, a rock on a building. */

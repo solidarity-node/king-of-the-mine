@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>King of the Mine · Emotes in a match: four places to say something</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Lilita+One&display=swap" rel="stylesheet">
+<style>
+  /* The app's variables (:root of apps/web/src/styles.css). */
+  :root {
+    --primary: #ffd86b; --primary-light: #ffe38f; --primary-dark: #f2c14e;
+    --secondary: #8f5bd6; --secondary-light: #c3a3f2; --secondary-dark: #5b2fa0;
+    --ink: #160f24; --ink-muted: #6b6273; --panel: rgba(20, 12, 34, 0.82);
+    --text: #f4ecff; --text-muted: #c9b7e6;
+    --success: #5be0a0; --danger: #e05a4f; --danger-light: #ff8a7d; --info: #4aa3df;
+    --paper: #fffaf2;
+    --them: #ff7a6b;
+    --font-title: "Lilita One", "Fredoka", sans-serif;
+    --font-body: "Fredoka", ui-rounded, system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: radial-gradient(ellipse at 50% 0%, #3b2759 0%, #1d1430 50%, #120b1e 100%) fixed; }
+  body { margin: 0; color: var(--text); font-family: var(--font-body); }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--primary); outline-offset: 2px; }
+  img { display: block; }
+
+  .page { max-width: 2100px; margin: 0 auto; padding: 28px 20px 64px; }
+  .page-head h1 { margin: 0 0 6px; font-family: var(--font-title); font-weight: 400; font-size: 2rem; color: var(--primary); }
+  .page-head p { margin: 0 0 6px; max-width: 110ch; color: var(--text-muted); line-height: 1.45; }
+  .page-head b { color: var(--text); }
+  .moment { display: inline-flex; gap: 4px; margin-top: 10px; padding: 4px; border-radius: 22px; background: rgba(0, 0, 0, 0.35); }
+  .moment button { padding: 6px 16px; border: 0; border-radius: 999px; background: none; font-weight: 700; color: var(--text-muted); }
+  .moment button.on { background: var(--primary-dark); color: var(--ink); }
+  .views { display: flex; flex-wrap: wrap; gap: 36px; margin-top: 26px; align-items: flex-start; }
+  .view { display: grid; gap: 12px; justify-items: center; margin: 0; }
+  .view figcaption { width: 375px; color: var(--text-muted); font-weight: 600; font-size: 0.9rem; line-height: 1.38; }
+  .view figcaption b.title { display: block; margin-bottom: 4px; font-family: var(--font-title); font-weight: 400; font-size: 1.3rem; color: var(--primary); }
+  .view.today figcaption b.title { color: var(--text-muted); }
+  .view figcaption ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+  .view figcaption li { padding-left: 20px; text-indent: -20px; }
+  .view figcaption li::before { display: inline-block; width: 20px; text-indent: 0; font-weight: 700; }
+  .view figcaption li.pro::before { content: "+"; color: var(--success); }
+  .view figcaption li.con::before { content: "−"; color: var(--danger-light); }
+  .view figcaption li.work::before { content: "⚒"; color: var(--primary); }
+
+  /* A phone at 375 px, the width the app is checked at. */
+  .phone { position: relative; box-sizing: content-box; width: 375px; height: 812px; border: 10px solid #0b0712; border-radius: 50px; overflow: clip; transform: translateZ(0);
+    box-shadow: 0 0 0 2px #4a3668, 0 0 0 5px #0b0712, 0 26px 70px rgba(0, 0, 0, 0.55);
+    background: radial-gradient(ellipse at 50% 35%, #2c1f45, #160d24 70%); }
+  .scene { position: absolute; left: 0; top: 0; width: 375px; height: 738px; transition: transform 0.3s; }
+  .scene.up { transform: translateY(-160px); }
+
+  /* The HUD: back, clock, (…), help. */
+  .hud { position: absolute; top: 14px; left: 12px; right: 12px; display: grid; grid-template-columns: 44px 1fr 44px; gap: 8px; align-items: center; z-index: 5; }
+  .hud.with-say { grid-template-columns: 44px 1fr 44px 44px; }
+  .round { width: 44px; height: 44px; display: grid; place-items: center; border: 2px solid color-mix(in srgb, var(--primary-dark) 75%, transparent); border-radius: 50%;
+    background: color-mix(in srgb, var(--ink) 60%, transparent); color: var(--primary); font-family: var(--font-title); font-size: 1.2rem; }
+  .round.pressed { box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 45%, transparent); }
+  .timer { justify-self: center; padding: 4px 16px; border: 2px solid color-mix(in srgb, var(--primary-dark) 60%, transparent); border-radius: 999px;
+    background: color-mix(in srgb, var(--ink) 60%, transparent); font-family: var(--font-title); font-size: 1.25rem; color: var(--primary); }
+
+  /* The versus header and the lead. */
+  .vs-head { position: absolute; z-index: 3; left: 12px; right: 12px; top: 68px; display: grid; grid-template-columns: 1fr 34px 1fr; align-items: center; gap: 6px; }
+  .plate { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 10px 6px 6px; border: 2px solid var(--primary-dark); border-radius: 14px; background: var(--panel); }
+  .plate.them { border-color: var(--them); flex-direction: row-reverse; text-align: right; padding: 6px 6px 6px 10px; }
+  .plate.pressed { box-shadow: 0 0 0 4px color-mix(in srgb, var(--them) 50%, transparent); }
+  .plate img { width: 34px; height: 34px; border-radius: 22%; }
+  .plate b { display: block; font-family: var(--font-title); font-weight: 400; font-size: 1.2rem; line-height: 1.05; color: var(--primary); }
+  .plate.them b { color: var(--them); }
+  .plate small { color: var(--text-muted); font-size: 0.72rem; white-space: nowrap; }
+  .vs { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--ink); border: 2px solid var(--primary-dark); font-family: var(--font-title); color: var(--primary); font-size: 0.95rem; }
+  .chip { position: absolute; z-index: 2; left: 50%; transform: translateX(-50%); top: 128px; padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 0.78rem; white-space: nowrap;
+    background: color-mix(in srgb, var(--success) 28%, var(--ink)); border: 2px solid color-mix(in srgb, var(--success) 60%, transparent); }
+
+  .dock { position: absolute; left: 0; right: 0; bottom: 0; height: 74px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 8px 10px 12px; background: #120b1e;
+    border-top: 2px solid color-mix(in srgb, var(--primary-dark) 50%, transparent); z-index: 6; }
+  .dock.five { grid-template-columns: repeat(5, 1fr); gap: 5px; padding: 8px 8px 12px; }
+  .dock span { display: grid; place-items: center; align-content: center; gap: 2px; border: 2px solid color-mix(in srgb, var(--primary-dark) 45%, transparent); border-radius: 14px;
+    background: #22163a; color: var(--text); font-weight: 700; font-size: 0.78rem; }
+  .dock.five span { font-size: 0.72rem; }
+  .dock span i { font-style: normal; font-size: 1.1rem; }
+  .dock span.say { border-color: var(--primary); background: color-mix(in srgb, var(--primary-dark) 22%, #22163a); }
+  .dock span.pressed { background: var(--primary-dark); color: var(--ink); border-color: var(--ink); }
+
+  /* A phrase to pick. */
+  .pill { padding: 8px 12px; border: 2px solid color-mix(in srgb, var(--primary) 50%, transparent); border-radius: 999px; background: rgba(255, 255, 255, 0.07);
+    color: var(--text); font-weight: 700; font-size: 0.86rem; white-space: nowrap; text-align: center; }
+  .pill.bought { border-color: var(--primary); color: var(--primary-light); }
+  .pill.said { background: var(--success); border-color: var(--ink); color: var(--ink); }
+  .pills { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .panel-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+  .panel-head b { font-family: var(--font-title); font-weight: 400; font-size: 1.1rem; color: var(--primary); }
+  .panel-head small { color: var(--text-muted); font-weight: 700; font-size: 0.72rem; }
+  .shop-link { margin-top: 8px; text-align: center; color: var(--primary); font-weight: 700; font-size: 0.78rem; }
+
+  /* A bubble from a player: paper white with an ink edge, like a comic. */
+  .bubble { position: absolute; z-index: 4; padding: 4px 12px 6px; border: 3px solid var(--ink); border-radius: 16px; background: var(--paper); color: var(--ink);
+    font-weight: 700; font-size: 1rem; line-height: 1.15; white-space: nowrap; text-align: center; box-shadow: 0 4px 0 var(--ink); transform: translate(-50%, -100%);
+    animation: pop 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
+  .bubble small { display: block; font-size: 0.66rem; font-weight: 700; color: #b0403a; }
+  .bubble.mine { background: var(--primary-light); }
+  .bubble.mine small { color: #6b4a00; }
+  .bubble.old { opacity: 0.55; }
+  .bubble::after { content: ""; position: absolute; left: 50%; bottom: -10px; width: 14px; height: 14px; background: inherit; border-right: 3px solid var(--ink); border-bottom: 3px solid var(--ink);
+    transform: translateX(-50%) rotate(45deg); }
+  .bubble.up { transform: translate(-50%, 0); }
+  .bubble.up::after { bottom: auto; top: -10px; transform: translateX(-50%) rotate(225deg); }
+  @keyframes pop { from { transform: translate(-50%, -100%) scale(0.5); opacity: 0; } }
+  .bubble.up { animation-name: pop-up; }
+  @keyframes pop-up { from { transform: translate(-50%, 0) scale(0.5); opacity: 0; } }
+
+  /* Today · the panel at the top and the dark bubbles under the scores. */
+  .today-row { position: absolute; z-index: 7; top: 64px; left: 8px; right: 8px; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 8px;
+    border: 2px solid var(--primary-dark); border-radius: 16px; background: rgba(20, 12, 34, 0.95); }
+  .today-row .pill { padding: 6px 10px; font-size: 0.85rem; }
+  .today-bubbles { position: absolute; z-index: 4; top: 160px; left: 0; right: 0; display: grid; justify-items: center; gap: 4px; }
+  .today-bubbles span { padding: 4px 12px; border: 2px solid var(--primary); border-radius: 14px; background: rgba(20, 12, 34, 0.92); font-size: 0.85rem; font-weight: 600; }
+  .today-bubbles span.mine { border-color: var(--success); }
+  .today-bubbles b { color: var(--primary); }
+
+  /* A · the sheet of the dock. */
+  .sheet { position: absolute; z-index: 5; left: 0; right: 0; bottom: 74px; height: 318px; padding: 14px 14px 12px; border: 2px solid var(--primary-dark); border-bottom: 0;
+    border-radius: 22px 22px 0 0; background: #241833; overflow: hidden; }
+  .sheet .x { width: 32px; height: 32px; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 10px; background: var(--paper); color: var(--ink); font-weight: 700; }
+  .sheet h3 { margin: 10px 0 6px; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+  .sheet .pills { grid-template-columns: repeat(3, 1fr); }
+  .sheet .pill { padding: 8px 6px; font-size: 0.82rem; }
+
+  /* B · the round button by the thumb, and its fan. */
+  .say-btn { position: absolute; z-index: 5; left: 14px; top: 668px; width: 56px; height: 56px; display: grid; place-items: center; border: 3px solid var(--ink); border-radius: 50%;
+    background: linear-gradient(var(--primary-light), var(--primary-dark)); font-size: 1.5rem; box-shadow: 0 4px 0 var(--ink), 0 0 18px color-mix(in srgb, var(--primary) 50%, transparent); }
+  .say-btn.open { background: var(--paper); font-family: var(--font-title); color: var(--ink); font-size: 1.3rem; }
+  .say-btn.wiggle { animation: wiggle 0.7s ease-in-out 2; }
+  @keyframes wiggle { 20% { transform: rotate(-14deg); } 40% { transform: rotate(12deg); } 60% { transform: rotate(-8deg); } 80% { transform: rotate(4deg); } }
+  .say-btn .dot { position: absolute; top: -4px; right: -4px; width: 18px; height: 18px; border: 2px solid var(--ink); border-radius: 50%; background: var(--danger); }
+  .fan { position: absolute; z-index: 5; left: 14px; bottom: 154px; width: 262px; padding: 10px; border: 2px solid var(--primary-dark); border-radius: 18px 18px 18px 6px;
+    background: rgba(28, 18, 44, 0.96); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); animation: rise 0.25s ease-out; transform-origin: bottom left; }
+  @keyframes rise { from { transform: scale(0.6); opacity: 0; } }
+
+  /* C · the strip of phrases over the dock. */
+  .strip { position: absolute; z-index: 5; left: 0; right: 0; top: 686px; height: 52px; display: flex; align-items: center; gap: 6px; padding: 0 10px; overflow: hidden;
+    background: linear-gradient(transparent, rgba(18, 11, 30, 0.95) 30%); }
+  .strip .lab { flex: none; font-size: 1.2rem; }
+  .strip .pill { flex: none; padding: 6px 11px; font-size: 0.82rem; }
+  .strip::after { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 40px; background: linear-gradient(90deg, transparent, #120b1e); }
+  .strip.wait .pill:not(.said) { opacity: 0.4; }
+  .strip .cool { position: absolute; left: 10px; right: 10px; top: 6px; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+  .strip .cool i { display: block; width: 35%; height: 100%; background: var(--primary); }
+
+  /* D · the badge on their plate, the drop-down and the quick replies. */
+  .badge { position: absolute; left: -8px; bottom: -10px; width: 26px; height: 26px; display: grid; place-items: center; border: 2px solid var(--ink); border-radius: 50%;
+    background: var(--paper); font-size: 0.8rem; box-shadow: 0 2px 0 var(--ink); animation: nudge 2.4s ease-in-out infinite; }
+  @keyframes nudge { 0%, 80%, 100% { transform: scale(1); } 88% { transform: scale(1.25); } }
+  .drop { position: absolute; z-index: 7; right: 12px; top: 128px; width: 250px; padding: 10px; border: 2px solid var(--them); border-radius: 18px 6px 18px 18px;
+    background: rgba(28, 18, 44, 0.97); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5); animation: rise 0.25s ease-out; transform-origin: top right; }
+  .replies { position: absolute; z-index: 4; right: 12px; top: 176px; display: flex; gap: 5px; align-items: center; }
+  .replies span.lab { font-size: 0.7rem; font-weight: 700; color: var(--text-muted); }
+  .replies .pill { padding: 5px 9px; font-size: 0.76rem; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bubble, .fan, .drop, .say-btn.wiggle, .badge { animation: none; }
+    .scene { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="page-head">
+    <h1>Emotes in a match: four places to say something</h1>
+    <p>Today the phrases hide behind <b>…</b>, a round button between the clock and <b>?</b> that looks like the two around it, and what someone says shows as a small dark line under the scores, without their face. Here are four other places, on the phone at 375 px, in the match as it is now (over your shoulder).</p>
+    <p>Two questions in each: <b>where you open the phrases</b>, and <b>where a phrase shows</b>. The bubbles of one option work with the button of another. Nothing else changes: the same 6 free phrases, those bought in the shop (✦), one every 3 s, never free text. A spectator sees the bubbles, never the button.</p>
+    <div class="moment" role="radiogroup" aria-label="Which moment">
+      <button role="radio" aria-checked="true" class="on" data-moment="playing">Playing</button>
+      <button role="radio" aria-checked="false" data-moment="picking">Picking a phrase</button>
+      <button role="radio" aria-checked="false" data-moment="talk">They talk</button>
+    </div>
+  </header>
+  <div class="views" id="views"></div>
+</div>
+
+<script>
+// ---------- Drawing helpers: an SVG island, crystal, hoard, mascot, buildings, bridge and attacks ----------
+
+const GEMS = ["#ff6b9a", "#5be0a0", "#4aa3df", "#ffd86b", "#c3a3f2", "#ff9a4f"];
+const f = (n) => n.toFixed(1);
+
+function rng(seed) {
+  let s = seed;
+  return () => (s = (s * 16807) % 2147483647) / 2147483647;
+}
+
+const DEFS = `
+<defs>
+  <radialGradient id="topMe" cx="50%" cy="35%" r="70%"><stop offset="0" stop-color="#6e5ea0"/><stop offset="1" stop-color="#463a6a"/></radialGradient>
+  <radialGradient id="topThem" cx="50%" cy="35%" r="70%"><stop offset="0" stop-color="#7a4c72"/><stop offset="1" stop-color="#4c2f48"/></radialGradient>
+  <linearGradient id="cliff" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a2d55"/><stop offset="1" stop-color="#140c20"/></linearGradient>
+  <linearGradient id="cr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e6d6ff"/><stop offset=".45" stop-color="#b48cf0"/><stop offset="1" stop-color="#6b3fb8"/></linearGradient>
+  <linearGradient id="cr2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c9b0f5"/><stop offset="1" stop-color="#5b2fa0"/></linearGradient>
+  <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
+</defs>`;
+
+/** One crystal shard, its base centred on (x, y). */
+function shard(x, y, w, h, tilt, fill) {
+  const p = [[x - w / 2, y], [x - w / 2 + tilt * 0.3, y - h * 0.72], [x + tilt, y - h], [x + w / 2 + tilt * 0.3, y - h * 0.72], [x + w / 2, y]];
+  return `<polygon points="${p.map((q) => q.map(f).join(",")).join(" ")}" fill="${fill}" stroke="#160f24" stroke-width="${f(Math.max(1.2, w / 9))}" stroke-linejoin="round"/>`;
+}
+function crystal(x, y, s) {
+  return `<ellipse cx="${f(x)}" cy="${f(y - s * 0.4)}" rx="${f(s * 0.7)}" ry="${f(s * 0.6)}" fill="#a77cf0" opacity=".35" filter="url(#soft)"/>` +
+    shard(x - s * 0.3, y, s * 0.3, s * 0.62, -s * 0.1, "url(#cr2)") +
+    shard(x + s * 0.28, y + 1, s * 0.26, s * 0.5, s * 0.07, "url(#cr2)") +
+    shard(x, y + 2, s * 0.38, s, 0, "url(#cr)");
+}
+/** A heap of gems on (x, y), radius r. */
+function hoard(x, y, r, n, seed) {
+  const R = rng(seed);
+  const gems = [];
+  for (let i = 0; i < n; i++) {
+    const a = R() * Math.PI * 2, d = Math.sqrt(R()) * r;
+    const px = x + Math.cos(a) * d, py = y + Math.sin(a) * d * 0.45 - (r - d) * 0.55;
+    gems.push({ py, svg: `<circle cx="${f(px)}" cy="${f(py)}" r="${f((1.2 + R() * 1.4) * r / 26)}" fill="${GEMS[i % GEMS.length]}" stroke="#160f24" stroke-width=".5"/>` });
+  }
+  gems.sort((a, b) => a.py - b.py);
+  return `<ellipse cx="${f(x)}" cy="${f(y + r * 0.1)}" rx="${f(r * 1.05)}" ry="${f(r * 0.42)}" fill="#160f24" opacity=".35"/>` + gems.map((g) => g.svg).join("");
+}
+/** A mascot standing on (x, y), s tall: mine a round rock creature, theirs a wisp of glowing orbs. `back` turns mine away from the camera. */
+function mascot(x, y, s, side, back = false) {
+  const shadow = `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(s * 0.42)}" ry="${f(s * 0.13)}" fill="#0b0712" opacity=".45"/>`;
+  if (side === "me") {
+    const eyes = back ? "" :
+      `<circle cx="${f(x - s * 0.13)}" cy="${f(y - s * 0.52)}" r="${f(s * 0.06)}" fill="#160f24"/><circle cx="${f(x + s * 0.13)}" cy="${f(y - s * 0.52)}" r="${f(s * 0.06)}" fill="#160f24"/>` +
+      `<path d="M${f(x - s * 0.07)},${f(y - s * 0.38)} q${f(s * 0.07)},${f(s * 0.06)} ${f(s * 0.14)},0" stroke="#160f24" stroke-width="${f(s * 0.03)}" fill="none" stroke-linecap="round"/>`;
+    const pick = `<path d="M${f(x + s * 0.3)},${f(y - s * 0.2)} L${f(x + s * 0.58)},${f(y - s * 0.95)}" stroke="#8a5a2e" stroke-width="${f(s * 0.07)}" stroke-linecap="round"/>` +
+      `<path d="M${f(x + s * 0.38)},${f(y - s * 0.98)} q${f(s * 0.22)},${f(-s * 0.12)} ${f(s * 0.42)},${f(s * 0.08)}" stroke="#d8dce8" stroke-width="${f(s * 0.08)}" fill="none" stroke-linecap="round"/>`;
+    const crown = `<path d="M${f(x - s * 0.14)},${f(y - s * 0.8)} l${f(s * 0.05)},${f(-s * 0.16)} l${f(s * 0.09)},${f(s * 0.09)} l${f(s * 0.09)},${f(-s * 0.09)} l${f(s * 0.05)},${f(s * 0.16)} z" fill="#ffd86b" stroke="#160f24" stroke-width="${f(s * 0.025)}"/>`;
+    return shadow + (back ? pick : "") +
+      `<ellipse cx="${f(x)}" cy="${f(y - s * 0.42)}" rx="${f(s * 0.36)}" ry="${f(s * 0.4)}" fill="${back ? "#a87c58" : "#c49a74"}" stroke="#160f24" stroke-width="${f(s * 0.035)}"/>` +
+      `<circle cx="${f(x - s * 0.15)}" cy="${f(y - s * 0.3)}" r="${f(s * 0.05)}" fill="#8a6446"/><circle cx="${f(x + s * 0.12)}" cy="${f(y - s * 0.65)}" r="${f(s * 0.04)}" fill="#8a6446"/>` +
+      eyes + crown + (back ? "" : pick);
+  }
+  const orbs = [[0, -0.55, 0.22, "#7ef0e0"], [-0.24, -0.38, 0.14, "#ff8ad8"], [0.24, -0.42, 0.13, "#9fd8ff"], [0.05, -0.86, 0.1, "#ff8ad8"]];
+  return shadow + orbs.map(([dx, dy, r, c]) =>
+    `<circle cx="${f(x + dx * s)}" cy="${f(y + dy * s)}" r="${f(r * s * 1.6)}" fill="${c}" opacity=".25" filter="url(#soft)"/>` +
+    `<circle cx="${f(x + dx * s)}" cy="${f(y + dy * s)}" r="${f(r * s)}" fill="${c}" stroke="#160f24" stroke-width="${f(s * 0.025)}"/>`).join("") +
+    (back ? "" : `<circle cx="${f(x - s * 0.07)}" cy="${f(y - s * 0.57)}" r="${f(s * 0.035)}" fill="#160f24"/><circle cx="${f(x + s * 0.07)}" cy="${f(y - s * 0.57)}" r="${f(s * 0.035)}" fill="#160f24"/>`);
+}
+/** Buildings: a Prospector's tent, a Mine shaft, a Guard post. */
+function tent(x, y, s) {
+  return `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(s * 0.55)}" ry="${f(s * 0.15)}" fill="#0b0712" opacity=".4"/>` +
+    `<path d="M${f(x - s * 0.5)},${f(y)} L${f(x)},${f(y - s * 0.75)} L${f(x + s * 0.5)},${f(y)} Z" fill="#d79a52" stroke="#160f24" stroke-width="${f(s * 0.05)}" stroke-linejoin="round"/>` +
+    `<path d="M${f(x - s * 0.12)},${f(y)} L${f(x)},${f(y - s * 0.32)} L${f(x + s * 0.12)},${f(y)} Z" fill="#3a2414"/>`;
+}
+function shaft(x, y, s) {
+  return `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(s * 0.5)}" ry="${f(s * 0.15)}" fill="#0b0712" opacity=".5"/>` +
+    `<path d="M${f(x - s * 0.38)},${f(y)} L${f(x - s * 0.22)},${f(y - s * 0.85)} M${f(x + s * 0.38)},${f(y)} L${f(x + s * 0.22)},${f(y - s * 0.85)} M${f(x - s * 0.3)},${f(y - s * 0.85)} L${f(x + s * 0.3)},${f(y - s * 0.85)}" stroke="#8a5a2e" stroke-width="${f(s * 0.09)}" stroke-linecap="round"/>` +
+    `<circle cx="${f(x)}" cy="${f(y - s * 0.85)}" r="${f(s * 0.15)}" fill="none" stroke="#c9b7e6" stroke-width="${f(s * 0.05)}"/>`;
+}
+function guard(x, y, s) {
+  return `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(s * 0.36)}" ry="${f(s * 0.12)}" fill="#0b0712" opacity=".45"/>` +
+    `<rect x="${f(x - s * 0.24)}" y="${f(y - s * 0.8)}" width="${f(s * 0.48)}" height="${f(s * 0.8)}" rx="${f(s * 0.04)}" fill="#8b8fa8" stroke="#160f24" stroke-width="${f(s * 0.05)}"/>` +
+    `<path d="M${f(x - s * 0.3)},${f(y - s * 0.8)} h${f(s * 0.6)} v${f(-s * 0.14)} h${f(-s * 0.14)} v${f(s * 0.07)} h${f(-s * 0.1)} v${f(-s * 0.07)} h${f(-s * 0.12)} v${f(s * 0.07)} h${f(-s * 0.1)} v${f(-s * 0.07)} h${f(-s * 0.14)} z" fill="#8b8fa8" stroke="#160f24" stroke-width="${f(s * 0.05)}" stroke-linejoin="round"/>` +
+    `<rect x="${f(x - s * 0.07)}" y="${f(y - s * 0.55)}" width="${f(s * 0.14)}" height="${f(s * 0.2)}" rx="${f(s * 0.06)}" fill="#ffd86b"/>`;
+}
+function torch(x, y, s) {
+  return `<path d="M${f(x)},${f(y)} L${f(x)},${f(y - s)}" stroke="#8a5a2e" stroke-width="${f(s * 0.1)}" stroke-linecap="round"/>` +
+    `<circle cx="${f(x)}" cy="${f(y - s * 1.08)}" r="${f(s * 0.3)}" fill="#ffb347" opacity=".4" filter="url(#soft)"/>` +
+    `<path d="M${f(x)},${f(y - s * 1.35)} q${f(s * 0.14)},${f(s * 0.16)} 0,${f(s * 0.3)} q${f(-s * 0.14)},${f(-s * 0.14)} 0,${f(-s * 0.3)}" fill="#ffd86b"/>`;
+}
+const BUILD = { tent, shaft, guard, torch };
+
+/**
+ * An island: (x, y) the centre of its top, rx and ry its radii. `side` is "me" or "them".
+ * Things stand at [u, v] in the island's own frame, from -1 to 1 across and back to front.
+ */
+function island({ x, y, rx, ry, side, crystalAt = [0.1, -0.15], crystalS, hoardAt = [-0.5, -0.05], hoardR, mascotAt = [0.35, 0.15], mascotS, things = [], back = false, depth = 2.6 }) {
+  const trim = side === "me" ? "#ffd86b" : "#ff7a6b";
+  const at = ([u, v]) => [x + u * rx, y + v * ry];
+  const cliff = `<path d="M${f(x - rx)},${f(y)} A${f(rx)},${f(ry)} 0 0 0 ${f(x + rx)},${f(y)} L${f(x + rx * 0.66)},${f(y + ry * 1.45)} L${f(x + rx * 0.22)},${f(y + ry * depth)} L${f(x - rx * 0.24)},${f(y + ry * (depth * 0.66))} L${f(x - rx * 0.7)},${f(y + ry * 1.25)} Z" fill="url(#cliff)"/>`;
+  const halo = side === "me"
+    ? `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(rx + 4)}" ry="${f(ry + 3)}" fill="none" stroke="#ffd86b" stroke-width="6" opacity=".35" filter="url(#soft)"/>`
+    : "";
+  const top = `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(rx)}" ry="${f(ry)}" fill="url(#${side === "me" ? "topMe" : "topThem"})" stroke="${trim}" stroke-width="${side === "me" ? 3 : 2.5}"/>`;
+  const items = [];
+  const [cx, cy] = at(crystalAt);
+  items.push({ y: cy, svg: crystal(cx, cy, crystalS) });
+  const [hx, hy] = at(hoardAt);
+  items.push({ y: hy, svg: hoard(hx, hy, hoardR, Math.round(hoardR * 4.2), side === "me" ? 7 : 11) });
+  const [mx, my] = at(mascotAt);
+  items.push({ y: my, svg: mascot(mx, my, mascotS, side, back) });
+  for (const [kind, u, v, s] of things) {
+    const [tx, ty] = at([u, v]);
+    items.push({ y: ty, svg: BUILD[kind](tx, ty, s) });
+  }
+  items.sort((a, b) => a.y - b.y);
+  return cliff + halo + top + items.map((i) => i.svg).join("");
+}
+/** A rope bridge from (x1, y1) to (x2, y2), w1 and w2 wide at its two ends. */
+function bridge(x1, y1, x2, y2, w1, w2) {
+  const dx = x2 - x1, dy = y2 - y1, L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L;
+  const n = Math.max(4, Math.round(L / 8));
+  let planks = "";
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, cx = x1 + dx * t, cy = y1 + dy * t, w = (w1 + (w2 - w1) * t) / 2;
+    planks += `<line x1="${f(cx - nx * w)}" y1="${f(cy - ny * w)}" x2="${f(cx + nx * w)}" y2="${f(cy + ny * w)}" stroke="#b08458" stroke-width="${f(1.5 + 2.5 * (w1 + (w2 - w1) * t) / 26)}" stroke-linecap="round"/>`;
+  }
+  const rope = (s) => `<line x1="${f(x1 + s * nx * w1 / 2)}" y1="${f(y1 + s * ny * w1 / 2)}" x2="${f(x2 + s * nx * w2 / 2)}" y2="${f(y2 + s * ny * w2 / 2)}" stroke="#5a3d22" stroke-width="2"/>`;
+  return rope(-1) + planks + rope(1);
+}
+/** A rat on its way, at (x, y), s long, facing right (dir 1) or left (-1). */
+function rat(x, y, s, dir = 1) {
+  return `<g transform="translate(${f(x)},${f(y)}) scale(${dir},1)">` +
+    `<path d="M${f(-s * 0.45)},${f(-s * 0.1)} q${f(-s * 0.35)},${f(-s * 0.05)} ${f(-s * 0.5)},${f(-s * 0.35)}" stroke="#c9a3b8" stroke-width="${f(s * 0.07)}" fill="none" stroke-linecap="round"/>` +
+    `<ellipse cx="0" cy="${f(-s * 0.2)}" rx="${f(s * 0.48)}" ry="${f(s * 0.24)}" fill="#8f8399" stroke="#160f24" stroke-width="${f(s * 0.05)}"/>` +
+    `<circle cx="${f(s * 0.32)}" cy="${f(-s * 0.4)}" r="${f(s * 0.12)}" fill="#c9a3b8" stroke="#160f24" stroke-width="${f(s * 0.04)}"/>` +
+    `<circle cx="${f(s * 0.4)}" cy="${f(-s * 0.22)}" r="${f(s * 0.04)}" fill="#160f24"/></g>`;
+}
+/** A gem knot on the bridge: where the tug of war stands. */
+function knot(x, y) {
+  return `<circle cx="${f(x)}" cy="${f(y)}" r="22" fill="#ffd86b" opacity=".35" filter="url(#soft)"/>` +
+    `<path d="M${f(x)},${f(y - 13)} L${f(x + 11)},${f(y)} L${f(x)},${f(y + 13)} L${f(x - 11)},${f(y)} Z" fill="#ffd86b" stroke="#160f24" stroke-width="2.5" stroke-linejoin="round"/>`;
+}
+/** Rocks and stalactites far off, the same behind every option. */
+function cave(seed) {
+  const R = rng(seed);
+  let out = "";
+  for (let i = 0; i < 9; i++) {
+    const x = R() * 375, w = 14 + R() * 26, h = 30 + R() * 70;
+    out += `<path d="M${f(x - w / 2)},0 L${f(x)},${f(h)} L${f(x + w / 2)},0 Z" fill="#241838"/>`;
+  }
+  for (let i = 0; i < 26; i++) out += `<circle cx="${f(R() * 375)}" cy="${f(120 + R() * 560)}" r="${f(0.6 + R() * 1.2)}" fill="#c3a3f2" opacity="${f(0.2 + R() * 0.4)}"/>`;
+  return out;
+}
+
+
+// ---------- The match around the phrases: the same scene in every phone ----------
+
+const SCENE = (up = false) => `<svg class="scene ${up ? "up" : ""}" viewBox="0 0 375 738" xmlns="http://www.w3.org/2000/svg">${DEFS}${cave(3)}` +
+  `<ellipse cx="200" cy="300" rx="160" ry="80" fill="#ff7a6b" opacity=".08" filter="url(#soft)"/>` +
+  island({ x: 200, y: 292, rx: 128, ry: 44, side: "them", crystalS: 66, hoardR: 30, mascotS: 50, crystalAt: [0.38, -0.3], hoardAt: [-0.5, -0.25], mascotAt: [0.0, 0.4],
+    things: [["tent", -0.82, 0.2, 26], ["shaft", 0.82, 0.05, 30], ["guard", -0.45, 0.65, 26], ["torch", 0.55, 0.6, 22]], depth: 3 }) +
+  bridge(200, 556, 200, 330, 58, 20) +
+  rat(186, 420, 20, 1) + rat(210, 372, 17, -1) +
+  island({ x: 187, y: 690, rx: 250, ry: 120, side: "me", crystalS: 132, hoardR: 50, mascotS: 96, crystalAt: [0.42, -0.42], hoardAt: [-0.55, -0.62], mascotAt: [-0.22, -0.22], back: true,
+    things: [["tent", -0.82, -0.72, 40], ["shaft", 0.8, -0.78, 40], ["torch", -0.12, -0.9, 26]], depth: 1.4 }) +
+  `</svg>`;
+
+const HUD = (say = false, pressed = false) => `<div class="hud ${say ? "with-say" : ""}"><span class="round">‹</span><span class="timer">⏱ 1:42</span>` +
+  (say ? `<span class="round ${pressed ? "pressed" : ""}">…</span>` : "") + `<span class="round">?</span></div>`;
+
+const VERSUS = ({ badge = false, pressed = false, chipTop = 128 } = {}) => `<div class="vs-head">` +
+  `<div class="plate"><img src="/races/growers.webp" alt=""><span><b>312</b><small>You · 4.2 / s</small></span></div>` +
+  `<span class="vs">VS</span>` +
+  `<div class="plate them ${pressed ? "pressed" : ""}"><img src="/races/wisps.webp" alt=""><span><b>288</b><small>Flint · 3.9 / s</small></span>${badge ? `<span class="badge" aria-hidden="true">💬</span>` : ""}</div>` +
+  `</div><span class="chip" style="top:${chipTop}px">You lead by 24</span>`;
+
+const DOCK = ({ say = false, pressed = false } = {}) => `<div class="dock ${say ? "five" : ""}">` +
+  `<span><i>⛏</i>Build</span><span><i>🧑‍🚀</i>Heroes 1/3</span><span><i>⚔</i>Attack</span><span><i>💎</i>Tap</span>` +
+  (say ? `<span class="say ${pressed ? "pressed" : ""}"><i>💬</i>Say</span>` : "") + `</div>`;
+
+/** What the player can say: the 6 free phrases, then what they bought in the shop (a phrase, a move). */
+const FREE = ["Good game!", "Nice one!", "Oops!", "Watch out!", "Help me!", "Thanks!"];
+const BOUGHT = ["Too slow!", "✦ Dance"];
+const pills = (list, cls = "") => list.map((t) => `<span class="pill ${cls}">${t}</span>`).join("");
+const ALL = pills(FREE) + pills(BOUGHT, "bought");
+
+/** Where each mascot's head shows on the screen: a bubble from a player stands on it. */
+const THEIR_HEAD = "left:200px;top:250px";
+const MY_HEAD = "left:132px;top:562px";
+const bubble = (who, text, style, cls = "") =>
+  `<span class="bubble ${who === "You" ? "mine" : ""} ${cls}" style="${style}"><small>${who}</small>${text}</span>`;
+/** Under the score plates: theirs on the right, yours on the left. */
+const UNDER_THEIRS = "left:300px;top:126px";
+const UNDER_MINE = "left:74px;top:126px";
+
+// ---------- The options ----------
+
+const options = [
+  {
+    key: "today",
+    title: "Today · … next to ?",
+    text: "The … button sits between the clock and ?, the same size and colour as its neighbours: nothing says it talks. The phrases open over the scores; a phrase shows as a small dark line under them, without the face of who said it, and goes after 6 s.",
+    phone: (m) => SCENE() + HUD(true, m === "picking") + VERSUS() +
+      (m === "picking" ? `<div class="today-row">${ALL}</div>` : "") +
+      (m === "talk" ? `<div class="today-bubbles"><span><b>Flint</b> Too slow!</span><span class="mine"><b>You</b> Nice one!</span></div>` : "") +
+      DOCK(),
+  },
+  {
+    key: "a",
+    title: "A · Say, in the dock",
+    text: "A fifth button in the dock, 💬 Say, next to Build, Heroes, Attack and Tap. It opens a sheet like the others: the free phrases, then those from the shop, then the moves. You keep tapping the crystal with the sheet open. A phrase rises from the mascot who said it: theirs over their island, yours over your miner.",
+    pros: [
+      "Found at once: it sits with the buttons you use all match long.",
+      "Room for every phrase you buy, and a link to the shop.",
+      "The same habit as the other sheets: open, pick, close.",
+    ],
+    cons: [
+      "Five buttons instead of four: each one gets a little narrower.",
+      "Two taps to speak, and the sheet covers the bottom of the scene.",
+    ],
+    work: "Small: a dock button and a sheet; the bubbles pinned to the mascots like the tags of the heroes. About half a day.",
+    phone: (m) => SCENE(m === "picking") + HUD() + VERSUS() +
+      (m === "picking" ? `<div class="sheet"><div class="panel-head"><b>Say something</b><span class="x">✕</span></div>` +
+        `<h3>Phrases</h3><div class="pills">${pills(FREE)}${pills(["Too slow!"], "bought")}</div>` +
+        `<h3>Moves</h3><div class="pills">${pills(["✦ Dance"], "bought")}</div>` +
+        `<div class="shop-link">More phrases and moves in the shop ›</div></div>` : "") +
+      (m === "talk" ? bubble("Flint", "Too slow!", THEIR_HEAD) + bubble("You", "Nice one!", MY_HEAD, "old") : "") +
+      DOCK({ say: true, pressed: m === "picking" }),
+  },
+  {
+    key: "b",
+    title: "B · A speech button by your thumb",
+    text: "A round 💬 button at the bottom left of the arena, right over the dock, away from the crystal so you don't hit it by mistake. One tap and the phrases fan out above it; one more and it's said. When they talk, their phrase rises over their island and the button wiggles until you open it.",
+    pros: [
+      "Always in sight, gold and round: it looks like something to press.",
+      "One tap from your thumb; the dock stays for the game.",
+      "The bubble comes from whoever spoke: you see who taunts you.",
+    ],
+    cons: [
+      "A button over the scene: it covers a corner of your island.",
+      "It must climb above a sheet when Build or Attack is open.",
+    ],
+    work: "Small: a floating button that follows the open sheet, a fan of phrases, the bubbles pinned to the mascots. About a day.",
+    phone: (m) => SCENE() + HUD() + VERSUS() +
+      (m === "picking" ? `<div class="fan"><div class="panel-head"><b>Say to Flint</b><small>1 every 3 s</small></div><div class="pills">${ALL}</div></div>` : "") +
+      (m === "talk" ? bubble("Flint", "Too slow!", THEIR_HEAD) + bubble("You", "Nice one!", MY_HEAD, "old") : "") +
+      `<span class="say-btn ${m === "picking" ? "open" : ""} ${m === "talk" ? "wiggle" : ""}" aria-label="Say something">${m === "picking" ? "✕" : "💬"}${m === "talk" ? `<span class="dot"></span>` : ""}</span>` +
+      DOCK(),
+  },
+  {
+    key: "c",
+    title: "C · The phrases always out",
+    text: "A strip of phrases right over the dock, always open. No button: one tap on a phrase and it's said; swipe the strip for those from the shop. After a phrase the strip greys out for 3 s, the wait between two. A phrase hangs under the score of whoever said it.",
+    pros: [
+      "The fastest: one tap, nothing to open.",
+      "Everyone sees they can talk, from their first match.",
+    ],
+    cons: [
+      "Takes a row for good: the scene loses about 50 px.",
+      "Easy to tap by mistake in the heat of a fight.",
+      "With many phrases bought, most hide off the strip.",
+    ],
+    work: "Small: the strip and its 3 s wait, the bubbles under the scores. About half a day.",
+    phone: (m) => SCENE() + HUD() + VERSUS({ chipTop: m === "playing" ? 128 : 178 }) +
+      `<div class="strip ${m === "picking" ? "wait" : ""}"><span class="lab" aria-hidden="true">💬</span>` +
+      FREE.map((t) => `<span class="pill ${m === "picking" && t === "Nice one!" ? "said" : ""}">${t}</span>`).join("") + pills(BOUGHT, "bought") +
+      (m === "picking" ? `<span class="cool"><i></i></span>` : "") + `</div>` +
+      (m === "picking" ? bubble("You", "Nice one!", UNDER_MINE, "up") : "") +
+      (m === "talk" ? bubble("Flint", "Too slow!", UNDER_THEIRS, "up") + bubble("You", "Nice one!", UNDER_MINE, "up old") : "") +
+      DOCK(),
+  },
+  {
+    key: "d",
+    title: "D · Tap their face to talk",
+    text: "Their score plate carries a small 💬 that nudges now and then. Tap it, or their face, and the phrases drop down right under it: you talk to Flint, at Flint. Their phrase hangs under their score, with three quick replies to answer in one tap.",
+    pros: [
+      "No new button: you talk to the one you face.",
+      "Quick replies: answering a taunt takes one tap.",
+      "Nothing covers your island or the crystal.",
+    ],
+    cons: [
+      "Less obvious: you must guess the plate is a button (the 💬 helps).",
+      "Far from the thumb, at the top of the screen.",
+    ],
+    work: "Medium: the plate becomes a button, the drop-down, the replies. About a day.",
+    phone: (m) => SCENE() + HUD() + VERSUS({ badge: m === "playing", pressed: m === "picking", chipTop: m === "talk" ? 214 : 128 }) +
+      (m === "picking" ? `<div class="drop"><div class="panel-head"><b>Say to Flint</b><small>1 every 3 s</small></div><div class="pills">${ALL}</div></div>` : "") +
+      (m === "talk" ? bubble("Flint", "Too slow!", UNDER_THEIRS, "up") + bubble("You", "Nice one!", UNDER_MINE, "up old") +
+        `<div class="replies"><span class="lab">Reply</span>${pills(["Watch out!", "Oops!", "Nice one!"])}</div>` : "") +
+      DOCK(),
+  },
+];
+
+// ---------- The page ----------
+
+const views = document.getElementById("views");
+function draw(moment) {
+  const li = (cls, items) => items.map((t) => `<li class="${cls}">${t}</li>`).join("");
+  views.innerHTML = options.map((o) => `
+    <figure class="view ${o.key === "today" ? "today" : ""}" id="${o.key}">
+      <div class="phone">${o.phone(moment)}</div>
+      <figcaption><b class="title">${o.title}</b>${o.text}
+        ${o.key === "today" ? "" : `<ul>${li("pro", o.pros)}${li("con", o.cons)}<li class="work">${o.work}</li></ul>`}
+      </figcaption>
+    </figure>`).join("");
+}
+for (const button of document.querySelectorAll(".moment button")) {
+  button.addEventListener("click", () => {
+    for (const other of document.querySelectorAll(".moment button")) {
+      other.classList.toggle("on", other === button);
+      other.setAttribute("aria-checked", String(other === button));
+    }
+    draw(button.dataset.moment);
+  });
+}
+draw("playing");
+</script>
+</body>
+</html>

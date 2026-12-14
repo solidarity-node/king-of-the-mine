@@ -11,7 +11,7 @@ import { Coach, StoryGuide } from "./Coach.tsx";
 import { storyGuide } from "./coachText.ts";
 import { ArenaMoment } from "./Countdown.tsx";
 import { Crystal } from "./Crystal.tsx";
-import { EmoteBubbles, EmoteRow } from "./Emotes.tsx";
+import { EmoteBubbles, SayButton } from "./Emotes.tsx";
 import { HeroQuick } from "./HeroQuick.tsx";
 import { LeaveDialog } from "./LeaveDialog.tsx";
 import { MatchMenu } from "./MatchMenu.tsx";
@@ -52,7 +52,6 @@ export function MatchArena({ actions, sides, spectator, onTap, banners, onLeave,
   const [targetSeat, setTargetSeat] = useState<number | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const facts = useHelpFacts(session.server);
-  const [saying, setSaying] = useState(false);
   /** The top of the dock's open sheet: the scene slides up above it. */
   const [sheetTop, setSheetTop] = useState<number | null>(null);
   /** The forks the player left for later: they wait in the Build or Tap sheet. */
@@ -105,21 +104,15 @@ export function MatchArena({ actions, sides, spectator, onTap, banners, onLeave,
           view={view}
           serverTime={serverTime}
           canSurrender={maySurrender}
-          saying={saying}
           onBack={() => (maySurrender ? setQuitting("leave") : onLeave())}
-          onSay={spectator ? null : () => setSaying((shownNow) => !shownNow)}
           onMenu={() => setMenuOpen(true)}
         />
-        {saying && !spectator && (
-          <EmoteRow
-            me={viewpoint}
-            onSay={(emote) => {
-              setSaying(false);
-              session.client.emote(view.id, emote).catch(() => undefined);
-            }}
-          />
-        )}
-        <EmoteBubbles view={view} mySeat={spectator ? null : viewpoint.seat} serverTime={serverTime} />
+        <EmoteBubbles
+          view={view}
+          mySeat={spectator ? null : viewpoint.seat}
+          onIslands={shownTarget ? [viewpoint.seat, shownTarget.seat] : [viewpoint.seat]}
+          serverTime={serverTime}
+        />
         {/* Under the bar, one under the other: the two scores face to face, who leads, the level's goal. */}
         <div className="arena-top">
           <div className="arena-versus">
@@ -152,6 +145,15 @@ export function MatchArena({ actions, sides, spectator, onTap, banners, onLeave,
           {view.campaign && <StoryGoalChip campaign={view.campaign} />}
         </div>
         <ArenaMoment view={view} serverTime={serverTime} />
+        {!spectator && (
+          <SayButton
+            view={view}
+            me={viewpoint}
+            to={view.format === Format.Teams ? "everyone" : rival}
+            serverTime={serverTime}
+            onSay={(emote) => session.client.emote(view.id, emote).catch(() => undefined)}
+          />
+        )}
       </ArenaView>
 
       <div className="arena-lower">

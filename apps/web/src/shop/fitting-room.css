@@ -383,10 +383,6 @@
   }
 }
 
-.emote-row button.bought {
-  border-color: rgba(127, 211, 255, 0.6);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .fit-sheet,
   .fit-toast,

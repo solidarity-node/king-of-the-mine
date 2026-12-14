@@ -9,6 +9,7 @@ import {
   Boost,
   Building,
   Hero,
+  emoteLabel,
   emoteOf,
   heroActive,
   tapsToClear,
@@ -19,7 +20,7 @@ import {
 } from "@kingofthemine/core";
 import type { ArenaState, FlyingAttack, HeroSpot, IntruderSpot, SideState } from "../arena/arenaState.ts";
 import { minerOf, type CharacterKind } from "../arena/mascots.ts";
-import { attackNames, percent, seconds, trapNames } from "../lib/names.ts";
+import { attackNames, percent, playerName, seconds, trapNames } from "../lib/names.ts";
 import { activeWhy, hiredHeroes } from "./actions/heroRows.ts";
 import type { ActionProps } from "./actions/rows.ts";
 import { chaseKey, pendingOf, type Chases } from "./useChaseTaps.ts";
@@ -35,6 +36,9 @@ const heroKind: Record<Hero, CharacterKind> = {
 
 /** How long a gesture of the shop's emotes plays on its mascot, in seconds. */
 const gestureSeconds = 2.5;
+
+/** How long a phrase stays in its bubble, over the arena, in seconds. */
+export const bubbleSeconds = 6;
 
 /** Whether a hero's active is working at `serverTime` (Overtime, Automaton, Return to Sender). */
 const activeWorking = (seat: SeatView, hero: Hero, serverTime: number) => (seat.heroes[hero]?.until ?? 0) > serverTime;
@@ -125,6 +129,18 @@ export function gestureOf(view: MatchView, seat: number, serverTime: number): st
     .filter((emote) => emote.seat === seat && serverTime - emote.at < gestureSeconds)
     .at(-1);
   return (said && emoteOf(said.emote)?.gesture) || null;
+}
+
+/**
+ * What a seat said last, while its bubble shows at `serverTime`, signed
+ * `name`; null when it said nothing lately. `key` changes with each new
+ * phrase, so the bubble pops in again.
+ */
+export function sayingOf(view: MatchView, seat: number, serverTime: number, name: string): SideState["saying"] {
+  const said = (view.emotes ?? [])
+    .filter((emote) => emote.seat === seat && serverTime - emote.at < bubbleSeconds)
+    .reduce<{ at: number; emote: number } | null>((last, emote) => (last && last.at > emote.at ? last : emote), null);
+  return said ? { name, text: emoteLabel(said.emote), key: `${said.at}-${said.emote}` } : null;
 }
 
 const buildingModel: Partial<Record<Building, "prospector" | "shaft" | "forge">> = {
@@ -284,6 +300,7 @@ export function arenaState({ props, theirStock, weLead, spectator = false }: Are
         view.guardTapEvery,
       ),
       gesture: gestureOf(view, me.seat, serverTime),
+      saying: sayingOf(view, me.seat, serverTime, spectator ? playerName(me) : "You"),
     },
     them: target
       ? {
@@ -297,6 +314,7 @@ export function arenaState({ props, theirStock, weLead, spectator = false }: Are
             view.guardTapEvery,
           ),
           gesture: gestureOf(view, target.seat, serverTime),
+          saying: sayingOf(view, target.seat, serverTime, playerName(target)),
         }
       : null,
     attacks: onTheBridge(view, me, target, serverTime),
