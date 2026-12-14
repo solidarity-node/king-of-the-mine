@@ -83,6 +83,17 @@ export function MatchScreen({
   }, [settled, played, id]);
   /** Leaving a finished match plays the ad break first, when one is due. */
   const leave = (then: () => void) => () => (settled && played ? afterMatch(then) : then());
+  /**
+   * A player leaves the arena only once the match is over for them: ‹ then
+   * Leave surrenders first, and after a surrender or the end ‹ goes home. A
+   * surrender is a defeat, so the match counts toward the ad break too:
+   * quitting a level halfway does not skip the ad.
+   */
+  const leaveArena = () => {
+    if (me === null) return onLeave();
+    countMatch(id);
+    afterMatch(onLeave);
+  };
 
   const act: Act = (move) => {
     setError(null);
@@ -158,7 +169,7 @@ export function MatchScreen({
             {failed}
           </>
         }
-        onLeave={onLeave}
+        onLeave={leaveArena}
         onError={setError}
         refresh={live.refresh}
       />
