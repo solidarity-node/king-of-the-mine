@@ -1,6 +1,7 @@
 // Opens the server's Postgres: applies the
-// migrations, then reads every table into memory.
+// migrations, forgets the numbers of an old chain (chain.ts), then reads every table into memory.
 
+import { keepChain } from "./chain.ts";
 import { PgGameStore } from "./games.ts";
 import { PgKeyValue } from "./kv.ts";
 import { Writer, migrate, openDb, type Db } from "./pg.ts";
@@ -18,11 +19,20 @@ export interface Storage {
 
 export async function openStorage(
   url: string,
-  options: { schema?: string; writeEveryMs?: number } = {},
+  options: { schema?: string; writeEveryMs?: number; chainId?: string } = {},
 ): Promise<Storage> {
   const db = openDb(url, { schema: options.schema });
   const applied = await migrate(db);
   if (applied.length > 0) console.log(`postgres: applied ${applied.join(", ")}`);
+  if (options.chainId) {
+    const start = await keepChain(db, options.chainId);
+    if (start.kind === "first") console.log(`postgres: the data is for chain ${options.chainId}`);
+    if (start.kind === "moved") {
+      console.log(
+        `postgres: moved from chain ${start.from} to ${options.chainId}: ${start.accounts} email accounts and ${start.keys} of their keys to bind again, ${start.friends} friend links and ${start.results} waiting results dropped`,
+      );
+    }
+  }
   const writer = new Writer(db, options.writeEveryMs);
   const kv = new PgKeyValue(writer);
   await kv.load(db);

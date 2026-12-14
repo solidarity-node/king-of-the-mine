@@ -29,8 +29,5 @@ RUN pnpm --filter @kingofthemine/web build && rm -rf apps/web/dist/mockups
 
 FROM caddy:2-alpine
 COPY --from=build /app/apps/web/dist /srv
-# Plain HTTP inside the network: the proxy in front holds the certificate.
-# The fonts of the sign-in email (public/email) load from the mail apps, on
-# another origin: they need CORS.
-RUN printf ':80 {\n\troot * /srv\n\tencode zstd gzip\n\theader /email/* Access-Control-Allow-Origin *\n\ttry_files {path} /index.html\n\tfile_server\n}\n' > /etc/caddy/Caddyfile
+COPY apps/web/Caddyfile /etc/caddy/Caddyfile
 EXPOSE 80

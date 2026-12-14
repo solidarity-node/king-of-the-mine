@@ -1,0 +1,23 @@
+# The web app's own Caddy, in plain HTTP inside the network: the proxy in front
+# holds the certificate (deploy/king-of-the-mine.caddy).
+:80 {
+	encode zstd gzip
+
+	# The chain, on the app's own origin: a wallet or the device's key signs
+	# there, without CORS. CHAIN_RPC is the node, the server's RPC_URL
+	# (deploy/docker-compose.yml): moving to another chain is a change of .env.
+	handle_path /rpc* {
+		reverse_proxy {$CHAIN_RPC} {
+			header_up Host {upstream_hostport}
+		}
+	}
+
+	handle {
+		root * /srv
+		# The fonts of the sign-in email (public/email) load from the mail apps,
+		# on another origin: they need CORS.
+		header /email/* Access-Control-Allow-Origin *
+		try_files {path} /index.html
+		file_server
+	}
+}

@@ -72,7 +72,7 @@ docker exec caddy caddy validate --config /etc/caddy/Caddyfile
 docker exec caddy caddy reload --config /etc/caddy/Caddyfile
 ```
 
-Caddy routes `/api` to the game server, `/rpc` to Onyx, and the rest to the web app. It passes Cloudflare's `CF-Connecting-IP` to the server as the client's address (`TRUST_PROXY=1`).
+Caddy routes `/api` to the game server and the rest to the web app, whose own Caddy relays `/rpc` to the chain of `RPC_URL` (`apps/web/Caddyfile`). It passes Cloudflare's `CF-Connecting-IP` to the server as the client's address (`TRUST_PROXY=1`).
 
 ## 6. Backups
 
@@ -90,3 +90,30 @@ ssh <server> 'cd /root/projects/king-of-the-mine/deploy && docker compose up -d 
 ```
 
 A change to a realm needs a new version of its path (`game/v2`…), deployed in step 2.
+
+## Moving to another chain (the mainnet)
+
+The packages go on the mainnet with the same admin key as on the testnet. The mainnet has no faucet: measured on Onyx on 14 December, the nine packages and their data (the shop's items, the story's levels) hold ~54 GNOT of storage deposit, so the admin key needs ~60 GNOT with the fees. The server key pays the ranked results (~0.03 GNOT each): ~40 GNOT is ample to start.
+
+1. **Once, while the game is still on the testnet**: update the server (Updating, above) and copy `deploy/king-of-the-mine.caddy` into the proxy again, then reload Caddy (step 5). The proxy now sends `/rpc` to the web app, which relays it to the chain of `.env`. The server's log says `postgres: the data is for chain onyx-1`.
+2. **The packages** (your computer):
+
+   ```bash
+   git worktree add /tmp/kingofthemine-release HEAD
+   cd /tmp/kingofthemine-release
+   RPC=https://rpc.gno.land:443 CHAIN=gnoland-1 deploy/onyx-deploy.sh kingofthemine-admin
+   ```
+
+   Packages that pass the mainnet's checks are published by themselves (https://gpas.gno.land).
+3. **The admin setup** (your computer, in the repository):
+
+   ```bash
+   read -rs ADMIN_MNEMONIC && export ADMIN_MNEMONIC
+   RPC_URL=https://rpc.gno.land:443 SERVER_ADDRESS=g1… pnpm --filter @kingofthemine/server exec tsx src/adminSetup.ts
+   unset ADMIN_MNEMONIC
+   ```
+
+4. **GNOT for the server key**, sent from a key that holds some.
+5. **The switch** (on the server): in `deploy/.env`, set `RPC_URL=https://rpc.gno.land:443`, `CHAIN_ID=gnoland-1` and `GNOWEB_URL=https://gno.land`, then `docker compose up -d --build`. The web app is built again for the new chain.
+
+At its start on the new chain, the server forgets what it learned from the old one: each chain counts its players from 1, so the old numbers would name other players. The email accounts bind again on the new chain with their next ranked result, every key keeps its progress (experience, nuggets, story, looks), and the experience goes to the new chain with the next result. Lost: the friend lists (kept by player number), the premium items and diamonds bought on the testnet, the first names and avatars saved on the testnet, and any result still waiting for the old chain. The log says `postgres: moved from chain onyx-1 to gnoland-1: …`, then `chain https://rpc.gno.land:443: results go to …`. The server sends nothing to a node of another chain than `CHAIN_ID`: a wrong pair in `.env` only delays the results, with a warning in the log.

@@ -20,7 +20,7 @@ export const GAME_STORE = "gameStore";
       inject: [Config],
       useFactory: (config: Config) => {
         if (!config.databaseUrl) throw new Error("DATABASE_URL is required (or DEV=1 with the database of `make db`)");
-        return openStorage(config.databaseUrl);
+        return openStorage(config.databaseUrl, { chainId: config.chainId });
       },
     },
     { provide: STORE, inject: [STORAGE], useFactory: (storage: Storage) => storage.kv },

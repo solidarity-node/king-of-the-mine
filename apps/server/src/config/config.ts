@@ -2,6 +2,8 @@
 //
 //   DATABASE_URL     Postgres                         (required unless DEV=1: then the database of `make db`)
 //   RPC_URL          JSON-RPC of the node             (default http://127.0.0.1:26657)
+//   CHAIN_ID         the node's chain                 (default dev, gnodev's; onyx-1, gnoland-1): the server
+//                    sends nothing to a node of another chain, and forgets an old chain's player numbers (db/chain.ts)
 //   SERVER_MNEMONIC  seed of the server key           (required unless DEV=1; read by chain/serverKey.ts only)
 //   DEV=1            use the public gnodev test key, for a local chain only: the
 //                    server refuses to start with it on any other chain, since it
@@ -34,6 +36,7 @@ export class Config {
   readonly dev = dev;
   readonly port = Number(env.PORT ?? 8787);
   readonly rpcUrl = env.RPC_URL ?? "http://127.0.0.1:26657";
+  readonly chainId = env.CHAIN_ID ?? "dev";
   readonly gamePath = realmPaths.gamePath;
   readonly playersPath = realmPaths.playersPath;
   readonly shopPath = realmPaths.shopPath;

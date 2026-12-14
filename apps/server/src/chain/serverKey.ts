@@ -131,6 +131,12 @@ export class ServerKey implements OnApplicationBootstrap, OnModuleDestroy {
 
   private async connect(): Promise<void> {
     const provider = await GnoJSONRPCProvider.create(this.config.rpcUrl);
+    const network = (await provider.getStatus()).node_info.network;
+    if (network !== this.config.chainId) {
+      throw new Error(
+        `the node at ${this.config.rpcUrl} is on chain ${network}, not ${this.config.chainId} (CHAIN_ID)`,
+      );
+    }
     this.wallet.connect(provider);
     const signer = await KeySigner.fromMnemonic(this.mnemonic, this.config.rpcUrl, {
       defaultGasWanted: this.config.recordGas,

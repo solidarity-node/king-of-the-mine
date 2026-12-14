@@ -5,6 +5,10 @@
 #
 #   deploy/onyx-deploy.sh <admin key name in gnokey>
 #
+# On the mainnet, with the same key:
+#
+#   RPC=https://rpc.gno.land:443 CHAIN=gnoland-1 deploy/onyx-deploy.sh <admin key name>
+#
 # It asks the admin key's password once, checks it on this computer, and hands
 # it to each gnokey call on its standard input; the password is never written
 # to a file. When Onyx does not answer, it tries again, up to 20 times.

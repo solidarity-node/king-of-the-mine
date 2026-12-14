@@ -22,14 +22,8 @@ beta.king-of-the-mine.com {
 		}
 	}
 
-	# The chain (Onyx), on the app's own origin: a wallet or the device's key
-	# signs there, without CORS.
-	handle_path /rpc* {
-		reverse_proxy https://rpc.onyx.testnets.gno.land {
-			header_up Host {upstream_hostport}
-		}
-	}
-
+	# The web app, and /rpc, the chain on the app's own origin: the web app's
+	# Caddy relays it to the node of its .env (apps/web/Caddyfile).
 	handle {
 		reverse_proxy kingofthemine-web:80
 	}

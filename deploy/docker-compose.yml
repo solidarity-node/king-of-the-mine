@@ -41,6 +41,7 @@ services:
       DATABASE_URL: postgres://kingofthemine:${POSTGRES_PASSWORD}@db:5432/kingofthemine
       SERVER_MNEMONIC: ${SERVER_MNEMONIC:?set SERVER_MNEMONIC in deploy/.env}
       RPC_URL: ${RPC_URL:-https://rpc.onyx.testnets.gno.land:443}
+      CHAIN_ID: ${CHAIN_ID:-onyx-1}
       APP_URL: https://${DOMAIN:?set DOMAIN in deploy/.env}
       # Caddy is the one proxy in front of the server: it passes the client's address (king-of-the-mine.caddy).
       TRUST_PROXY: "1"
@@ -71,6 +72,9 @@ services:
         VITE_CHAIN_ID: ${CHAIN_ID:-onyx-1}
         VITE_GNOWEB_URL: ${GNOWEB_URL:-https://onyx.testnets.gno.land}
     container_name: kingofthemine-web
+    environment:
+      # The node the app's /rpc relays to: the server's (apps/web/Caddyfile).
+      CHAIN_RPC: ${RPC_URL:-https://rpc.onyx.testnets.gno.land:443}
     networks:
       - proxy
     restart: unless-stopped
