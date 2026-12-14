@@ -38,10 +38,12 @@ type profile struct {
 	xp      int64
 	matches int64
 	wins    int64
-	avatar  int             // the avatar chosen, plus one; 0 before any (avatars.gno)
-	race    int             // the race of the last match, plus one; 0 before any
-	in      [numBoards]bool // whether the player stands in each ranking (ranking.gno)
-	last    string          // the last matches, newest first, lastWidth characters each (remember)
+	avatar  int               // the avatar chosen, plus one; 0 before any (avatars.gno)
+	race    int               // the race of the last match, plus one; 0 before any
+	season  int64             // the season of ratings, plus one; 0 before any ranked match (seasons.gno)
+	ratings [numFormats]int64 // the ratings of that season, by format
+	in      [numBoards]bool   // whether the player stands in each ranking: a rating ranking of their season (ranking.gno)
+	last    string            // the last matches, newest first, lastWidth characters each (remember)
 }
 
 // profiles are packed: a profile costs its ~190 characters, not the objects
@@ -50,8 +52,9 @@ var profiles packed.Map // codec.IDKey(player) → the profile (encodeProfile)
 
 // A profile is written in fixed widths, so that reading it needs no loop
 // over its characters (each costs ~4,400 gas on chain): its xp, matches,
-// wins, avatar and race, in the widths below, whether the player stands in
-// each ranking (one character per ranking, 1 or 0), then the last matches.
+// wins, avatar, race, season and the season's ratings, in the widths below,
+// whether the player stands in each ranking (one character per ranking, 1
+// or 0), then the last matches.
 // Each field starts where the one before ends: change a width, and the
 // reads follow.
 const (
@@ -60,14 +63,20 @@ const (
 	winsWidth    = 8
 	avatarWidth  = 2
 	raceWidth    = 1
+	ratingWidth  = 7 // a rating plus ratingBase, as r/players writes it
 
-	xpAt        = 0
-	matchesAt   = xpAt + xpWidth
-	winsAt      = matchesAt + matchesWidth
-	avatarAt    = winsAt + winsWidth
-	raceAt      = avatarAt + avatarWidth
-	inAt        = raceAt + raceWidth // one character per ranking
-	profileHead = inAt + numBoards   // the last matches follow
+	xpAt          = 0
+	matchesAt     = xpAt + xpWidth
+	winsAt        = matchesAt + matchesWidth
+	avatarAt      = winsAt + winsWidth
+	raceAt        = avatarAt + avatarWidth
+	seasonFieldAt = raceAt + raceWidth
+	ratingsAt     = seasonFieldAt + seasonWidth
+	inAt          = ratingsAt + numFormats*ratingWidth // one character per ranking
+	profileHead   = inAt + numBoards                   // the last matches follow
+
+	// ratingBase is what a rating adds in a profile, so that it needs no sign.
+	ratingBase int64 = 1_000_000
 )
 
 // A last match is written in fixed widths too: its id, then its format, its
@@ -93,7 +102,11 @@ const (
 
 func encodeProfile(playerProfile profile) string {
 	encoded := codec.Pad(playerProfile.xp, xpWidth) + codec.Pad(playerProfile.matches, matchesWidth) + codec.Pad(playerProfile.wins, winsWidth) +
-		codec.Pad(int64(playerProfile.avatar), avatarWidth) + codec.Pad(int64(playerProfile.race), raceWidth)
+		codec.Pad(int64(playerProfile.avatar), avatarWidth) + codec.Pad(int64(playerProfile.race), raceWidth) +
+		codec.Pad(playerProfile.season, seasonWidth)
+	for _, rating := range playerProfile.ratings {
+		encoded += codec.Pad(rating+ratingBase, ratingWidth)
+	}
 	for board := 0; board < numBoards; board++ {
 		if playerProfile.in[board] {
 			encoded += "1"
@@ -111,13 +124,47 @@ func decodeProfile(encoded string) profile {
 		matches: int64(codec.Atou(encoded[matchesAt:winsAt])),
 		wins:    int64(codec.Atou(encoded[winsAt:avatarAt])),
 		avatar:  int(codec.Atou(encoded[avatarAt:raceAt])),
-		race:    int(codec.Atou(encoded[raceAt:inAt])),
+		race:    int(codec.Atou(encoded[raceAt:seasonFieldAt])),
+		season:  int64(codec.Atou(encoded[seasonFieldAt:ratingsAt])),
 		last:    encoded[profileHead:],
+	}
+	for format := range playerProfile.ratings {
+		at := ratingsAt + format*ratingWidth
+		playerProfile.ratings[format] = int64(codec.Atou(encoded[at:at+ratingWidth])) - ratingBase
 	}
 	for board := 0; board < numBoards; board++ {
 		playerProfile.in[board] = encoded[inAt+board] == '1'
 	}
 	return playerProfile
+}
+
+// seasonRating is the rating of profile p in format during season number:
+// seasonStartRating before their first ranked match of that season.
+func (p profile) seasonRating(format int, number int64) int64 {
+	if p.season != number+1 {
+		return seasonStartRating
+	}
+	return p.ratings[format]
+}
+
+// joinSeason makes season number the season of the ratings of player id,
+// of profile p: at their first ranked match of a season, the season their
+// profile held goes to their seasons played (fileSeason), and every rating
+// starts again at seasonStartRating, out of the season's rankings. Their
+// places in the rankings of an older season stay where that season ended.
+// The caller saves p.
+func (p *profile) joinSeason(id uint64, number int64) {
+	if p.season == number+1 {
+		return
+	}
+	if p.season != 0 {
+		fileSeason(id, p.entry())
+	}
+	p.season = number + 1
+	for format := range p.ratings {
+		p.ratings[format] = seasonStartRating
+		p.in[format] = false
+	}
 }
 
 // profileOf returns a player's profile, empty for a player who never played.
@@ -225,9 +272,9 @@ func CarryXP(cur realm, addr address, xp int64) {
 	xpBefore := playerProfile.xp
 	playerProfile.addXP(xp)
 	if players.IsRanked(id) {
-		move(&playerProfile, id, levelBoard, xpBefore, playerProfile.xp)
+		moveLevel(&playerProfile, id, xpBefore, playerProfile.xp)
 	} else {
-		leaveRankings(&playerProfile, id, xpBefore)
+		leaveRankings(&playerProfile, id, xpBefore, currentSeason().number)
 	}
 	saveProfile(id, playerProfile)
 	chain.Emit(

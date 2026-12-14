@@ -15,12 +15,19 @@ const (
 )
 
 // Render shows the results in gnoweb: "" for the latest matches,
-// "match/{id}" for one match, "player/{id}" for one player and "ranking"
-// for the best players.
+// "match/{id}" for one match, "player/{id}" for one player, "ranking" for
+// the best players of the season running, and "ranking?season={n}" for
+// those of a season gone.
 func Render(path string) string {
 	switch {
 	case path == "ranking":
-		return renderRanking()
+		return renderRanking(currentSeason().number)
+	case strings.HasPrefix(path, "ranking?season="):
+		number, err := strconv.ParseInt(strings.TrimPrefix(path, "ranking?season="), 10, 64)
+		if err == nil && number >= 0 && number <= currentSeason().number {
+			return renderRanking(number)
+		}
+		return "# Season not found\n"
 	case strings.HasPrefix(path, "match/"):
 		id, err := strconv.ParseUint(strings.TrimPrefix(path, "match/"), 10, 64)
 		if match, ok := getResult(id); err == nil && ok {
@@ -52,8 +59,9 @@ func renderHome() string {
 			count(int(resultCount), "match", "matches") + " on record · " + count(boards[levelBoard].Size(), "ranked player", "ranked players") + "\n\n" +
 			button(gamePath+":ranking", "See the ranking"),
 	}))
-	if top := podium(0); top != "" {
-		page.WriteString("## Best duellists\n\n" + top)
+	number := currentSeason().number
+	if top := podium(0, number); top != "" {
+		page.WriteString("## Best duellists · " + seasonName(number) + "\n\n" + top)
 	}
 	page.WriteString("## Latest matches\n\n")
 	if len(recent) == 0 {
@@ -122,11 +130,23 @@ func renderPlayer(id uint64) string {
 		card.WriteString("Avatar: " + avatars[avatar].name + "\n\n")
 	}
 	card.WriteString("Matches: " + strconv.FormatInt(playerProfile.matches, 10) + ", wins: " + strconv.FormatInt(playerProfile.wins, 10) + "\n\n")
-	card.WriteString("Rating: " + strconv.FormatInt(players.Elo(id, 0), 10) + " in 1v1, " + strconv.FormatInt(players.Elo(id, 1), 10) + " in 2v2")
+	number := currentSeason().number
+	var ratings, allTime []string
+	for format := 0; format < numFormats; format++ {
+		rating := strconv.FormatInt(playerProfile.seasonRating(format, number), 10) + " in " + glossary.FormatName(format)
+		if rank := rankOf(playerProfile, id, format, number); rank > 0 {
+			rating += " (#" + strconv.Itoa(rank) + ")"
+		}
+		ratings = append(ratings, rating)
+		allTime = append(allTime, strconv.FormatInt(players.Elo(id, uint8(format)), 10)+" in "+glossary.FormatName(format))
+	}
+	card.WriteString(seasonName(number) + " rating: " + strings.Join(ratings, ", "))
 	if !players.IsRanked(id) {
 		card.WriteString(" (guests and bots are not ranked)")
 	}
+	card.WriteString("\n\nAll-time rating: " + strings.Join(allTime, ", "))
 	page.WriteString(columns([]string{picture(faceOf(id)), card.String()}))
+	page.WriteString(seasonsTable(id, playerProfile))
 	page.WriteString("## Latest matches\n\n")
 	last := playerProfile.lastMatches()
 	for _, entry := range last {
@@ -146,6 +166,36 @@ func renderPlayer(id uint64) string {
 		page.WriteString("No match yet.\n")
 	}
 	return page.String()
+}
+
+// seasonsTable lists the seasons a player played ranked, newest first,
+// pastSeasonsListed at most: their rating and rank in each format.
+func seasonsTable(id uint64, playerProfile profile) string {
+	played := seasonsOf(id, playerProfile, pastSeasonsListed)
+	if len(played) == 0 {
+		return ""
+	}
+	var table strings.Builder
+	table.WriteString("## Seasons\n\n| Season |")
+	for format := 0; format < numFormats; format++ {
+		table.WriteString(" " + glossary.FormatName(format) + " |")
+	}
+	table.WriteString("\n|---|" + strings.Repeat("---|", numFormats) + "\n")
+	for _, entry := range played {
+		table.WriteString("| [" + seasonName(entry.number) + "](:ranking?season=" + strconv.FormatInt(entry.number, 10) + ") |")
+		for format := 0; format < numFormats; format++ {
+			cell := "—"
+			if entry.in[format] {
+				cell = strconv.FormatInt(entry.ratings[format], 10)
+				if rank := seasonRank(format, entry.number, entry.ratings[format], id); rank > 0 {
+					cell += " (#" + strconv.Itoa(rank) + ")"
+				}
+			}
+			table.WriteString(" " + cell + " |")
+		}
+		table.WriteString("\n")
+	}
+	return table.String() + "\n"
 }
 
 // outcome says who won: by name in 1v1, by team in 2v2.

@@ -77,7 +77,7 @@ var (
 
 // InitialGameRealm is the game realm authorized at deployment. The admin can
 // authorize a later version with SetGameRealm.
-const InitialGameRealm = "gno.land/r/nym-kingofthemine042/game/v1"
+const InitialGameRealm = "gno.land/r/nym-kingofthemine042/game/v2"
 
 // InitialShopRealm is the shop realm authorized at deployment, to change a
 // player's name once they have paid for it. The admin can authorize a later

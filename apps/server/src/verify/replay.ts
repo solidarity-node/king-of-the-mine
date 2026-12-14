@@ -11,7 +11,7 @@ import { applyMove } from "../game/games/moves.ts";
 import { moveOf } from "../http/pipes.ts";
 import { arrayOf, type Checked, isNumber, isString, objectOf } from "../shape.ts";
 
-/** What the replay reads of the realm's ResultJSON (r/…/game/v1). */
+/** What the replay reads of the realm's ResultJSON (r/…/game/v2). */
 export const isRecordedResult = objectOf({
   id: isNumber,
   format: isNumber,

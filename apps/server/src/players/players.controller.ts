@@ -40,8 +40,12 @@ export class PlayersController {
   async ranking(@Caller() me: string, @Query("board", RankingBoardQuery) board: RankingBoard) {
     try {
       const id = await this.chainIds.of(me);
-      const [top, you] = await Promise.all([this.rankings.top(board), id === null ? null : this.rankings.card(id)]);
-      return { ...top, you };
+      const [top, season, you] = await Promise.all([
+        this.rankings.top(board),
+        this.rankings.season(),
+        id === null ? null : this.rankings.card(id),
+      ]);
+      return { ...top, season, you };
     } catch (err) {
       console.warn("ranking:", messageOf(err));
       throw new ServiceUnavailableException("the ranking cannot be read right now; try again in a moment");

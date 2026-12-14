@@ -12,5 +12,5 @@ export const config = {
   serverUrl: (env.VITE_SERVER_URL as string | undefined) ?? `${location.origin}/api`,
   /** gnoweb, where the results of the matches are on chain. */
   gnowebUrl: (env.VITE_GNOWEB_URL as string | undefined) ?? "http://localhost:8888",
-  gamePath: (env.VITE_GAME_PATH as string | undefined) ?? "gno.land/r/nym-kingofthemine042/game/v1",
+  gamePath: (env.VITE_GAME_PATH as string | undefined) ?? "gno.land/r/nym-kingofthemine042/game/v2",
 };

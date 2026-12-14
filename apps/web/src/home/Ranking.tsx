@@ -3,13 +3,16 @@ import { RankingBoard, type HelpFacts, type PlayerCard, type Ranking, type Ranke
 import { Avatar, avatarIndex } from "../ui/Avatar.tsx";
 import { rankingPage } from "../lib/chainLinks.ts";
 import { count, playerName } from "../lib/names.ts";
+import { seasonText } from "../lib/season.ts";
 import type { Session } from "../lib/session.ts";
 import { useHelpFacts } from "../lib/useHelpFacts.ts";
 
 // The rankings of the chain: the rating in 1v1, in
-// 2v2, and the level. Only players who signed in are ranked. The server
-// reads the chain and keeps each answer a few seconds; the app shows the
-// top ten and where the player stands.
+// 2v2, and the level. Only players who signed in are ranked. The ratings
+// are the season's: each season starts every player again from the
+// starting rating. The server reads the chain and keeps each answer a few
+// seconds; the app shows the season, the top ten and where the player
+// stands.
 
 const tabs = [
   { board: RankingBoard.Duel, label: "1v1 rating" },
@@ -91,6 +94,9 @@ export function RankingBoardView({
           </button>
         ))}
       </div>
+      {ranking && board !== RankingBoard.Level && (
+        <p className="ranking-season">{seasonText(ranking.season, Math.floor(Date.now() / 1000))}</p>
+      )}
       <ol aria-live="polite">
         {!shown && (
           <li className="ranking-note">{failed ? "The ranking cannot be read right now." : "Reading the ranking…"}</li>

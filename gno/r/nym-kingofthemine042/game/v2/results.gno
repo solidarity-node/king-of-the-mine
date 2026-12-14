@@ -1,8 +1,10 @@
 // Package game keeps the results of King of the Mine on chain. The game
 // server referees the matches off chain, so that a move costs the players
 // nothing; once a match is over, the server writes its result here, in one
-// transaction: who played, who won, the scores. This realm then changes the
-// ratings in r/players when the match is ranked.
+// transaction: who played, who won, the scores. When the match is ranked,
+// this realm then changes the players' ratings: their rating of the
+// current season (seasons.gno), here, and their all-time rating in
+// r/players.
 //
 // Every byte of state is paid for, so a result is not kept forever
 // here: it goes out in the MatchRecorded event of its transaction, which the
@@ -15,7 +17,6 @@ import (
 	"chain"
 	"strconv"
 	"strings"
-	"time"
 
 	"gno.land/p/nym-kingofthemine042/codec/v1"
 	"gno.land/p/nym-kingofthemine042/elo/v1"
@@ -83,7 +84,7 @@ type resultPlayer struct {
 	race     int
 	score    int64 // milli-gems at the end
 	produced int64 // milli-gems produced during the match, the tie-break
-	eloDelta int64
+	eloDelta int64 // the change of the season rating
 	xp       int64 // experience the match gave, counted by the game server
 }
 
@@ -131,8 +132,9 @@ var (
 // here. An address the chain has never seen becomes a player.
 //
 // The match is ranked when every seat is a ranked player at level 5 at
-// least: then the ratings change, as Elo between the two teams, and the
-// rankings follow (ranking.gno). surrenderTeam is the team that
+// least: then the ratings change, as Elo between the two teams, the rating
+// of the season running and the all-time one, and the rankings follow
+// (ranking.gno). surrenderTeam is the team that
 // surrendered, -1 if none. startAt and endedAt are the start and the end of
 // play; a team that surrenders during the countdown ends the match before
 // its start. proof is the sha256 of the server's journal of the match's
@@ -140,13 +142,14 @@ var (
 // replay it with the open referee.
 func RecordMatch(cur realm, id uint64, format, length, winner, surrenderTeam int, startAt, endedAt int64, seats, proof string) {
 	assertServer(cur, "game: only the game server records results")
+	now := clock()
 	match := &result{
 		id:            id,
 		format:        format,
 		length:        length,
 		startAt:       startAt,
 		endedAt:       endedAt,
-		recordedAt:    time.Now().Unix(),
+		recordedAt:    now,
 		winner:        winner,
 		surrenderTeam: surrenderTeam,
 		proof:         proof,
@@ -155,8 +158,9 @@ func RecordMatch(cur realm, id uint64, format, length, winner, surrenderTeam int
 	addresses, seatRows := parseSeats(seats, seatCount(format))
 	match.players = seatRows
 	states := seatPlayers(cur, match, addresses)
-	rate(cur, match, states)
-	updateProfiles(match, states)
+	number := seasonAt(now).number
+	rate(cur, match, states, number)
+	updateProfiles(match, states, number)
 	publish(match)
 }
 
@@ -203,12 +207,10 @@ func (r *result) check() {
 }
 
 // seatState is what recording a match reads once about the player of a
-// seat on chain: their profile, whether they can stand in the rankings,
-// and, once rate has run, their rating in the match's format before it.
+// seat on chain: their profile, and whether they can stand in the rankings.
 type seatState struct {
-	profile      profile
-	canBeRanked  bool
-	ratingBefore int64
+	profile     profile
+	canBeRanked bool
 }
 
 // seatPlayers finds the player of each seat on chain, and creates the
@@ -247,31 +249,38 @@ func seatPlayers(cur realm, match *result, addresses []address) []seatState {
 	return states
 }
 
-// rate changes the ratings in r/players after a ranked match, as Elo
-// between the two teams. It notes each seat's change in the match, and
-// each seat's rating before it in states.
-func rate(cur realm, match *result, states []seatState) {
+// rate changes the ratings after a ranked match during season number, as
+// Elo between the two teams: the season ratings, whose change each seat
+// notes in the match, and the all-time ratings in r/players.
+func rate(cur realm, match *result, states []seatState, number int64) {
 	if !match.ranked {
 		return
 	}
-	teamDeltas, ratingsBefore := match.eloDeltas()
+	seasonRatings := make([]int64, len(match.players))
+	allTimeRatings := make([]int64, len(match.players))
 	ids := make([]uint64, len(match.players))
+	for i, seat := range match.players {
+		seasonRatings[i] = states[i].profile.seasonRating(match.format, number)
+		allTimeRatings[i] = players.Elo(seat.playerID, uint8(match.format))
+		ids[i] = seat.playerID
+	}
+	seasonDeltas := match.eloDeltas(seasonRatings)
+	allTimeDeltas := match.eloDeltas(allTimeRatings)
 	seatDeltas := make([]int64, len(match.players))
 	for i := range match.players {
 		seat := &match.players[i]
-		seat.eloDelta = teamDeltas[seat.team]
-		states[i].ratingBefore = ratingsBefore[i]
-		ids[i] = seat.playerID
-		seatDeltas[i] = seat.eloDelta
+		seat.eloDelta = seasonDeltas[seat.team]
+		seatDeltas[i] = allTimeDeltas[seat.team]
 	}
 	players.ApplyElo(cross(cur), uint8(match.format), ids, seatDeltas)
 }
 
 // updateProfiles adds the match to the profile of each player on chain,
-// and moves them in the rankings: in the rating of the format after a
-// ranked match, in the level after any match. A player who can no longer
-// stand in the rankings leaves them all.
-func updateProfiles(match *result, states []seatState) {
+// and moves them in the rankings: in the rating of the format during season
+// number after a ranked match, in the level after any match. A player who
+// can no longer stand in the rankings leaves those of the season and the
+// level ranking.
+func updateProfiles(match *result, states []seatState, number int64) {
 	for i, seat := range match.players {
 		if seat.kind != onChain {
 			continue
@@ -282,11 +291,12 @@ func updateProfiles(match *result, states []seatState) {
 		playerProfile.gain(seat.xp, seat.team == match.winner)
 		if state.canBeRanked {
 			if match.ranked {
-				move(&playerProfile, seat.playerID, match.format, state.ratingBefore, state.ratingBefore+seat.eloDelta)
+				playerProfile.joinSeason(seat.playerID, number)
+				moveRating(&playerProfile, seat.playerID, match.format, playerProfile.ratings[match.format]+seat.eloDelta)
 			}
-			move(&playerProfile, seat.playerID, levelBoard, xpBefore, playerProfile.xp)
+			moveLevel(&playerProfile, seat.playerID, xpBefore, playerProfile.xp)
 		} else {
-			leaveRankings(&playerProfile, seat.playerID, xpBefore)
+			leaveRankings(&playerProfile, seat.playerID, xpBefore, number)
 		}
 		playerProfile.remember(match, seat)
 		saveProfile(seat.playerID, playerProfile)
@@ -516,12 +526,11 @@ func seatCount(format int) int {
 }
 
 // eloDeltas is the rating change of each team, Elo between the average
-// ratings of the two teams, and the rating of each seat before the match.
-func (r *result) eloDeltas() ([2]int64, []int64) {
+// ratings of the two teams; ratings are those of the seats before the
+// match.
+func (r *result) eloDeltas(ratings []int64) [2]int64 {
 	var teams [2][]int64
-	ratings := make([]int64, len(r.players))
 	for i, seat := range r.players {
-		ratings[i] = players.Elo(seat.playerID, uint8(r.format))
 		teams[seat.team] = append(teams[seat.team], ratings[i])
 	}
 	rating0, rating1 := elo.TeamRating(teams[0]), elo.TeamRating(teams[1])
@@ -532,7 +541,7 @@ func (r *result) eloDeltas() ([2]int64, []int64) {
 	case 1:
 		score0 = elo.Loss
 	}
-	return [2]int64{elo.Delta(rating0, rating1, score0), elo.Delta(rating1, rating0, elo.Win-score0)}, ratings
+	return [2]int64{elo.Delta(rating0, rating1, score0), elo.Delta(rating1, rating0, elo.Win-score0)}
 }
 
 // getResult is a result among the last kept.

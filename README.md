@@ -8,7 +8,7 @@ You can play without a wallet and without GNOT. Only cosmetics are sold, so noth
 |---|---|
 | ▶️ Play | https://beta.king-of-the-mine.com |
 | 🎬 Demo video | https://youtu.be/hAiOf-3COdo |
-| ⛓️ Realms on Onyx (testnet) | [game/v1](https://onyx.testnets.gno.land/r/nym-kingofthemine042/game/v1) (rankings and matches) · [players](https://onyx.testnets.gno.land/r/nym-kingofthemine042/players) · [shop/v1](https://onyx.testnets.gno.land/r/nym-kingofthemine042/shop/v1) · [campaign/v1](https://onyx.testnets.gno.land/r/nym-kingofthemine042/campaign/v1) |
+| ⛓️ Realms on Onyx (testnet) | [game/v2](https://onyx.testnets.gno.land/r/nym-kingofthemine042/game/v2) (rankings by season and matches) · [players](https://onyx.testnets.gno.land/r/nym-kingofthemine042/players) · [shop/v1](https://onyx.testnets.gno.land/r/nym-kingofthemine042/shop/v1) · [campaign/v1](https://onyx.testnets.gno.land/r/nym-kingofthemine042/campaign/v1) |
 
 Built for the [Gnome Tavern hackathon](https://dorahacks.io/hackathon/gnome-tavern/detail) on Gno v1.8.0-rc.1.
 
@@ -91,7 +91,7 @@ Races are chosen blind. The server keeps each choice secret until the lobby is f
 
 **Accounts.** A guest plays at once, with a key the browser creates. Signing in with an **email** (a magic link, no password) or an **Adena wallet** keeps your progress on every device and lets you enter the rankings.
 
-**Ranked matches** are matches found by *Find a player* in which every player is signed in, at level 5 or more, and no seat is a bot. Only ranked matches change Elo and go on the chain. Leaving a ranked match closes *Find a player* for 5 minutes.
+**Ranked matches** are matches found by *Find a player* in which every player is signed in, at level 5 or more, and no seat is a bot. Only ranked matches change Elo and go on the chain. The Elo of the rankings goes by **season**: every player starts a season at 1000, and the rankings of the seasons gone stay on chain; the all-time Elo carries on across the seasons. Leaving a ranked match closes *Find a player* for 5 minutes.
 
 **Progress:** experience and levels, unlockable races and avatars, daily challenges, medals, and nuggets that you earn by playing and spend on cosmetics. **Diamonds**, the premium currency, also buy only cosmetics. During the test, diamond packs come from a demo payment page that charges nothing.
 
@@ -105,8 +105,8 @@ Races are chosen blind. The server keeps each choice secret until the lobby is f
 
 | Package | Role |
 |---|---|
-| [`r/nym-kingofthemine042/players`](https://onyx.testnets.gno.land/r/nym-kingofthemine042/players) | Players: their addresses (up to 16 keys each), names, Elo ratings, guest and verified marks. Deployed once, so it holds every function the game will need |
-| [`r/nym-kingofthemine042/game/v1`](https://onyx.testnets.gno.land/r/nym-kingofthemine042/game/v1) | Results of ranked matches, Elo updates, three rankings (1v1, 2v2, level), experience and levels, avatars, and the gnoweb pages |
+| [`r/nym-kingofthemine042/players`](https://onyx.testnets.gno.land/r/nym-kingofthemine042/players) | Players: their addresses (up to 16 keys each), names, all-time Elo ratings, guest and verified marks. Deployed once, so it holds every function the game will need |
+| [`r/nym-kingofthemine042/game/v2`](https://onyx.testnets.gno.land/r/nym-kingofthemine042/game/v2) | Results of ranked matches, Elo by season (every season's rankings and each player's seasons stay on chain) and the all-time Elo in `players`, rankings (1v1 and 2v2 of the season, level), experience and levels, avatars, and the gnoweb pages |
 | [`r/nym-kingofthemine042/shop/v1`](https://onyx.testnets.gno.land/r/nym-kingofthemine042/shop/v1) | The premium catalogue, diamond balances and the items players own |
 | [`r/nym-kingofthemine042/campaign/v1`](https://onyx.testnets.gno.land/r/nym-kingofthemine042/campaign/v1) | The story's chapters and levels |
 | [`p/nym-kingofthemine042/elo/v1`](https://onyx.testnets.gno.land/p/nym-kingofthemine042/elo/v1) | Elo in integers: starts at 1000, K = 32, team average in 2v2 |
@@ -122,7 +122,7 @@ What to look at:
   ```bash
   SERVER_URL=https://beta.king-of-the-mine.com/api RPC_URL=https://rpc.onyx.testnets.gno.land:443 make verify MATCH=12
   ```
-- **`Render()` is a full interface.** The pages are a home page, `match/{id}`, `player/{id}` and `ranking`. They show podiums, player cards and SVG art stored on the chain, and use gnoweb's columns, buttons and alerts. Every name a player types goes through `p/nt/markdown/sanitize/v0`.
+- **`Render()` is a full interface.** The pages are a home page, `match/{id}`, `player/{id}`, `ranking` and `ranking?season={n}` for a season gone. They show podiums, player cards and SVG art stored on the chain, and use gnoweb's columns, buttons and alerts. Every name a player types goes through `p/nt/markdown/sanitize/v0`.
 - **A free wallet sign-in.** Adena signs a message (tm2's sign-data format, no transaction, no fee) that names a game key of the device; the server checks it and lets the key play for the wallet. The wallet reaches the chain at its first ranked result, which the server pays. A wallet can also attach a key on chain with `AuthorizeKey` and revoke it with `RevokeKey`.
 - **Gas is measured, not guessed.** The server has the node simulate each transaction (free), then asks for the gas used plus a margin.
 - **Nothing personal goes on the chain:** no emails, IP addresses or payment ids.
@@ -131,11 +131,13 @@ What to look at:
 
 ```bash
 RPC=https://rpc.onyx.testnets.gno.land:443     # or 127.0.0.1:26657 for the local chain
-GAME=gno.land/r/nym-kingofthemine042/game/v1
+GAME=gno.land/r/nym-kingofthemine042/game/v2
 
 gnokey query vm/qeval   -remote $RPC -data "$GAME.ResultCount()"
 gnokey query vm/qeval   -remote $RPC -data "$GAME.ResultJSON(1)"          # one of the 20 latest results
-gnokey query vm/qeval   -remote $RPC -data "$GAME.RankingJSON(0, 0, 10)"  # 0: 1v1 Elo, 1: 2v2 Elo, 2: level
+gnokey query vm/qeval   -remote $RPC -data "$GAME.RankingJSON(0, 0, 10)"  # this season: 0: 1v1 Elo, 1: 2v2 Elo; 2: level
+gnokey query vm/qeval   -remote $RPC -data "$GAME.SeasonJSON()"           # the season running, its start and end
+gnokey query vm/qeval   -remote $RPC -data "$GAME.SeasonsJSON(1)"         # the seasons of player 1: rating and rank in each
 gnokey query vm/qrender -remote $RPC -data "$GAME:ranking"                # the ranking page, as gnoweb shows it
 ```
 
@@ -182,7 +184,7 @@ make dev        # Postgres, the local chain, the game server and the web app
 ```
 
 - The game: http://localhost:5173. For a second player on the same machine, use http://player2.localhost:5173.
-- The chain's pages (gnoweb): http://localhost:8888/r/nym-kingofthemine042/game/v1
+- The chain's pages (gnoweb): http://localhost:8888/r/nym-kingofthemine042/game/v2
 
 Locally, the server signs with gnodev's public test key. That key is the realms' admin on gnodev, so the server adds the shop catalogue and the story levels at start. Email sign-in links appear in the app instead of being sent. `make` lists every command.
 

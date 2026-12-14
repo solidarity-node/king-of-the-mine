@@ -8,7 +8,7 @@ import (
 )
 
 // New names: a player's first name is free, on their card, once they reach
-// the level game/v1 asks for (NameLevel). After that, a new name costs
+// the level the game realm asks for (NameLevel). After that, a new name costs
 // diamonds: the shop takes them, then renames the player in r/players.
 
 // DefaultRenameDiamonds is the price of a new name until the admin sets it:

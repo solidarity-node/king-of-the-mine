@@ -6,7 +6,7 @@ import { rpcRequest } from "./rpc.ts";
 export interface ChainConfig {
   /** JSON-RPC endpoint of a Gno node, e.g. http://127.0.0.1:26657 */
   rpcUrl: string;
-  /** Package path of the game realm, e.g. gno.land/r/nym-kingofthemine042/game/v1 */
+  /** Package path of the game realm, e.g. gno.land/r/nym-kingofthemine042/game/v2 */
   gamePath: string;
   /** Package path of the players realm. */
   playersPath: string;

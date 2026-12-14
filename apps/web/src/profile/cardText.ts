@@ -2,6 +2,7 @@
 // where the reader stands with the player as friends.
 import type { FriendsView, NameCheck, PlayerCard } from "@kingofthemine/core";
 import { count, type NameRule } from "../lib/names.ts";
+import { seasonName } from "../lib/season.ts";
 
 /** The chain's refusals, as a sentence: "players: this name is taken" → "This name is taken". */
 export function plainRefusal(message: string): string {
@@ -33,6 +34,17 @@ export function friendLink(friends: FriendsView | null, card: PlayerCard | null 
 export function ratingText(card: PlayerCard | null | undefined, format: number, startingRating: number | null): string {
   const rating = card?.ratings[format] ?? startingRating;
   return rating === null ? "—" : count(rating);
+}
+
+/**
+ * Under the ratings, which are the season's: the season, and the ratings of
+ * all seasons together. "Season 1 ratings · all-time 1,016 in 1v1, 1,000 in
+ * 2v2"; null until the card is read.
+ */
+export function allTimeText(card: PlayerCard | null | undefined): string | null {
+  if (!card) return null;
+  const [duel = 0, teams = 0] = card.allTimeRatings;
+  return `${seasonName(card.season)} ratings · all-time ${count(duel)} in 1v1, ${count(teams)} in 2v2`;
 }
 
 /** A place in a ranking board, or "unranked". */

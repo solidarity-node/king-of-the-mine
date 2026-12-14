@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	testGameRealm = "gno.land/r/nym-kingofthemine042/game/v1"
+	testGameRealm = "gno.land/r/nym-kingofthemine042/game/v2"
 	testShopRealm = "gno.land/r/nym-kingofthemine042/shop/v1"
 )
 

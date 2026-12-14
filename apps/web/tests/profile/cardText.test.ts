@@ -1,6 +1,7 @@
 import type { PlayerCard } from "@kingofthemine/core";
 import { describe, expect, it } from "vitest";
 import {
+  allTimeText,
   cardName,
   friendLink,
   nameCheckText,
@@ -39,6 +40,14 @@ describe("the card's words", () => {
     expect(ratingText(null, 0, null)).toBe("—");
     expect(rankText(card({}), 0)).toBe("#3");
     expect(rankText(card({}), 1)).toBe("unranked");
+  });
+
+  it("says whose season the ratings are, and the all-time ones", () => {
+    expect(allTimeText(card({ season: 1, allTimeRatings: [1016, 1000] }))).toBe(
+      "Season 1 ratings · all-time 1,016 in 1v1, 1,000 in 2v2",
+    );
+    expect(allTimeText(card({}))).toBe("Preseason ratings · all-time 1,000 in 1v1, 1,000 in 2v2");
+    expect(allTimeText(null)).toBeNull();
   });
 
   it("says what the name check found", () => {

@@ -391,7 +391,7 @@ describe("art", async () => {
     const fsModule = "node:fs";
     const { readFileSync } = (await import(fsModule)) as { readFileSync: (path: URL, encoding: "utf8") => string };
     const gno = readFileSync(
-      new URL("../../../gno/r/nym-kingofthemine042/game/v1/avatars.gno", import.meta.url),
+      new URL("../../../gno/r/nym-kingofthemine042/game/v2/avatars.gno", import.meta.url),
       "utf8",
     );
     // The rows of `var avatars`: {"Grower", "gnome-tinkerer", 1},

@@ -1,5 +1,5 @@
-// What the realms' admin sets up: the server key, the shop's catalogue and the
-// story. On gnodev the server key is the admin and does it at start (serverKey.ts); on
+// What the realms' admin sets up: the game realm players trusts, the server key,
+// the shop's catalogue and the story. On gnodev the server key is the admin and does it at start (serverKey.ts); on
 // another chain the admin runs adminSetup.ts. Each step sends only what is missing.
 
 import { readAddress, readString, type ChainReader, type RealmCall } from "@kingofthemine/core";
@@ -9,7 +9,7 @@ import { catalogueCalls, isChainCatalog } from "../shop/shop.ts";
 
 const env = process.env;
 export const realmPaths = {
-  gamePath: env.GAME_PATH ?? "gno.land/r/nym-kingofthemine042/game/v1",
+  gamePath: env.GAME_PATH ?? "gno.land/r/nym-kingofthemine042/game/v2",
   playersPath: env.PLAYERS_PATH ?? "gno.land/r/nym-kingofthemine042/players",
   shopPath: env.SHOP_PATH ?? "gno.land/r/nym-kingofthemine042/shop/v1",
   campaignPath: env.CAMPAIGN_PATH ?? "gno.land/r/nym-kingofthemine042/campaign/v1",
@@ -32,6 +32,26 @@ export interface Admin {
   me: string;
   /** Sends calls to a realm in one transaction. */
   send(label: string, pkgPath: string, calls: RealmCall[], gasWanted: number): Promise<unknown>;
+}
+
+/**
+ * Makes the game realm of `realmPaths` the one players trusts with ratings and
+ * new players. players authorizes the game realm of its code when it is
+ * deployed; a chain where it went out before that version, such as Onyx, needs
+ * the admin's SetGameRealm once.
+ */
+export async function ensureGameRealm(admin: Admin): Promise<void> {
+  const path = realmPaths.playersPath;
+  const game = realmPaths.gamePath;
+  if ((await readString(admin.reader, path, "GameRealm()")) === game) return;
+  const adminAddress = await readAddress(admin.reader, path, "Admin()");
+  if (adminAddress !== admin.me) {
+    return console.warn(
+      `players: the game realm is not ${game}; the admin ${adminAddress} calls SetGameRealm(${game})`,
+    );
+  }
+  await admin.send("Authorize the game realm", path, [{ func: "SetGameRealm", args: [game] }], serverGas);
+  console.log(`players: ${game} is the game realm`);
 }
 
 /** Makes `server` the players realm's server key. */

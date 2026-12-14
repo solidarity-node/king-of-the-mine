@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"gno.land/p/nym-kingofthemine042/art/v1"
-	"gno.land/r/nym-kingofthemine042/players"
 )
 
 // The pictures and buttons of the Render pages:
@@ -19,7 +18,7 @@ var raceArt = [numRaces]string{"gnome-tinkerer", "goblin-raider", "dwarf-warden"
 
 // Where gnoweb shows the pages and takes the calls of this realm. A new
 // version of this realm changes gamePath.
-const gamePath = "/r/nym-kingofthemine042/game/v1"
+const gamePath = "/r/nym-kingofthemine042/game/v2"
 
 func picture(name string) string {
 	return "![](" + art.DataURL(name) + ")"
@@ -56,17 +55,16 @@ func xpBar(into, next int64) string {
 	return strings.Repeat("▰", full) + strings.Repeat("▱", 10-full)
 }
 
-// podium shows the first three players of a ranking board, with their faces.
-func podium(board int) string {
+// podium shows the first three players of a ranking board, during season
+// number for a rating ranking, with their faces.
+func podium(board int, number int64) string {
 	var blocks []string
-	boards[board].IterateByOffset(0, 3, func(key, _ string) bool {
-		id := rankedID(key)
-		score := strconv.FormatInt(players.Elo(id, uint8(board)), 10) + " rating"
+	eachRanked(board, number, 0, 3, func(rank int, id uint64, value int64) {
+		score := strconv.FormatInt(value, 10) + " rating"
 		if board == levelBoard {
-			score = "Level " + strconv.FormatInt(levelOf(profileOf(id).xp), 10)
+			score = "Level " + strconv.FormatInt(levelOf(value), 10)
 		}
-		blocks = append(blocks, picture(faceOf(id))+"\n\n**"+strconv.Itoa(len(blocks)+1)+".** "+playerLink(id)+"\n\n"+score)
-		return false
+		blocks = append(blocks, picture(faceOf(id))+"\n\n**"+strconv.Itoa(rank)+".** "+playerLink(id)+"\n\n"+score)
 	})
 	if len(blocks) == 0 {
 		return ""

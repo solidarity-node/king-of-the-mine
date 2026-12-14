@@ -13,10 +13,18 @@ import (
 
 // In gno test, r/players has no admin (its init has no deployer), so no
 // test can name a server key there: setup names serverAddr through
-// serverKey. testing.SetRealm applies to the frame that calls it, so each
-// test that records a match calls it to act as the server.
+// serverKey, and adminAddr through adminKey. testing.SetRealm applies to
+// the frame that calls it, so each test that records a match calls it to
+// act as the server. The chain's time is testNow, through clock.
 
-var serverAddr = testutils.TestAddress("server")
+var (
+	serverAddr = testutils.TestAddress("server")
+	adminAddr  = testutils.TestAddress("admin")
+	testNow    int64
+)
+
+// testStart is the time every test starts at: 15 Jan 2027 08:00 UTC.
+const testStart int64 = 1_800_000_000
 
 func setup() {
 	recent = nil
@@ -25,7 +33,12 @@ func setup() {
 	resultCount = 0
 	profiles = packed.Map{}
 	boards = [numBoards]packed.Map{}
+	seasonsPlayed = packed.Map{}
+	seasonNumber, seasonStart, nextStart, seasonLength = 0, 0, 0, 0
+	testNow = testStart
+	clock = func() int64 { return testNow }
 	serverKey = func() address { return serverAddr }
+	adminKey = func() address { return adminAddr }
 }
 
 // reach sets the experience of the player holding addr, who must have
@@ -35,7 +48,7 @@ func reach(addr address, xp int64) {
 	playerProfile := profileOf(id)
 	from := playerProfile.xp
 	playerProfile.xp = xp
-	move(&playerProfile, id, levelBoard, from, xp)
+	moveLevel(&playerProfile, id, from, xp)
 	saveProfile(id, playerProfile)
 }
 
@@ -109,12 +122,12 @@ func TestRecordRankedDuel(cur realm, t *testing.T) {
 	has(t, page, "| 670.0 | 670.0 | +16 | +160 |")
 	has(t, page, "Gem Slimes")
 	bobPage := Render("player/" + strconv.FormatUint(bobID, 10))
-	has(t, bobPage, "Rating: 984 in 1v1, 1000 in 2v2")
+	has(t, bobPage, "Preseason rating: 984 in 1v1 (#2), 1000 in 2v2\n\nAll-time rating: 984 in 1v1, 1000 in 2v2")
 	has(t, bobPage, "**Level 5** — 40 / 250 XP to the next level\n\n▰▱▱▱▱▱▱▱▱▱\n\n")
 	has(t, bobPage, "<gno-columns>\n\n![](data:image/svg+xml;base64,")
 	has(t, page, "**Team 1 · winner**\n\n![](data:image/svg+xml;base64,")
-	has(t, home, `<gno-button href="/r/nym-kingofthemine042/game/v1$help&func=SetName" label="Choose your name" />`)
-	has(t, home, "[Silver Golem](/r/nym-kingofthemine042/game/v1$help&func=SetAvatar&avatar=11) (25)")
+	has(t, home, `<gno-button href="/r/nym-kingofthemine042/game/v2$help&func=SetName" label="Choose your name" />`)
+	has(t, home, "[Silver Golem](/r/nym-kingofthemine042/game/v2$help&func=SetAvatar&avatar=11) (25)")
 	has(t, home, "2 matches on record · 2 ranked players")
 	has(t, PlayerResultsJSON(bobID), `[{"id":7,"format":0,"length":0,"won":false,"draw":false,"ranked":true,"eloDelta":-16,"xp":40},{"id":6,`)
 	has(t, ProfileJSON(aliceID), `"xp":660,"level":5,"levelXp":160,"nextLevelXp":250,"title":"","frame":""}`)
@@ -327,7 +340,7 @@ func TestCarryXP(cur realm, t *testing.T) {
 	CarryXP(cross(cur), ana, 620)
 	anaID, _ := players.PlayerIDOf(ana)
 	has(t, ProfileJSON(anaID), `"xp":620,"level":5,`)
-	has(t, RankingJSON(2, 0, 10), `"total":1,"players":[{"rank":1,"playerId":`+strconv.FormatUint(anaID, 10)+`,`)
+	has(t, RankingJSON(2, 0, 10), `"total":1,"players":[{"rank":1,"value":620,"playerId":`+strconv.FormatUint(anaID, 10)+`,`)
 	RecordMatch(cross(cur), 70, 0, 0, 0, -1, 1_000_000, 1_000_180, seatXP(ana, 0, 0, 2, 2, 60)+offSeat("bot", 1, 0, 1, 1, 0), "")
 	has(t, ProfileJSON(anaID), `"xp":680,`)
 	has(t, RankingJSON(2, 0, 10), `"total":1,`)
@@ -361,17 +374,17 @@ func TestCarryXPToAnUnrankedPlayer(cur realm, t *testing.T) {
 	CarryXP(cross(cur), key, 20)
 	keyPlayer, _ := players.PlayerIDOf(key)
 	uassert.False(t, players.IsRanked(keyPlayer))
-	uassert.Equal(t, `{"board":2,"total":0,"players":[]}`, RankingJSON(2, 0, 10))
+	uassert.Equal(t, `{"board":2,"season":0,"total":0,"players":[]}`, RankingJSON(2, 0, 10))
 
 	reach(key, 500) // in the level ranking, as they were before the admin detached their wallet
 	has(t, RankingJSON(2, 0, 10), `"total":1,`)
 	CarryXP(cross(cur), key, 10)
-	uassert.Equal(t, `{"board":2,"total":0,"players":[]}`, RankingJSON(2, 0, 10))
-	has(t, CardJSON(keyPlayer), `{"ranks":[0,0,0],"ranked":false,`)
+	uassert.Equal(t, `{"board":2,"season":0,"total":0,"players":[]}`, RankingJSON(2, 0, 10))
+	has(t, CardJSON(keyPlayer), `{"season":0,"ranks":[0,0,0],"ranked":false,`)
 
 	// Their next match finds nothing to remove, and leaves the ranking empty.
 	RecordMatch(cross(cur), 90, 0, 0, 0, -1, 1_000_000, 1_000_180, seatXP(key, 0, 0, 2, 2, 30)+offSeat("bot", 1, 0, 1, 1, 0), "")
-	uassert.Equal(t, `{"board":2,"total":0,"players":[]}`, RankingJSON(2, 0, 10))
+	uassert.Equal(t, `{"board":2,"season":0,"total":0,"players":[]}`, RankingJSON(2, 0, 10))
 	has(t, ProfileJSON(keyPlayer), `"xp":540,`)
 }
 
@@ -388,12 +401,12 @@ func TestExperienceStopsAtTheMost(cur realm, t *testing.T) {
 	CarryXP(cross(cur), ana, maxSeatXP)
 	anaID, _ := players.PlayerIDOf(ana)
 	has(t, ProfileJSON(anaID), `"xp":999999999999,`)
-	has(t, RankingJSON(2, 0, 10), `"total":1,"players":[{"rank":1,"playerId":`+strconv.FormatUint(anaID, 10)+`,`)
+	has(t, RankingJSON(2, 0, 10), `"total":1,"players":[{"rank":1,"value":999999999999,"playerId":`+strconv.FormatUint(anaID, 10)+`,`)
 
 	RecordMatch(cross(cur), 95, 0, 0, 0, -1, 1_000_000, 1_000_180, seatXP(ana, 0, 0, 2, 2, maxSeatXP)+seatXP(bob, 1, 0, 1, 1, 10), "")
 	has(t, ProfileJSON(anaID), `"xp":999999999999,`)
 	has(t, PlayerResultsJSON(anaID), `[{"id":95,"format":0,"length":0,"won":true,"draw":false,"ranked":false,"eloDelta":0,"xp":1000000000}`)
-	has(t, RankingJSON(2, 0, 10), `"total":2,"players":[{"rank":1,"playerId":`+strconv.FormatUint(anaID, 10)+`,`)
+	has(t, RankingJSON(2, 0, 10), `"total":2,"players":[{"rank":1,"value":999999999999,"playerId":`+strconv.FormatUint(anaID, 10)+`,`)
 
 	full := profile{xp: maxXP, matches: maxCount, wins: maxCount}
 	full.gain(maxSeatXP, true)
@@ -470,10 +483,10 @@ func TestRanking(cur realm, t *testing.T) {
 
 	// At level 1 the match is not ranked: the level ranking takes both players, the ratings nobody.
 	duel(20, alice, bob, 1_000_000, 160, 40)
-	uassert.Equal(t, `{"board":0,"total":0,"players":[]}`, RankingJSON(0, 0, 10))
-	has(t, RankingJSON(2, 0, 10), `"total":2,"players":[{"rank":1,"playerId":`+str(alice)+`,`)
-	has(t, RankingJSON(2, 0, 10), `"xp":160,"level":3,"levelXp":10,"nextLevelXp":150,"title":"","frame":"","avatar":-1,"race":1,"matches":1,"wins":1},{"rank":2,"playerId":`+str(bob)+`,`)
-	has(t, RankingJSON(2, 0, 10), `"ratings":[1000,1000],"xp":40,"level":1,"levelXp":40,"nextLevelXp":50,"title":"","frame":"","avatar":-1,"race":2,"matches":1,"wins":0}]}`)
+	uassert.Equal(t, `{"board":0,"season":0,"total":0,"players":[]}`, RankingJSON(0, 0, 10))
+	has(t, RankingJSON(2, 0, 10), `"total":2,"players":[{"rank":1,"value":160,"playerId":`+str(alice)+`,`)
+	has(t, RankingJSON(2, 0, 10), `"xp":160,"level":3,"levelXp":10,"nextLevelXp":150,"title":"","frame":"","avatar":-1,"race":1,"matches":1,"wins":1},{"rank":2,"value":40,"playerId":`+str(bob)+`,`)
+	has(t, RankingJSON(2, 0, 10), `"ratings":[1000,1000],"allTimeRatings":[1000,1000],"xp":40,"level":1,"levelXp":40,"nextLevelXp":50,"title":"","frame":"","avatar":-1,"race":2,"matches":1,"wins":0}]}`)
 
 	duel(21, carol, bob, 1_001_000, 160, 40)
 	reach(alice, 500)
@@ -485,13 +498,13 @@ func TestRanking(cur realm, t *testing.T) {
 	uassert.Equal(t, int64(984), players.Elo(idOf(bob), 0))
 
 	// 1v1 rating: carol won her only ranked match, alice won one and lost one, bob lost.
-	has(t, CardJSON(idOf(carol)), `{"ranks":[1,0,2],"ranked":true,"since":`)
+	has(t, CardJSON(idOf(carol)), `{"season":0,"ranks":[1,0,2],"ranked":true,"since":`)
 	has(t, CardJSON(idOf(carol)), `,"playerId":`+str(carol)+`,`)
-	has(t, CardJSON(idOf(alice)), `{"ranks":[2,0,1],`)
-	has(t, CardJSON(idOf(bob)), `{"ranks":[3,0,3],`)
-	has(t, RankingJSON(0, 1, 1), `{"board":0,"total":3,"players":[{"rank":2,"playerId":`+str(alice)+`,`)
-	uassert.Equal(t, `{"board":1,"total":0,"players":[]}`, RankingJSON(1, 0, 10))
-	uassert.Equal(t, `{"ranks":[0,0,0],"ranked":false,"since":0,"playerId":999999,"name":"","ratings":[1000,1000],"xp":0,"level":1,"levelXp":0,"nextLevelXp":50,"title":"","frame":"","avatar":-1,"race":-1,"matches":0,"wins":0}`, CardJSON(999_999))
+	has(t, CardJSON(idOf(alice)), `{"season":0,"ranks":[2,0,1],`)
+	has(t, CardJSON(idOf(bob)), `{"season":0,"ranks":[3,0,3],`)
+	has(t, RankingJSON(0, 1, 1), `{"board":0,"season":0,"total":3,"players":[{"rank":2,"value":999,"playerId":`+str(alice)+`,`)
+	uassert.Equal(t, `{"board":1,"season":0,"total":0,"players":[]}`, RankingJSON(1, 0, 10))
+	uassert.Equal(t, `{"season":0,"ranks":[0,0,0],"ranked":false,"since":0,"playerId":999999,"name":"","ratings":[1000,1000],"allTimeRatings":[1000,1000],"xp":0,"level":1,"levelXp":0,"nextLevelXp":50,"title":"","frame":"","avatar":-1,"race":-1,"matches":0,"wins":0}`, CardJSON(999_999))
 	uassert.PanicsWithMessage(t, cur, "game: unknown ranking", func() { RankingJSON(3, 0, 1) })
 
 	page := Render("ranking")
@@ -500,7 +513,7 @@ func TestRanking(cur realm, t *testing.T) {
 	has(t, page, "| # | Player | Rating | Level |\n|---|---|---|---|\n| 1 | [Player #"+str(carol)+"](:player/"+str(carol)+") | ")
 	has(t, page, "## 2v2 rating\n\nNobody yet.")
 	has(t, page, "| 1 | [Player #"+str(alice)+"](:player/"+str(alice)+") | 5 | 600 |")
-	has(t, Render(""), `<gno-button href="/r/nym-kingofthemine042/game/v1:ranking" label="See the ranking" />`)
+	has(t, Render(""), `<gno-button href="/r/nym-kingofthemine042/game/v2:ranking" label="See the ranking" />`)
 }
 
 func TestAvatars(cur realm, t *testing.T) {
@@ -595,7 +608,8 @@ func TestEncodeResult(t *testing.T) {
 // A profile and its last matches are read at the offsets their widths give.
 func TestProfileWidths(t *testing.T) {
 	matchResult := &result{id: 123_456_789_012, format: 1, length: 2, winner: 0, ranked: true}
-	playerProfile := profile{xp: 999_999_999_999, matches: 12_345_678, wins: 7, avatar: numAvatars, race: numRaces}
+	playerProfile := profile{xp: 999_999_999_999, matches: 12_345_678, wins: 7, avatar: numAvatars, race: numRaces, season: maxSeason + 1}
+	playerProfile.ratings = [numFormats]int64{-5, 2_345}
 	playerProfile.in[levelBoard] = true
 	playerProfile.remember(matchResult, resultPlayer{team: 1, race: 2, eloDelta: -4_999, xp: 9_999_999_999})
 	playerProfile.remember(&result{id: 5, winner: -1}, resultPlayer{eloDelta: 4_999})
@@ -608,6 +622,11 @@ func TestProfileWidths(t *testing.T) {
 	uassert.Equal(t, playerProfile.wins, back.wins)
 	uassert.Equal(t, 1, back.race, "the race of the last match, plus one")
 	uassert.Equal(t, numAvatars, back.avatar)
+	uassert.Equal(t, maxSeason+1, back.season)
+	uassert.Equal(t, int64(-5), back.ratings[0])
+	uassert.Equal(t, int64(2_345), back.ratings[1])
+	uassert.Equal(t, int64(2_345), back.seasonRating(1, maxSeason))
+	uassert.Equal(t, seasonStartRating, back.seasonRating(1, 3), "another season starts again")
 	uassert.True(t, back.in[levelBoard])
 	uassert.False(t, back.in[0])
 	last := back.lastMatches()
@@ -624,13 +643,23 @@ func TestProfileWidths(t *testing.T) {
 	uassert.Equal(t, int64(9_999_999_999), last[1].xp)
 }
 
-// The player of a key of rankKey starts after the value and the separator.
+// A key of a ranking ends with its value, the separator and the player; a
+// rating ranking starts it with the season, the newest first.
 func TestRankKey(t *testing.T) {
-	for _, rank := range []int64{-rankTop - 1, -5, 0, 1016, rankTop + 1} {
+	for _, rank := range []int64{-5, 0, 1016, 999_999_999_999} {
 		uassert.Equal(t, uint64(42), rankedID(rankKey(rank, 42)))
+		uassert.Equal(t, rank, rankedValue(rankKey(rank, 42)))
+		uassert.Equal(t, uint64(42), rankedID(ratingKey(7, rank, 42)))
+		uassert.Equal(t, rank, rankedValue(ratingKey(7, rank, 42)))
 	}
+	uassert.Equal(t, uint64(42), rankedID(rankKey(rankTop+1, 42)))
 	uassert.True(t, rankKey(1100, 9) < rankKey(1000, 1), "the highest value first")
 	uassert.True(t, rankKey(1000, 1) < rankKey(1000, 2), "then the oldest player")
+	uassert.True(t, ratingKey(2, 900, 9) < ratingKey(1, 1100, 1), "the newest season first")
+	uassert.True(t, seasonKey(1) < ratingKey(1, rankTop, 1), "a season's own key before its players")
+	uassert.True(t, ratingKey(0, 1000, 1)[:seasonWidth] == seasonKey(0))
+	uassert.Equal(t, seasonWidth, len(seasonKey(0)))
+	uassert.Equal(t, seasonWidth, len(seasonKey(maxSeason)))
 }
 
 // Each kind of seat has one name, in the seats, the results and ResultJSON.

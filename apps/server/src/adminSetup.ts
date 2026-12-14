@@ -7,7 +7,14 @@
 //     pnpm --filter @kingofthemine/server exec tsx src/adminSetup.ts
 
 import { ChainReader, KeySigner, messageOf } from "@kingofthemine/core";
-import { ensureCampaign, ensureCatalogue, ensureServerKey, realmPaths, type Admin } from "./chain/setup.ts";
+import {
+  ensureCampaign,
+  ensureCatalogue,
+  ensureGameRealm,
+  ensureServerKey,
+  realmPaths,
+  type Admin,
+} from "./chain/setup.ts";
 
 const rpcUrl = process.env.RPC_URL ?? "https://rpc.onyx.testnets.gno.land:443";
 const serverAddress = process.env.SERVER_ADDRESS ?? "";
@@ -27,6 +34,7 @@ async function main() {
     send: (_, path, calls, gasWanted) => signer.callMany(path, calls, { gasWanted, simulate: true }),
   };
   console.log(`admin key ${admin.me} on ${rpcUrl}, ${(await signer.balanceUgnot()) / 1e6} GNOT`);
+  await ensureGameRealm(admin);
   await ensureServerKey(admin, serverAddress);
   await ensureCatalogue(admin);
   await ensureCampaign(admin);

@@ -9,7 +9,7 @@ import (
 	"gno.land/r/nym-kingofthemine042/players"
 )
 
-const gameRealmPath = "gno.land/r/nym-kingofthemine042/game/v1"
+const gameRealmPath = "gno.land/r/nym-kingofthemine042/game/v2"
 
 func TestRename(cur realm, t *testing.T) {
 	reset()
@@ -42,7 +42,7 @@ func TestRename(cur realm, t *testing.T) {
 	info, _ = players.Player(carolID)
 	uassert.Equal(t, "carol", info.Name)
 	uassert.Equal(t, int64(0), DiamondsOf(carol))
-	// A first name is not bought: it is chosen on the card, at the level game/v1 asks for.
+	// A first name is not bought: it is chosen on the card, at the level the game realm asks for.
 	credit(ownersOf(dan), 400)
 	uassert.AbortsWithMessage(t, cur, "players: this player has no name yet", func() {
 		RenameFor(cross(cur), dan, "dan")

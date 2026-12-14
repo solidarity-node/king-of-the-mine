@@ -5,7 +5,7 @@ SHELL := /bin/bash
 GNODEV ?= $(HOME)/go/bin/gnodev
 GNOBIN ?= $(HOME)/go/bin
 COMPOSE := docker compose
-REALMS := ./p/nym-kingofthemine042/codec/v1 ./p/nym-kingofthemine042/packed/v1 ./p/nym-kingofthemine042/glossary/v1 ./r/nym-kingofthemine042/players ./r/nym-kingofthemine042/game/v1 ./r/nym-kingofthemine042/shop/v1 \
+REALMS := ./p/nym-kingofthemine042/codec/v1 ./p/nym-kingofthemine042/packed/v1 ./p/nym-kingofthemine042/glossary/v1 ./r/nym-kingofthemine042/players ./r/nym-kingofthemine042/game/v2 ./r/nym-kingofthemine042/shop/v1 \
 	./r/nym-kingofthemine042/campaign/v1 ./p/nym-kingofthemine042/elo/v1 ./p/nym-kingofthemine042/art/v1
 # The local database of docker-compose.yml; a hosted server sets its own.
 export DATABASE_URL ?= postgres://kingofthemine:kingofthemine@localhost:$(or $(DB_PORT),5432)/kingofthemine

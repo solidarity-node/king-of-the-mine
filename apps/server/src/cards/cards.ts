@@ -1,9 +1,9 @@
 // The miner's card: who a player is on chain,
 // their level and their look. A player who signed in chooses their name and
 // their avatar in the app, and the server saves them on chain in one
-// transaction it signs and pays: their first name (SetNameFor in game/v1),
+// transaction it signs and pays: their first name (SetNameFor in game/v2),
 // from nameLevel, then a new name only for diamonds (RenameFor in shop/v1),
-// and their avatar (SetAvatarFor in game/v1). The player's key sends nothing,
+// and their avatar (SetAvatarFor in game/v2). The player's key sends nothing,
 // so the server never sends it GNOT. A key of a wallet signed in off chain
 // saves under its wallet's address.
 
@@ -76,7 +76,7 @@ export interface CardDeps {
   readPlayers(expression: string): Promise<Array<[string, string]>>;
   /** Sends calls in one transaction signed and paid by the server key; each call names its realm. */
   send(calls: RealmCall[]): Promise<CallResult>;
-  /** The realms of the calls: game/v1 and shop/v1. */
+  /** The realms of the calls: game/v2 and shop/v1. */
   gamePath: string;
   shopPath: string;
 }
@@ -157,7 +157,7 @@ export class Cards {
   /**
    * Saves the caller's name and avatar on chain, from the network `ip`: binds
    * the key of an email account to its player, carries the experience gained
-   * off chain, which game/v1 checks (and which makes the player of a wallet
+   * off chain, which game/v2 checks (and which makes the player of a wallet
    * signed in off chain), then sends what changed in one transaction the
    * server signs and pays. A first name needs nameLevel; a new name costs
    * the player's diamonds, which shop/v1 takes.
@@ -217,7 +217,7 @@ export class Cards {
         calls.push({ pkgPath: gamePath, func: "SetAvatarFor", args: [at, String(change.avatar)] });
       }
       if (calls.length === 0) throw new Invalid("nothing to save: the card is the same");
-      // game/v1 checks the level of a first name and of an avatar on chain.
+      // game/v2 checks the level of a first name and of an avatar on chain.
       await xpCarry.carry(me);
       rankings.forgetCard(id);
       spent = true;

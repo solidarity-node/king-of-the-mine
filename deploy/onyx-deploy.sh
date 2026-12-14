@@ -136,7 +136,7 @@ else
   done
 fi
 
-PKGS="p/$NS/codec/v1 p/$NS/packed/v1 p/$NS/elo/v1 p/$NS/art/v1 p/$NS/glossary/v1 r/$NS/players r/$NS/game/v1 r/$NS/shop/v1 r/$NS/campaign/v1"
+PKGS="p/$NS/codec/v1 p/$NS/packed/v1 p/$NS/elo/v1 p/$NS/art/v1 p/$NS/glossary/v1 r/$NS/players r/$NS/game/v2 r/$NS/shop/v1 r/$NS/campaign/v1"
 
 # Every package is sent at once, in the order of their imports. A parked package
 # is not type-checked, so it does not need its imports active: gpao keeps a

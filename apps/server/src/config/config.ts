@@ -8,7 +8,7 @@
 //                    also shows sign-in links in the app when Mailjet's keys are not set
 //   TRUST_PROXY      how many proxies in front of the server rewrite X-Forwarded-For
 //                    (default 0: the limits per network read the connection's address)
-//   GAME_PATH, PLAYERS_PATH, SHOP_PATH, CAMPAIGN_PATH (defaults: the v1 realms)
+//   GAME_PATH, PLAYERS_PATH, SHOP_PATH, CAMPAIGN_PATH (defaults: game/v2, players, shop/v1, campaign/v1)
 //   PORT             HTTP port                        (default 8787)
 //   FEE_PER_GAS      ugnot per gas                    (default 0.001)
 //   RECORD_GAS       gas asked to record a 1v1        (default 30000000; measured 19.0 M with a new bot)

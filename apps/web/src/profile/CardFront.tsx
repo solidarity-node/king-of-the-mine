@@ -2,7 +2,7 @@ import type { PlayerCard, PlayerLook } from "@kingofthemine/core";
 import { Avatar } from "../ui/Avatar.tsx";
 import { Medal, frameClass } from "../ui/Rewards.tsx";
 import { playerPage } from "../lib/chainLinks.ts";
-import { rankText, ratingText } from "./cardText.ts";
+import { allTimeText, rankText, ratingText } from "./cardText.ts";
 import { count } from "../lib/names.ts";
 
 /** The front of the card: the avatar in its frame, the name, the title, the medals, the experience, the ratings and wins. */
@@ -81,6 +81,7 @@ export function CardFront({
           <small>wins of {card?.matches ?? 0}</small>
         </div>
       </div>
+      {card && <p className="mcard-chain">{allTimeText(card)}</p>}
       {card && card.since > 0 && (
         <p className="mcard-chain">
           Player #{card.playerId} on Gno.land since{" "}

@@ -16,7 +16,7 @@ export interface Profile {
   frame: string;
 }
 
-/** The rankings of the chain: the rating of each format, then the level. */
+/** The rankings of the chain: the rating of each format during the season running, then the level. */
 export enum RankingBoard {
   Duel = 0, // 1v1 rating
   Teams = 1, // 2v2 rating
@@ -28,8 +28,10 @@ export interface RankedPlayer {
   playerId: number;
   /** The pseudonym, "" when the player has none. */
   name: string;
-  /** The rating in each format, by Format. */
+  /** The rating in each format during the season running, by Format: the starting rating before the player's first ranked match of the season. */
   ratings: number[];
+  /** The all-time rating in each format, by Format: it carries on across the seasons. */
+  allTimeRatings: number[];
   xp: number;
   level: number;
   /** Experience gained within the level, and what the next level costs. */
@@ -47,11 +49,28 @@ export interface RankedPlayer {
 
 export interface RankingRow extends RankedPlayer {
   rank: number;
+  /** What the ranking sorts the player by: their rating in the season, or their experience. */
+  value: number;
+}
+
+/**
+ * A season of the rankings, whose ratings start again at the starting rating:
+ * its number, 0 for the preseason; its start, 0 for the preseason, and its end,
+ * 0 while the next season is not scheduled, in Unix seconds; and the length of
+ * the seasons that follow by themselves, in days (0 when none does).
+ */
+export interface Season {
+  season: number;
+  start: number;
+  end: number;
+  lengthDays: number;
 }
 
 /** A player's card: who they are, and their place in every ranking. */
 export interface PlayerCard extends RankedPlayer {
-  /** The rank in each board, by RankingBoard; 0 outside it. */
+  /** The season running, as its number: 0 for the preseason. */
+  season: number;
+  /** The rank in each board, by RankingBoard, in the season running for a rating; 0 outside it. */
   ranks: number[];
   /** Whether the player can enter the rankings, and choose a name and an avatar: signed in by email or with a wallet. */
   ranked: boolean;
@@ -79,6 +98,8 @@ export interface CardSave {
 /** The top of a ranking, and the player of the session when the chain knows them. */
 export interface Ranking {
   board: RankingBoard;
+  /** The season running, whose ratings the rating boards rank. */
+  season: Season;
   /** The number of players in the ranking. */
   total: number;
   players: RankingRow[];

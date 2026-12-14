@@ -1,6 +1,6 @@
 // Sends the chain the result of every ranked match, one transaction
 // per match, paid by the server key once the chain answers, after the key's other
-// transactions; game/v1 applies the Elo. Guests and bots stay off chain. The key of an
+// transactions; game/v2 applies the Elo. Guests and bots stay off chain. The key of an
 // email account the chain does not know yet is bound in the same transaction; the key
 // of a wallet signed in off chain is named by its wallet, whose player the chain makes
 // at its first result. The experience gained off chain goes with it (CarryXP). A result that fails is
