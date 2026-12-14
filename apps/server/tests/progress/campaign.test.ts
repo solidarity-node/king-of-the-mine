@@ -247,13 +247,44 @@ describe("story mode", () => {
     await service.view("alice");
     expect(calls).toBe(1);
     now += 31;
-    await service.view("alice");
+    chain.levels[0]!.name = "Changed";
+    // Older than a minute: the levels at hand at once, the chain read behind them.
+    expect((await service.view("alice")).levels[0]!.name).toBe("On Chain");
     expect(calls).toBe(2);
+    await new Promise((done) => setTimeout(done, 0));
+    expect((await service.view("alice")).levels[0]!.name).toBe("Changed");
 
     const down = campaign(async () => {
       throw new Error("chain down");
     });
     const shown = await down.view("alice");
     expect([shown.fromChain, shown.chapters, shown.levels.length]).toEqual([false, seedChapters, seedLevels.length]);
+  });
+
+  test("a level starts without waiting for a slow chain, which is read once at a time", async () => {
+    const chain = { chapters: ["One"], levels: [{ ...seedLevels[0]!, name: "On Chain" }] };
+    const answers: ((json: string) => void)[] = [];
+    const service = campaign(() => new Promise<string>((answer) => answers.push(answer)));
+    // The very first call waits for the chain: there is nothing else to show yet.
+    const first = service.view("alice");
+    const second = service.view("alice");
+    expect(answers).toHaveLength(1);
+    answers[0]!(JSON.stringify(chain));
+    expect([(await first).levels[0]!.name, (await second).levels[0]!.name]).toEqual(["On Chain", "On Chain"]);
+
+    // A minute later the chain hangs: the level opens anyway, and one read waits for it.
+    now += 61;
+    expect((await service.opened("alice", 1)).name).toBe("On Chain");
+    expect((await service.opened("alice", 1)).name).toBe("On Chain");
+    expect(answers).toHaveLength(2);
+
+    // After the admin changed the levels, the next call waits for a new read, never the one before.
+    service.forget();
+    const after = service.view("alice");
+    expect(answers).toHaveLength(3);
+    answers[1]!(JSON.stringify({ chapters: ["One"], levels: [{ ...seedLevels[0]!, name: "Old" }] }));
+    answers[2]!(JSON.stringify({ chapters: ["One"], levels: [{ ...seedLevels[0]!, name: "New" }] }));
+    expect((await after).levels[0]!.name).toBe("New");
+    expect((await service.view("alice")).levels[0]!.name).toBe("New");
   });
 });

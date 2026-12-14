@@ -170,30 +170,57 @@ interface Levels {
 
 export class Campaign {
   private cached: Levels | null = null;
+  /** The read of the chain on its way, so that one runs at a time. */
+  private reading: Promise<Levels> | null = null;
 
   constructor(private readonly deps: CampaignDeps) {}
 
-  /** The levels: the chain's, read again after a minute; the server's own copy while the chain does not answer or has none yet. */
+  /**
+   * The levels: the chain's; the server's own copy while the chain does not
+   * answer or has none yet. Only the first call waits for the chain: once the
+   * levels are older than a minute, a call answers with them at once and
+   * reads the chain again behind, so starting a level never waits for a
+   * slow node.
+   */
   async levels(): Promise<Levels> {
+    if (!this.cached) return this.readAgain();
+    if (this.deps.clock() - this.cached.at >= (this.deps.cacheFor ?? 60)) void this.readAgain();
+    return this.cached;
+  }
+
+  /** Reads the chain, or joins the read on its way. Never fails. */
+  private readAgain(): Promise<Levels> {
+    if (this.reading) return this.reading;
+    const reading = this.readChain().then((fresh) => {
+      // A forget() during the read leaves its levels out: they may be the old ones.
+      if (this.reading === reading) {
+        this.cached = fresh;
+        this.reading = null;
+      }
+      return fresh;
+    });
+    this.reading = reading;
+    return reading;
+  }
+
+  private async readChain(): Promise<Levels> {
     const now = this.deps.clock();
-    if (this.cached && now - this.cached.at < (this.deps.cacheFor ?? 60)) return this.cached;
-    let fresh: Levels = { chapters: seedChapters, levels: seedLevels, fromChain: false, at: now };
     if (this.deps.readChain) {
       try {
         const onChain = parseJson(await this.deps.readChain(), isCampaignJson, "the realm's LevelsJSON()");
         if (onChain.levels.length > 0) {
-          fresh = { chapters: onChain.chapters, levels: onChain.levels.map(withRules), fromChain: true, at: now };
+          return { chapters: onChain.chapters, levels: onChain.levels.map(withRules), fromChain: true, at: now };
         }
       } catch (err) {
         console.warn(`campaign: ${messageOf(err)}; playing the server's copy`);
       }
     }
-    this.cached = fresh;
-    return fresh;
+    return { chapters: seedChapters, levels: seedLevels, fromChain: false, at: now };
   }
 
-  /** Forgets the levels read, after the admin changed them. */
+  /** Forgets the levels read, after the admin changed them: the next call waits for a new read. */
   forget() {
+    this.reading = null;
     this.cached = null;
   }
 
