@@ -51,7 +51,7 @@ export function useHero(match: MatchState, address: string, which: number, targe
   switch (hero) {
     case Hero.Foreman: {
       // Overtime multiplies what the buildings mine, frozen when it starts.
-      const extra = Rules.extraFrom(buildingsRateOf(seat), Rules.OvertimeBP);
+      const extra = Rules.extraFrom(buildingsRateOf(match, seat), Rules.OvertimeBP);
       if (extra === 0) fail("build something for the Foreman to boost");
       // Overtime and the workshop's Overdrive do not add up: one doubles the buildings at a time.
       if (boostOn(seat, Boost.Overdrive, now)) fail("Overdrive already doubles your buildings");
@@ -79,7 +79,7 @@ export function useHero(match: MatchState, address: string, which: number, targe
         seat,
         target,
         AttackKind.Rats,
-        Rules.attackCost(AttackKind.Rats, seat.race, rateOf(seat, now)),
+        Rules.attackCost(AttackKind.Rats, seat.race, rateOf(match, seat, now)),
         now,
         { free: true },
       );

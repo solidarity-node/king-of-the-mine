@@ -100,7 +100,7 @@ function landTrap(match: MatchState, event: EventState, victimSeat: number, winn
   const victim = match.seats[victimSeat]!;
   const at = event.arrive;
   const trap = Rules.trapSetting(event.setting ?? 0, pace(match));
-  const cut = Rules.applyBP(rateOf(victim, at), trap.cutBP);
+  const cut = Rules.applyBP(rateOf(match, victim, at), trap.cutBP);
   logEvent(match, at, "trap", winnerSeat, victimSeat, cut);
   if (cut <= 0) return;
   const until = at + trap.lasts;
@@ -112,7 +112,7 @@ function landTrap(match: MatchState, event: EventState, victimSeat: number, winn
 function landQuake(match: MatchState, event: EventState, victimSeat: number, winnerSeat: number) {
   const victim = match.seats[victimSeat]!;
   const at = event.arrive;
-  const cut = Rules.applyBP(buildingsRateOf(victim), Rules.QuakeCutBP);
+  const cut = Rules.applyBP(buildingsRateOf(match, victim), Rules.QuakeCutBP);
   logEvent(match, at, "quake", winnerSeat, victimSeat, cut);
   if (cut <= 0) return;
   const until = at + Rules.quakeLasts(pace(match));
@@ -129,7 +129,7 @@ function landRats(match: MatchState, event: EventState, victimSeat: number, winn
   const winner = match.seats[winnerSeat]!;
   const sender = match.seats[event.from]!;
   const at = event.arrive;
-  const diverted = Rules.ratsDiversion(rateOf(victim, at), sender.heroes);
+  const diverted = Rules.ratsDiversion(rateOf(match, victim, at), sender.heroes);
   logEvent(match, at, "rats", winnerSeat, victimSeat, diverted);
   if (diverted <= 0) return;
   const until = at + timings(match).ratsDuration;
@@ -155,6 +155,7 @@ function landCaveIn(match: MatchState, event: EventState, victimSeat: number, wi
     pathsOf(victim),
     craftsOf(victim),
     modsOf(victim).prodBP,
+    pace(match),
   );
   if (building < 0) {
     const refund = Rules.caveInRefund(event.cost);

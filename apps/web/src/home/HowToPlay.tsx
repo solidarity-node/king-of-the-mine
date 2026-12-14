@@ -51,6 +51,14 @@ const prices = (facts: HelpFacts) =>
         : `in ${length / 60} minutes, ${costs}`;
     })
     .join("; ");
+/** Where the Prospectors' first milestone comes sooner: " Prospectors reach the first one sooner: at 7 in a 3-minute match." */
+function prospectorMilestoneText(facts: HelpFacts): string {
+  const sooner = facts.lengths.flatMap((length, lengthIndex) => {
+    const at = facts.prospectorMilestones[lengthIndex];
+    return at !== undefined && at !== facts.milestones[0] ? [`at ${at} in a ${length / 60}-minute match`] : [];
+  });
+  return sooner.length > 0 ? ` Prospectors reach the first one sooner: ${listText(sooner)}.` : "";
+}
 
 function cardsOf(facts: HelpFacts | null): Card[] {
   const prospector = buildingFacts(facts, Building.Prospector);
@@ -95,7 +103,7 @@ function cardsOf(facts: HelpFacts | null): Card[] {
             Buildings <b>mine every second</b>, even when you don't tap: a Prospector mines {gems(prospector.rate)} a
             second, a Mine Shaft {gems(shaft.rate)}, a Crystal Forge {gems(forge.rate)}. {prices(facts)}. At{" "}
             <b>{listText(facts.milestones)}</b> of a kind, a milestone makes them all mine{" "}
-            {asMuchText(facts.milestoneBP)}.
+            {asMuchText(facts.milestoneBP)}.{prospectorMilestoneText(facts)}
           </>
         ) : (
           <>

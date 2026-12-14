@@ -28,21 +28,34 @@ export const boostOn = (seat: SeatState, boost: Boost, at: number) =>
 export const inFever = (seat: SeatState, at: number) => boostOn(seat, Boost.GemFever, at);
 
 /** The seat's production at `at`, its effects included. */
-export function rateOf(seat: SeatState, at: number): number {
-  return Rules.rateAt(baseRateOf(seat), seat.effects, at);
+export function rateOf(match: MatchState, seat: SeatState, at: number): number {
+  return Rules.rateAt(baseRateOf(match, seat), seat.effects, at);
 }
 
 /** The seat's level multipliers, neutral outside a story level. */
 export const modsOf = (seat: SeatState): Rules.SeatMods => seat.mods ?? Rules.noMods;
 
-/** The seat's production before effects, its level's multiplier included; with other buildings or paths, to compare. */
-export function baseRateOf(seat: SeatState, buildings = seat.buildings, paths = pathsOf(seat)): number {
-  return Rules.baseRate(seat.race, buildings, seat.heroes, paths, craftsOf(seat), modsOf(seat).prodBP);
+/** The seat's production before effects, its level's multiplier and the match's milestones included; with other buildings or paths, to compare. */
+export function baseRateOf(
+  match: MatchState,
+  seat: SeatState,
+  buildings = seat.buildings,
+  paths = pathsOf(seat),
+): number {
+  return Rules.baseRate(seat.race, buildings, seat.heroes, paths, craftsOf(seat), modsOf(seat).prodBP, pace(match));
 }
 
 /** What the seat's buildings produce, the Burrow excluded, its level's multiplier included (with other heroes, to compare). */
-export function buildingsRateOf(seat: SeatState, heroes = seat.heroes): number {
-  return Rules.buildingsRate(seat.race, seat.buildings, heroes, pathsOf(seat), craftsOf(seat), modsOf(seat).prodBP);
+export function buildingsRateOf(match: MatchState, seat: SeatState, heroes = seat.heroes): number {
+  return Rules.buildingsRate(
+    seat.race,
+    seat.buildings,
+    heroes,
+    pathsOf(seat),
+    craftsOf(seat),
+    modsOf(seat).prodBP,
+    pace(match),
+  );
 }
 
 /** What the seat pays for `building` with `owned` of it already, its level's multiplier included: the price shown is the price paid. */
@@ -66,8 +79,8 @@ export function buildingPriceOf(
  * what attacks take from them now (rats, traps, cave-ins). The boosts of the
  * player's own heroes (Overtime, Automaton) and the Burrow do not count.
  */
-export function instinctBase(seat: SeatState, at: number): number {
-  let rate = buildingsRateOf(seat);
+export function instinctBase(match: MatchState, seat: SeatState, at: number): number {
+  let rate = buildingsRateOf(match, seat);
   for (const effect of seat.effects) {
     if (effect.start <= at && at < effect.end && effect.delta < 0) rate += effect.delta;
   }
@@ -75,11 +88,11 @@ export function instinctBase(seat: SeatState, at: number): number {
 }
 
 /** What a tap of the seat depends on at `at` (Rules.Tap): its upgrades, the mining its Instinct shares, its paths and its level's multiplier on the crystal; neither the Final Rush nor Gem Fever. */
-export function tapOf(seat: SeatState, at: number): Rules.Tap {
+export function tapOf(match: MatchState, seat: SeatState, at: number): Rules.Tap {
   return {
     pickaxe: seat.upgrades[Upgrade.Pickaxe]!,
     instinct: seat.upgrades[Upgrade.Instinct]!,
-    rate: instinctBase(seat, at),
+    rate: instinctBase(match, seat, at),
     paths: pathsOf(seat),
     tapBP: modsOf(seat).tapBP,
   };
@@ -99,7 +112,7 @@ export function tapGain(
   { rush = true, onCrystal = true }: { rush?: boolean; onCrystal?: boolean } = {},
 ): number {
   return Rules.tapGain(seat.race, {
-    ...tapOf(seat, at),
+    ...tapOf(match, seat, at),
     rush: rush && at >= endOf(match) - Rules.FinalRushSeconds,
     fever: rush && inFever(seat, at),
     tapBP: onCrystal ? modsOf(seat).tapBP : Rules.BP,
@@ -116,7 +129,7 @@ export function tapGain(
 export function incomeOf(match: MatchState, seat: SeatState, at: number): number {
   const bare = Rules.tapGain(seat.race, { pickaxe: 0, instinct: 0, rate: 0, tapBP: modsOf(seat).tapBP });
   const added = Math.max(0, tapGain(match, seat, at, { rush: false }) - bare);
-  return rateOf(seat, at) + added * Rules.MaxTapsPerSecond;
+  return rateOf(match, seat, at) + added * Rules.MaxTapsPerSecond;
 }
 
 /** The copies of each building that cave-ins disable in the seat's mine at `at`. */

@@ -280,16 +280,39 @@ describe("heroes", () => {
   });
 
   test("milestones", () => {
-    expect(Rules.milestone(Prospector, 9)).toBe(1);
-    expect(Rules.milestone(Prospector, 10)).toBe(2);
-    expect(Rules.milestone(MineShaft, 25)).toBe(4);
-    expect(Rules.milestone(CrystalForge, 50)).toBe(8);
-    expect(Rules.milestone(Strongbox, 60)).toBe(1);
-    expect(Rules.nextMilestone(Prospector, 0)).toBe(10);
-    expect(Rules.nextMilestone(Prospector, 10)).toBe(25);
-    expect(Rules.nextMilestone(Prospector, 50)).toBe(0);
-    expect(Rules.nextMilestone(Strongbox, 0)).toBe(0);
+    expect(Rules.milestone(Prospector, 9, Medium)).toBe(1);
+    expect(Rules.milestone(Prospector, 10, Medium)).toBe(2);
+    expect(Rules.milestone(MineShaft, 25, Medium)).toBe(4);
+    expect(Rules.milestone(CrystalForge, 50, Medium)).toBe(8);
+    expect(Rules.milestone(Strongbox, 60, Medium)).toBe(1);
+    expect(Rules.nextMilestone(Prospector, 0, Medium)).toBe(10);
+    expect(Rules.nextMilestone(Prospector, 10, Medium)).toBe(25);
+    expect(Rules.nextMilestone(Prospector, 50, Medium)).toBe(0);
+    expect(Rules.nextMilestone(Strongbox, 0, Medium)).toBe(0);
     expect(Rules.baseRate(Sprite, buildings({ [Prospector]: 10 }), none())).toBe(21_000);
+  });
+
+  test("in a 3-minute match, Prospectors reach their first milestone at 7; the other mines, the other lengths and the story keep 10", () => {
+    expect(Rules.milestone(Prospector, 6, Short)).toBe(1);
+    expect(Rules.milestone(Prospector, 7, Short)).toBe(2);
+    expect(Rules.milestone(Prospector, 25, Short)).toBe(4);
+    expect(Rules.nextMilestone(Prospector, 0, Short)).toBe(7);
+    expect(Rules.nextMilestone(Prospector, 7, Short)).toBe(25);
+    expect(Rules.milestone(MineShaft, 7, Short)).toBe(1);
+    expect(Rules.nextMilestone(MineShaft, 0, Short)).toBe(10);
+    for (const pace of [Medium, Long, Rules.StoryPace]) {
+      expect(Rules.milestone(Prospector, 7, pace)).toBe(1);
+      expect(Rules.nextMilestone(Prospector, 0, pace)).toBe(10);
+    }
+    // 7 Prospectors mine 14 g/s in 3 minutes, 7 elsewhere, plus the Burrow.
+    const seven = buildings({ [Prospector]: 7 });
+    expect(Rules.baseRate(Sprite, seven, none(), undefined, undefined, undefined, Short)).toBe(15_000);
+    expect(Rules.baseRate(Sprite, seven, none(), undefined, undefined, undefined, Medium)).toBe(8_000);
+    expect(Rules.buildingsRate(Sprite, seven, none(), undefined, undefined, undefined, Short)).toBe(14_000);
+    // A cave-in drops them back below it: 14 → 6 g/s.
+    expect(Rules.caveIn(Sprite, seven, [0, 0, 0, 0, 0], none(), undefined, undefined, undefined, Short).loss).toBe(
+      8_000,
+    );
   });
 
   test("modifiers", () => {
@@ -309,13 +332,16 @@ describe("heroes", () => {
 describe("paths at milestones", () => {
   const took = (fork: Fork, path: number) => [0, 0, 0].map((taken, i) => (i === fork ? path : taken));
 
-  test("the forks open at 10 Prospectors, Pickaxe 3 and Instinct 2", () => {
-    expect(Rules.forkReached(Fork.Prospectors, buildings({ [Prospector]: 9 }), [0, 0])).toBe(false);
-    expect(Rules.forkReached(Fork.Prospectors, buildings({ [Prospector]: 10 }), [0, 0])).toBe(true);
-    expect(Rules.forkReached(Fork.Pickaxe, buildings({}), [2, 0])).toBe(false);
-    expect(Rules.forkReached(Fork.Pickaxe, buildings({}), [3, 0])).toBe(true);
-    expect(Rules.forkReached(Fork.Instinct, buildings({}), [0, 2])).toBe(true);
-    expect(() => Rules.forkReached(3, buildings({}), [9, 9])).toThrow("unknown fork");
+  test("the forks open at the Prospectors' first milestone (10, 7 in 3 minutes), Pickaxe 3 and Instinct 2", () => {
+    expect(Rules.forkReached(Fork.Prospectors, buildings({ [Prospector]: 9 }), [0, 0], Medium)).toBe(false);
+    expect(Rules.forkReached(Fork.Prospectors, buildings({ [Prospector]: 10 }), [0, 0], Medium)).toBe(true);
+    expect(Rules.forkReached(Fork.Prospectors, buildings({ [Prospector]: 9 }), [0, 0], Rules.StoryPace)).toBe(false);
+    expect(Rules.forkReached(Fork.Prospectors, buildings({ [Prospector]: 6 }), [0, 0], Short)).toBe(false);
+    expect(Rules.forkReached(Fork.Prospectors, buildings({ [Prospector]: 7 }), [0, 0], Short)).toBe(true);
+    expect(Rules.forkReached(Fork.Pickaxe, buildings({}), [2, 0], Short)).toBe(false);
+    expect(Rules.forkReached(Fork.Pickaxe, buildings({}), [3, 0], Short)).toBe(true);
+    expect(Rules.forkReached(Fork.Instinct, buildings({}), [0, 2], Medium)).toBe(true);
+    expect(() => Rules.forkReached(3, buildings({}), [9, 9], Short)).toThrow("unknown fork");
   });
 
   test("Deep Veins: Prospectors mine 50 % more, cave-ins included; Cheap Picks: Prospectors and Mine Shafts cost 35 % less", () => {

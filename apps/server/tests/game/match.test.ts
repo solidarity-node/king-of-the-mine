@@ -544,9 +544,9 @@ describe("cave-ins and their rocks", () => {
 
   test("a cave-in can drop a mine below a milestone", () => {
     const match = duel(Race.Sprite, Race.Dwarf);
-    match.seats[1]!.buildings[Building.Prospector] = 10; // ×2: 10 × 1 × 2 = 20 g/s
+    match.seats[1]!.buildings[Building.Prospector] = 7; // ×2 at 7 in 3 minutes: 7 × 1 × 2 = 14 g/s
     give(match, 0, 1_000);
-    expect(seat(match, 0).caveInLoss[1]).toBe(11_000); // 9 left, under the milestone: 9 g/s
+    expect(seat(match, 0).caveInLoss[1]).toBe(8_000); // 6 left, under the milestone: 6 g/s
   });
 
   test("a cave-in finds no building, and gives half its cost back", () => {
@@ -854,6 +854,10 @@ describe("prices by length", () => {
     MatchEngine.build(medium, "carol", Building.Prospector, now);
     // 300 gems to start in 3 minutes, 500 in 5, less the Prospector.
     expect([at(short).stock, at(medium).stock]).toEqual([282_000, 464_000]);
+    // The Prospectors' first milestone: 7 in 3 minutes, 10 in 5.
+    expect([at(short).nextMilestone[Building.Prospector], at(medium).nextMilestone[Building.Prospector]]).toEqual([
+      7, 10,
+    ]);
   });
 });
 
@@ -864,7 +868,7 @@ describe("heroes", () => {
     expect([view(match).maxHeroes, view(match).maxHeroLevel]).toEqual([3, 5]);
     expect(me.hireCost).toBe(45_000); // 150 at 30 % in 3 minutes
     expect(me.milestone).toEqual([1, 1, 1, 1, 1, 1, 1]);
-    expect(me.nextMilestone).toEqual([0, 10, 10, 10, 0, 0, 0]);
+    expect(me.nextMilestone).toEqual([0, 7, 10, 10, 0, 0, 0]); // Prospectors at 7 in 3 minutes
     // Before hiring, a hero shows its level-1 values: the Foreman's Overtime.
     expect(me.heroes[0]).toEqual({
       level: 0,
@@ -1023,16 +1027,19 @@ describe("paths at milestones", () => {
   test("a path is free, once the milestone is reached, once per fork, and seen by everyone", () => {
     const match = duel(Race.Sprite, Race.Gnome);
     give(match, 0, 2_000);
+    // In 3 minutes, the Prospectors' first milestone is at 7.
+    for (let i = 0; i < 6; i++) build(match, "alice", Building.Prospector);
+    expect(seat(match, 0).forkOpen).toEqual([false, false, false]);
     expect(() => MatchEngine.choosePath(match, "alice", Fork.Prospectors, 1, now)).toThrow("reach the milestone first");
-    for (let i = 0; i < 10; i++) build(match, "alice", Building.Prospector);
+    build(match, "alice", Building.Prospector);
     expect(seat(match, 0).forkOpen).toEqual([true, false, false]);
-    expect(seat(match, 0).pathGain[0]![0]).toBe(10_000); // Deep Veins: +10 g/s now
+    expect(seat(match, 0).pathGain[0]![0]).toBe(7_000); // Deep Veins: +7 g/s now
     const stock = seat(match, 0).stock;
     expect(() => MatchEngine.choosePath(match, "alice", 3, 1, now)).toThrow("unknown fork");
     expect(() => MatchEngine.choosePath(match, "alice", Fork.Prospectors, 3, now)).toThrow("unknown path");
     MatchEngine.choosePath(match, "alice", Fork.Prospectors, 1, now);
     expect(seat(match, 0).stock).toBe(stock);
-    expect(seat(match, 0).rate).toBe(31_000);
+    expect(seat(match, 0).rate).toBe(22_000); // 7 × 2 × 1.5 + the Burrow
     expect(seat(match, 1).paths).toEqual([0, 0, 0]);
     expect(view(match).players![0]!.paths).toEqual([1, 0, 0]); // bob reads it too
     expect(seat(match, 0).forkOpen).toEqual([false, false, false]);

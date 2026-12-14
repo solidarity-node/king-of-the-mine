@@ -6,7 +6,7 @@
 import { Building, type HelpFacts, Length, Race } from "@kingofthemine/core";
 import { buildingSpecs, lengthPrice } from "./buildings.ts";
 import { MaxHeroes } from "./heroes.ts";
-import { MilestoneBP, milestoneCounts } from "./milestones.ts";
+import { MilestoneBP, milestoneCounts, milestoneCountsOf } from "./milestones.ts";
 import { racePerks } from "./races.ts";
 import { MaxTapsPerSecond } from "./taps.ts";
 import { trollOffsets } from "./trolls.ts";
@@ -24,6 +24,7 @@ export function helpFacts(): GameHelpFacts {
     tapsPerSecond: MaxTapsPerSecond,
     maxHeroes: MaxHeroes,
     milestones: [...milestoneCounts],
+    prospectorMilestones: offeredLengths.map((length) => milestoneCountsOf(Building.Prospector, length)[0]!),
     milestoneBP: MilestoneBP,
     buildings: [Building.Burrow, Building.Prospector, Building.MineShaft, Building.CrystalForge].map((building) => ({
       building,

@@ -6,7 +6,7 @@
 //   units.ts       milli-gems and basis points, the lengths, prices, GameError
 //   timings.ts     the timings of a match by length
 //   races.ts       what each race does differently, and its words
-//   milestones.ts  ×2 at 10 copies, then at 25 and 50
+//   milestones.ts  ×2 at 10 copies (Prospectors at 7 in 3 minutes), then at 25 and 50
 //   paths.ts       the forks and their paths
 //   heroes.ts      the tavern's heroes, Overtime, the Automaton
 //   buildings.ts   building prices, Strongboxes, Guard posts

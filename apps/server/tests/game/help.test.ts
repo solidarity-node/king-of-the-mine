@@ -10,6 +10,8 @@ describe("the numbers of How to play", () => {
     expect(facts.tapsPerSecond).toBe(6);
     expect(facts.maxHeroes).toBe(3);
     expect(facts.milestones).toEqual([10, 25, 50]);
+    // The Prospectors reach their first one at 7 in 3 minutes, 10 in 5.
+    expect(facts.prospectorMilestones).toEqual([7, 10]);
     expect(facts.milestoneBP).toBe(20_000);
     expect(facts.trollsPerMatch).toBe(2);
     expect(facts.buildings.map((building) => building.building)).toEqual([

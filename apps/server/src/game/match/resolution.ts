@@ -93,7 +93,7 @@ function trollTurn(match: MatchState, troll: TrollState, at: number) {
 
 /** A troll comes out: its health and its chest are set by the players of the match then. */
 function trollComesOut(match: MatchState, troll: TrollState, at: number) {
-  const total = match.seats.reduce((sum, seat) => sum + rateOf(seat, at), 0);
+  const total = match.seats.reduce((sum, seat) => sum + rateOf(match, seat, at), 0);
   troll.hp = Rules.trollHp(match.seats.length);
   troll.maxHp = troll.hp;
   troll.chest = Rules.trollChest(total);

@@ -71,7 +71,7 @@ export function choosePath(match: MatchState, address: string, fork: number, pat
   const seat = seatForMove(match, address, now);
   if (!Number.isInteger(fork) || fork < 0 || fork >= Rules.NumForks) fail("unknown fork");
   if (path !== 1 && path !== 2) fail("unknown path");
-  if (!Rules.forkReached(fork, seat.buildings, seat.upgrades)) fail("reach the milestone first");
+  if (!Rules.forkReached(fork, seat.buildings, seat.upgrades, pace(match))) fail("reach the milestone first");
   const paths = [...pathsOf(seat)];
   if (paths[fork] !== 0) fail("a path was already taken at this milestone");
   paths[fork] = path;
@@ -212,11 +212,11 @@ export function boost(match: MatchState, address: string, which: number, now: nu
   const lasts = Rules.boostLasts(which);
   let extra = 0;
   if (which === Boost.Overdrive) {
-    extra = Rules.extraFrom(buildingsRateOf(seat), Rules.OverdriveBP);
+    extra = Rules.extraFrom(buildingsRateOf(match, seat), Rules.OverdriveBP);
     if (extra === 0) fail("build something for Overdrive to boost");
     if (now < seat.heroUntil[Hero.Foreman]!) fail("Overtime already doubles your buildings");
   }
-  pay(seat, Rules.boostCost(which, rateOf(seat, now)));
+  pay(seat, Rules.boostCost(which, rateOf(match, seat, now)));
   if (extra > 0) seat.effects.push({ start: now, end: now + lasts, delta: extra, source: 0 });
   seat.boostUntil[which] = now + lasts;
   seat.boostReadyAt[which] = now + Rules.boostCooldown(which);
@@ -367,7 +367,7 @@ export function decoy(match: MatchState, address: string, to: number, gems: numb
   if (gems > seat.stock) fail("a fake convoy cannot show more than you hold");
   if (now < seat.cooldowns[CooldownSlot.Decoy]!) fail("fake convoys are cooling down");
   const arrive = convoyArrival(match, seat, now);
-  pay(seat, Rules.decoyCost(rateOf(seat, now)));
+  pay(seat, Rules.decoyCost(rateOf(match, seat, now)));
   const shown = Rules.convoyCarries(gems);
   sendConvoy(match, seat, { to, gems: shown, t: now, arrive, decoy: true });
   seat.cooldowns[CooldownSlot.Decoy] = now + timings(match).sendCooldown;

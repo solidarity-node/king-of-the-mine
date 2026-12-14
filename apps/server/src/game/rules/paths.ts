@@ -1,9 +1,10 @@
-// The paths at the forks: at 10 Prospectors, Pickaxe
-// level 3 and Instinct level 2, a player takes one of two paths for good.
+// The paths at the forks: at the Prospectors' first milestone (10, or 7 in
+// a 3-minute match), Pickaxe level 3 and Instinct level 2, a player takes one
+// of two paths for good.
 
 import { Building, Fork, MG, Upgrade } from "@kingofthemine/core";
-import { milestoneCounts } from "./milestones.ts";
-import { fail } from "./units.ts";
+import { milestoneCountsOf } from "./milestones.ts";
+import { fail, type Pace } from "./units.ts";
 
 /** The path a player took at each fork, by Fork: 0 before the pick, then 1 or 2. */
 export type Paths = readonly number[];
@@ -24,9 +25,16 @@ export const sharpInstinctShareBP = 375;
 export const finalRushBP = 20000;
 export const FinalRushSeconds = 30;
 
-/** Whether a player with these buildings and upgrades has reached a fork: 10 Prospectors (the first milestone), Pickaxe level 3, Instinct level 2. */
-export function forkReached(fork: Fork | number, buildings: readonly number[], upgrades: readonly number[]): boolean {
-  if (fork === Fork.Prospectors) return (buildings[Building.Prospector] ?? 0) >= milestoneCounts[0]!;
+/** Whether a player with these buildings and upgrades has reached a fork at this pace: the Prospectors' first milestone, Pickaxe level 3, Instinct level 2. */
+export function forkReached(
+  fork: Fork | number,
+  buildings: readonly number[],
+  upgrades: readonly number[],
+  pace: Pace,
+): boolean {
+  if (fork === Fork.Prospectors) {
+    return (buildings[Building.Prospector] ?? 0) >= milestoneCountsOf(Building.Prospector, pace)[0]!;
+  }
   if (fork === Fork.Pickaxe) return (upgrades[Upgrade.Pickaxe] ?? 0) >= 3;
   if (fork === Fork.Instinct) return (upgrades[Upgrade.Instinct] ?? 0) >= 2;
   return fail("unknown fork");

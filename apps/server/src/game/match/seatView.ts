@@ -51,7 +51,7 @@ export function seatView(
 ): SeatView {
   const revealed = racePublic(match);
   const race = seat.race;
-  const current = rateOf(seat, now);
+  const current = rateOf(match, seat, now);
   const income = incomeOf(match, seat, now);
   const hired = Rules.heroCount(seat.heroes);
   return {
@@ -78,7 +78,8 @@ export function seatView(
     paths: [...pathsOf(seat)],
     forkOpen: Array.from(
       { length: Rules.NumForks },
-      (_, fork) => running && pathsOf(seat)[fork] === 0 && Rules.forkReached(fork, seat.buildings, seat.upgrades),
+      (_, fork) =>
+        running && pathsOf(seat)[fork] === 0 && Rules.forkReached(fork, seat.buildings, seat.upgrades, pace(match)),
     ),
     pathGain: revealed ? pathGains(match, seat, now) : Array.from({ length: Rules.NumForks }, () => [0, 0]),
     minedAt: seat.minedAt,
@@ -148,15 +149,15 @@ function buildingsView(
   const oneMore = (building: number, count: number) => {
     const more = [...seat.buildings];
     more[building] = count + 1;
-    return baseRateOf(seat, more) - baseRateOf(seat);
+    return baseRateOf(match, seat, more) - baseRateOf(match, seat);
   };
   return {
     buildings: counts,
     nextCost: counts.map((count, building) =>
       forSale(building) ? buildingPriceOf(match, seat, building, count, now) : 0,
     ),
-    milestone: counts.map((count, building) => Rules.milestone(building, count)),
-    nextMilestone: counts.map((count, building) => Rules.nextMilestone(building, count)),
+    milestone: counts.map((count, building) => Rules.milestone(building, count, pace(match))),
+    nextMilestone: counts.map((count, building) => Rules.nextMilestone(building, count, pace(match))),
     buildingGain: counts.map((count, building) => (forSale(building) ? oneMore(building, count) : 0)),
   };
 }
@@ -181,7 +182,7 @@ const secretRaceView: RacedView = {
 function racedView(match: MatchState, seat: SeatState, now: number, income: number): RacedView {
   const race = seat.race;
   const rush = now >= endOf(match) - Rules.FinalRushSeconds;
-  const tap = { ...tapOf(seat, now), rush, fever: inFever(seat, now) };
+  const tap = { ...tapOf(match, seat, now), rush, fever: inFever(seat, now) };
   const travel = (kind: AttackKind) => Rules.travel(kind, race, pace(match));
   return {
     protection: protectionOf(seat),
@@ -206,11 +207,11 @@ function pathGains(match: MatchState, seat: SeatState, now: number): number[][] 
   const paths = pathsOf(seat);
   const race = seat.race;
   const prospectors = seat.buildings[Building.Prospector] ?? 0;
-  const current = tapOf(seat, now);
+  const current = tapOf(match, seat, now);
   /** The seat's paths with `path` at fork `fork`. */
   const withPath = (fork: Fork, path: number) => paths.map((taken, index) => (index === fork ? path : taken));
   const tap = (choice: Rules.Paths, rush = false) => Rules.tapGain(race, { ...current, paths: choice, rush });
-  const mines = (choice: Rules.Paths) => baseRateOf(seat, seat.buildings, choice);
+  const mines = (choice: Rules.Paths) => baseRateOf(match, seat, seat.buildings, choice);
   const prospector = (choice: Rules.Paths) =>
     Rules.modded(
       Rules.lengthPrice(pace(match), Rules.buildingCost(Building.Prospector, prospectors, race, seat.heroes, choice)),
@@ -267,7 +268,7 @@ function activeValue(match: MatchState, seat: SeatState, hero: Hero, shown: numb
       if (boostOn(seat, Boost.Overdrive, now)) return 0;
       const heroes = [...seat.heroes];
       heroes[hero] = shown;
-      return Rules.extraFrom(buildingsRateOf(seat, heroes), Rules.OvertimeBP);
+      return Rules.extraFrom(buildingsRateOf(match, seat, heroes), Rules.OvertimeBP);
     }
     case Hero.Engineer:
       return Rules.AutomatonClicksPerSecond * tapGain(match, seat, now);
@@ -303,7 +304,7 @@ function trapEstimate(match: MatchState, from: SeatState, to: SeatState, now: nu
 /** What a trap from `from` would cut each second from `to` if it landed now, for each setting. */
 function trapLossEstimate(match: MatchState, from: SeatState, to: SeatState, now: number): number[] {
   if (from.team === to.team || !racePublic(match)) return [];
-  const rate = rateOf(to, now);
+  const rate = rateOf(match, to, now);
   return Array.from({ length: Rules.NumTrapSettings }, (_, setting) =>
     Rules.applyBP(rate, Rules.trapSetting(setting, pace(match)).cutBP),
   );
@@ -312,20 +313,28 @@ function trapLossEstimate(match: MatchState, from: SeatState, to: SeatState, now
 /** The production a cave-in from `from` would disable in `to`'s mine if it landed now. */
 function caveInEstimate(match: MatchState, from: SeatState, to: SeatState, now: number): number {
   if (from.team === to.team || !racePublic(match)) return 0;
-  return Rules.caveIn(to.race, to.buildings, disabled(to, now), to.heroes, pathsOf(to), craftsOf(to), modsOf(to).prodBP)
-    .loss;
+  return Rules.caveIn(
+    to.race,
+    to.buildings,
+    disabled(to, now),
+    to.heroes,
+    pathsOf(to),
+    craftsOf(to),
+    modsOf(to).prodBP,
+    pace(match),
+  ).loss;
 }
 
 /** What a Quake from `from` would cut each second from `to` if it landed now. */
 function quakeEstimate(match: MatchState, from: SeatState, to: SeatState): number {
   if (from.team === to.team || !racePublic(match)) return 0;
-  return Rules.applyBP(buildingsRateOf(to), Rules.QuakeCutBP);
+  return Rules.applyBP(buildingsRateOf(match, to), Rules.QuakeCutBP);
 }
 
 /** The production a wave of Rats from `from` would divert from `to` if it landed now. */
 function ratsEstimate(match: MatchState, from: SeatState, to: SeatState, now: number): number {
   if (from.team === to.team || !racePublic(match)) return 0;
-  return Rules.ratsDiversion(rateOf(to, now), from.heroes);
+  return Rules.ratsDiversion(rateOf(match, to, now), from.heroes);
 }
 
 /**
@@ -336,7 +345,7 @@ function ratsEstimate(match: MatchState, from: SeatState, to: SeatState, now: nu
 function boostGain(match: MatchState, seat: SeatState, boost: Boost, now: number): number {
   switch (boost) {
     case Boost.GemFever: {
-      const feverTap = Rules.tapGain(seat.race, { ...tapOf(seat, now), fever: true });
+      const feverTap = Rules.tapGain(seat.race, { ...tapOf(match, seat, now), fever: true });
       return (
         Rules.boostLasts(boost) *
         Rules.MaxTapsPerSecond *
@@ -346,7 +355,7 @@ function boostGain(match: MatchState, seat: SeatState, boost: Boost, now: number
     case Boost.Overdrive:
       return now < seat.heroUntil[Hero.Foreman]!
         ? 0
-        : Rules.boostLasts(boost) * Rules.extraFrom(buildingsRateOf(seat), Rules.OverdriveBP);
+        : Rules.boostLasts(boost) * Rules.extraFrom(buildingsRateOf(match, seat), Rules.OverdriveBP);
     default:
       return 0;
   }
@@ -364,7 +373,9 @@ function workshopView(match: MatchState, seat: SeatState, now: number, revealed:
       open && done === 0 ? Rules.lengthPrice(pace(match), Rules.craftCost(craft)) : 0,
     ),
     craftGain: crafts.map((_, craft) =>
-      open ? Rules.craftGain(craft, seat.race, seat.buildings, seat.heroes, pathsOf(seat), craftsOf(seat)) : 0,
+      open
+        ? Rules.craftGain(craft, seat.race, seat.buildings, seat.heroes, pathsOf(seat), craftsOf(seat), pace(match))
+        : 0,
     ),
     protectionReinforced: revealed
       ? Rules.strongboxProtection(seat.race, seat.buildings[Building.Strongbox] ?? 0, true)

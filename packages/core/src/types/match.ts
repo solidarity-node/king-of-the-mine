@@ -430,6 +430,8 @@ export interface HelpFacts {
   maxHeroes: number;
   /** The counts of a building at which a milestone multiplies its mining. */
   milestones: number[];
+  /** The Prospectors' first milestone in each length of `lengths`: sooner in a short match. */
+  prospectorMilestones: number[];
   /** What a milestone multiplies a building's mining by, in basis points. */
   milestoneBP: number;
   /**

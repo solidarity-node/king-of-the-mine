@@ -21,7 +21,7 @@ export function producedBy(
   if (at > endAt) at = endAt;
   const last = Math.max(seat.lastUpdate, startAt);
   if (at <= last) return { amount: 0, from: last, until: last };
-  return { amount: Rules.produced(baseRateOf(seat), seat.effects, last, at), from: last, until: at };
+  return { amount: Rules.produced(baseRateOf(match, seat), seat.effects, last, at), from: last, until: at };
 }
 
 /**

@@ -3,13 +3,13 @@
 // the heroes; the effects that change it for a while; and what a cave-in
 // takes.
 
-import { Building, Craft, Fork, Hero, Race } from "@kingofthemine/core";
+import { Building, Craft, Fork, Hero, Length, Race } from "@kingofthemine/core";
 import { buildingSpecs, mines } from "./buildings.ts";
 import { heroPassive, type Heroes } from "./heroes.ts";
 import { milestone } from "./milestones.ts";
 import { deepVeinsBP, noPaths, type Paths, took } from "./paths.ts";
 import { gnomeBuildingRateBP, goblinRateBP } from "./races.ts";
-import { BP, fail, modded, mulDiv } from "./units.ts";
+import { BP, fail, modded, mulDiv, type Pace } from "./units.ts";
 import { craftOf, CraftMineBP, type Crafts, NumCrafts, noCrafts } from "./workshop.ts";
 
 /** Changes a player's production by `delta` MG/s during [start, end). Frozen when it begins. */
@@ -37,9 +37,15 @@ export interface SeatMods {
 }
 export const noMods: SeatMods = { tapBP: BP, buildBP: BP, prodBP: BP };
 
+/**
+ * The pace of a match sets the Prospectors' first milestone (milestoneCountsOf).
+ * The functions below default to a pace where it is 10, the tables' values.
+ */
+const tablePace: Pace = Length.Long;
+
 /** What `count` copies of a building mine, before the race's and the heroes' modifiers: milestones, Deep Veins and the workshop's crafts included. */
-function output(building: Building, count: number, paths: Paths, crafts: Crafts = noCrafts): number {
-  let mined = count * buildingSpecs[building]!.rate * milestone(building, count);
+function output(building: Building, count: number, paths: Paths, crafts: Crafts, pace: Pace): number {
+  let mined = count * buildingSpecs[building]!.rate * milestone(building, count, pace);
   if (building === Building.Prospector && took(paths, Fork.Prospectors, 1)) mined = mulDiv(mined, deepVeinsBP, BP);
   const craft = craftOf[building];
   if (craft !== undefined && (crafts[craft] ?? 0) > 0) mined = mulDiv(mined, CraftMineBP, BP);
@@ -53,12 +59,13 @@ export function baseRate(
   paths: Paths = noPaths,
   crafts: Crafts = noCrafts,
   prodBP = BP,
+  pace: Pace = tablePace,
 ): number {
   let fromBuildings = 0;
   for (const building of mines) {
     const count = buildings[building] ?? 0;
     if (count < 0) fail("negative building count");
-    fromBuildings += output(building, count, paths, crafts);
+    fromBuildings += output(building, count, paths, crafts, pace);
   }
   return rateFrom(race, modded(fromBuildings, prodBP), heroes);
 }
@@ -81,8 +88,12 @@ export function buildingsRate(
   paths: Paths = noPaths,
   crafts: Crafts = noCrafts,
   prodBP = BP,
+  pace: Pace = tablePace,
 ): number {
-  return baseRate(race, buildings, heroes, paths, crafts, prodBP) - baseRate(race, [], heroes, paths, crafts, prodBP);
+  return (
+    baseRate(race, buildings, heroes, paths, crafts, prodBP, pace) -
+    baseRate(race, [], heroes, paths, crafts, prodBP, pace)
+  );
 }
 
 /** What a multiplier in BP adds to a production of `rate` MG/s: what Overtime or Overdrive adds to the buildings' mining. */
@@ -96,12 +107,16 @@ export function craftGain(
   heroes: Heroes,
   paths: Paths,
   crafts: Crafts,
+  pace: Pace = tablePace,
 ): number {
   if (craft < 0 || craft >= NumCrafts) fail("unknown craft");
   if (craft === Craft.ReinforcedStrongboxes || (crafts[craft] ?? 0) > 0) return 0;
   const withCraft = [...crafts];
   withCraft[craft] = 1;
-  return baseRate(race, buildings, heroes, paths, withCraft) - baseRate(race, buildings, heroes, paths, crafts);
+  return (
+    baseRate(race, buildings, heroes, paths, withCraft, BP, pace) -
+    baseRate(race, buildings, heroes, paths, crafts, BP, pace)
+  );
 }
 
 /**
@@ -120,16 +135,17 @@ export function caveIn(
   paths: Paths = noPaths,
   crafts: Crafts = noCrafts,
   prodBP = BP,
+  pace: Pace = tablePace,
 ): { building: number; loss: number } {
   const active = (building: Building) => Math.max(0, (buildings[building] ?? 0) - (disabled[building] ?? 0));
   let raw = 0;
-  for (const building of mines) raw += output(building, active(building), paths, crafts);
+  for (const building of mines) raw += output(building, active(building), paths, crafts, pace);
   let best = -1;
   let bestDrop = 0;
   for (const building of mines) {
     const count = active(building);
     if (count === 0) continue;
-    const drop = output(building, count, paths, crafts) - output(building, count - 1, paths, crafts);
+    const drop = output(building, count, paths, crafts, pace) - output(building, count - 1, paths, crafts, pace);
     if (drop >= bestDrop) {
       best = building;
       bestDrop = drop;
