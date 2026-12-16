@@ -19,7 +19,8 @@ const item = (fields: Partial<ShopItem>) => shopItem({ id: "moss-hat", name: "Mo
 describe("the shop's words", () => {
   it("writes prices and the stall's countdown", () => {
     expect(dollars(499)).toBe("$4.99");
-    expect(gnot(1_500_000)).toBe("1.5 test GNOT");
+    expect(gnot(1_500_000, false)).toBe("1.5 test GNOT");
+    expect(gnot(1_500_000, true)).toBe("1.5 GNOT");
     expect(countdown(7 * 3600 + 5 * 60 + 9)).toBe("07:05:09");
   });
 

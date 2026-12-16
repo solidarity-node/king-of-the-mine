@@ -6,9 +6,12 @@ import { count } from "../lib/names.ts";
 /** US cents as dollars: "$4.99". */
 export const dollars = (cents: number) => `$${(cents / 100).toFixed(2)}`;
 
-/** ugnot as test GNOT: "1.5 test GNOT". */
-export const gnot = (ugnot: number) =>
-  `${(ugnot / 1_000_000).toLocaleString("en-US", { maximumFractionDigits: 2 })} test GNOT`;
+/** The name of the chain's coin: GNOT on the mainnet, test GNOT elsewhere. */
+export const gnotName = (mainnet: boolean) => (mainnet ? "GNOT" : "test GNOT");
+
+/** ugnot in GNOT: "1.5 GNOT" on the mainnet, "1.5 test GNOT" elsewhere. */
+export const gnot = (ugnot: number, mainnet: boolean) =>
+  `${(ugnot / 1_000_000).toLocaleString("en-US", { maximumFractionDigits: 2 })} ${gnotName(mainnet)}`;
 
 /** A wait in hours, minutes and seconds: "07:05:09". */
 export const countdown = (secondsLeft: number) =>

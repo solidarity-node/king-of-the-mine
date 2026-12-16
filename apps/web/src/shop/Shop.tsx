@@ -26,9 +26,9 @@ import { count } from "../lib/names.ts";
 // item opens it: the island in 3D tries it on, mixed with what you wear, or
 // you hear a tap sound, see the numbers fly, before you buy or wear it.
 // Premium items cost diamonds, sold in four packs at the Jeweler's counter,
-// on top of the premium part: a wallet pays a pack in test GNOT through
-// Adena, any other player gets it from the demo payment page during the
-// test. Diamonds and premium items are kept on chain; the server buys an item
+// on top of the premium part: a wallet pays a pack in GNOT through Adena
+// (test GNOT off the mainnet), any other player gets it from the demo
+// payment page during the test. Diamonds and premium items are kept on chain; the server buys an item
 // for the player with their diamonds.
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
