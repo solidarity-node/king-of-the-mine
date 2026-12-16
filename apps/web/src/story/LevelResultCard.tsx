@@ -4,15 +4,18 @@ import { gems } from "../lib/names.ts";
 import { goalProgress, goalText, inSentence, secondGoal } from "./goals.ts";
 import { Stars, starNumbers } from "./Stars.tsx";
 
-/** The end of a story level, in the match screen: the stars, the hoard against the thresholds, the goal, what the first clear gave, and what next. */
+/** The end of a story level, in the match screen: the stars, the hoard against the thresholds, the goal, the experience, what the first clear gave, and what next. */
 export function LevelResultCard({
   campaign,
+  xp,
   busy,
   onNext,
   onReplay,
   onMap,
 }: {
   campaign: MatchCampaign;
+  /** The experience the level gave, once the server counted it. */
+  xp?: number;
   busy: boolean;
   onNext: () => void;
   onReplay: () => void;
@@ -61,22 +64,21 @@ export function LevelResultCard({
           {campaign.goal2 !== Goal.Win && secondAtEnd ? ` · ${goalProgress({ ...campaign, ...secondAtEnd })}` : ""}
         </div>
       )}
-      {result.first ? (
+      {((xp ?? 0) > 0 || result.first) && (
         <div className="story-reward">
-          {(result.nuggets ?? 0) > 0 && (
+          {(xp ?? 0) > 0 && <span className="story-pill">+{xp} XP</span>}
+          {result.first && (result.nuggets ?? 0) > 0 && (
             <span className="story-pill">
               <Nugget size={18} />+{result.nuggets}
             </span>
           )}
-          {result.title && <span className="story-title-chip">New title! Wear it from your card.</span>}
+          {result.first && result.title && <span className="story-title-chip">New title! Wear it from your card.</span>}
         </div>
-      ) : (
-        result.best !== undefined &&
-        result.best > 0 && (
-          <p className="story-sub">
-            Best: {result.best} star{result.best > 1 ? "s" : ""}
-          </p>
-        )
+      )}
+      {!result.first && result.best !== undefined && result.best > 0 && (
+        <p className="story-sub">
+          Best: {result.best} star{result.best > 1 ? "s" : ""}
+        </p>
       )}
       <div className="story-buttons">
         {nextLevel ? (

@@ -302,7 +302,7 @@ export interface SummaryPlayer {
   score: number;
   produced: number;
   eloDelta: number;
-  /** Experience the match gave, once the result is on chain. */
+  /** Experience the match gave: once the result is on chain for a ranked match, at once for the others. */
   xp?: number;
 }
 

@@ -239,6 +239,7 @@ function SettledMatch({
   return (
     <LevelResultCard
       campaign={campaign}
+      xp={view.summary?.find((player) => player.playerId === myId)?.xp}
       busy={starting}
       onNext={leave(() => startLevel(campaign.result?.next ?? 0))}
       onReplay={leave(() => startLevel(campaign.level))}

@@ -456,7 +456,7 @@ export class Games {
     }
     // The others stay here: their experience is final at once, and reaches
     // the chain with the player's next result there.
-    if (!toChain && !match.level) {
+    if (!toChain) {
       for (const [seatIndex, line] of (match.summary ?? []).entries()) line.xp = match.seats[seatIndex]!.xp ?? 0;
     }
     return true;

@@ -2,7 +2,8 @@
 // bot. The levels' settings live on chain, in the campaign realm; the server
 // reads them, plays the levels with its referee and bots, and keeps each
 // player's stars here, with the nuggets and titles of the first clears. A
-// story level writes nothing on chain: no result, no XP, no Elo. The first
+// story level writes no result and no Elo on chain; it gives experience like
+// any match, which reaches the chain with the player's next ranked result. The first
 // campaign, which the server adds to the realm and plays without the chain,
 // is in campaignLevels.ts.
 

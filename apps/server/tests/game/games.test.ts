@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { AttackKind, Building, Format, Hero, Length, Race } from "@kingofthemine/core";
+import { AnyRace, AttackKind, Building, Format, Hero, Length, Race } from "@kingofthemine/core";
 import { NotFound } from "../../src/errors.ts";
 import { MemoryGameStore } from "../../src/db/games.ts";
 import { Games, type GameStore, type GamesChanges } from "../../src/game/games.ts";
 import * as Rules from "../../src/game/rules.ts";
+import { seedLevels } from "../../src/progress/campaignLevels.ts";
 
 let now = 0;
 /** The seconds between a full lobby and the start, the same for every length. */
@@ -187,6 +188,22 @@ describe("games", () => {
     expect(games.view(id)).toMatchObject({ ranked: true, recorded: true });
     expect(games.view(id).summary!.map((line) => line.eloDelta)).toEqual([16, -16]);
     expect(games.view(id).summary!.map((line) => line.xp)).toEqual([160, 40]);
+  });
+
+  test("a story level shows the experience it gave as soon as it is settled", () => {
+    const games = newGames();
+    games.onSettle = (match) => {
+      for (const seat of match.seats) if (!seat.bot) seat.xp = 42;
+    };
+    games.player("bot", true, "Bot");
+    const level = seedLevels[0]!;
+    const id = games.createLevel("alice", level.you === AnyRace ? Race.Gnome : level.you, level);
+    games.join(id, "bot", level.race, -1);
+    now += countdown + level.seconds + Rules.MineGrace;
+    expect(games.sweep()).toEqual([id]);
+    // A story level never goes on chain: its experience is final at once.
+    expect(games.toRecord()).toEqual([]);
+    expect(games.view(id).summary!.map((line) => line.xp)).toEqual([42, 0]);
   });
 
   test("one match the rules cannot settle stops no other, and stays as it was", () => {
