@@ -131,15 +131,15 @@ export const seedLevels: LevelDef[] = [
   level({
     chapter: 2,
     name: "Squeak!",
-    line: "Rats gnaw at your gems. Chase 8, and a better Pickaxe means fewer taps each.",
+    line: "Something gnaws in the walls.",
     race: Race.Goblin,
     bot: BotLevel.Easy,
-    seconds: 150,
+    seconds: 180,
     open: mines | upgrades,
     botAttacks: bit(AttackKind.Rats),
     goal: Goal.Chase,
     target: 8,
-    stars: [250 * MG, 800 * MG, 1850 * MG],
+    stars: [500 * MG, 1050 * MG, 2350 * MG],
     nuggets: 10,
   }),
   level({
