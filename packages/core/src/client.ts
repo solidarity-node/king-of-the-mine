@@ -24,6 +24,14 @@ import {
 export class GameClient {
   readonly queue = new RequestQueue();
   private readonly batchers = new Map<number, TapBatcher>();
+  /**
+   * The taps on intruders and on the troll that wait for their turn in the
+   * queue, by match. Taps sent meanwhile join them, so that on a slow
+   * network the queue does not fill with taps sent faster than the server
+   * answers, and a move never waits behind them.
+   */
+  private readonly waitingChases = new Map<number, { hits: ChaseHit[]; sent: Promise<number[]> }>();
+  private readonly waitingTrolls = new Map<number, { hits: number; sent: Promise<number[]> }>();
 
   constructor(
     readonly server: GameServer,
@@ -135,17 +143,29 @@ export class GameClient {
       ...(setting === undefined ? {} : { setting }),
     });
   }
-  /** Taps intruders in the player's mine: taps taken from the same reserve as mining. Several intruders go in one request. */
-  chase(id: number, hits: Array<{ attack: number; intruder: number; hits: number }>) {
-    return this.queue.enqueue(
+  /**
+   * Taps intruders in the player's mine: taps taken from the same reserve as
+   * mining. Several intruders go in one request, at most `maxMoves`; taps
+   * sent while a request of taps waits for its turn join it.
+   */
+  chase(id: number, hits: ChaseHit[], maxMoves: number): Promise<number[]> {
+    const waiting = this.waitingChases.get(id);
+    if (waiting && joinHits(waiting.hits, hits, maxMoves)) return waiting.sent;
+    const entry = { hits: hits.map((hit) => ({ ...hit })), sent: Promise.resolve<number[]>([]) };
+    entry.sent = this.queue.enqueue(
       "Chase",
-      () =>
-        this.server.play(
+      () => {
+        // On its way: the taps sent from now on go in the next request.
+        if (this.waitingChases.get(id) === entry) this.waitingChases.delete(id);
+        return this.server.play(
           id,
-          hits.map((hit) => ({ kind: "chase" as const, ...hit })),
-        ),
+          entry.hits.map((hit) => ({ kind: "chase" as const, ...hit })),
+        );
+      },
       true,
     );
+    this.waitingChases.set(id, entry);
+    return entry.sent;
   }
   /** Sends gems, in MG, to a teammate's seat, at once or by convoy: the fee is destroyed, the teammate receives the rest. */
   send(id: number, toSeat: number, gems: number, convoy = false) {
@@ -163,9 +183,24 @@ export class GameClient {
   emote(id: number, emote: number) {
     return this.server.play(id, [{ kind: "emote", emote }]);
   }
-  /** Hits the tunnel troll: taps taken from the same reserve as mining. */
-  hitTroll(id: number, hits: number) {
-    return this.queue.enqueue("Troll", () => this.server.play(id, [{ kind: "troll", hits }]), true);
+  /** Hits the tunnel troll: taps taken from the same reserve as mining. Hits sent while a request of hits waits for its turn join it. */
+  hitTroll(id: number, hits: number): Promise<number[]> {
+    const waiting = this.waitingTrolls.get(id);
+    if (waiting) {
+      waiting.hits += hits;
+      return waiting.sent;
+    }
+    const entry = { hits, sent: Promise.resolve<number[]>([]) };
+    entry.sent = this.queue.enqueue(
+      "Troll",
+      () => {
+        if (this.waitingTrolls.get(id) === entry) this.waitingTrolls.delete(id);
+        return this.server.play(id, [{ kind: "troll", hits: entry.hits }]);
+      },
+      true,
+    );
+    this.waitingTrolls.set(id, entry);
+    return entry.sent;
   }
   /** Sends an interception at a convoy of the other team. */
   intercept(id: number, convoy: number) {
@@ -192,6 +227,29 @@ export class GameClient {
   private saveRace(id: number, race: Race) {
     this.storage.set(`kingofthemine.race.${id}`, String(race));
   }
+}
+
+/** Taps on one intruder: its attack, its place in the attack, and the taps. */
+export interface ChaseHit {
+  attack: number;
+  intruder: number;
+  hits: number;
+}
+
+/**
+ * Adds `more` to the taps of a request that waits for its turn, one move per
+ * intruder; false, and nothing added, when the request would pass `maxMoves`.
+ */
+function joinHits(waiting: ChaseHit[], more: ChaseHit[], maxMoves: number): boolean {
+  const same = (a: ChaseHit, b: ChaseHit) => a.attack === b.attack && a.intruder === b.intruder;
+  const added = more.filter((hit) => !waiting.some((w) => same(w, hit)));
+  if (waiting.length + added.length > maxMoves) return false;
+  for (const hit of more) {
+    const existing = waiting.find((w) => same(w, hit));
+    if (existing) existing.hits += hit.hits;
+    else waiting.push({ ...hit });
+  }
+  return true;
 }
 
 /** Whether a number is one of the races. */

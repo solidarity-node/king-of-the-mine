@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { GameClient } from "../src/client.ts";
 import { ServerError } from "../src/errors.ts";
 import { GameServer, type Move } from "../src/server.ts";
@@ -106,5 +106,58 @@ describe("GameClient", () => {
     await expect(new GameClient(new GameServer("", empty), new MemoryStorage()).mine(1, 1_000)).rejects.toBeInstanceOf(
       ServerError,
     );
+  });
+
+  describe("on a slow network", () => {
+    afterEach(() => vi.useRealTimers());
+
+    /** A server that takes `latency` milliseconds to answer each request, as over a far network. */
+    function slowServer(latency: number) {
+      const played: Move[][] = [];
+      const server = {
+        play: (_id: number, moves: Move[]) =>
+          new Promise<number[]>((resolve) => {
+            setTimeout(() => {
+              played.push(moves);
+              resolve(moves.map(() => 0));
+            }, latency);
+          }),
+      } as unknown as GameServer;
+      return { server, played };
+    }
+
+    it("a move waits behind no backlog of taps on intruders sent faster than the server answers", async () => {
+      vi.useFakeTimers();
+      const { server, played } = slowServer(400);
+      const client = new GameClient(server, new MemoryStorage());
+      // The arena sends the taps on intruders every 300 ms, for 20 seconds.
+      for (let tick = 0; tick < 66; tick++) {
+        client.chase(1, [{ attack: 1, intruder: tick % 6, hits: 3 }], 16).catch(() => undefined);
+        await vi.advanceTimersByTimeAsync(300);
+      }
+      const asked = Date.now();
+      let landed = 0;
+      const build = client.build(1, Building.Prospector).then(() => {
+        landed = Date.now();
+      });
+      await vi.advanceTimersByTimeAsync(60_000);
+      await build;
+      // At most the request on its way and the taps waiting behind it go first.
+      expect(landed - asked).toBeLessThanOrEqual(1_200);
+      // No tap is lost on the way: every one reaches the server.
+      const hits = played.flat().reduce((sum, move) => sum + (move.kind === "chase" ? move.hits : 0), 0);
+      expect(hits).toBe(66 * 3);
+    });
+
+    it("hits on the troll sent while a request waits join it", async () => {
+      vi.useFakeTimers();
+      const { server, played } = slowServer(400);
+      const client = new GameClient(server, new MemoryStorage());
+      const build = client.build(1, Building.Prospector);
+      const hits = [client.hitTroll(1, 5), client.hitTroll(1, 5), client.hitTroll(1, 5)];
+      await vi.advanceTimersByTimeAsync(1_000);
+      await Promise.all([build, ...hits]);
+      expect(played).toEqual([[{ kind: "build", building: Building.Prospector }], [{ kind: "troll", hits: 15 }]]);
+    });
   });
 });

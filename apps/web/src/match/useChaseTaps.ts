@@ -102,7 +102,8 @@ export function useChaseTaps(session: Session, view: MatchView): Chases {
     const timer = setInterval(() => {
       const hits = takeUnsent(chases.current, latest.current.view);
       if (hits.length === 0) return;
-      latest.current.session.client.chase(latest.current.view.id, hits).catch(() => {
+      const { session, view } = latest.current;
+      session.client.chase(view.id, hits, view.maxMoves).catch(() => {
         // A refused move counted nothing: its taps are forgotten, not shown.
         for (const hit of hits) chases.current.delete(chaseKey(hit.attack, hit.intruder));
       });

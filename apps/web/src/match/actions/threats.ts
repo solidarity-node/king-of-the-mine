@@ -184,7 +184,8 @@ function intrudersThreat({ view, me, serverTime, session }: ActionProps): Threat
     button = {
       label: `Chase ×${hits}`,
       why: me.allowed?.chase === false ? notInLevel : null,
-      run: () => client.chase(view.id, [{ attack: urgent.intrusion.id, intruder: urgent.intruder, hits }]),
+      run: () =>
+        client.chase(view.id, [{ attack: urgent.intrusion.id, intruder: urgent.intruder, hits }], view.maxMoves),
     };
   }
   return {
